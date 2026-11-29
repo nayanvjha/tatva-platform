@@ -3,9 +3,21 @@ export const PROFESSIONALS_COPY = {
   forPros: 'For interior designers and architects',
   forProsBody: 'Tools for the work you already do with clients in Gurugram.',
   tools: [
-    { needsPlan: true, title: 'Plan Studio', body: 'Draw plans, check them and export drawing sheets and DXF files.' },
-    { needsPlan: true, title: 'Quantities', body: 'Bills of quantities from a plan, without rates on the member side.' },
-    { needsPlan: false, title: 'Verified profile', body: 'Show your work with a profile Tatva has checked.' },
+    {
+      needsPlan: true,
+      title: 'Plan Studio',
+      body: 'Draw plans, check them and export drawing sheets and DXF files.',
+    },
+    {
+      needsPlan: true,
+      title: 'Quantities',
+      body: 'Bills of quantities from a plan, without rates on the member side.',
+    },
+    {
+      needsPlan: false,
+      title: 'Verified profile',
+      body: 'Show your work with a profile Tatva has checked.',
+    },
   ],
   verifiedTitle: 'What Tatva verified',
   verifiedBody:

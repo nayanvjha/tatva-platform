@@ -1,6 +1,11 @@
 'use client';
 
-import { ProjectAssetList, type ProjectAsset, type ProjectAssetKind, type ProjectAssetSource } from '@tatva/contracts';
+import {
+  ProjectAssetList,
+  type ProjectAsset,
+  type ProjectAssetKind,
+  type ProjectAssetSource,
+} from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,7 +64,12 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
           Where it came from
           <select
             value={f.source ?? ''}
-            onChange={(e) => apply({ ...f, source: (e.target.value || undefined) as ProjectAssetSource | undefined })}
+            onChange={(e) =>
+              apply({
+                ...f,
+                source: (e.target.value || undefined) as ProjectAssetSource | undefined,
+              })
+            }
           >
             <option value="">Anywhere</option>
             {(Object.keys(SOURCE_LABEL) as ProjectAssetSource[]).map((s) => (
@@ -85,14 +95,22 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
       ) : status === 'failed' ? (
         <div role="alert">
           <p>Something went wrong on our side.</p>
-          <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void load(null)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'md')}
+            onClick={() => void load(null)}
+          >
             Try again
           </button>
         </div>
       ) : assets.length === 0 ? (
         filtered ? (
           <EmptyState icon="filters" title="Nothing matches these filters" headingLevel={2}>
-            <button type="button" className={buttonClass('secondary', 'md')} onClick={() => apply({})}>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'md')}
+              onClick={() => apply({})}
+            >
               Clear filters
             </button>
           </EmptyState>
@@ -105,7 +123,11 @@ export function SpineLibrary({ initial }: { initial: AssetFilters }) {
         <AssetGrid assets={assets} label="Everything in your projects" />
       )}
       {cursor ? (
-        <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void load(cursor)}>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'md')}
+          onClick={() => void load(cursor)}
+        >
           Show more
         </button>
       ) : null}

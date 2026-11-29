@@ -126,7 +126,8 @@ export function circulationDrawing(
   for (const r of heatmap.rooms) {
     const shape = roomShape(analysis, r.roomId);
     if (!shape) continue;
-    const level: SpatialSimLevel = r.traffic >= 75 ? 3 : r.traffic >= 50 ? 2 : r.traffic >= 25 ? 1 : 0;
+    const level: SpatialSimLevel =
+      r.traffic >= 75 ? 3 : r.traffic >= 50 ? 2 : r.traffic >= 25 ? 1 : 0;
     rooms.push({
       id: r.roomId,
       ...shape,

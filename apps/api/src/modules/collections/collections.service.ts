@@ -14,8 +14,6 @@ import type {
   CollectionSummary,
   DesignViewRequest,
   HomeSectionKey,
-  SaveToBoardRequest,
-  SaveToBoardResult,
   TaxonomyKind,
   TaxonomyNode,
   TaxonomyNodeTree,
@@ -30,7 +28,14 @@ import { DB, VALKEY } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { CARD_COLUMNS, facetQuery, filtersFrom, itemsQuery, type ItemFilters, type Position } from './collections.query';
+import {
+  CARD_COLUMNS,
+  facetQuery,
+  filtersFrom,
+  itemsQuery,
+  type ItemFilters,
+  type Position,
+} from './collections.query';
 
 /** J-54 writes the Trending ranking here (design ids, best first); absent below the threshold. */
 export const TRENDING_KEY = 'collections:trending:v1';
@@ -85,7 +90,9 @@ export class CollectionsService {
     private readonly features: FeatureFlagsService,
     private readonly settings: SettingsService,
   ) {
-    this.cursorKey = env.DISCOVERY_CURSOR_KEY ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64') : null;
+    this.cursorKey = env.DISCOVERY_CURSOR_KEY
+      ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
+      : null;
   }
 
   async assertOn(): Promise<void> {
@@ -213,7 +220,9 @@ export class CollectionsService {
     return {
       data: page,
       next_cursor:
-        rows.length > limit && last ? encodeCursor(key, { k: [last.published_at], id: last.id }, hash) : null,
+        rows.length > limit && last
+          ? encodeCursor(key, { k: [last.published_at], id: last.id }, hash)
+          : null,
     };
   }
 
@@ -222,7 +231,10 @@ export class CollectionsService {
   }
 
   private async collectionBySlug(slug: string): Promise<CollectionSummary> {
-    const [row] = await this.db.sql.unsafe<Record<string, unknown>[]>(this.summarySql('c.slug = $1'), [slug]);
+    const [row] = await this.db.sql.unsafe<Record<string, unknown>[]>(
+      this.summarySql('c.slug = $1'),
+      [slug],
+    );
     if (!row) throw new ApiError('COLLECTION_NOT_FOUND');
     return CollectionsService.summary(row);
   }
@@ -239,7 +251,12 @@ export class CollectionsService {
   }
 
   private static card(r: ItemRow): CollectionItemCard {
-    const source = r.source_kind === 'idea' ? 'professional' : r.source_kind === 'ai_concept' ? 'ai_concept' : 'library';
+    const source =
+      r.source_kind === 'idea'
+        ? 'professional'
+        : r.source_kind === 'ai_concept'
+          ? 'ai_concept'
+          : 'library';
     return {
       id: r.item_id,
       design_id: r.design_id,
@@ -269,7 +286,10 @@ export class CollectionsService {
     };
   }
 
-  private async itemsOf(collection: CollectionSummary, q: CollectionItemsQuery): Promise<CollectionItemsResponse> {
+  private async itemsOf(
+    collection: CollectionSummary,
+    q: CollectionItemsQuery,
+  ): Promise<CollectionItemsResponse> {
     const key = this.key();
     const f = filtersFrom(q);
     const sort = q.sort ?? 'recommended';
@@ -278,7 +298,8 @@ export class CollectionsService {
     let after: Position | null = null;
     if (q.cursor) {
       const pos = decodeCursor(key, q.cursor, hash);
-      if (pos.k.length !== 3 || pos.k.some((x) => typeof x !== 'number')) throw new ApiError('INVALID_CURSOR');
+      if (pos.k.length !== 3 || pos.k.some((x) => typeof x !== 'number'))
+        throw new ApiError('INVALID_CURSOR');
       after = { k: pos.k as [number, number, number], id: pos.id };
     }
     const limit = q.limit ?? (await this.pageSize());
@@ -288,7 +309,11 @@ export class CollectionsService {
     const last = rows.slice(0, limit).at(-1);
     const next =
       rows.length > limit && last
-        ? encodeCursor(key, { k: [Number(last.k1), Number(last.k2), Number(last.k3)], id: last.item_id }, hash)
+        ? encodeCursor(
+            key,
+            { k: [Number(last.k1), Number(last.k2), Number(last.k3)], id: last.item_id },
+            hash,
+          )
         : null;
     let pageCount: number | null = null;
     if (page) {
@@ -333,13 +358,23 @@ export class CollectionsService {
       run('material'),
     ]);
     const facets = { nodes, style, colour, material };
-    await this.valkey.set(cacheKey, JSON.stringify(facets), 'EX', FACET_TTL_S).catch(() => undefined);
+    await this.valkey
+      .set(cacheKey, JSON.stringify(facets), 'EX', FACET_TTL_S)
+      .catch(() => undefined);
     return facets;
   }
 
   async item(id: string): Promise<CollectionItemDetail> {
     await this.assertOn();
-    const [row] = await this.db.sql<(ItemRow & { summary: string | null; spec: Record<string, unknown>; slug: string; ctitle: string; collection_id: string })[]>`
+    const [row] = await this.db.sql<
+      (ItemRow & {
+        summary: string | null;
+        spec: Record<string, unknown>;
+        slug: string;
+        ctitle: string;
+        collection_id: string;
+      })[]
+    >`
       SELECT v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind, v.pinned,
              v.attribution_text, v.professional_id, v.summary, v.spec, v.collection_id,${this.db.sql.unsafe(CARD_COLUMNS)},
              c.slug, c.title AS ctitle, 0 AS k1, 0 AS k2, 0 AS k3
@@ -365,7 +400,8 @@ export class CollectionsService {
         const v = row.spec[fd.key] as { value?: unknown; state?: unknown } | undefined;
         if (!v || typeof v.value !== 'string' || !v.value.trim()) return [];
         if (v.state !== 'stated' && v.state !== 'staff') return [];
-        return [{ key: fd.key, label: fd.label, value: v.value, state: v.state as 'stated' | 'staff' }];
+        const state: 'stated' | 'staff' = v.state === 'staff' ? 'staff' : 'stated';
+        return [{ key: fd.key, label: fd.label, value: v.value, state }];
       });
     const card = CollectionsService.card(row);
     // Similar by facets (07 section 8.1 item 8): shares a node, newest first, never the item itself.
@@ -403,12 +439,20 @@ export class CollectionsService {
        LIMIT ${Math.max(1, Math.min(48, limit)) * 4}`;
   }
 
-  private async cards(where: string, params: unknown[], limit: number, sortKey: (r: ItemRow & { published_at: string }) => number) {
+  private async cards(
+    where: string,
+    params: unknown[],
+    limit: number,
+    sortKey: (r: ItemRow & { published_at: string }) => number,
+  ) {
     const rows = await this.db.sql.unsafe<(ItemRow & { published_at: string })[]>(
       this.cardsSql(where, 'v.published_at DESC', limit),
       params as never[],
     );
-    return rows.sort((a, b) => sortKey(a) - sortKey(b)).slice(0, limit).map((r) => CollectionsService.card(r));
+    return rows
+      .sort((a, b) => sortKey(a) - sortKey(b))
+      .slice(0, limit)
+      .map((r) => CollectionsService.card(r));
   }
 
   private nodeItemsWhere(kind: string, slug: string) {
@@ -432,7 +476,9 @@ export class CollectionsService {
 
   private async tiles(kind: string, byViews: boolean) {
     // Live top-level nodes of a family with their real count of live items; rooms by real views in 30 days.
-    const rows = await this.db.sql.unsafe<{ path: string; title: string; item_count: number; views: number }[]>(
+    const rows = await this.db.sql.unsafe<
+      { path: string; title: string; item_count: number; views: number }[]
+    >(
       `SELECT n.kind || '/' || n.slug AS path, n.title, count(DISTINCT v.design_id)::int AS item_count,
               (SELECT count(*)::int FROM design_views dv WHERE dv.day > current_date - 30 AND dv.design_id IN (
                  SELECT v2.design_id FROM collection_items_visible v2 JOIN collection_item_nodes c2 ON c2.item_id = v2.item_id
@@ -455,32 +501,112 @@ export class CollectionsService {
    */
   async home(): Promise<CollectionsHome> {
     await this.assertOn();
-    const min = await this.settings.get(SETTING.collectionsHomeMinimums.key, SETTING.collectionsHomeMinimums.schema);
+    const min = await this.settings.get(
+      SETTING.collectionsHomeMinimums.key,
+      SETTING.collectionsHomeMinimums.schema,
+    );
     const need = (k: HomeSectionKey) => min[k] ?? 6;
     const out: CollectionsHome['sections'] = [];
-    const push = (key: HomeSectionKey, title: string, items: CollectionItemCard[], tiles: CollectionsHome['sections'][number]['tiles'], href: string | null) => {
+    const push = (
+      key: HomeSectionKey,
+      title: string,
+      items: CollectionItemCard[],
+      tiles: CollectionsHome['sections'][number]['tiles'],
+      href: string | null,
+    ) => {
       const n = items.length || tiles.length;
       if (n >= need(key)) out.push({ key, title, items, tiles, href });
     };
-    const trending = JSON.parse((await this.valkey.get(TRENDING_KEY).catch(() => null)) ?? '[]') as string[];
+    const trending = JSON.parse(
+      (await this.valkey.get(TRENDING_KEY).catch(() => null)) ?? '[]',
+    ) as string[];
     if (trending.length) {
       const rank = new Map(trending.map((id, i) => [id, i]));
-      const items = await this.cards('v.design_id = ANY($1::uuid[])', [trending], 12, (r) => rank.get(r.design_id) ?? 999);
+      const items = await this.cards(
+        'v.design_id = ANY($1::uuid[])',
+        [trending],
+        12,
+        (r) => rank.get(r.design_id) ?? 999,
+      );
       push('trending', 'Trending', items, [], null);
     }
-    push('recent', 'Recently added', await this.cards('TRUE', [], 12, (r) => -Date.parse(r.published_at)), [], null);
+    push(
+      'recent',
+      'Recently added',
+      await this.cards('TRUE', [], 12, (r) => -Date.parse(r.published_at)),
+      [],
+      null,
+    );
     // Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
     const editorial = await this.editorialTiles();
-    if (editorial.length >= (min.collections ?? 1)) out.push({ key: 'collections', title: 'Collections', items: [], tiles: editorial, href: null });
-    push('editors_picks', "Editor's picks", await this.cards(`v.pinned AND c.kind = 'editorial'`, [], 12, (r) => -Date.parse(r.published_at)), [], null);
-    push('popular_rooms', 'Popular rooms', [], await this.tiles('rooms', true), '/collections/rooms');
+    if (editorial.length >= (min.collections ?? 1))
+      out.push({
+        key: 'collections',
+        title: 'Collections',
+        items: [],
+        tiles: editorial,
+        href: null,
+      });
+    push(
+      'editors_picks',
+      "Editor's picks",
+      await this.cards(
+        `v.pinned AND c.kind = 'editorial'`,
+        [],
+        12,
+        (r) => -Date.parse(r.published_at),
+      ),
+      [],
+      null,
+    );
+    push(
+      'popular_rooms',
+      'Popular rooms',
+      [],
+      await this.tiles('rooms', true),
+      '/collections/rooms',
+    );
     push('styles', 'Styles', [], await this.tiles('styles', false), '/collections/styles');
     push('colours', 'Colour', [], await this.tiles('colours', false), '/collections/colours');
-    push('materials', 'Material', [], await this.tiles('materials', false), '/collections/materials');
-    push('space_saving', 'Space saving', await this.cards(this.nodeItemsWhere('rooms', 'space-saving'), [], 12, (r) => -Date.parse(r.published_at)), [], '/collections/rooms/space-saving');
+    push(
+      'materials',
+      'Material',
+      [],
+      await this.tiles('materials', false),
+      '/collections/materials',
+    );
+    push(
+      'space_saving',
+      'Space saving',
+      await this.cards(
+        this.nodeItemsWhere('rooms', 'space-saving'),
+        [],
+        12,
+        (r) => -Date.parse(r.published_at),
+      ),
+      [],
+      '/collections/rooms/space-saving',
+    );
     // Luxury is the staff-tagged Luxe style, never a price (07 section 4).
-    push('luxury', 'Luxury', await this.cards(this.nodeItemsWhere('styles', 'luxe'), [], 12, (r) => -Date.parse(r.published_at)), [], '/collections/styles/luxe');
-    push('seasonal', 'In season', await this.cards(`c.kind = 'seasonal'`, [], 12, (r) => -Date.parse(r.published_at)), [], null);
+    push(
+      'luxury',
+      'Luxury',
+      await this.cards(
+        this.nodeItemsWhere('styles', 'luxe'),
+        [],
+        12,
+        (r) => -Date.parse(r.published_at),
+      ),
+      [],
+      '/collections/styles/luxe',
+    );
+    push(
+      'seasonal',
+      'In season',
+      await this.cards(`c.kind = 'seasonal'`, [], 12, (r) => -Date.parse(r.published_at)),
+      [],
+      null,
+    );
     return { sections: out };
   }
 
@@ -490,11 +616,14 @@ export class CollectionsService {
    */
   async recordView(actorUserId: string | null, id: string, body: DesignViewRequest): Promise<void> {
     await this.assertOn();
-    const [row] = await this.db.sql<{ design_id: string }[]>`SELECT design_id FROM collection_items_visible WHERE item_id = ${id}`;
+    const [row] = await this.db.sql<
+      { design_id: string }[]
+    >`SELECT design_id FROM collection_items_visible WHERE item_id = ${id}`;
     if (!row) throw new ApiError('COLLECTION_ITEM_NOT_FOUND');
     let key: string;
     if (actorUserId) key = `u:${actorUserId}`;
-    else if (body.session_id) key = `a:${createHash('sha256').update(body.session_id).digest('hex')}`;
+    else if (body.session_id)
+      key = `a:${createHash('sha256').update(body.session_id).digest('hex')}`;
     else return;
     await this.db.sql`
       INSERT INTO design_views (design_id, viewer_key, user_id)
@@ -503,12 +632,19 @@ export class CollectionsService {
   }
 
   /** The board item this design becomes: an Ideas photo, or a library design. AI concepts cannot be saved to boards yet. */
-  async boardItemFor(id: string): Promise<{ kind: 'idea'; portfolio_image_id: string } | { kind: 'library_design'; design_id: string }> {
+  async boardItemFor(
+    id: string,
+  ): Promise<
+    { kind: 'idea'; portfolio_image_id: string } | { kind: 'library_design'; design_id: string }
+  > {
     await this.assertOn();
-    const [row] = await this.db.sql<{ design_id: string; source_kind: string; portfolio_image_id: string | null }[]>`
+    const [row] = await this.db.sql<
+      { design_id: string; source_kind: string; portfolio_image_id: string | null }[]
+    >`
       SELECT design_id, source_kind, portfolio_image_id FROM collection_items_visible WHERE item_id = ${id}`;
     if (!row) throw new ApiError('COLLECTION_ITEM_NOT_FOUND');
-    if (row.source_kind === 'idea' && row.portfolio_image_id) return { kind: 'idea', portfolio_image_id: row.portfolio_image_id };
+    if (row.source_kind === 'idea' && row.portfolio_image_id)
+      return { kind: 'idea', portfolio_image_id: row.portfolio_image_id };
     if (row.source_kind === 'licensed') return { kind: 'library_design', design_id: row.design_id };
     throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', { kind: row.source_kind });
   }

@@ -22,11 +22,19 @@ describe('credit-reconcile.sql', () => {
     await temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key)
                    VALUES (${owner}, 'starter', 5, 5, 'starter')`;
     const run = await newRun(temp.sql, owner, 'room_redesign', {});
-    await chargeRun(temp.sql, { id: run, user_id: owner, capability: 'room_redesign', credit_price: 2 });
+    await chargeRun(temp.sql, {
+      id: run,
+      user_id: owner,
+      capability: 'room_redesign',
+      credit_price: 2,
+    });
     expect(await temp.sql.unsafe(query)).toEqual([]);
     await temp.sql`UPDATE credit_accounts SET balance = 9 WHERE user_id = ${owner}`;
     const rows = await temp.sql.unsafe<{ check_name: string; subject: string }[]>(query);
-    expect(rows.map((r) => r.check_name).sort()).toEqual(['balance_vs_last_row', 'balance_vs_ledger']);
+    expect(rows.map((r) => r.check_name).sort()).toEqual([
+      'balance_vs_last_row',
+      'balance_vs_ledger',
+    ]);
     expect(rows.every((r) => r.subject === owner)).toBe(true);
   });
 });

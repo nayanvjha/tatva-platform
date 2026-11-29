@@ -1,4 +1,9 @@
-import { PLAN_PRECISION_SENTENCE, type PlanSceneAny, type PlanLevel, type PlanScene } from '@tatva/contracts';
+import {
+  PLAN_PRECISION_SENTENCE,
+  type PlanSceneAny,
+  type PlanLevel,
+  type PlanScene,
+} from '@tatva/contracts';
 import { furnitureBlocks } from '../dxf/furniture';
 import { type DxfLayerName, standardLayers } from '../dxf/layers';
 import { dimension, dxfDocument, type DxfWriter } from '../dxf/writer';
@@ -218,7 +223,9 @@ function document(
       },
       max: { x: bounds.maxX + SIDE_MARGIN_MM, y: height + SIDE_MARGIN_MM },
     },
-    layers: standardLayers(options.runningDims ? [...PLAN_DXF_LAYERS, 'DIMENSIONS'] : PLAN_DXF_LAYERS),
+    layers: standardLayers(
+      options.runningDims ? [...PLAN_DXF_LAYERS, 'DIMENSIONS'] : PLAN_DXF_LAYERS,
+    ),
     blocks: blocks ?? undefined,
     entities: (w) => {
       draw(w);
@@ -361,12 +368,21 @@ function levelEntities(
 function runningDimensionEntities(w: DxfWriter, an: PlanAnalysis, P: (p: Point) => Point) {
   for (const d of runningDimensionLines(an)) {
     const g = d.wall_id ? an.walls.get(d.wall_id) : undefined;
-    const est = d.kind === 'wall' ? (g ? estimated(g.wall.length.source) : false) : anyEstimated(an);
-    dimension(w, P(d.la), P(d.lb), `${mm(d.value_mm)}${est ? ' est.' : ''}`, undefined, 'DIMENSIONS');
+    const est =
+      d.kind === 'wall' ? (g ? estimated(g.wall.length.source) : false) : anyEstimated(an);
+    dimension(
+      w,
+      P(d.la),
+      P(d.lb),
+      `${mm(d.value_mm)}${est ? ' est.' : ''}`,
+      undefined,
+      'DIMENSIONS',
+    );
   }
 }
 
-const anyEstimated = (an: PlanAnalysis) => [...an.walls.values()].some((g) => estimated(g.wall.length.source));
+const anyEstimated = (an: PlanAnalysis) =>
+  [...an.walls.values()].some((g) => estimated(g.wall.length.source));
 
 /** Exterior walls: walls of kind `exterior` and walls on an outer outline, each dimensioned along
  * its own direction (angled walls too), on the side away from the building (D-DS-214). */

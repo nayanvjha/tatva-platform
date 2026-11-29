@@ -101,8 +101,22 @@ export const DEFAULT_SAMPLES: SampleConfig = {
 };
 
 const COMPASS_16 = [
-  'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
-  'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW',
+  'N',
+  'NNE',
+  'NE',
+  'ENE',
+  'E',
+  'ESE',
+  'SE',
+  'SSE',
+  'S',
+  'SSW',
+  'SW',
+  'WSW',
+  'W',
+  'WNW',
+  'NW',
+  'NNW',
 ] as const;
 
 export const compassOf = (azimuthDeg: number): string =>
@@ -252,7 +266,9 @@ export function roomSolarEstimates(
             const when = istToUtc(date, h, min);
             const sun = sunPosition(geo.lat, geo.lon, when);
             if (sun.altitudeDeg < MIN_SUN_ALTITUDE_DEG) continue;
-            const anyLit = usable.some((f) => facingLit(f.azimuthDeg, sun.azimuthDeg, sun.altitudeDeg));
+            const anyLit = usable.some((f) =>
+              facingLit(f.azimuthDeg, sun.azimuthDeg, sun.altitudeDeg),
+            );
             if (anyLit) litSamples++;
             if (date.season === 'summer' && anyLit) {
               const localHour = h + min / 60;

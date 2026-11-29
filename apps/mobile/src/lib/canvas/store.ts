@@ -10,12 +10,17 @@ import { cacheFileName } from '../offline-cache';
  * Removed on sign-out with the rest of the documents copies (`dropAllKeptCanvases`).
  */
 export const KeptDocSchema = z
-  .object({ version: z.number().int().min(1), elements: z.array(CanvasElement), pending: z.array(CanvasOp) })
+  .object({
+    version: z.number().int().min(1),
+    elements: z.array(CanvasElement),
+    pending: z.array(CanvasOp),
+  })
   .strict();
 export type KeptDoc = z.infer<typeof KeptDocSchema>;
 
 const PREFIX = 'canvasdoc:';
-const fileFor = (docId: string) => new File(Paths.document, cacheFileName(`${PREFIX}${docId}`).replace('discovery', 'canvasdoc'));
+const fileFor = (docId: string) =>
+  new File(Paths.document, cacheFileName(`${PREFIX}${docId}`).replace('discovery', 'canvasdoc'));
 
 export async function readKeptDoc(docId: string): Promise<KeptDoc | null> {
   try {

@@ -45,7 +45,14 @@ const MODERATED = new Set(['cover', 'portfolio']);
 // ARD 08: member inspiration pictures (`ai_reference`) are private like `ai_input`.
 // ARD 09: uploaded region masks (`ai_mask`) are private and never shown to anyone.
 // G-13: Creative Canvas pictures (`canvas_asset`) are private, moderated like member photos.
-const UNDECIDED = new Set(['board_photo', 'ai_input', 'ai_output', 'ai_reference', 'ai_mask', 'canvas_asset']);
+const UNDECIDED = new Set([
+  'board_photo',
+  'ai_input',
+  'ai_output',
+  'ai_reference',
+  'ai_mask',
+  'canvas_asset',
+]);
 /**
  * Track C Part 3 (TC3.4): a library file stays `pending` (private by constraint) until staff approve
  * the asset; the approve move sets `approved` (D-TC-42). Held reasons turn it `flagged`.
@@ -145,7 +152,9 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
                  WHERE id = ${file.id}`;
       return block(problem === 'MASK_EMPTY' ? 'mask_empty' : 'mask_full');
     }
-    const png = await sharp(Buffer.from(mask.data), { raw: { width: mask.width, height: mask.height, channels: 1 } })
+    const png = await sharp(Buffer.from(mask.data), {
+      raw: { width: mask.width, height: mask.height, channels: 1 },
+    })
       .png()
       .toBuffer();
     const key = `files/${file.id}/mask.png`;

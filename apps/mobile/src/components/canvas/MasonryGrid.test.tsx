@@ -200,10 +200,21 @@ describe('MasonryGrid nested (inside a screen that already scrolls)', () => {
 describe('MasonryGrid pull to refresh (G-08 gap)', () => {
   it('has a refresh control only when the screen passes onRefresh, and calls it', () => {
     const onRefresh = jest.fn();
-    wrap(<MasonryGrid items={make(4)} status="loaded" listLabel="Ideas" width={390} onRefresh={onRefresh} />);
+    wrap(
+      <MasonryGrid
+        items={make(4)}
+        status="loaded"
+        listLabel="Ideas"
+        width={390}
+        onRefresh={onRefresh}
+      />,
+    );
     const list = screen.getByLabelText('Ideas');
     expect(list.props.onRefresh).toBeDefined();
-    act(() => list.props.onRefresh());
+    const refresh = list.props.onRefresh as () => void;
+    act(() => {
+      refresh();
+    });
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 

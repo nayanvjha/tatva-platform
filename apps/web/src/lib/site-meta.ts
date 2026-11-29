@@ -13,12 +13,24 @@ export function siteMetadata(path: string, title: string, description: string): 
   const url = `${origin}${path}`;
   const t = pageTitle(title);
   const d = cutAtWord(description, DESCRIPTION_MAX);
-  const image = { url: `${origin}${SHARE_FALLBACK.path}`, width: SHARE_FALLBACK.width, height: SHARE_FALLBACK.height, alt: SHARE_FALLBACK.alt };
+  const image = {
+    url: `${origin}${SHARE_FALLBACK.path}`,
+    width: SHARE_FALLBACK.width,
+    height: SHARE_FALLBACK.height,
+    alt: SHARE_FALLBACK.alt,
+  };
   return {
     title: { absolute: t },
     description: d,
     alternates: { canonical: url },
-    openGraph: { type: 'website', siteName: 'Tatva', url, title: t, description: d, images: [image] },
+    openGraph: {
+      type: 'website',
+      siteName: 'Tatva',
+      url,
+      title: t,
+      description: d,
+      images: [image],
+    },
     twitter: { card: 'summary_large_image', title: t, description: d, images: [image.url] },
   };
 }

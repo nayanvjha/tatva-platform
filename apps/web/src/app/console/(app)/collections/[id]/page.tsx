@@ -8,7 +8,11 @@ import { requireStaff, signInAgain } from '@/lib/admin-session';
 export const metadata: Metadata = { title: 'Collection' };
 
 /** G-06: the collection builder (add, order by drag or buttons, pin, item details, schedule, publish with a reason). */
-export default async function CollectionBuilderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CollectionBuilderPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const me = await requireStaff();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -18,5 +22,11 @@ export default async function CollectionBuilderPage({ params }: { params: Promis
   const canEdit = me.role !== 'support';
   // The item details form files items under nodes and reads their spec fields (writers only).
   const nodes = canEdit ? await adminGet('/taxonomy/nodes', AdminTaxonomyNodeList) : null;
-  return <CollectionBuilderView detail={res.data} canEdit={canEdit} nodes={nodes?.ok ? nodes.data.data : []} />;
+  return (
+    <CollectionBuilderView
+      detail={res.data}
+      canEdit={canEdit}
+      nodes={nodes?.ok ? nodes.data.data : []}
+    />
+  );
 }

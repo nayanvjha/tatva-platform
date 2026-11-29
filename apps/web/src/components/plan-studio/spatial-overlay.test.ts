@@ -1,5 +1,10 @@
 import type { SpatialFinding } from '@tatva/contracts';
-import type { CirculationHeatmap, PlanAnalysis, RoomSunByHour, RoomVentilation } from '@tatva/design';
+import type {
+  CirculationHeatmap,
+  PlanAnalysis,
+  RoomSunByHour,
+  RoomVentilation,
+} from '@tatva/design';
 import { describe, expect, it } from 'vitest';
 import {
   circulationDrawing,
@@ -125,8 +130,26 @@ describe('simulation overlays (SI-007)', () => {
   it('circulation ramps traffic to four levels and marks dead ends', () => {
     const heatmap = {
       rooms: [
-        { roomId: 'room-1', roomName: 'A', levelId: 'l', degree: 3, traffic: 90, deadEnd: false, unreachable: false, entry: true },
-        { roomId: 'room-2', roomName: 'B', levelId: 'l', degree: 1, traffic: 0, deadEnd: true, unreachable: false, entry: false },
+        {
+          roomId: 'room-1',
+          roomName: 'A',
+          levelId: 'l',
+          degree: 3,
+          traffic: 90,
+          deadEnd: false,
+          unreachable: false,
+          entry: true,
+        },
+        {
+          roomId: 'room-2',
+          roomName: 'B',
+          levelId: 'l',
+          degree: 1,
+          traffic: 0,
+          deadEnd: true,
+          unreachable: false,
+          entry: false,
+        },
       ],
       entryRoomIds: ['room-1'],
       deadEndRoomIds: ['room-2'],
@@ -142,8 +165,26 @@ describe('simulation overlays (SI-007)', () => {
 
   it('ventilation maps the cross-ventilation band to a level', () => {
     const vent: RoomVentilation[] = [
-      { roomId: 'room-1', roomName: 'A', levelId: 'l', windowWalls: 2, maxSeparationDeg: 180, crossVentilation: 'good', score: 100, method: 'estimated' },
-      { roomId: 'room-2', roomName: 'B', levelId: 'l', windowWalls: 0, maxSeparationDeg: 0, crossVentilation: 'none', score: 0, method: 'estimated' },
+      {
+        roomId: 'room-1',
+        roomName: 'A',
+        levelId: 'l',
+        windowWalls: 2,
+        maxSeparationDeg: 180,
+        crossVentilation: 'good',
+        score: 100,
+        method: 'estimated',
+      },
+      {
+        roomId: 'room-2',
+        roomName: 'B',
+        levelId: 'l',
+        windowWalls: 0,
+        maxSeparationDeg: 0,
+        crossVentilation: 'none',
+        score: 0,
+        method: 'estimated',
+      },
     ];
     const out = ventilationDrawing(analysis, vent);
     expect(out?.kind).toBe('ventilation');

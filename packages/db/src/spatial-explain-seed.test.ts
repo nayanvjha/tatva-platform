@@ -19,7 +19,9 @@ describe('seed 061 spatial_explain', () => {
 
   it('leaves the capability off and the route local', () => {
     expect(seed).toContain(`'{"spatial_explain":false}'::jsonb || value`);
-    expect(seed).toMatch(/"spatial_explain": \{"primary": "fake", "model_id": "fake-text-1", "region": "local"\}/);
+    expect(seed).toMatch(
+      /"spatial_explain": \{"primary": "fake", "model_id": "fake-text-1", "region": "local"\}/,
+    );
     expect(seed).toMatch(/'spatial_explain', 'p1', 'CTO'[\s\S]*, false\)/);
   });
 });

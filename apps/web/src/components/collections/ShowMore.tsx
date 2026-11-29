@@ -14,7 +14,10 @@ export function showMoreHref(path: string, pageQuery: string, cursor: string): s
 }
 
 /** New cards after the ones already shown, never the same card twice. */
-export function appendCards(shown: CollectionItemCard[], next: CollectionItemCard[]): CollectionItemCard[] {
+export function appendCards(
+  shown: CollectionItemCard[],
+  next: CollectionItemCard[],
+): CollectionItemCard[] {
   const seen = new Set(shown.map((c) => c.id));
   return [...shown, ...next.filter((c) => !seen.has(c.id))];
 }
@@ -57,8 +60,12 @@ export function ShowMoreGrid({
 
   useEffect(() => {
     if (focusFrom === null) return;
-    const link = grid.current?.querySelectorAll<HTMLAnchorElement>('[data-testid="collection-card"] > a')[focusFrom];
+    const link = grid.current?.querySelectorAll<HTMLAnchorElement>(
+      '[data-testid="collection-card"] > a',
+    )[focusFrom];
     link?.focus({ preventScroll: true });
+    // One-shot: clear the request once focus has moved (the focus itself is the side effect).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFocusFrom(null);
   }, [focusFrom]);
 
@@ -69,7 +76,10 @@ export function ShowMoreGrid({
     setState('loading');
     const q = new URLSearchParams(apiQuery);
     q.set('cursor', cursor);
-    const r = await memberFetch(`/collections/${encodeURIComponent(slug)}/items?${q.toString()}`, CollectionItemsResponse);
+    const r = await memberFetch(
+      `/collections/${encodeURIComponent(slug)}/items?${q.toString()}`,
+      CollectionItemsResponse,
+    );
     if (!r.ok) {
       setState('failed');
       setStatus('More designs could not be loaded. Try again.');
@@ -92,7 +102,9 @@ export function ShowMoreGrid({
       <p className="visually-hidden" role="status" aria-live="polite">
         {status}
       </p>
-      {state === 'failed' ? <p className={styles.muted}>More designs could not be loaded. Try again.</p> : null}
+      {state === 'failed' ? (
+        <p className={styles.muted}>More designs could not be loaded. Try again.</p>
+      ) : null}
       {cursor ? (
         <a
           href={showMoreHref(path, pageQuery, cursor)}

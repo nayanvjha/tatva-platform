@@ -76,7 +76,8 @@ export const TURN_BUSY_REPLY =
   'A change is already being made. When it is finished, send your message again.';
 export const TURN_NOT_SET_UP_REPLY =
   'Making pictures is not set up here yet, so I cannot make this change now. Nothing was used up.';
-export const TURN_CONSENT_REPLY = 'To make this change, allow Tatva AI to work on your photo first.';
+export const TURN_CONSENT_REPLY =
+  'To make this change, allow Tatva AI to work on your photo first.';
 /**
  * LIVE-02 (F-2): a planned change that would remove, replace or restyle a religious or devotional
  * object the member did not name becomes this question; nothing is queued.

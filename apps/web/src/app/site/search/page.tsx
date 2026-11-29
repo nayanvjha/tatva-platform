@@ -27,7 +27,8 @@ export default async function SearchPage({
   const f = await requireEditorial();
   const q = queryFrom((await searchParams).q);
   const [outcome, popular] = await Promise.all([siteSearch(q, f), popularSearches(f)]);
-  const hits = outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
+  const hits =
+    outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
@@ -53,7 +54,12 @@ export default async function SearchPage({
         <p className={styles.muted}>{C.photo}</p>
       </header>
       {outcome.kind === 'results' ? (
-        <SiteSection page="search" section="results" className={styles.section} labelledBy="results-title">
+        <SiteSection
+          page="search"
+          section="results"
+          className={styles.section}
+          labelledBy="results-title"
+        >
           <h2 id="results-title" className="visually-hidden">
             Results
           </h2>
@@ -66,7 +72,12 @@ export default async function SearchPage({
           {outcome.groups
             .filter((g) => g.hits.length > 0)
             .map((g) => (
-              <section key={g.kind} aria-labelledby={`g-${g.kind}`} className={styles.section} data-group={g.kind}>
+              <section
+                key={g.kind}
+                aria-labelledby={`g-${g.kind}`}
+                className={styles.section}
+                data-group={g.kind}
+              >
                 <h3 id={`g-${g.kind}`} className="t-title-2">
                   {C.groups[g.kind]}
                 </h3>
@@ -97,7 +108,11 @@ export default async function SearchPage({
           <ul className={styles.chips}>
             {popular.map((p) => (
               <li key={p}>
-                <Link href={`/search?q=${encodeURIComponent(p)}`} className={styles.chip} prefetch={false}>
+                <Link
+                  href={`/search?q=${encodeURIComponent(p)}`}
+                  className={styles.chip}
+                  prefetch={false}
+                >
                   {p}
                 </Link>
               </li>

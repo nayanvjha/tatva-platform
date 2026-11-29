@@ -9,7 +9,17 @@ import { Text } from '../Text';
  * {fileId}`), which any member of the canvas may read and which re-checks licences on every read.
  * On screen it loads the display rung; off screen the thumbnail. A gone picture shows a neutral tile.
  */
-export function CanvasImage({ docId, fileId, onScreen, label }: { docId: string; fileId: string; onScreen: boolean; label: string }) {
+export function CanvasImage({
+  docId,
+  fileId,
+  onScreen,
+  label,
+}: {
+  docId: string;
+  fileId: string;
+  onScreen: boolean;
+  label: string;
+}) {
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

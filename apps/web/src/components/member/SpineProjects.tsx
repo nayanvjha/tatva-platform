@@ -35,10 +35,14 @@ export function SpineProjects() {
   }, [tick]);
 
   const answer = async (inviteId: string, accept: boolean) => {
-    const r = await memberFetch(`/me/project-invites/${inviteId}/${accept ? 'accept' : 'decline'}`, ProjectMember, {
-      method: 'POST',
-      body: {},
-    });
+    const r = await memberFetch(
+      `/me/project-invites/${inviteId}/${accept ? 'accept' : 'decline'}`,
+      ProjectMember,
+      {
+        method: 'POST',
+        body: {},
+      },
+    );
     if (r.ok) setTick((n) => n + 1);
   };
 
@@ -52,7 +56,11 @@ export function SpineProjects() {
     return (
       <div role="alert" className={styles.page}>
         <p>Something went wrong on our side.</p>
-        <button type="button" className={buttonClass('secondary', 'md')} onClick={() => setTick((n) => n + 1)}>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'md')}
+          onClick={() => setTick((n) => n + 1)}
+        >
           Try again
         </button>
       </div>
@@ -78,13 +86,23 @@ export function SpineProjects() {
                     <span className={styles.tile} aria-hidden="true">
                       <Icon name="people" size={32} />
                     </span>
-                    <span className={styles.title}>{p.owner_first_name ?? 'Someone'} invited you to a home project</span>
+                    <span className={styles.title}>
+                      {p.owner_first_name ?? 'Someone'} invited you to a home project
+                    </span>
                     <span className={styles.muted}>{ROLE_LABEL[p.role]}</span>
                     <span className={styles.chips}>
-                      <button type="button" className={buttonClass('primary', 'md')} onClick={() => void answer(p.invite_id!, true)}>
+                      <button
+                        type="button"
+                        className={buttonClass('primary', 'md')}
+                        onClick={() => void answer(p.invite_id!, true)}
+                      >
                         Accept
                       </button>
-                      <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void answer(p.invite_id!, false)}>
+                      <button
+                        type="button"
+                        className={buttonClass('secondary', 'md')}
+                        onClick={() => void answer(p.invite_id!, false)}
+                      >
                         Decline
                       </button>
                     </span>
@@ -107,7 +125,8 @@ export function SpineProjects() {
                     )}
                     <span className={styles.title}>{p.name}</span>
                     <span className={styles.muted}>
-                      {activityLabel(p.last_activity_at)} · {p.asset_count} {p.asset_count === 1 ? 'item' : 'items'}
+                      {activityLabel(p.last_activity_at)} · {p.asset_count}{' '}
+                      {p.asset_count === 1 ? 'item' : 'items'}
                       {p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}
                     </span>
                   </Link>

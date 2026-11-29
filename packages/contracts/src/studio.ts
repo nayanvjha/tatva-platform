@@ -114,7 +114,12 @@ export type StudioDesignDetail = z.infer<typeof StudioDesignDetail>;
  * `ai_concept` (D-AIC-01, 28 Nov 2026): an image Tatva generated with AI under its own licence,
  * always shown as "Made with Tatva AI"; it wins over every other label.
  */
-export const LibraryDesignLabel = z.enum(['licensed', 'product_photo', 'tatva_editorial', 'ai_concept']);
+export const LibraryDesignLabel = z.enum([
+  'licensed',
+  'product_photo',
+  'tatva_editorial',
+  'ai_concept',
+]);
 export type LibraryDesignLabel = z.infer<typeof LibraryDesignLabel>;
 
 /** One library design: a licensed, product or Tatva editorial photo published to the Studio. */

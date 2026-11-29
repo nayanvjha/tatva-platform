@@ -27,17 +27,22 @@ export default async function SiteHome() {
   const choices = homeChoices(features);
   return (
     <>
-    <section className={shell.hero} aria-labelledby="site-title">
-      <span className={shell.rule} aria-hidden="true" />
-      <h1 id="site-title" className="t-display">
-        What would you like to design today?
-      </h1>
-      <p className={`${shell.lede} t-body-lg`}>
-        Plan a home, find ideas and products, and work with home professionals in Gurugram whose
-        documents Tatva has checked.
-      </p>
-    </section>
-      <ul id="start" className={styles.choices} data-testid="home-choices" aria-label="Start designing">
+      <section className={shell.hero} aria-labelledby="site-title">
+        <span className={shell.rule} aria-hidden="true" />
+        <h1 id="site-title" className="t-display">
+          What would you like to design today?
+        </h1>
+        <p className={`${shell.lede} t-body-lg`}>
+          Plan a home, find ideas and products, and work with home professionals in Gurugram whose
+          documents Tatva has checked.
+        </p>
+      </section>
+      <ul
+        id="start"
+        className={styles.choices}
+        data-testid="home-choices"
+        aria-label="Start designing"
+      >
         {choices.map((c) => (
           <li key={c.key}>
             <SiteNavLink item={c.key} placement="home" href={c.href} className={styles.choice}>

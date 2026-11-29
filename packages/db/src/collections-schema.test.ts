@@ -49,10 +49,11 @@ async function file(kind: 'tatva_owned' | 'ai_output' = 'tatva_owned'): Promise<
   const id = randomUUID();
   await temp.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights)
+                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights, variants)
     VALUES (${id}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${id}/original.jpg`}, 'image/jpeg', 1000,
             2400, 1600, 'clean', 'approved', true, now(), ${kind},
-            ${kind === 'tatva_owned' ? '{"licence_id":"tatva-assignment"}' : null}::jsonb)`;
+            ${kind === 'tatva_owned' ? '{"licence_id":"tatva-assignment"}' : null}::jsonb,
+            ${JSON.stringify({ display: `files/${id}/display.jpg` })}::jsonb)`;
   return id;
 }
 
@@ -85,7 +86,10 @@ async function aiDesign(): Promise<string> {
   return d!.id;
 }
 
-async function collection(status = 'live', slug = `c-${randomUUID().slice(0, 8)}`): Promise<string> {
+async function collection(
+  status = 'live',
+  slug = `c-${randomUUID().slice(0, 8)}`,
+): Promise<string> {
   const [c] = await temp.sql<{ id: string }[]>`
     INSERT INTO collections (slug, title, status, published_at, created_by_staff_id)
     VALUES (${slug}, 'Sage kitchens', ${status}, ${status === 'draft' ? null : new Date().toISOString()}, ${staffId})
@@ -113,9 +117,11 @@ describe('schema parity (0071)', () => {
       const name = getTableName(table);
       const rows = await temp.sql<{ column_name: string }[]>`
         SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${name}`;
-      expect(Object.values(getTableColumns(table)).map((c) => c.name).sort()).toEqual(
-        rows.map((r) => r.column_name).sort(),
-      );
+      expect(
+        Object.values(getTableColumns(table))
+          .map((c: { name: string }) => c.name)
+          .sort(),
+      ).toEqual(rows.map((r) => r.column_name).sort());
     }
     expect(schema.M38_COLLECTION_TABLES).toHaveLength(5);
   });
@@ -153,7 +159,9 @@ describe('constraints', () => {
   it('only a retired node names a replacement', async () => {
     const [n] = await temp.sql<{ id: string }[]>`
       INSERT INTO taxonomy_nodes (kind, slug, title) VALUES ('styles', 'old-style', 'Old style') RETURNING id`;
-    const [r] = await temp.sql<{ id: string }[]>`SELECT id FROM taxonomy_nodes WHERE kind = 'styles' AND slug = 'japandi'`;
+    const [r] = await temp.sql<
+      { id: string }[]
+    >`SELECT id FROM taxonomy_nodes WHERE kind = 'styles' AND slug = 'japandi'`;
     await expect(
       temp.sql`UPDATE taxonomy_nodes SET replacement_id = ${r!.id} WHERE id = ${n!.id}`,
     ).rejects.toThrow(/taxonomy_nodes_retired_ck/);
@@ -245,7 +253,9 @@ describe('seed 068', () => {
       styles: [18, 0],
       surfaces: [10, 4],
     });
-    const [live] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM taxonomy_nodes WHERE status = 'live'`;
+    const [live] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM taxonomy_nodes WHERE status = 'live'`;
     expect(live!.n).toBe(0);
     const [kitchen] = await temp.sql<{ n: number; cat: string | null; syn: string[] }[]>`
       SELECT (SELECT count(*)::int FROM collection_spec_fields f WHERE f.node_id = n.id) AS n,
@@ -279,12 +289,16 @@ describe('seed 068', () => {
 describe('J-15 guard (G-05 task 4)', () => {
   it('a collection cover counts as owned, so the purge keeps its bytes', async () => {
     const f = await file();
-    const [before] = await temp.sql<{ owned: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS owned`;
+    const [before] = await temp.sql<
+      { owned: boolean }[]
+    >`SELECT ai_file_is_owned_by_project(${f}) AS owned`;
     expect(before!.owned).toBe(false);
     await temp.sql`
       INSERT INTO collections (slug, title, cover_file_id, created_by_staff_id)
       VALUES ('with-cover', 'With a cover', ${f}, ${staffId})`;
-    const [after] = await temp.sql<{ owned: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS owned`;
+    const [after] = await temp.sql<
+      { owned: boolean }[]
+    >`SELECT ai_file_is_owned_by_project(${f}) AS owned`;
     expect(after!.owned).toBe(true);
   });
 });

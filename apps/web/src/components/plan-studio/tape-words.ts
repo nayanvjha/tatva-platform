@@ -48,7 +48,10 @@ export function tapeExtras(an: Pick<PlanAnalysis, 'walls'>, points: readonly Pt[
   const a = points.length >= 3 ? shapeAreaMm2(points) : null;
   return {
     clear,
-    area: a === null ? null : `Area of the shape: ${area(a, 'metric')} (${area(a, 'imperial')}), closed back to the first point`,
+    area:
+      a === null
+        ? null
+        : `Area of the shape: ${area(a, 'metric')} (${area(a, 'imperial')}), closed back to the first point`,
     precision: tapePrecision(an),
   };
 }

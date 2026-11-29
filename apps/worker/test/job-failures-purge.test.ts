@@ -21,7 +21,9 @@ async function failure(status: 'open' | 'retried' | 'discarded', daysAgo: number
 
 beforeAll(async () => {
   temp = await createTempDatabase();
-  const [s] = await temp.sql<{ id: string }[]>`INSERT INTO staff (email, name, role) VALUES ('p@example.test', 'P', 'ops') RETURNING id`;
+  const [s] = await temp.sql<
+    { id: string }[]
+  >`INSERT INTO staff (email, name, role) VALUES ('p@example.test', 'P', 'ops') RETURNING id`;
   staffId = s!.id;
 });
 afterAll(async () => temp?.drop());

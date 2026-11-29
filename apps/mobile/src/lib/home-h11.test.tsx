@@ -324,13 +324,18 @@ describe('H-10 Design with Tatva AI band (70.1, D-A1-05)', () => {
     ['paused', aiStatus({ paused: true })],
     ['the redesign capability off', aiStatus({ redesign: { enabled: false } })],
     ['no redesign capability', aiStatus({ redesign: null })],
-  ])('Tatva AI unavailable (%s): "Not available right now." and the band stays', async (_why, st) => {
-    flagsOn = { ...flagsOn, ai: true };
-    onAiStatus = () => st;
-    show(<HomeownerHome />);
-    await flush();
-    expect(band()!.props.accessibilityLabel).toMatch(/^Design with Tatva AI\. Not available right now\./);
-  });
+  ])(
+    'Tatva AI unavailable (%s): "Not available right now." and the band stays',
+    async (_why, st) => {
+      flagsOn = { ...flagsOn, ai: true };
+      onAiStatus = () => st;
+      show(<HomeownerHome />);
+      await flush();
+      expect(band()!.props.accessibilityLabel).toMatch(
+        /^Design with Tatva AI\. Not available right now\./,
+      );
+    },
+  );
 
   it('limit reached only with a real remaining 0 and a reset date', async () => {
     flagsOn = { ...flagsOn, ai: true };
@@ -450,7 +455,9 @@ describe('H-11 continue rows (70.2, D-70-3, D-A1-03)', () => {
     expect(screen.getByText('Generating')).toBeTruthy();
     expect(screen.getByText("Didn't finish. Try again.")).toBeTruthy();
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: /^Redesign, made with Tatva AI, Generating/ }));
+      fireEvent.press(
+        screen.getByRole('button', { name: /^Redesign, made with Tatva AI, Generating/ }),
+      );
       await Promise.resolve();
     });
     expect(mockPush).toHaveBeenCalledWith('/ai');

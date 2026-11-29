@@ -117,9 +117,7 @@ describe('SpatialFindingsPanel (SI-004)', () => {
   it('offers "Show on plan" only when a handler is given', () => {
     const roomFinding = { ...findings[0]!, roomId: 'room-1', roomName: 'Kitchen', levelId: 'l1' };
     const onShow = vi.fn();
-    const el = render(
-      <SpatialFindingsPanel findings={[roomFinding]} onShowOnPlan={onShow} />,
-    );
+    const el = render(<SpatialFindingsPanel findings={[roomFinding]} onShowOnPlan={onShow} />);
     const btn = [...el.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Show on plan'),
     );
@@ -272,7 +270,14 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: false, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
+        flags={{
+          index: false,
+          findings: false,
+          recommendations: false,
+          report: false,
+          simulation: false,
+          capture: false,
+        }}
         planTitle="Test"
       />,
     );
@@ -283,7 +288,14 @@ describe('SpatialSection gating', () => {
     const el = render(
       <SpatialSection
         scene={scene}
-        flags={{ index: true, findings: false, recommendations: false, report: false, simulation: false, capture: false }}
+        flags={{
+          index: true,
+          findings: false,
+          recommendations: false,
+          report: false,
+          simulation: false,
+          capture: false,
+        }}
         planTitle="Test"
       />,
     );

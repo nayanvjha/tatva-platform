@@ -173,14 +173,14 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       })
       .map((r) => `${r.route} ${r.bucket}`);
     expect(wrong).toEqual([]);
-
   });
 
   it('G-11: every image engine spend route has its own strict (fail-closed) bucket', () => {
     const spend = rows.filter(
       (r) =>
         r.route.startsWith('POST ') &&
-        (/\/api\/v1\/ai\/images\//.test(r.route) || /\/workspace\/projects\/:id\/(masked-edits|variations)$/.test(r.route)),
+        (/\/api\/v1\/ai\/images\//.test(r.route) ||
+          /\/workspace\/projects\/:id\/(masked-edits|variations)$/.test(r.route)),
     );
     expect(spend.map((r) => r.route).sort()).toEqual([
       'POST /api/v1/ai/images/:outputId/enhance',
@@ -190,7 +190,11 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       'POST /api/v1/workspace/projects/:id/masked-edits',
       'POST /api/v1/workspace/projects/:id/variations',
     ]);
-    for (const r of spend) expect({ route: r.route, strict: r.explicit?.strict }).toEqual({ route: r.route, strict: true });
+    for (const r of spend)
+      expect({ route: r.route, strict: r.explicit?.strict }).toEqual({
+        route: r.route,
+        strict: true,
+      });
   });
 
   it('TD-10 (G-26 gap): every route that starts a paid AI run fails closed', () => {
@@ -210,7 +214,11 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
     ];
     for (const route of spend) {
       const row = allRows.find((r) => r.route === route);
-      expect({ route, found: Boolean(row), strict: row?.explicit?.strict }).toEqual({ route, found: true, strict: true });
+      expect({ route, found: Boolean(row), strict: row?.explicit?.strict }).toEqual({
+        route,
+        found: true,
+        strict: true,
+      });
     }
   });
 

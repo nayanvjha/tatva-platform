@@ -1,4 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   CanvasCommentCreate,
   CanvasCommentPatch,
@@ -31,7 +45,9 @@ import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasExportsService } from './canvas-exports.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
-const versionNo = new ParseIntPipe({ exceptionFactory: () => new ApiError('CANVAS_VERSION_NOT_FOUND') });
+const versionNo = new ParseIntPipe({
+  exceptionFactory: () => new ApiError('CANVAS_VERSION_NOT_FOUND'),
+});
 /** Targets set at build (not measured): reads as the canvas reads; writes well above a person's pace. */
 const L_READ = { id: 'canvas.doc.read', limit: 240, windowS: 60, key: 'user' } as const;
 const L_EXPORT = { id: 'canvas.export.create', limit: 10, windowS: 60, key: 'user' } as const;
@@ -57,14 +73,21 @@ export class CanvasCollabController {
   @Get('canvas/documents/:id/versions')
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
-  versions(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<CanvasVersionList> {
+  versions(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasVersionList> {
     return this.collab.listVersions(actor, id);
   }
 
   @Post('canvas/documents/:id/versions')
   @Access(MEMBER_WRITE)
   @RateLimit(L_VERSION)
-  saveVersion(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasVersionCreate)) body: CanvasVersionCreate): Promise<CanvasVersion> {
+  saveVersion(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasVersionCreate)) body: CanvasVersionCreate,
+  ): Promise<CanvasVersion> {
     return this.collab.saveVersion(actor, id, body);
   }
 
@@ -72,7 +95,11 @@ export class CanvasCollabController {
   @Access(MEMBER_WRITE)
   @RateLimit(L_VERSION)
   @HttpCode(200)
-  restore(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Param('n', versionNo) n: number): Promise<CanvasVersionRestored> {
+  restore(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('n', versionNo) n: number,
+  ): Promise<CanvasVersionRestored> {
     return this.collab.restore(actor, id, n);
   }
 
@@ -87,7 +114,10 @@ export class CanvasCollabController {
   @Get('canvas/documents/:id/threads')
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
-  threads(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<CanvasThreadList> {
+  threads(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasThreadList> {
     return this.collab.listThreads(actor, id);
   }
 
@@ -102,14 +132,22 @@ export class CanvasCollabController {
   @Post('canvas/documents/:id/threads')
   @Access(MEMBER_WRITE)
   @RateLimit(L_COMMENT)
-  newThread(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasThreadCreate)) body: CanvasThreadCreate): Promise<CanvasThread> {
+  newThread(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasThreadCreate)) body: CanvasThreadCreate,
+  ): Promise<CanvasThread> {
     return this.collab.createThread(actor, id, body);
   }
 
   @Post('canvas/threads/:id/comments')
   @Access(MEMBER_WRITE)
   @RateLimit(L_COMMENT)
-  reply(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasCommentCreate)) body: CanvasCommentCreate): Promise<CanvasThread> {
+  reply(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasCommentCreate)) body: CanvasCommentCreate,
+  ): Promise<CanvasThread> {
     return this.collab.reply(actor, id, body);
   }
 
@@ -117,14 +155,22 @@ export class CanvasCollabController {
   @Access(MEMBER_WRITE)
   @RateLimit(L_COMMENT)
   @HttpCode(200)
-  resolve(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasThreadResolve)) body: CanvasThreadResolve): Promise<CanvasThread> {
+  resolve(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasThreadResolve)) body: CanvasThreadResolve,
+  ): Promise<CanvasThread> {
     return this.collab.resolve(actor, id, body.resolved);
   }
 
   @Patch('canvas/comments/:id')
   @Access(MEMBER_WRITE)
   @RateLimit(L_COMMENT)
-  edit(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasCommentPatch)) body: CanvasCommentPatch): Promise<CanvasThread> {
+  edit(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasCommentPatch)) body: CanvasCommentPatch,
+  ): Promise<CanvasThread> {
     return this.collab.editComment(actor, id, body.body);
   }
 
@@ -141,14 +187,21 @@ export class CanvasCollabController {
   @Access(MEMBER_WRITE)
   @RateLimit(L_EXPORT)
   @HttpCode(202)
-  exportCanvas(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasExportCreate)) body: CanvasExportCreate): Promise<CanvasExport> {
+  exportCanvas(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasExportCreate)) body: CanvasExportCreate,
+  ): Promise<CanvasExport> {
     return this.exportsSvc.create(actor, id, body);
   }
 
   @Get('canvas/exports/:id')
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
-  readExport(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<CanvasExport> {
+  readExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasExport> {
     return this.exportsSvc.read(actor, id);
   }
 
@@ -156,7 +209,10 @@ export class CanvasCollabController {
   @Access(MEMBER_WRITE)
   @RateLimit(L_EXPORT)
   @HttpCode(200)
-  cancelExport(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<CanvasExport> {
+  cancelExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<CanvasExport> {
     return this.exportsSvc.cancel(actor, id);
   }
 
@@ -171,7 +227,11 @@ export class CanvasCollabController {
   @Post('canvas/documents/:id/shares')
   @Access(MEMBER_WRITE)
   @RateLimit(L_SHARE)
-  share(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string, @Body(new ZodPipe(CanvasShareCreate)) body: CanvasShareCreate): Promise<CanvasShareCreated> {
+  share(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CanvasShareCreate)) body: CanvasShareCreate,
+  ): Promise<CanvasShareCreated> {
     return this.collab.createShare(actor, id, body);
   }
 
@@ -209,7 +269,11 @@ export class CanvasCollabController {
   @Post('shared/canvas/:token/threads')
   @Access(MEMBER_WRITE)
   @RateLimit(L_COMMENT)
-  async sharedThread(@CurrentUser() actor: UserActor, @Param('token') token: string, @Body(new ZodPipe(CanvasThreadCreate)) body: CanvasThreadCreate): Promise<CanvasThread> {
+  async sharedThread(
+    @CurrentUser() actor: UserActor,
+    @Param('token') token: string,
+    @Body(new ZodPipe(CanvasThreadCreate)) body: CanvasThreadCreate,
+  ): Promise<CanvasThread> {
     const doc = await this.collab.sharedDocument(token);
     return this.collab.createThread(actor, doc.id, body, token);
   }

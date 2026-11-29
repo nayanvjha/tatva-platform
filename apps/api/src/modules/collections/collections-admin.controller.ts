@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import {
   AdminCollectionListQuery,
   CollectionCreate,
@@ -26,11 +38,21 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CollectionsAdminService } from './collections-admin.service';
 
 /** Support reads; Operations write; a Super admin passes every check (08 section 5). */
-const ALL = { realm: 'admin', auth: 'staff', staffRoles: ['ops', 'support', 'super_admin'] } as const;
+const ALL = {
+  realm: 'admin',
+  auth: 'staff',
+  staffRoles: ['ops', 'support', 'super_admin'],
+} as const;
 const OPS = { realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] } as const;
-const collectionId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('COLLECTION_NOT_FOUND') });
-const itemId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('COLLECTION_ITEM_NOT_FOUND') });
-const nodeId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('TAXONOMY_NODE_NOT_FOUND') });
+const collectionId = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('COLLECTION_NOT_FOUND'),
+});
+const itemId = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('COLLECTION_ITEM_NOT_FOUND'),
+});
+const nodeId = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('TAXONOMY_NODE_NOT_FOUND'),
+});
 
 /**
  * G-06: the staff Collections workspace (API_PLAN section 2). Every write takes `X-Action-Reason`
@@ -112,7 +134,9 @@ export class CollectionsAdminController {
 
   @Get('collections')
   @Access(ALL)
-  list(@Query(new ZodPipe(AdminCollectionListQuery)) q: AdminCollectionListQuery): Promise<AdminCollectionList> {
+  list(
+    @Query(new ZodPipe(AdminCollectionListQuery)) q: AdminCollectionListQuery,
+  ): Promise<AdminCollectionList> {
     return this.admin.list(q);
   }
 

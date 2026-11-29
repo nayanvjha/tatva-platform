@@ -30,12 +30,11 @@ import {
 /** The plan capabilities that run inline (SI-008's `spatial_explain` is inline but not a Studio one). */
 type InterpretCapability = Extract<PlanAiInlineCapability, PlanAiCapability>;
 
-export const INTERPRET_CAPABILITY: Record<PlanInterpretRequest['purpose'], InterpretCapability> =
-  {
-    brief: 'plan_brief',
-    edit: 'plan_edit',
-    explain: 'plan_explain',
-  };
+export const INTERPRET_CAPABILITY: Record<PlanInterpretRequest['purpose'], InterpretCapability> = {
+  brief: 'plan_brief',
+  edit: 'plan_edit',
+  explain: 'plan_explain',
+};
 
 /** Retries after a schema miss (two, as DS-044 and DS-045). */
 export const PLAN_INTERPRET_RETRIES = 2;

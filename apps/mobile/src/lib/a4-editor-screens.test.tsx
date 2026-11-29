@@ -1026,7 +1026,9 @@ describe('B-04 tray, saving and list view (A4 11.4)', () => {
       'Reset',
     ])
       expect(screen.getAllByText(t).length).toBeGreaterThan(0);
-    expect(screen.getByText('The Made with Tatva AI tag stays on the visible corner.')).toBeTruthy();
+    expect(
+      screen.getByText('The Made with Tatva AI tag stays on the visible corner.'),
+    ).toBeTruthy();
     fireEvent.press(screen.getAllByText('16:9').at(-1)!);
     await autosave();
     const ai = puts()

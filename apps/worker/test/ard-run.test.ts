@@ -32,7 +32,12 @@ const deps = (extra: Partial<RunDeps> = {}): RunDeps => ({
 
 async function runRow(id: string) {
   const [r] = await temp.sql<
-    { status: string; error_code: string | null; attempt: number; progress: Record<string, unknown> }[]
+    {
+      status: string;
+      error_code: string | null;
+      attempt: number;
+      progress: Record<string, unknown>;
+    }[]
   >`SELECT status::text, error_code, attempt, progress FROM ai_runs WHERE id = ${id}`;
   return r!;
 }
@@ -56,7 +61,9 @@ async function gradientPng(): Promise<Buffer> {
       raw[i + 2] = 128;
     }
   }
-  return sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+  return sharp(raw, { raw: { width: w, height: h, channels: 3 } })
+    .png()
+    .toBuffer();
 }
 
 beforeAll(async () => {
@@ -78,14 +85,21 @@ beforeEach(async () => {
     design_brief: { primary: 'fake', model_id: 'fake-text-1', region: 'local' },
   });
   await setting(temp.sql, 'ai.providers', { fake: { enabled: true } });
-  await setting(temp.sql, 'ai.concurrency', { room_redesign: 2, room_analysis: 4, design_brief: 4 });
+  await setting(temp.sql, 'ai.concurrency', {
+    room_redesign: 2,
+    room_analysis: 4,
+    design_brief: 4,
+  });
   await temp.sql`UPDATE ai_runs SET status = 'done' WHERE status IN ('queued', 'running', 'partial')`;
 });
 
 describe('J-30 pre-try failures (D-ARD-05)', () => {
   it('a storage error while signing inputs ends failed INPUT_UNAVAILABLE in the same job', async () => {
     const photo = await newFile(temp.sql, owner);
-    const id = await newRun(temp.sql, owner, 'room_redesign', { inputs: [photo], params: { concepts: 1 } });
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 1 },
+    });
     storage.failSign = true;
     const out = await runAiJob(deps(), id);
     expect(out).toMatchObject({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
@@ -95,7 +109,10 @@ describe('J-30 pre-try failures (D-ARD-05)', () => {
   it('a missing input file ends failed INPUT_UNAVAILABLE, never left running', async () => {
     const photo = await newFile(temp.sql, owner, 'ai_input', { deleted: true });
     const id = await newRun(temp.sql, owner, 'room_redesign', { inputs: [photo] });
-    expect(await runAiJob(deps(), id)).toMatchObject({ status: 'failed', error_code: 'INPUT_UNAVAILABLE' });
+    expect(await runAiJob(deps(), id)).toMatchObject({
+      status: 'failed',
+      error_code: 'INPUT_UNAVAILABLE',
+    });
     expect((await runRow(id)).status).toBe('failed');
     const [e] = await temp.sql<{ outcome: string }[]>`
       SELECT outcome FROM ai_run_events WHERE run_id = ${id} AND step = 'resolve_inputs'`;
@@ -113,7 +130,9 @@ describe('J-30 pre-try failures (D-ARD-05)', () => {
     expect(out.status).toBe('done');
     expect(await usageCount(owner, 'design_brief')).toBe(before);
     expect((await runRow(id)).progress).toMatchObject({ restarted: true });
-    const fresh = await newRun(temp.sql, owner, 'design_brief', { params: { user_text: 'A bright kitchen' } });
+    const fresh = await newRun(temp.sql, owner, 'design_brief', {
+      params: { user_text: 'A bright kitchen' },
+    });
     await runAiJob(deps(), fresh);
     expect(await usageCount(owner, 'design_brief')).toBe(before + 1);
     expect((await runRow(fresh)).progress.restarted).toBeUndefined();
@@ -143,7 +162,13 @@ describe('re-signing per provider attempt (debt 9)', () => {
       'provider_concept_1',
       'store_concept_1',
     ]);
-    expect(events.map((e) => e.outcome)).toEqual(['ok', 'rate_limited', 'rate_limited', 'ok', 'ok']);
+    expect(events.map((e) => e.outcome)).toEqual([
+      'ok',
+      'rate_limited',
+      'rate_limited',
+      'ok',
+      'ok',
+    ]);
   });
 });
 
@@ -152,7 +177,10 @@ describe('per-capability concurrency (debt 10)', () => {
     await setting(temp.sql, 'ai.concurrency', { room_redesign: 1 });
     await newRun(temp.sql, other, 'room_redesign', { status: 'running', startedAt: new Date() });
     const photo = await newFile(temp.sql, owner);
-    const id = await newRun(temp.sql, owner, 'room_redesign', { inputs: [photo], params: { concepts: 1 } });
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 1 },
+    });
     const before = await usageCount(owner, 'room_redesign');
     const delay = vi.fn((ms: number) => Promise.reject(new Error(`delayed ${ms}`)));
     await expect(runAiJob(deps({ delay }), id)).rejects.toThrow(`delayed ${CONCURRENCY_RETRY_MS}`);
@@ -169,9 +197,14 @@ describe('per-capability concurrency (debt 10)', () => {
 describe('untagged master (D-ARD-07)', () => {
   it('every image output of a run has master_file_id set to an ai_master file', async () => {
     const photo = await newFile(temp.sql, owner);
-    const id = await newRun(temp.sql, owner, 'room_redesign', { inputs: [photo], params: { concepts: 2 } });
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 2 },
+    });
     expect((await runAiJob(deps(), id)).status).toBe('done');
-    const outs = await temp.sql<{ master_file_id: string | null; purpose: string | null; visibility: string }[]>`
+    const outs = await temp.sql<
+      { master_file_id: string | null; purpose: string | null; visibility: string }[]
+    >`
       SELECT o.master_file_id, m.purpose::text AS purpose, m.visibility::text AS visibility
         FROM ai_run_outputs o LEFT JOIN files m ON m.id = o.master_file_id WHERE o.run_id = ${id}`;
     expect(outs).toHaveLength(2);
@@ -270,13 +303,19 @@ describe('untagged master (D-ARD-07)', () => {
 
   it('a re-edit of an output signs its master, not the tagged display', async () => {
     const photo = await newFile(temp.sql, owner);
-    const first = await newRun(temp.sql, owner, 'room_redesign', { inputs: [photo], params: { concepts: 1 } });
+    const first = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 1 },
+    });
     await runAiJob(deps(), first);
     const [o] = await temp.sql<{ file_id: string; master_key: string }[]>`
       SELECT o.file_id, m.storage_key AS master_key FROM ai_run_outputs o JOIN files m ON m.id = o.master_file_id
        WHERE o.run_id = ${first}`;
     storage.signed.length = 0;
-    const edit = await newRun(temp.sql, owner, 'room_redesign', { inputs: [o!.file_id], params: { concepts: 1 } });
+    const edit = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [o!.file_id],
+      params: { concepts: 1 },
+    });
     expect((await runAiJob(deps(), edit)).status).toBe('done');
     expect(storage.signed).toEqual([o!.master_key]);
   });

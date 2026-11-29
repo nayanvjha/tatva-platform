@@ -1,6 +1,12 @@
 import { PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { analysePlan, applyPlanCommand, createBlankPlan, DEFAULT_BRIEF, generatePlans } from './index';
+import {
+  analysePlan,
+  applyPlanCommand,
+  createBlankPlan,
+  DEFAULT_BRIEF,
+  generatePlans,
+} from './index';
 import {
   ceilingSlabs,
   CEILING_SLAB_MM,
@@ -20,13 +26,26 @@ const home = () => {
   return res.variants[0]!.scene;
 };
 const box = () =>
-  applyPlanCommand(createBlankPlan('Box'), { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4000, h_mm: 3000, name: 'Hall', room_type: 'living' });
+  applyPlanCommand(createBlankPlan('Box'), {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4000,
+    h_mm: 3000,
+    name: 'Hall',
+    room_type: 'living',
+  });
 
 describe('ceilings', () => {
   it('puts one slab per closed room at the clear height, or the room own height', () => {
     const p = box();
     const an = analysePlan(p);
-    expect(ceilingSlabs(p, an)).toEqual([expect.objectContaining({ z0: p.wall_height.value_mm, z1: p.wall_height.value_mm + CEILING_SLAB_MM })]);
+    expect(ceilingSlabs(p, an)).toEqual([
+      expect.objectContaining({
+        z0: p.wall_height.value_mm,
+        z1: p.wall_height.value_mm + CEILING_SLAB_MM,
+      }),
+    ]);
     const room = p.rooms[0]!;
     const low = { ...p, rooms: [{ ...room, ceiling_height_mm: 2400 }] };
     expect(ceilingSlabs(low, an)[0]!.z0).toBe(2400);
@@ -41,7 +60,9 @@ describe('ceilings', () => {
     const low = {
       ...p,
       rooms: p.rooms.map((r) => (r.id === roomId ? { ...r, ceiling_height_mm: 2200 } : r)),
-      openings: p.openings.map((o) => (o.id === door.opening.id ? { ...o, height_mm: 2400, sill_mm: 0 } : o)),
+      openings: p.openings.map((o) =>
+        o.id === door.opening.id ? { ...o, height_mm: 2400, sill_mm: 0 } : o,
+      ),
     };
     expect(lowCeilingDoors(low, analysePlan(low)).some((x) => x.room_id === roomId)).toBe(true);
     expect(lowCeilingDoors(p, an)).toEqual([]);
@@ -54,7 +75,13 @@ describe('door leaves', () => {
   it('stands each hinged door open at 60 degrees, as wide as the door, never for sliding doors', () => {
     const p = home();
     const an = analysePlan(p);
-    const hinged = an.openings.filter((o) => o.opening.kind === 'door' && (o.opening.swing === 'left' || o.opening.swing === 'right') && o.wall && o.centre);
+    const hinged = an.openings.filter(
+      (o) =>
+        o.opening.kind === 'door' &&
+        (o.opening.swing === 'left' || o.opening.swing === 'right') &&
+        o.wall &&
+        o.centre,
+    );
     const leaves = doorLeafSlabs(an);
     expect(leaves).toHaveLength(hinged.length);
     for (const l of leaves) {
@@ -76,12 +103,19 @@ describe('sun', () => {
     // Morning sun from the east: north is the sheet top, so east is +x.
     const morning = sunAt(p, 8, d, 'Bengaluru');
     expect(morning.dir.x).toBeGreaterThan(0.5);
-    expect(morning.note).toBe('Sun at 08:00 in Bengaluru. North is not set, so the top of the plan is taken as north.');
+    expect(morning.note).toBe(
+      'Sun at 08:00 in Bengaluru. North is not set, so the top of the plan is taken as north.',
+    );
   });
 
   it('turns with the plan north and says central India when the city is unknown', () => {
     const d = new Date(Date.UTC(2026, 5, 21));
-    const turned = sunAt({ north: { bearing_deg: 90, source: 'user' } as never, facing: null }, 8, d, null);
+    const turned = sunAt(
+      { north: { bearing_deg: 90, source: 'user' } as never, facing: null },
+      8,
+      d,
+      null,
+    );
     expect(turned.note).toMatch(/central India/);
     // North points right on the sheet, so the morning sun (east) is towards the sheet bottom (+z).
     expect(turned.dir.z).toBeGreaterThan(0.5);
@@ -93,11 +127,25 @@ describe('running dimensions and saved views', () => {
     const p = box();
     const dims = runningDimensions(analysePlan(p));
     expect(dims.filter((d) => d.kind === 'wall')).toHaveLength(4);
-    expect(dims.filter((d) => d.kind === 'overall').map((d) => d.value_mm).sort()).toEqual([3000, 4000]);
+    expect(
+      dims
+        .filter((d) => d.kind === 'overall')
+        .map((d) => d.value_mm)
+        .sort(),
+    ).toEqual([3000, 4000]);
   });
 
   it('keeps saved views by name, newest last, and removes them', () => {
-    const cam = (name: string) => ({ name, level_id: null, kind: 'orbit' as const, target: { x_mm: 2000, y_mm: 1500, z_mm: 800 }, yaw_deg: 45, pitch_deg: 40, distance_mm: 9000, eye: null });
+    const cam = (name: string) => ({
+      name,
+      level_id: null,
+      kind: 'orbit' as const,
+      target: { x_mm: 2000, y_mm: 1500, z_mm: 800 },
+      yaw_deg: 45,
+      pitch_deg: 40,
+      distance_mm: 9000,
+      eye: null,
+    });
     let p = withCamera(box(), cam('Kitchen'));
     p = withCamera(p, cam('Entry'));
     p = withCamera(p, cam('Kitchen'));

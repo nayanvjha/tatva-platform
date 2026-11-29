@@ -22,9 +22,9 @@ describe('route templates, not raw addresses', () => {
     expect(routeTemplate(`/studio/plan/shared/${token}`)).toBe('/studio/plan/shared/[token]');
     expect(routeTemplate(`/shared/design/${token}`)).toBe('/shared/design/[token]');
     expect(routeTemplate('/professionals/asha-rao-interiors')).toBe('/professionals/[slug]');
-    expect(
-      routeTemplate('/projects/0b2f1c5e-8a1d-4c39-9f0e-2d6c3a1b4e5f?tab=plans#x'),
-    ).toBe('/projects/[id]');
+    expect(routeTemplate('/projects/0b2f1c5e-8a1d-4c39-9f0e-2d6c3a1b4e5f?tab=plans#x')).toBe(
+      '/projects/[id]',
+    );
     expect(routeTemplate('/images/0b2f1c5e-8a1d-4c39-9f0e-2d6c3a1b4e5f/display')).toBe(
       '/images/[fileId]/[variant]',
     );
@@ -47,7 +47,9 @@ describe('free text', () => {
 
 describe('the event filter', () => {
   it('drops not-found and redirect signals and anything below 500', () => {
-    const nf = { exception: { values: [{ type: 'Error', value: 'NEXT_HTTP_ERROR_FALLBACK;404' }] } };
+    const nf = {
+      exception: { values: [{ type: 'Error', value: 'NEXT_HTTP_ERROR_FALLBACK;404' }] },
+    };
     expect(isReportable(nf)).toBe(false);
     expect(isReportable({ exception: { values: [{ value: 'NEXT_REDIRECT' }] } })).toBe(false);
     expect(isReportable({ message: 'x' }, 404)).toBe(false);
@@ -112,9 +114,7 @@ describe('a thrown error through the real SDK and a test transport (acceptance 4
       }),
     });
     Sentry.setUser({ id: 'u1', username: 'Asha Rao' });
-    Sentry.captureException(
-      new Error(`could not open /shared/room/${token} for 9876543210`),
-    );
+    Sentry.captureException(new Error(`could not open /shared/room/${token} for 9876543210`));
     await Sentry.flush(2000);
     expect(sent.length).toBe(1);
     const body = sent[0]!;

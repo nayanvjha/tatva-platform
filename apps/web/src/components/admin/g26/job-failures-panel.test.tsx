@@ -52,6 +52,7 @@ describe('JobFailuresPanel', () => {
     expect(buttons().every((b) => b.disabled)).toBe(true);
     const input = host.querySelector('input')!;
     act(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- the DOM setter is called with .call
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       set.call(input, 'stuck after outage');
       input.dispatchEvent(new Event('input', { bubbles: true }));

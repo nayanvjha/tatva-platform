@@ -41,7 +41,14 @@ export function DesignPlanDrawing({ scene }: { scene: DesignScene }) {
       aria-label={`Top view of ${scene.room.name}, ${(w / 1000).toFixed(1)} by ${(d / 1000).toFixed(1)} metres`}
       data-testid="design-plan"
     >
-      <rect x={0} y={0} width={w} height={d} className={styles.room} vectorEffect="non-scaling-stroke" />
+      <rect
+        x={0}
+        y={0}
+        width={w}
+        height={d}
+        className={styles.room}
+        vectorEffect="non-scaling-stroke"
+      />
       {scene.objects.map((o) => (
         <g key={o.id} transform={`translate(${o.x_mm} ${o.y_mm}) rotate(${o.rotation_deg})`}>
           <rect

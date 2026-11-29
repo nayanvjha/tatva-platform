@@ -1,13 +1,49 @@
 {
   "images": [
-    { "path": "brand/tatva-share.png", "source": "Tatva brand mark (own)", "where": "share image, Organization logo" },
-    { "path": "brand/tatva-symbol-ink.png", "source": "Tatva brand mark (own)", "where": "kit and app icons" },
-    { "path": "brand/tatva-symbol-ivory.png", "source": "Tatva brand mark (own)", "where": "kit and app icons" },
-    { "path": "brand/tatva-wordmark-ink.png", "source": "Tatva brand mark (own)", "where": "legacy wordmark" },
-    { "path": "brand/tatva-wordmark-ivory.png", "source": "Tatva brand mark (own)", "where": "legacy wordmark" },
-    { "path": "wall-samples/bedroom-panelled-headboard.jpg", "source": "Tatva-owned sample room photo (Wall Studio, ARD 04A); no licence row", "where": "Wall Studio and workspace samples only, never the editorial pages" },
-    { "path": "wall-samples/living-arch-serene.jpg", "source": "Tatva-owned sample room photo (Wall Studio, ARD 04A); no licence row", "where": "Wall Studio and workspace samples only, never the editorial pages" },
-    { "path": "wall-samples/living-evening-window.jpg", "source": "Tatva living room photo (commit be56fba3); no licence row", "where": "Wall Studio and workspace samples only, never the editorial pages" },
-    { "path": "wall-samples/living-panelled-cove.jpg", "source": "Tatva living room photo (commit be56fba3); no licence row", "where": "Wall Studio and workspace samples only, never the editorial pages" }
+    {
+      "path": "brand/tatva-share.png",
+      "source": "Tatva brand mark (own)",
+      "where": "share image, Organization logo"
+    },
+    {
+      "path": "brand/tatva-symbol-ink.png",
+      "source": "Tatva brand mark (own)",
+      "where": "kit and app icons"
+    },
+    {
+      "path": "brand/tatva-symbol-ivory.png",
+      "source": "Tatva brand mark (own)",
+      "where": "kit and app icons"
+    },
+    {
+      "path": "brand/tatva-wordmark-ink.png",
+      "source": "Tatva brand mark (own)",
+      "where": "legacy wordmark"
+    },
+    {
+      "path": "brand/tatva-wordmark-ivory.png",
+      "source": "Tatva brand mark (own)",
+      "where": "legacy wordmark"
+    },
+    {
+      "path": "wall-samples/bedroom-panelled-headboard.jpg",
+      "source": "Tatva-owned sample room photo (Wall Studio, ARD 04A); no licence row",
+      "where": "Wall Studio and workspace samples only, never the editorial pages"
+    },
+    {
+      "path": "wall-samples/living-arch-serene.jpg",
+      "source": "Tatva-owned sample room photo (Wall Studio, ARD 04A); no licence row",
+      "where": "Wall Studio and workspace samples only, never the editorial pages"
+    },
+    {
+      "path": "wall-samples/living-evening-window.jpg",
+      "source": "Tatva living room photo (commit be56fba3); no licence row",
+      "where": "Wall Studio and workspace samples only, never the editorial pages"
+    },
+    {
+      "path": "wall-samples/living-panelled-cove.jpg",
+      "source": "Tatva living room photo (commit be56fba3); no licence row",
+      "where": "Wall Studio and workspace samples only, never the editorial pages"
+    }
   ]
 }

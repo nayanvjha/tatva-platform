@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeOps, buildPalette, colourDistance, colourWord, NEAR_DISTANCE, presetBoxes, productLabel, sizeLine } from './interior';
+import {
+  arrangeOps,
+  buildPalette,
+  colourDistance,
+  colourWord,
+  NEAR_DISTANCE,
+  presetBoxes,
+  productLabel,
+  sizeLine,
+} from './interior';
 import type { SceneElement } from './index';
 
 describe('palette builder', () => {
@@ -17,7 +26,10 @@ describe('palette builder', () => {
     ]);
     expect(colourDistance('#a3b18a', '#a5b38c')).toBeLessThan(NEAR_DISTANCE);
     expect(buildPalette([{ hex: '#000000' }, { hex: '#010101' }])).toBeNull();
-    const many = Array.from({ length: 10 }, (_, i) => ({ hex: `#${(i * 28).toString(16).padStart(2, '0')}0000`, weight: 1 - i / 20 }));
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      hex: `#${(i * 28).toString(16).padStart(2, '0')}0000`,
+      weight: 1 - i / 20,
+    }));
     expect(buildPalette(many)!.length).toBe(7);
     expect(colourWord('#1b4d1e')).toBe('Deep green');
   });
@@ -35,12 +47,31 @@ describe('arrangement presets', () => {
       }
     }
     expect(presetBoxes('triptych', frame, 5)).toHaveLength(3);
-    expect(presetBoxes('hero_four', frame, 5)[0]!.w).toBeGreaterThan(presetBoxes('hero_four', frame, 5)[1]!.w);
+    expect(presetBoxes('hero_four', frame, 5)[0]!.w).toBeGreaterThan(
+      presetBoxes('hero_four', frame, 5)[1]!.w,
+    );
   });
 
   it('makes one update op per child it places', () => {
-    const el = (id: string): SceneElement => ({ id, type: 'image', parent_id: 'f', z: 1, x: 0, y: 0, w: 10, h: 10, rotation: 5, props: {}, locked: false, version: 1 });
-    const ops = arrangeOps({ ...el('f'), type: 'frame', w: 1000, h: 600, parent_id: null }, [el('a'), el('b')], 'grid');
+    const el = (id: string): SceneElement => ({
+      id,
+      type: 'image',
+      parent_id: 'f',
+      z: 1,
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 10,
+      rotation: 5,
+      props: {},
+      locked: false,
+      version: 1,
+    });
+    const ops = arrangeOps(
+      { ...el('f'), type: 'frame', w: 1000, h: 600, parent_id: null },
+      [el('a'), el('b')],
+      'grid',
+    );
     expect(ops).toHaveLength(2);
     expect(ops[0]!.fields.rotation).toBe(0);
   });
@@ -50,8 +81,24 @@ describe('product cards', () => {
   it('a design card shows its match label; a catalogue card none; sizes carry their state', () => {
     expect(productLabel({ from: 'design', match: 'similar' })).toBe('Similar product');
     expect(productLabel({ from: 'catalogue', match: 'exact' })).toBeNull();
-    expect(sizeLine({ width_mm: 1800, depth_mm: 900, height_mm: 750, size_provenance: 'manufacturer_confirmed' })).toBe('180 x 90 x 75 cm · From the maker');
-    expect(sizeLine({ width_mm: 1800, depth_mm: 900, height_mm: null, size_provenance: 'demo_template' })).toBe('180 x 90 cm · Estimated');
-    expect(sizeLine({ width_mm: null, depth_mm: 900, height_mm: null, size_provenance: null })).toBeNull();
+    expect(
+      sizeLine({
+        width_mm: 1800,
+        depth_mm: 900,
+        height_mm: 750,
+        size_provenance: 'manufacturer_confirmed',
+      }),
+    ).toBe('180 x 90 x 75 cm · From the maker');
+    expect(
+      sizeLine({
+        width_mm: 1800,
+        depth_mm: 900,
+        height_mm: null,
+        size_provenance: 'demo_template',
+      }),
+    ).toBe('180 x 90 cm · Estimated');
+    expect(
+      sizeLine({ width_mm: null, depth_mm: 900, height_mm: null, size_provenance: null }),
+    ).toBeNull();
   });
 });

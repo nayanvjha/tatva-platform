@@ -30,7 +30,12 @@ export interface BoardMigrationResult {
 }
 
 export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationResult> {
-  const out: BoardMigrationResult = { skipped_off: false, documents: 0, elements: 0, skipped_placements: [] };
+  const out: BoardMigrationResult = {
+    skipped_off: false,
+    documents: 0,
+    elements: 0,
+    skipped_placements: [],
+  };
   const [flag] = await sql<{ on: boolean | null }[]>`
     SELECT (value ->> 'enabled')::boolean AS on FROM settings WHERE key = 'features.canvas_web'`;
   if (flag?.on !== true) return { ...out, skipped_off: true };
@@ -46,9 +51,13 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
      ORDER BY b.created_at
      LIMIT ${BATCH}`;
   for (const b of boards) {
-    const placements = (typeof b.placements === 'string' ? JSON.parse(b.placements) : b.placements) as scene.BoardPlacementLike[];
+    const placements = (
+      typeof b.placements === 'string' ? JSON.parse(b.placements) : b.placements
+    ) as scene.BoardPlacementLike[];
     const itemIds = placements.filter((p) => p.kind === 'item' && p.item_id).map((p) => p.item_id!);
-    const items = await sql<{ id: string; kind: string; file_id: string | null; product_id: string | null }[]>`
+    const items = await sql<
+      { id: string; kind: string; file_id: string | null; product_id: string | null }[]
+    >`
       SELECT i.id, i.kind::text AS kind, i.product_id,
              coalesce(i.file_id, pi.file_id, o.file_id, sd.file_id) AS file_id
         FROM board_items i
@@ -56,8 +65,22 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
         LEFT JOIN studio_designs sd ON sd.id = i.studio_design_id
         LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
        WHERE i.board_id = ${b.board_id} AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb)::uuid)`;
-    const map = new Map(items.map((i) => [i.id, { kind: i.kind === 'product' ? ('product' as const) : ('image' as const), file_id: i.file_id, product_id: i.product_id }]));
-    const { elements, skipped } = scene.boardToElements(PAGE[b.orientation], placements, map, randomUUID);
+    const map = new Map(
+      items.map((i) => [
+        i.id,
+        {
+          kind: i.kind === 'product' ? ('product' as const) : ('image' as const),
+          file_id: i.file_id,
+          product_id: i.product_id,
+        },
+      ]),
+    );
+    const { elements, skipped } = scene.boardToElements(
+      PAGE[b.orientation],
+      placements,
+      map,
+      randomUUID,
+    );
     await sql.begin(async (tx) => {
       const [d] = await tx<{ id: string }[]>`
         INSERT INTO canvas_documents (project_id, owner_user_id, title, kind, source_board_id)
@@ -74,7 +97,8 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
       }
       out.documents += 1;
       out.elements += elements.length;
-      if (skipped.length) out.skipped_placements.push({ board_id: b.board_id, placement_ids: skipped });
+      if (skipped.length)
+        out.skipped_placements.push({ board_id: b.board_id, placement_ids: skipped });
     });
   }
   return out;

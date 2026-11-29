@@ -17,7 +17,8 @@ export function objectRef(data: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!data || typeof data !== 'object') return out;
   for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-    if (/(^id$|_id$|Id$)/.test(k) && typeof v === 'string' && /^[\w-]{1,64}$/.test(v)) out[k.slice(0, 40)] = v;
+    if (/(^id$|_id$|Id$)/.test(k) && typeof v === 'string' && /^[\w-]{1,64}$/.test(v))
+      out[k.slice(0, 40)] = v;
   }
   return out;
 }
@@ -43,7 +44,10 @@ export async function onFinalFailure(
 ): Promise<boolean> {
   const { cls, code } = errorClassOf(err);
   if (job && !isFinalAttempt(job)) {
-    d.log.warn({ queue, job: job.name, attempt: job.attemptsMade, error_class: cls }, 'job attempt failed');
+    d.log.warn(
+      { queue, job: job.name, attempt: job.attemptsMade, error_class: cls },
+      'job attempt failed',
+    );
     return false;
   }
   d.log.error({ queue, job: job?.name, error_class: cls, error_code: code }, 'job failed for good');

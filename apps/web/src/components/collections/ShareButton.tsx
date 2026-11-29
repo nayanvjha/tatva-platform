@@ -5,7 +5,15 @@ import { useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 
 /** G-07 task 7: share the public address; the native share sheet where there is one, else copy. */
-export function ShareButton({ url, title, target }: { url: string; title: string; target: 'design' | 'collection' }) {
+export function ShareButton({
+  url,
+  title,
+  target,
+}: {
+  url: string;
+  title: string;
+  target: 'design' | 'collection';
+}) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };

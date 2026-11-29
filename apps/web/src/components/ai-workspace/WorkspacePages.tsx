@@ -73,11 +73,7 @@ import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
-import {
-  HomeProjectPicker,
-  newProjectBody,
-  pickableProjects,
-} from './HomeProjectPicker';
+import { HomeProjectPicker, newProjectBody, pickableProjects } from './HomeProjectPicker';
 import {
   createProject,
   listHomeProjects,
@@ -1190,7 +1186,12 @@ export function ProjectWorkspace({
         }
         generate={
           editing ? null : (
-            <GenerateBar state={gen} onPress={press} wordsOnly={referencesAsWords(p)} credits={creditLine} />
+            <GenerateBar
+              state={gen}
+              onPress={press}
+              wordsOnly={referencesAsWords(p)}
+              credits={creditLine}
+            />
           )
         }
         banner={

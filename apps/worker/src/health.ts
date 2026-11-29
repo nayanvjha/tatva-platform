@@ -21,18 +21,38 @@ export async function beat(d: HealthDeps, intervalMs: number): Promise<void> {
   await d.redis.set(HEARTBEAT_KEY, String((d.now ?? Date.now)()), 'PX', intervalMs * 3);
 }
 
-export async function healthReport(d: HealthDeps): Promise<{ ok: boolean; body: Record<string, unknown> }> {
-  const timed = <T>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, r) => setTimeout(() => r(new Error('timeout')), 2_000))]);
-  const valkey = await timed(d.redis.ping()).then(() => true, () => false);
-  const database = await timed(d.sql`SELECT 1`).then(() => true, () => false);
+export async function healthReport(
+  d: HealthDeps,
+): Promise<{ ok: boolean; body: Record<string, unknown> }> {
+  const timed = <T>(p: Promise<T>) =>
+    Promise.race([
+      p,
+      new Promise<never>((_, r) => setTimeout(() => r(new Error('timeout')), 2_000)),
+    ]);
+  const valkey = await timed(d.redis.ping()).then(
+    () => true,
+    () => false,
+  );
+  const database = await timed(d.sql`SELECT 1`).then(
+    () => true,
+    () => false,
+  );
   const last = valkey ? await d.redis.get(HEARTBEAT_KEY).catch(() => null) : null;
   return {
     ok: valkey && database,
-    body: { status: valkey && database ? 'ready' : 'degraded', checks: { valkey, database }, last_heartbeat: last ? new Date(Number(last)).toISOString() : null },
+    body: {
+      status: valkey && database ? 'ready' : 'degraded',
+      checks: { valkey, database },
+      last_heartbeat: last ? new Date(Number(last)).toISOString() : null,
+    },
   };
 }
 
-export function startHealth(d: HealthDeps, port: number, intervalMs = 30_000): { server: Server; stop: () => void } {
+export function startHealth(
+  d: HealthDeps,
+  port: number,
+  intervalMs = 30_000,
+): { server: Server; stop: () => void } {
   const timer = setInterval(() => void beat(d, intervalMs).catch(() => undefined), intervalMs);
   void beat(d, intervalMs).catch(() => undefined);
   const server = createServer((req, res) => {
@@ -41,9 +61,20 @@ export function startHealth(d: HealthDeps, port: number, intervalMs = 30_000): {
       return;
     }
     void healthReport(d).then((r) => {
-      res.writeHead(r.ok ? 200 : 503, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(r.body));
+      res
+        .writeHead(r.ok ? 200 : 503, {
+          'content-type': 'application/json',
+          'cache-control': 'no-store',
+        })
+        .end(JSON.stringify(r.body));
     });
   });
   server.listen(port);
-  return { server, stop: () => { clearInterval(timer); server.close(); } };
+  return {
+    server,
+    stop: () => {
+      clearInterval(timer);
+      server.close();
+    },
+  };
 }

@@ -27,7 +27,11 @@ const formText = (d: FormData, k: string): string => {
   return typeof v === 'string' ? v : '';
 };
 
-type Head = { kind: 'loading' } | { kind: 'ready'; project: SpineProjectRow } | { kind: 'gone' } | { kind: 'failed' };
+type Head =
+  | { kind: 'loading' }
+  | { kind: 'ready'; project: SpineProjectRow }
+  | { kind: 'gone' }
+  | { kind: 'failed' };
 
 /**
  * G-10: `/projects/[id]` with the project spine on. The project's assets by kind (with filters),
@@ -55,8 +59,12 @@ export function SpineProject({ id }: { id: string }) {
       const p = r.data.data.find((x) => x.id === id && !x.invite_id);
       setHead(p ? { kind: 'ready', project: p } : { kind: 'gone' });
     });
-    void memberFetch(`/home-projects/${id}/members`, ProjectMemberList).then((r) => live && r.ok && setPeople(r.data));
-    void memberFetch(`/home-projects/${id}/steps`, HomeProjectSteps).then((r) => live && setSteps(r.ok ? r.data : null));
+    void memberFetch(`/home-projects/${id}/members`, ProjectMemberList).then(
+      (r) => live && r.ok && setPeople(r.data),
+    );
+    void memberFetch(`/home-projects/${id}/steps`, HomeProjectSteps).then(
+      (r) => live && setSteps(r.ok ? r.data : null),
+    );
     return () => {
       live = false;
     };
@@ -64,7 +72,10 @@ export function SpineProject({ id }: { id: string }) {
 
   const load = useCallback(
     (after: string | null) =>
-      memberFetch(`/home-projects/${id}/assets?${assetQuery({ kind }, after)}`, ProjectAssetList).then((r) => {
+      memberFetch(
+        `/home-projects/${id}/assets?${assetQuery({ kind }, after)}`,
+        ProjectAssetList,
+      ).then((r) => {
         if (!r.ok) return;
         setAssets((x) => (after ? [...x, ...r.data.data] : r.data.data));
         setCounts(r.data.counts);
@@ -92,7 +103,11 @@ export function SpineProject({ id }: { id: string }) {
     return (
       <div role="alert" className={styles.page}>
         <p>Something went wrong on our side.</p>
-        <button type="button" className={buttonClass('secondary', 'md')} onClick={() => setTick((n) => n + 1)}>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'md')}
+          onClick={() => setTick((n) => n + 1)}
+        >
           Try again
         </button>
       </div>
@@ -111,7 +126,10 @@ export function SpineProject({ id }: { id: string }) {
   };
 
   const makeCover = async (a: ProjectAsset) => {
-    const r = await memberFetch(`/home-projects/${id}/assets/${a.id}/cover`, ProjectCoverResult, { method: 'POST', body: {} });
+    const r = await memberFetch(`/home-projects/${id}/assets/${a.id}/cover`, ProjectCoverResult, {
+      method: 'POST',
+      body: {},
+    });
     if (r.ok) {
       setHead({ kind: 'ready', project: { ...p, cover_file_id: r.data.cover_file_id } });
       setNotice(`${a.title} is now the project cover.`);
@@ -122,17 +140,29 @@ export function SpineProject({ id }: { id: string }) {
     const data = new FormData(form);
     const r = await memberFetch(`/home-projects/${id}/members`, ProjectMember, {
       method: 'POST',
-      body: { phone: formText(data, 'phone'), role: (formText(data, 'role') || 'viewer') as ProjectMemberRole },
+      body: {
+        phone: formText(data, 'phone'),
+        role: (formText(data, 'role') || 'viewer') as ProjectMemberRole,
+      },
     });
     if (r.ok) {
       form.reset();
-      setNotice('Invitation added. They will see it in Projects when they sign in with that number.');
+      setNotice(
+        'Invitation added. They will see it in Projects when they sign in with that number.',
+      );
       setTick((n) => n + 1);
-    } else setNotice(r.status === 422 ? 'This project already has as many people as it can hold.' : 'That invitation could not be added.');
+    } else
+      setNotice(
+        r.status === 422
+          ? 'This project already has as many people as it can hold.'
+          : 'That invitation could not be added.',
+      );
   };
 
   const removePerson = async (memberId: string, self: boolean) => {
-    const r = await memberFetch(`/home-projects/${id}/members/${memberId}`, null, { method: 'DELETE' });
+    const r = await memberFetch(`/home-projects/${id}/members/${memberId}`, null, {
+      method: 'DELETE',
+    });
     if (r.ok && self) window.location.assign('/projects');
     else if (r.ok) setTick((n) => n + 1);
   };
@@ -162,7 +192,8 @@ export function SpineProject({ id }: { id: string }) {
         <KindChips counts={counts} current={kind} onPick={setKind} />
         {assets.length === 0 ? (
           <EmptyState icon="library" title="Nothing here yet" headingLevel={2}>
-            Save designs from Collections into this project, and your plans and room versions will join them.
+            Save designs from Collections into this project, and your plans and room versions will
+            join them.
           </EmptyState>
         ) : (
           <AssetGrid
@@ -174,7 +205,11 @@ export function SpineProject({ id }: { id: string }) {
           />
         )}
         {cursor ? (
-          <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void load(cursor)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'md')}
+            onClick={() => void load(cursor)}
+          >
             Show more
           </button>
         ) : null}
@@ -197,7 +232,11 @@ export function SpineProject({ id }: { id: string }) {
               </span>
               <span className={styles.muted}>{ROLE_LABEL[m.role]}</span>
               {owner ? (
-                <button type="button" className={styles.chip} onClick={() => void removePerson(m.id, false)}>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => void removePerson(m.id, false)}
+                >
                   Remove
                 </button>
               ) : null}
@@ -214,7 +253,15 @@ export function SpineProject({ id }: { id: string }) {
           >
             <label>
               Phone number
-              <input name="phone" type="tel" inputMode="tel" autoComplete="off" required minLength={8} maxLength={20} />
+              <input
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                required
+                minLength={8}
+                maxLength={20}
+              />
             </label>
             <label>
               Role
@@ -253,7 +300,13 @@ export function SpineProject({ id }: { id: string }) {
 }
 
 /** A member leaves (their own membership row, which the members list names). */
-function LeaveButton({ members, onLeave }: { members: ProjectMemberList | null; onLeave: (id: string) => void }) {
+function LeaveButton({
+  members,
+  onLeave,
+}: {
+  members: ProjectMemberList | null;
+  onLeave: (id: string) => void;
+}) {
   const own = members?.viewer_member_id;
   if (!own) return null;
   return (

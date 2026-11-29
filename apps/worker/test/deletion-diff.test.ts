@@ -292,6 +292,10 @@ async function seedEverything(): Promise<void> {
                                      body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
             VALUES (${quotePlan!.id}, 1, 1, ${asProfessional!.id}, ${myPro}, 'Erased Pro Name', 'Quote',
                     '{}'::jsonb, '{}'::jsonb, ${'b'.repeat(64)}, ${other})`;
+  // SI-003 (0069): the person last changed the plan capture on another member's plan; the capture
+  // stays with its plan and no longer names them (W0.01, 29 Nov 2026).
+  await sql`INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
+            VALUES (${quotePlan!.id}, '{}'::jsonb, ${erased})`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
   const [sheets] = await sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
@@ -539,7 +543,13 @@ describe('the deletion diff (D-TC-111)', () => {
 describe('G-05 collections are staff-owned (0071)', () => {
   it('no collections table holds a column that points at a member, so J-10 is not involved', async () => {
     const cols = await userColumns();
-    const tables = ['taxonomy_nodes', 'collection_spec_fields', 'collections', 'collection_items', 'collection_item_nodes'];
+    const tables = [
+      'taxonomy_nodes',
+      'collection_spec_fields',
+      'collections',
+      'collection_items',
+      'collection_item_nodes',
+    ];
     expect(cols.filter((c) => tables.includes(c.split('.')[0]!))).toEqual([]);
   });
 });

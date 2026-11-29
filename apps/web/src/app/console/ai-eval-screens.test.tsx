@@ -80,7 +80,9 @@ describe('Tatva AI eval list (ARD 12)', () => {
 
   it('nav: Tatva AI eval is for Ops and Super admin, never Support', () => {
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/eval');
-    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain('Tatva AI eval');
+    expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain(
+      'Tatva AI eval',
+    );
   });
 });
 

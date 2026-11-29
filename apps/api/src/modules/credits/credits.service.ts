@@ -55,7 +55,10 @@ export class CreditsService {
   ) {}
 
   async enabled(): Promise<boolean> {
-    const s = await this.settings.getOptional(SETTING.creditsFeatures.key, SETTING.creditsFeatures.schema);
+    const s = await this.settings.getOptional(
+      SETTING.creditsFeatures.key,
+      SETTING.creditsFeatures.schema,
+    );
     return s?.enabled === true;
   }
 
@@ -76,7 +79,9 @@ export class CreditsService {
     const held = row?.held ?? 0;
     const priced = await this.db.sql<{ capability: AiCapability; credits: number }[]>`
       SELECT capability::text AS capability, credits FROM credit_prices WHERE credits > 0`;
-    const prices = Object.fromEntries(priced.map((p) => [p.capability, p.credits])) as CreditBalance['prices'];
+    const prices = Object.fromEntries(
+      priced.map((p) => [p.capability, p.credits]),
+    ) as CreditBalance['prices'];
     return { balance, held, available: balance - held, enabled: await this.enabled(), prices };
   }
 
@@ -94,7 +99,9 @@ export class CreditsService {
     const [acct] = await tx<{ balance: number }[]>`
       SELECT balance FROM credit_accounts WHERE user_id = ${userId} FOR UPDATE`;
     let balance = acct?.balance ?? 0;
-    const starter = (await this.settings.getOptional(SETTING.credits.key, SETTING.credits.schema))?.starter_grant ?? 0;
+    const starter =
+      (await this.settings.getOptional(SETTING.credits.key, SETTING.credits.schema))
+        ?.starter_grant ?? 0;
     if (starter > 0) {
       const given = await tx<{ balance_after: number }[]>`
         INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key)
@@ -105,7 +112,11 @@ export class CreditsService {
         await tx`UPDATE credit_accounts SET balance = ${balance} WHERE user_id = ${userId}`;
         // G-24 gap: the starter grant as a system event, written in this postgres.js transaction
         // (the events service takes the Drizzle one). Never forwarded, like the worker's own events.
-        const props = SERVER_EVENT_PROPS.credits_granted.parse({ user_id: userId, kind: 'starter', amount: starter });
+        const props = SERVER_EVENT_PROPS.credits_granted.parse({
+          user_id: userId,
+          kind: 'starter',
+          amount: starter,
+        });
         await tx`
           INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, entity_id,
                                         props, occurred_at, forward_state)
@@ -117,11 +128,17 @@ export class CreditsService {
       SELECT coalesce(sum(credit_price), 0)::int AS held FROM ai_runs
        WHERE user_id = ${userId} AND status IN ('queued', 'running', 'partial') AND credit_price IS NOT NULL`;
     const available = balance - (h?.held ?? 0);
-    if (available < price) throw new ApiError('INSUFFICIENT_CREDITS', { price, available, balance });
+    if (available < price)
+      throw new ApiError('INSUFFICIENT_CREDITS', { price, available, balance });
     return price;
   }
 
-  async ledger(userId: string, cursor: string | undefined, limit: number, staffView = false): Promise<CreditLedgerPage> {
+  async ledger(
+    userId: string,
+    cursor: string | undefined,
+    limit: number,
+    staffView = false,
+  ): Promise<CreditLedgerPage> {
     const [at, id] = cursor ? decodeCursor(cursor) : [null, null];
     const rows = await this.db.sql<LedgerRow[]>`
       SELECT id, kind, amount, balance_after, capability::text AS capability, ai_run_id, reason, created_at
@@ -149,11 +166,21 @@ export class CreditsService {
   }
 
   /** Super admin only (route matrix row 105); C1 reason; audited in the same transaction. */
-  async grant(staff: StaffActor, userId: string, body: CreditGrantCreate, reason: string, key: string): Promise<CreditBalance> {
-    const [user] = await this.db.sql<{ id: string }[]>`SELECT id FROM users WHERE id = ${userId} AND deleted_at IS NULL`;
+  async grant(
+    staff: StaffActor,
+    userId: string,
+    body: CreditGrantCreate,
+    reason: string,
+    key: string,
+  ): Promise<CreditBalance> {
+    const [user] = await this.db.sql<
+      { id: string }[]
+    >`SELECT id FROM users WHERE id = ${userId} AND deleted_at IS NULL`;
     if (!user) throw new ApiError('NOT_FOUND');
     await this.db.db.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO credit_accounts (user_id) VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`);
+      await tx.execute(
+        sql`INSERT INTO credit_accounts (user_id) VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`,
+      );
       const locked = (await tx.execute(
         sql`SELECT balance FROM credit_accounts WHERE user_id = ${userId} FOR UPDATE`,
       )) as unknown as { balance: number }[];
@@ -164,10 +191,14 @@ export class CreditsService {
       const inserted = (await tx.execute(sql`
         INSERT INTO credit_ledger (user_id, kind, amount, balance_after, staff_id, reason, idempotency_key)
         VALUES (${userId}, ${kind}, ${body.amount}, ${after}, ${staff.staffId}, ${body.reason}, ${`staff:${key}`})
-        ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING id`)) as unknown as { id: string }[];
+        ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING id`)) as unknown as {
+        id: string;
+      }[];
       // The same request sent twice (one idempotency key) is written once.
       if (!inserted.length) return;
-      await tx.execute(sql`UPDATE credit_accounts SET balance = ${after} WHERE user_id = ${userId}`);
+      await tx.execute(
+        sql`UPDATE credit_accounts SET balance = ${after} WHERE user_id = ${userId}`,
+      );
       await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: kind === 'grant' ? 'credits.grant' : 'credits.revoke',
@@ -176,19 +207,36 @@ export class CreditsService {
         before: { balance: before },
         after: { balance: after, amount: body.amount, ledger_id: inserted[0]!.id },
       });
-      await this.events.write(tx, { staffId: staff.staffId }, 'credits_granted', { user_id: userId, kind, amount: body.amount });
+      await this.events.write(tx, { staffId: staff.staffId }, 'credits_granted', {
+        user_id: userId,
+        kind,
+        amount: body.amount,
+      });
     });
     return this.balance(userId);
   }
 
   async prices(): Promise<CreditPrice[]> {
-    const rows = await this.db.sql<{ capability: AiCapability; credits: number; provisional: boolean; basis: string; updated_at: Date | string }[]>`
+    const rows = await this.db.sql<
+      {
+        capability: AiCapability;
+        credits: number;
+        provisional: boolean;
+        basis: string;
+        updated_at: Date | string;
+      }[]
+    >`
       SELECT capability::text AS capability, credits, provisional, basis, updated_at FROM credit_prices ORDER BY capability`;
     return rows.map((r) => ({ ...r, updated_at: iso(r.updated_at) }));
   }
 
   /** Super admin only (row 106); C1 reason; audited `credits.price_update`. */
-  async setPrice(staff: StaffActor, capability: AiCapability, body: CreditPriceUpdate, reason: string): Promise<CreditPrice> {
+  async setPrice(
+    staff: StaffActor,
+    capability: AiCapability,
+    body: CreditPriceUpdate,
+    reason: string,
+  ): Promise<CreditPrice> {
     await this.db.db.transaction(async (tx) => {
       const prev = (await tx.execute(
         sql`SELECT credits, provisional FROM credit_prices WHERE capability = ${capability}::ai_capability FOR UPDATE`,
@@ -212,7 +260,11 @@ export class CreditsService {
   }
 
   /** A staff read of a person's credits: audited `credits.view` with the access reason. */
-  async staffView(staff: StaffActor, userId: string, reason: string): Promise<{ balance: CreditBalance; ledger: CreditLedgerPage }> {
+  async staffView(
+    staff: StaffActor,
+    userId: string,
+    reason: string,
+  ): Promise<{ balance: CreditBalance; ledger: CreditLedgerPage }> {
     const [user] = await this.db.sql<{ id: string }[]>`SELECT id FROM users WHERE id = ${userId}`;
     if (!user) throw new ApiError('NOT_FOUND');
     await this.db.db.transaction((tx) =>
@@ -223,7 +275,10 @@ export class CreditsService {
         entityId: userId,
       }),
     );
-    return { balance: await this.balance(userId), ledger: await this.ledger(userId, undefined, 50, true) };
+    return {
+      balance: await this.balance(userId),
+      ledger: await this.ledger(userId, undefined, 50, true),
+    };
   }
 }
 
@@ -232,6 +287,7 @@ function encodeCursor(at: string, id: string): string {
 }
 function decodeCursor(c: string): [string | null, string | null] {
   const [at, id] = Buffer.from(c, 'base64url').toString().split('|');
-  if (!at || !id || Number.isNaN(Date.parse(at)) || !/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError('VALIDATION_FAILED');
+  if (!at || !id || Number.isNaN(Date.parse(at)) || !/^[0-9a-f-]{36}$/i.test(id))
+    throw new ApiError('VALIDATION_FAILED');
   return [at, id];
 }

@@ -194,7 +194,9 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(
       notKept.getByLabelText('Redesign, made with tatva ai, Tue 22 Sep 2026, Not kept yet'),
     ).toBeTruthy();
-    expect(kept.getByLabelText('Design brief, made with tatva ai, Wed 23 Sep 2026, Kept')).toBeTruthy();
+    expect(
+      kept.getByLabelText('Design brief, made with tatva ai, Wed 23 Sep 2026, Kept'),
+    ).toBeTruthy();
     expect(kept.getByLabelText('Redesign, made with tatva ai, Mon 21 Sep 2026, Kept')).toBeTruthy();
     expect(screen.queryByTestId(`ai-run-${R4.id}`)).toBeNull();
     for (const f of ['All', 'Redesigns', 'Room readings', 'Briefs', 'Moodboards'])
@@ -475,7 +477,9 @@ describe('AI-01 shell (prompt 66.1)', () => {
     );
     show(<AiHub />);
     await flush();
-    expect(screen.getByText('7 Tatva AI designs left this month · Resets Sun 1 Nov 2026')).toBeTruthy();
+    expect(
+      screen.getByText('7 Tatva AI designs left this month · Resets Sun 1 Nov 2026'),
+    ).toBeTruthy();
   });
 });
 

@@ -59,7 +59,11 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
 const PUBLIC_PICTURE: ReadonlySet<ProjectAssetKind> = new Set(['studio_design', 'library_asset']);
 
 /** Kinds whose picture is a member's private file, drawn through the project's signed read. */
-const MEMBER_PICTURE: ReadonlySet<ProjectAssetKind> = new Set(['file', 'redesign_version', 'ai_output']);
+const MEMBER_PICTURE: ReadonlySet<ProjectAssetKind> = new Set([
+  'file',
+  'redesign_version',
+  'ai_output',
+]);
 
 /** Whether the card may draw the asset's picture through the public image route. */
 export function showsPicture(a: ProjectAsset): boolean {
@@ -80,7 +84,10 @@ export function canBeCover(a: ProjectAsset): boolean {
  * The project's signed picture read (`GET /home-projects/{id}/assets/{assetId}/image`): a short
  * 302 for someone on the project, 404 for anyone else. Same origin, so the session cookie goes.
  */
-export function memberImageSrc(a: Pick<ProjectAsset, 'project_id' | 'id'>, variant: 'thumb' | 'display'): string {
+export function memberImageSrc(
+  a: Pick<ProjectAsset, 'project_id' | 'id'>,
+  variant: 'thumb' | 'display',
+): string {
   return `/api/v1/home-projects/${a.project_id}/assets/${a.id}/image?variant=${variant}`;
 }
 
@@ -115,7 +122,8 @@ export interface AssetFilters {
 export function filtersFrom(search: URLSearchParams): AssetFilters {
   const out: AssetFilters = {};
   const kind = search.get('kind');
-  if (kind && (PROJECT_ASSET_KINDS as readonly string[]).includes(kind)) out.kind = kind as ProjectAssetKind;
+  if (kind && (PROJECT_ASSET_KINDS as readonly string[]).includes(kind))
+    out.kind = kind as ProjectAssetKind;
   const source = search.get('source');
   if (source && source in SOURCE_LABEL) out.source = source as ProjectAssetSource;
   if (search.get('made_with_ai') === 'true') out.made_with_ai = true;
@@ -123,7 +131,11 @@ export function filtersFrom(search: URLSearchParams): AssetFilters {
 }
 
 /** The API query for one page of assets. */
-export function assetQuery(f: AssetFilters, cursor: string | null, extra: Record<string, string> = {}): string {
+export function assetQuery(
+  f: AssetFilters,
+  cursor: string | null,
+  extra: Record<string, string> = {},
+): string {
   const q = new URLSearchParams(extra);
   if (f.kind) q.set('kind', f.kind);
   if (f.source) q.set('source', f.source);

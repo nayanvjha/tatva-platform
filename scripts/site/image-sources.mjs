@@ -25,8 +25,12 @@ async function walk(dir, base = dir) {
   return out;
 }
 
-const registry = JSON.parse(await readFile(path.join(WEB, 'src/content/site/static-image-sources.json'), 'utf8'));
-const captures = JSON.parse(await readFile(path.join(WEB, 'src/content/site/captures.json'), 'utf8'));
+const registry = JSON.parse(
+  await readFile(path.join(WEB, 'src/content/site/static-image-sources.json'), 'utf8'),
+);
+const captures = JSON.parse(
+  await readFile(path.join(WEB, 'src/content/site/captures.json'), 'utf8'),
+);
 const files = (await walk(path.join(WEB, 'public'))).sort();
 const known = new Map(registry.images.map((i) => [i.path, i]));
 let missing = 0;

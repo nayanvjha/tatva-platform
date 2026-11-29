@@ -61,7 +61,10 @@ export async function runAiReaper(
   // G-11 (TD-17): a window per capability (its timeout plus a margin); the query takes the shortest.
   const windowFor = (cap: string) =>
     (reaper.per_capability as Record<string, number> | undefined)?.[cap] ?? stale_minutes;
-  const shortest = Math.min(stale_minutes, ...Object.values((reaper.per_capability ?? {}) as Record<string, number>));
+  const shortest = Math.min(
+    stale_minutes,
+    ...Object.values((reaper.per_capability ?? {}) as Record<string, number>),
+  );
   const limits = await aiSettings.limits(sql);
   const stale = await sql<StaleRun[]>`
     SELECT id, user_id, capability::text AS capability, status::text AS status, updated_at

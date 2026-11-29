@@ -50,9 +50,7 @@ export const masterKey = (masterId: string, ext: 'png' | 'webp' | 'jpg') =>
  * stripped (sharp drops it unless asked to keep it). Lossless PNG; lossless WebP when the PNG is
  * over the 15 MiB file limit; JPEG quality 95 as the last resort.
  */
-export async function encodeMaster(
-  bytes: Uint8Array,
-): Promise<{
+export async function encodeMaster(bytes: Uint8Array): Promise<{
   bytes: Buffer;
   mime: string;
   ext: 'png' | 'webp' | 'jpg';

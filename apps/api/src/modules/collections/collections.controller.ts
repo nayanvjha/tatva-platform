@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import {
   CollectionItemsQuery,
@@ -34,8 +47,13 @@ function boardKey(key: string): string {
   const h = createHash('sha256').update(`${key}:board`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-const itemId = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('COLLECTION_ITEM_NOT_FOUND') });
-const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80);
+const itemId = new ParseUUIDPipe({
+  exceptionFactory: () => new ApiError('COLLECTION_ITEM_NOT_FOUND'),
+});
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .max(80);
 
 /**
  * G-05 collections reads (API_PLAN section 2). The node tree is public and cacheable; list and
@@ -69,7 +87,11 @@ export class CollectionsController {
     @Body(new ZodPipe(DesignViewRequest)) body: DesignViewRequest,
     @Req() req: ActorRequest,
   ): Promise<void> {
-    await this.collections.recordView(req.actor?.kind === 'user' ? req.actor.userId : null, id, body);
+    await this.collections.recordView(
+      req.actor?.kind === 'user' ? req.actor.userId : null,
+      id,
+      body,
+    );
   }
 
   /**
@@ -90,11 +112,18 @@ export class CollectionsController {
     const item = await this.collections.boardItemFor(id);
     let boardId = body.board_id;
     if (!boardId) {
-      const latest = body.new_board_name ? undefined : (await this.boards.list(actor, { limit: 1 })).data[0];
+      const latest = body.new_board_name
+        ? undefined
+        : (await this.boards.list(actor, { limit: 1 })).data[0];
       boardId =
         latest?.id ??
-        (await this.boards.create(actor, { name: body.new_board_name ?? 'Saved designs' }, key ? boardKey(key) : undefined))
-          .body.id;
+        (
+          await this.boards.create(
+            actor,
+            { name: body.new_board_name ?? 'Saved designs' },
+            key ? boardKey(key) : undefined,
+          )
+        ).body.id;
     }
     const added = await this.boards.addItem(actor, boardId, item, key);
     return { board_id: boardId, already_present: added.body.already_present };
@@ -133,7 +162,9 @@ export class CollectionsController {
   @Get('collections')
   @Access(OPTIONAL)
   @RateLimit({ id: 'collections.list', limit: 120, windowS: 60, key: 'ip' })
-  list(@Query(new ZodPipe(CollectionListQuery)) q: CollectionListQuery): Promise<CollectionListResponse> {
+  list(
+    @Query(new ZodPipe(CollectionListQuery)) q: CollectionListQuery,
+  ): Promise<CollectionListResponse> {
     return this.collections.list(q);
   }
 

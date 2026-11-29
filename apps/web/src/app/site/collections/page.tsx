@@ -33,7 +33,9 @@ export default async function CollectionsHomePage() {
       <ListingBeacon kind="home" />
       <header className={styles.head}>
         <h1 className="t-title-1">Collections</h1>
-        <p className={styles.muted}>Designs by room, style, colour and material. Every picture has a recorded source.</p>
+        <p className={styles.muted}>
+          Designs by room, style, colour and material. Every picture has a recorded source.
+        </p>
       </header>
       {families.length ? (
         <section aria-labelledby="families">
@@ -52,11 +54,24 @@ export default async function CollectionsHomePage() {
         </section>
       ) : null}
       {sections.map((s) => (
-        <section key={s.key} aria-labelledby={`s-${s.key}`} data-section={s.key} className={styles.page}>
+        <section
+          key={s.key}
+          aria-labelledby={`s-${s.key}`}
+          data-section={s.key}
+          className={styles.page}
+        >
           <h2 id={`s-${s.key}`} className="t-title-2">
-            {s.href ? <Link href={s.href} prefetch={false}>{s.title}</Link> : s.title}
+            {s.href ? (
+              <Link href={s.href} prefetch={false}>
+                {s.title}
+              </Link>
+            ) : (
+              s.title
+            )}
           </h2>
-          {s.items.length ? <CardGrid items={s.items} saveOn={features.signIn} label={s.title} /> : null}
+          {s.items.length ? (
+            <CardGrid items={s.items} saveOn={features.signIn} label={s.title} />
+          ) : null}
           {s.tiles.length ? (
             <ul className={styles.tiles}>
               {s.tiles.map((t) => (
@@ -72,7 +87,9 @@ export default async function CollectionsHomePage() {
         </section>
       ))}
       {families.length === 0 && sections.length === 0 ? (
-        <p data-testid="collections-empty">Collections are being prepared. Browse Ideas in the meantime.</p>
+        <p data-testid="collections-empty">
+          Collections are being prepared. Browse Ideas in the meantime.
+        </p>
       ) : null}
     </div>
   );

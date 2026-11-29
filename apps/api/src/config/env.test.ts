@@ -125,7 +125,9 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(10) }).OTP_TEST_CODE).toBe('482915');
     expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(-1) })).toThrow(/has passed/);
     expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(60) })).toThrow(/31 days/);
-    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: '2026-02-30' })).toThrow(/real date/);
+    expect(() => loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: '2026-02-30' })).toThrow(
+      /real date/,
+    );
     // Real customers still need real SMS: the switch never lifts the msg91 rule.
     expect(() =>
       loadEnv({ ...prod, OTP_TEST_PRODUCTION_UNTIL: day(10), SMS_PROVIDER: 'disabled' }),

@@ -21,7 +21,9 @@ let check: { runChecks: (sql: unknown) => Promise<Report>; ok: (r: Report) => bo
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 14 });
-  check = (await import(join(__dirname, '../../../scripts/content/launch-check.mjs'))) as typeof check;
+  check = (await import(
+    join(__dirname, '../../../scripts/content/launch-check.mjs')
+  )) as typeof check;
 });
 afterAll(async () => {
   await h?.close();
@@ -29,8 +31,12 @@ afterAll(async () => {
 
 describe('launch rights check (G-09)', () => {
   it('passes a live, licensed item filed under a node, and counts it', async () => {
-    const [staff] = await h.db.sql<{ id: string }[]>`INSERT INTO staff (email, name, role) VALUES ('rights@example.test', 'R', 'ops') RETURNING id`;
-    const [src] = await h.db.sql<{ id: string }[]>`INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial') RETURNING id`;
+    const [staff] = await h.db.sql<
+      { id: string }[]
+    >`INSERT INTO staff (email, name, role) VALUES ('rights@example.test', 'R', 'ops') RETURNING id`;
+    const [src] = await h.db.sql<
+      { id: string }[]
+    >`INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial') RETURNING id`;
     const [lic] = await h.db.sql<{ id: string }[]>`
       INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial, allowed_edit, attribution_required,
                                     attribution_text, starts_at, review_due_at)
@@ -58,13 +64,19 @@ describe('launch rights check (G-09)', () => {
       INSERT INTO collection_item_nodes (item_id, node_id) SELECT ${item!.id}, id FROM taxonomy_nodes WHERE kind = 'modular' AND slug = 'pooja-room'`;
     const r = await check.runChecks(h.db.sql);
     expect(check.ok(r)).toBe(true);
-    expect(r.nodes.find((n) => n.path === 'modular/pooja-room')).toEqual({ path: 'modular/pooja-room', status: 'draft', live_items: 1, meets_rule: false });
+    expect(r.nodes.find((n) => n.path === 'modular/pooja-room')).toEqual({
+      path: 'modular/pooja-room',
+      status: 'draft',
+      live_items: 1,
+      meets_rule: false,
+    });
   });
 
   it('a never-list source cannot be registered, so no item can come from one', async () => {
-    await expect(h.db.sql`INSERT INTO content_sources (channel, name) VALUES ('licensed_provider', 'Pinterest boards')`).rejects.toThrow(
-      /content_sources_never_ck/,
-    );
+    await expect(
+      h.db
+        .sql`INSERT INTO content_sources (channel, name) VALUES ('licensed_provider', 'Pinterest boards')`,
+    ).rejects.toThrow(/content_sources_never_ck/);
   });
 
   it('reports a file whose storage key is a third-party address', async () => {

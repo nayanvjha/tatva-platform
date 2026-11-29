@@ -1,6 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoSeriousAxe, newProjectFromSample, noSidewaysScroll, openVersions, useWorkspaceStub } from './ai-workspace-helpers';
+import {
+  expectNoSeriousAxe,
+  newProjectFromSample,
+  noSidewaysScroll,
+  openVersions,
+  useWorkspaceStub,
+} from './ai-workspace-helpers';
 
 /**
  * G-12: the Studio tools in the AI workspace against the stub's `studio` scenario (TEST FIXTURES
@@ -20,7 +26,9 @@ const shot = async (page: Page, name: string) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 };
 
-test('empty, generating, Studio tools on a version, mask drawn, compare', async ({ page }, info) => {
+test('empty, generating, Studio tools on a version, mask drawn, compare', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'ai-workspace-desktop', 'one capture run');
   test.setTimeout(150_000);
   await useWorkspaceStub(page, 'studio');

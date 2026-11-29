@@ -13,14 +13,34 @@ type F = ReturnType<typeof filtersFromSearch>;
  * absent). Colour options are named, never colour alone. No price or budget filter (D-EC-0601).
  * Below 1024 px the form sits in a sheet that opens on demand.
  */
-export function Filters({ action, facets, f, showHomes }: { action: string; facets: CollectionFacets; f: F; showHomes: boolean }) {
-  const group = (name: 'style' | 'colour' | 'material', label: string, options: CollectionFacets['style']) =>
+export function Filters({
+  action,
+  facets,
+  f,
+  showHomes,
+}: {
+  action: string;
+  facets: CollectionFacets;
+  f: F;
+  showHomes: boolean;
+}) {
+  const group = (
+    name: 'style' | 'colour' | 'material',
+    label: string,
+    options: CollectionFacets['style'],
+  ) =>
     options.length ? (
       <fieldset className={styles.field}>
         <legend>{label}</legend>
         {options.map((o) => (
           <label key={o.slug} className={styles.check}>
-            <input type="checkbox" name={name} value={o.slug} defaultChecked={(f[name] ?? []).includes(o.slug)} /> {o.title} ({o.count})
+            <input
+              type="checkbox"
+              name={name}
+              value={o.slug}
+              defaultChecked={(f[name] ?? []).includes(o.slug)}
+            />{' '}
+            {o.title} ({o.count})
           </label>
         ))}
       </fieldset>
@@ -67,10 +87,17 @@ export function Filters({ action, facets, f, showHomes }: { action: string; face
           </label>
         ) : null}
         <label className={styles.check}>
-          <input type="checkbox" name="real_projects_only" value="true" defaultChecked={f.real_projects_only === true} /> Real projects only
+          <input
+            type="checkbox"
+            name="real_projects_only"
+            value="true"
+            defaultChecked={f.real_projects_only === true}
+          />{' '}
+          Real projects only
         </label>
         <label className={styles.check}>
-          <input type="checkbox" name="hide_ai" value="true" defaultChecked={f.hide_ai === true} /> Hide Tatva AI images
+          <input type="checkbox" name="hide_ai" value="true" defaultChecked={f.hide_ai === true} />{' '}
+          Hide Tatva AI images
         </label>
         <label className={styles.field}>
           Sort

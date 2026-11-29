@@ -10,10 +10,18 @@ import { FAMILY_TITLES, readTree } from '@/lib/web-collections';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }: { params: Promise<{ family: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ family: string }>;
+}): Promise<Metadata> {
   const k = TaxonomyKind.safeParse((await params).family);
   if (!k.success) return {};
-  return siteMetadata(`/collections/${k.data}`, `${FAMILY_TITLES[k.data]} designs and ideas`, `${FAMILY_TITLES[k.data]} designs on Tatva.`);
+  return siteMetadata(
+    `/collections/${k.data}`,
+    `${FAMILY_TITLES[k.data]} designs and ideas`,
+    `${FAMILY_TITLES[k.data]} designs on Tatva.`,
+  );
 }
 
 /** G-07: a family page: its live nodes as tiles. A family with no live node answers 404. */
@@ -30,7 +38,9 @@ export default async function FamilyPage({ params }: { params: Promise<{ family:
       <nav aria-label="Breadcrumb">
         <ol className={styles.crumbs}>
           <li>
-            <Link href="/collections" prefetch={false}>Collections</Link>
+            <Link href="/collections" prefetch={false}>
+              Collections
+            </Link>
           </li>
           <li>
             <span aria-current="page">{FAMILY_TITLES[k.data]}</span>

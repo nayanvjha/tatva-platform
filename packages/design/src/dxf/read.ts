@@ -28,7 +28,11 @@ export interface DxfReadLimits {
   maxDepth?: number;
 }
 /** Estimates set at build (seed 083 `plans.input`): a house plan DXF is usually far below these. */
-export const DXF_READ_LIMITS: DxfReadLimits = { maxBytes: 10 * 1024 * 1024, maxEntities: 50_000, maxDepth: 4 };
+export const DXF_READ_LIMITS: DxfReadLimits = {
+  maxBytes: 10 * 1024 * 1024,
+  maxEntities: 50_000,
+  maxDepth: 4,
+};
 
 export class DxfReadError extends Error {
   override name = 'DxfReadError';
@@ -70,7 +74,12 @@ function pairsOf(text: string): Pairs {
 }
 
 /** Groups pairs into entities between `0` codes. */
-function entitiesOf(pairs: Pairs, start: number, end: number, cap: { n: number; max: number }): Entity[] {
+function entitiesOf(
+  pairs: Pairs,
+  start: number,
+  end: number,
+  cap: { n: number; max: number },
+): Entity[] {
   const out: Entity[] = [];
   let cur: Entity | null = null;
   for (let i = start; i < end; i++) {
@@ -115,8 +124,14 @@ const num = (e: Entity, code: number, k = 0, fallback = 0) => {
 /** Finds `0 SECTION / 2 <name>` and returns the pair range up to its ENDSEC. */
 function section(pairs: Pairs, name: string): [number, number] | null {
   for (let i = 0; i + 1 < pairs.length; i++) {
-    if (pairs[i]![0] === 0 && pairs[i]![1] === 'SECTION' && pairs[i + 1]![0] === 2 && pairs[i + 1]![1] === name) {
-      for (let j = i + 2; j < pairs.length; j++) if (pairs[j]![0] === 0 && pairs[j]![1] === 'ENDSEC') return [i + 2, j];
+    if (
+      pairs[i]![0] === 0 &&
+      pairs[i]![1] === 'SECTION' &&
+      pairs[i + 1]![0] === 2 &&
+      pairs[i + 1]![1] === name
+    ) {
+      for (let j = i + 2; j < pairs.length; j++)
+        if (pairs[j]![0] === 0 && pairs[j]![1] === 'ENDSEC') return [i + 2, j];
       return [i + 2, pairs.length];
     }
   }
@@ -169,7 +184,15 @@ export function parseDxf(text: string, limits: DxfReadLimits = DXF_READ_LIMITS):
     }
   }
 
-  const out: DxfParsed = { insunits, segments: [], inserts: [], texts: [], dimensions: 0, paperOnly: false, arcs: 0 };
+  const out: DxfParsed = {
+    insunits,
+    segments: [],
+    inserts: [],
+    texts: [],
+    dimensions: 0,
+    paperOnly: false,
+    arcs: 0,
+  };
   const top = entitiesOf(pairs, ents[0], ents[1], cap);
   const model = top.filter((e) => !e.paper);
   out.paperOnly = top.length > 0 && model.length === 0;
@@ -209,7 +232,10 @@ export function parseDxf(text: string, limits: DxfReadLimits = DXF_READ_LIMITS):
           for (let k = 0; k < steps; k++) {
             const a0 = s + ((t - s) * k) / steps;
             const a1 = s + ((t - s) * (k + 1)) / steps;
-            seg({ x: c.x + r * Math.cos(a0), y: c.y + r * Math.sin(a0) }, { x: c.x + r * Math.cos(a1), y: c.y + r * Math.sin(a1) });
+            seg(
+              { x: c.x + r * Math.cos(a0), y: c.y + r * Math.sin(a0) },
+              { x: c.x + r * Math.cos(a1), y: c.y + r * Math.sin(a1) },
+            );
           }
           s = 0;
           break;
@@ -218,7 +244,11 @@ export function parseDxf(text: string, limits: DxfReadLimits = DXF_READ_LIMITS):
         case 'MTEXT': {
           const raw = [...(e.g.get(3) ?? []), ...(e.g.get(1) ?? [])].join('');
           // MTEXT formatting codes (\P, \f...;, braces) are dropped; only the words stay.
-          const text = raw.replace(/\\[A-Za-z][^;\\]*;|\\P|[{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          const text = raw
+            .replace(/\\[A-Za-z][^;\\]*;|\\P|[{}]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 80);
           if (text) out.texts.push({ text, at: tf({ x: num(e, 10), y: num(e, 20) }) });
           break;
         }
@@ -234,7 +264,10 @@ export function parseDxf(text: string, limits: DxfReadLimits = DXF_READ_LIMITS):
           const [cos, sin] = [Math.cos(rot), Math.sin(rot)];
           const inner: Transform = Object.assign(
             (p: { x: number; y: number }) =>
-              tf({ x: at.x + (p.x * sx * cos - p.y * sy * sin), y: at.y + (p.x * sx * sin + p.y * sy * cos) }),
+              tf({
+                x: at.x + (p.x * sx * cos - p.y * sy * sin),
+                y: at.y + (p.x * sx * sin + p.y * sy * cos),
+              }),
             { scale: tf.scale * Math.abs(sx) },
           );
           out.inserts.push({ name, layer, at: tf(at), scale: tf.scale * Math.abs(sx) });
@@ -252,7 +285,8 @@ export function parseDxf(text: string, limits: DxfReadLimits = DXF_READ_LIMITS):
 }
 
 const WALL_LAYER = /^(walls?|a-wall.*|.*\bwall\b.*|.*-wall.*)$/i;
-const OPENING_LAYER = /^(openings?|doors?|windows?|a-door.*|a-glaz.*|a-wind.*|.*door.*|.*window.*)$/i;
+const OPENING_LAYER =
+  /^(openings?|doors?|windows?|a-door.*|a-glaz.*|a-wind.*|.*door.*|.*window.*)$/i;
 const DOOR_NAME = /door|dr\b|^d\d/i;
 const WINDOW_NAME = /window|win|wdw|^w\d/i;
 
@@ -266,19 +300,34 @@ export interface DxfToReadingOptions {
  * (`WALLS`, `OPENINGS`) or common names (`A-WALL`, `DOOR`, `WINDOW`) are used first; a file with no
  * wall layer reads every line, at lower confidence.
  */
-export function readDxfPlan(text: string, limits: DxfReadLimits = DXF_READ_LIMITS, o: DxfToReadingOptions = {}): PlanReading {
+export function readDxfPlan(
+  text: string,
+  limits: DxfReadLimits = DXF_READ_LIMITS,
+  o: DxfToReadingOptions = {},
+): PlanReading {
   const p = parseDxf(text, limits);
   const warnings: string[] = [];
   const noted = p.texts.some((t) => /units:\s*millimet/i.test(t.text));
-  const mmPerUnit = p.insunits && INSUNITS_MM[p.insunits] ? INSUNITS_MM[p.insunits]! : noted ? 1 : null;
-  if (mmPerUnit === null) warnings.push('This drawing does not say its units. Set the scale by marking one length you know.');
-  if (p.paperOnly) warnings.push('This drawing has only a paper layout, no model. Export the model space and try again.');
-  if (p.arcs > 0) warnings.push('Curved lines were read as short straight pieces. Check curved walls.');
-  if (p.dimensions > 0) warnings.push('Dimension numbers were not read. Every length comes from the drawn lines.');
+  const mmPerUnit =
+    p.insunits && INSUNITS_MM[p.insunits] ? INSUNITS_MM[p.insunits]! : noted ? 1 : null;
+  if (mmPerUnit === null)
+    warnings.push(
+      'This drawing does not say its units. Set the scale by marking one length you know.',
+    );
+  if (p.paperOnly)
+    warnings.push(
+      'This drawing has only a paper layout, no model. Export the model space and try again.',
+    );
+  if (p.arcs > 0)
+    warnings.push('Curved lines were read as short straight pieces. Check curved walls.');
+  if (p.dimensions > 0)
+    warnings.push('Dimension numbers were not read. Every length comes from the drawn lines.');
   const k = mmPerUnit ?? o.assumeMmPerUnit ?? 1;
 
   const hasWallLayer = p.segments.some((s) => WALL_LAYER.test(s.layer ?? ''));
-  const wallSegs = p.segments.filter((s) => (hasWallLayer ? WALL_LAYER.test(s.layer ?? '') : !OPENING_LAYER.test(s.layer ?? '')));
+  const wallSegs = p.segments.filter((s) =>
+    hasWallLayer ? WALL_LAYER.test(s.layer ?? '') : !OPENING_LAYER.test(s.layer ?? ''),
+  );
   const tol = 5 / k;
   const merged = mergeCollinear(wallSegs, tol);
   const paired = pairWalls(merged, {
@@ -288,21 +337,37 @@ export function readDxfPlan(text: string, limits: DxfReadLimits = DXF_READ_LIMIT
     layerConfidence: (layer) => (hasWallLayer && WALL_LAYER.test(layer ?? '') ? 1 : 0.75),
   });
   const { walls, gaps } = joinWallPiecesWithGaps(paired, 2_500 / k, 10 / k);
-  if (!walls.length) warnings.push('No walls were found as pairs of lines. Trace the walls over the drawing.');
+  if (!walls.length)
+    warnings.push('No walls were found as pairs of lines. Trace the walls over the drawing.');
 
   const openings: ReadOpening[] = [];
   // One opening per place: a door block and its own leaf line are the same door.
   const add = (o2: ReadOpening) => {
-    if (openings.some((x) => x.wall === o2.wall && Math.abs(x.offset - o2.offset) * k < 600)) return;
+    if (openings.some((x) => x.wall === o2.wall && Math.abs(x.offset - o2.offset) * k < 600))
+      return;
     openings.push(o2);
   };
   // Door and window blocks: the insert point is the opening's position on its wall.
   for (const ins of p.inserts) {
-    const kind = DOOR_NAME.test(ins.name) ? 'door' : WINDOW_NAME.test(ins.name) ? 'window' : OPENING_LAYER.test(ins.layer) ? (/window|glaz|wind/i.test(ins.layer) ? 'window' : 'door') : null;
+    const kind = DOOR_NAME.test(ins.name)
+      ? 'door'
+      : WINDOW_NAME.test(ins.name)
+        ? 'window'
+        : OPENING_LAYER.test(ins.layer)
+          ? /window|glaz|wind/i.test(ins.layer)
+            ? 'window'
+            : 'door'
+          : null;
     if (!kind) continue;
     const hit = onWall(walls, ins.at);
     if (!hit) continue;
-    add({ wall: hit.wall, kind, offset: hit.offset, width: (kind === 'door' ? 900 : 1200) / k, confidence: 0.5 });
+    add({
+      wall: hit.wall,
+      kind,
+      offset: hit.offset,
+      width: (kind === 'door' ? 900 : 1200) / k,
+      confidence: 0.5,
+    });
   }
   // A wall cut on its own line: a door when a swing (an arc or a leaf) is drawn in the gap, a window
   // when lines run along the gap (glazing), otherwise a plain opening.
@@ -320,15 +385,27 @@ export function readDxfPlan(text: string, limits: DxfReadLimits = DXF_READ_LIMIT
     });
     const along = near.filter((s2) => {
       const l2 = Math.hypot(s2.x2 - s2.x1, s2.y2 - s2.y1);
-      return l2 > 0 && Math.abs(((s2.x2 - s2.x1) * ux + (s2.y2 - s2.y1) * uy) / l2) > 0.98 && l2 >= g.width * 0.6;
+      return (
+        l2 > 0 &&
+        Math.abs(((s2.x2 - s2.x1) * ux + (s2.y2 - s2.y1) * uy) / l2) > 0.98 &&
+        l2 >= g.width * 0.6
+      );
     });
-    const swing = near.some((s2) => {
-      const l2 = Math.hypot(s2.x2 - s2.x1, s2.y2 - s2.y1);
-      const cos = l2 > 0 ? Math.abs(((s2.x2 - s2.x1) * ux + (s2.y2 - s2.y1) * uy) / l2) : 1;
-      return cos < 0.9 && l2 >= g.width * 0.6;
-    }) || p.arcs > 0 && near.length > 2;
+    const swing =
+      near.some((s2) => {
+        const l2 = Math.hypot(s2.x2 - s2.x1, s2.y2 - s2.y1);
+        const cos = l2 > 0 ? Math.abs(((s2.x2 - s2.x1) * ux + (s2.y2 - s2.y1) * uy) / l2) : 1;
+        return cos < 0.9 && l2 >= g.width * 0.6;
+      }) ||
+      (p.arcs > 0 && near.length > 2);
     const kind = swing ? 'door' : along.length ? 'window' : 'opening';
-    add({ wall: g.wall, kind, offset: g.offset, width: g.width, confidence: near.length ? 0.75 : 0.55 });
+    add({
+      wall: g.wall,
+      kind,
+      offset: g.offset,
+      width: g.width,
+      confidence: near.length ? 0.75 : 0.55,
+    });
   }
 
   const scaleW = (n: number) => n * k;
@@ -337,9 +414,16 @@ export function readDxfPlan(text: string, limits: DxfReadLimits = DXF_READ_LIMIT
   return {
     source: 'dxf',
     mm_per_unit: mmPerUnit,
-    walls: walls.map((w) => ({ a: pt(w.a), b: pt(w.b), thickness: scaleW(w.thickness), confidence: mmPerUnit ? w.confidence : Math.min(w.confidence, 0.6) })),
+    walls: walls.map((w) => ({
+      a: pt(w.a),
+      b: pt(w.b),
+      thickness: scaleW(w.thickness),
+      confidence: mmPerUnit ? w.confidence : Math.min(w.confidence, 0.6),
+    })),
     openings: openings.map((x) => ({ ...x, offset: scaleW(x.offset), width: scaleW(x.width) })),
-    labels: p.texts.filter((t) => !/units:|tatva|est\.|^\d/i.test(t.text)).map((t) => ({ text: t.text, at: pt(t.at) })),
+    labels: p.texts
+      .filter((t) => !/units:|tatva|est\.|^\d/i.test(t.text))
+      .map((t) => ({ text: t.text, at: pt(t.at) })),
     warnings,
   };
 }

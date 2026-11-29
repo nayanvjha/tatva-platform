@@ -28,7 +28,8 @@ import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 
-type Load<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
+type Load<T> =
+  { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
 
 /** Asset rows: the kind's icon, the title, and where it came from or "Made with Tatva AI". No placeholder action. */
 function AssetRows({ assets }: { assets: ProjectAsset[] }) {
@@ -64,10 +65,25 @@ function KindChips({
   if (kinds.length < 2 && !current) return null;
   const total = Object.values(counts).reduce((a, n) => a + (n ?? 0), 0);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-      <FilterChip label={SPINE_COPY.all(total)} selected={!current} single onPress={() => onPick(undefined)} />
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.chips}
+    >
+      <FilterChip
+        label={SPINE_COPY.all(total)}
+        selected={!current}
+        single
+        onPress={() => onPick(undefined)}
+      />
       {kinds.map((k) => (
-        <FilterChip key={k} label={`${KIND_LABEL[k]} (${counts[k]})`} selected={current === k} single onPress={() => onPick(k)} />
+        <FilterChip
+          key={k}
+          label={`${KIND_LABEL[k]} (${counts[k]})`}
+          selected={current === k}
+          single
+          onPress={() => onPick(k)}
+        />
       ))}
     </ScrollView>
   );
@@ -96,10 +112,18 @@ export function SpineProjectsScreen() {
     <PushedScreen title={SPINE_COPY.projects}>
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
-        <ErrorState title="Could not load your projects" message="Check your connection and try again." onRetry={() => setTick((n) => n + 1)} />
+        <ErrorState
+          title="Could not load your projects"
+          message="Check your connection and try again."
+          onRetry={() => setTick((n) => n + 1)}
+        />
       ) : null}
       {state.kind === 'ready' && state.data.length === 0 ? (
-        <EmptyState icon="project" title={SPINE_COPY.emptyProjects} body={SPINE_COPY.emptyProjectsBody} />
+        <EmptyState
+          icon="project"
+          title={SPINE_COPY.emptyProjects}
+          body={SPINE_COPY.emptyProjectsBody}
+        />
       ) : null}
       {state.kind === 'ready'
         ? state.data.map((p) =>
@@ -110,8 +134,17 @@ export function SpineProjectsScreen() {
                   {ROLE_LABEL[p.role]}
                 </Text>
                 <View style={styles.chips}>
-                  <Button label={SPINE_COPY.accept} size="md" onPress={() => void answer(p.invite_id!, true)} />
-                  <Button label={SPINE_COPY.decline} size="md" variant="secondary" onPress={() => void answer(p.invite_id!, false)} />
+                  <Button
+                    label={SPINE_COPY.accept}
+                    size="md"
+                    onPress={() => void answer(p.invite_id!, true)}
+                  />
+                  <Button
+                    label={SPINE_COPY.decline}
+                    size="md"
+                    variant="secondary"
+                    onPress={() => void answer(p.invite_id!, false)}
+                  />
                 </View>
               </View>
             ) : (
@@ -166,7 +199,8 @@ export function SpineProjectScreen({ id }: { id: string }) {
         setAssets(r.data);
         setCounts(r.counts);
       },
-      (e: unknown) => live && e instanceof ApiError && e.status === 404 && setHead({ kind: 'gone' }),
+      (e: unknown) =>
+        live && e instanceof ApiError && e.status === 404 && setHead({ kind: 'gone' }),
     );
     return () => {
       live = false;
@@ -196,7 +230,11 @@ export function SpineProjectScreen({ id }: { id: string }) {
   if (head.kind === 'failed')
     return (
       <PushedScreen title={SPINE_COPY.projects}>
-        <ErrorState title="Could not load this project" message="Check your connection and try again." onRetry={() => setTick((n) => n + 1)} />
+        <ErrorState
+          title="Could not load this project"
+          message="Check your connection and try again."
+          onRetry={() => setTick((n) => n + 1)}
+        />
       </PushedScreen>
     );
   const p = head.data;
@@ -204,7 +242,11 @@ export function SpineProjectScreen({ id }: { id: string }) {
     <PushedScreen title={p.name}>
       <KindChips counts={counts} current={kind} onPick={setKind} />
       {assets.length === 0 ? (
-        <EmptyState icon="library" title={SPINE_COPY.emptyProject} body={SPINE_COPY.emptyProjectBody} />
+        <EmptyState
+          icon="library"
+          title={SPINE_COPY.emptyProject}
+          body={SPINE_COPY.emptyProjectBody}
+        />
       ) : (
         <AssetRows assets={assets} />
       )}
@@ -216,12 +258,17 @@ export function SpineProjectScreen({ id }: { id: string }) {
         {(people?.data ?? []).map((m) => (
           <ListRow
             key={m.id}
-            title={m.first_name ?? (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)}
+            title={
+              m.first_name ??
+              (m.phone_last4 ? SPINE_COPY.numberEnding(m.phone_last4) : SPINE_COPY.invitedNotJoined)
+            }
             supporting={m.status === 'invited' ? SPINE_COPY.invitedNotJoined : undefined}
             value={ROLE_LABEL[m.role]}
           />
         ))}
-        {people?.viewer_member_id ? <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} /> : null}
+        {people?.viewer_member_id ? (
+          <Button label={SPINE_COPY.leave} variant="secondary" onPress={leave} />
+        ) : null}
       </View>
     </PushedScreen>
   );
@@ -261,7 +308,11 @@ export function SpineLibraryScreen() {
       </View>
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
-        <ErrorState title="Could not load your library" message="Check your connection and try again." onRetry={() => setTick((n) => n + 1)} />
+        <ErrorState
+          title="Could not load your library"
+          message="Check your connection and try again."
+          onRetry={() => setTick((n) => n + 1)}
+        />
       ) : null}
       {state.kind === 'ready' && state.data.length === 0 ? (
         filtered ? (
@@ -269,10 +320,16 @@ export function SpineLibraryScreen() {
             icon="filters"
             title={SPINE_COPY.noMatch}
             body=""
-            action={<Button label={SPINE_COPY.clear} variant="secondary" onPress={() => setF({})} />}
+            action={
+              <Button label={SPINE_COPY.clear} variant="secondary" onPress={() => setF({})} />
+            }
           />
         ) : (
-          <EmptyState icon="library" title={SPINE_COPY.emptyLibrary} body={SPINE_COPY.emptyLibraryBody} />
+          <EmptyState
+            icon="library"
+            title={SPINE_COPY.emptyLibrary}
+            body={SPINE_COPY.emptyLibraryBody}
+          />
         )
       ) : null}
       {state.kind === 'ready' && state.data.length ? <AssetRows assets={state.data} /> : null}

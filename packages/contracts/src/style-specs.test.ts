@@ -154,7 +154,9 @@ describe('seed 064 equals STYLE_SPECS', () => {
       'utf8',
     );
     const rows = [
-      ...sql.matchAll(/^ {2}\('([a-z-]+)', .*?'(\{"slug".*?\})'::jsonb, ARRAY\[(.*?)\]::text\[\]\)/gm),
+      ...sql.matchAll(
+        /^ {2}\('([a-z-]+)', .*?'(\{"slug".*?\})'::jsonb, ARRAY\[(.*?)\]::text\[\]\)/gm,
+      ),
     ];
     expect(rows).toHaveLength(15);
     const stored = rows.map((m) => JSON.parse(m[2]!.replace(/''/g, "'")) as unknown);

@@ -13,9 +13,9 @@ import { CanvasScreen } from './CanvasScreen';
  */
 export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
   const on = featureOn(useFeatures(), 'canvas_phone');
-  const [doc, setDoc] = useState<string | null | undefined>(on ? undefined : null);
+  const [found, setDoc] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    if (!on) return setDoc(null);
+    if (!on) return;
     let live = true;
     void canvasForBoard(boardId)
       .then((d) => live && setDoc(d))
@@ -24,6 +24,8 @@ export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
       live = false;
     };
   }, [on, boardId]);
+  // With the switch off the A4 editor shows at once; no state is set during the effect for it.
+  const doc = on ? found : null;
   if (doc === undefined)
     return (
       <View style={{ flex: 1 }}>

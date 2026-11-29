@@ -32,7 +32,12 @@ export default async function StudioPage() {
         {redesign !== 'on' ? <p className={styles.notice}>{C.aiOff}</p> : null}
         {f.redesign ? (
           <div className={styles.actions}>
-            <SiteCta page="studio" cta="try_studio" href="/studio/ai/workspace" className={buttonClass('primary', 'lg')}>
+            <SiteCta
+              page="studio"
+              cta="try_studio"
+              href="/studio/ai/workspace"
+              className={buttonClass('primary', 'lg')}
+            >
               {C.tryIt}
             </SiteCta>
           </div>
@@ -50,7 +55,12 @@ export default async function StudioPage() {
         </ol>
         {f.redesign ? <CaptureBlock module="studio" /> : null}
       </section>
-      <SiteSection page="studio" section="compare" className={styles.section} labelledBy="demo-title">
+      <SiteSection
+        page="studio"
+        section="compare"
+        className={styles.section}
+        labelledBy="demo-title"
+      >
         <h2 id="demo-title" className="t-title-1">
           {C.demoTitle}
         </h2>

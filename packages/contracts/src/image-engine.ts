@@ -35,7 +35,14 @@ export const WorkspaceEditCreate = z
   });
 export type WorkspaceEditCreate = z.infer<typeof WorkspaceEditCreate>;
 
-export const WorkspaceEditStatus = z.enum(['queued', 'running', 'done', 'failed', 'refused', 'cancelled']);
+export const WorkspaceEditStatus = z.enum([
+  'queued',
+  'running',
+  'done',
+  'failed',
+  'refused',
+  'cancelled',
+]);
 export type WorkspaceEditStatus = z.infer<typeof WorkspaceEditStatus>;
 
 /** One edit and where it stands; its state follows its run (the older `WorkspaceEdit` placeholder in workspace.ts stays for P09 callers). */
@@ -90,7 +97,9 @@ export const EnhanceBody = z.object({ tier: z.enum(['basic', 'ai']), ...homeProj
 export type EnhanceBody = z.infer<typeof EnhanceBody>;
 
 /** `POST /ai/images/{outputId}/upscale`: only the fixed tier runs ("Enlarged, no detail added"). */
-export const UpscaleBody = z.object({ factor: z.union([z.literal(2), z.literal(4)]), ...homeProject }).strict();
+export const UpscaleBody = z
+  .object({ factor: z.union([z.literal(2), z.literal(4)]), ...homeProject })
+  .strict();
 export type UpscaleBody = z.infer<typeof UpscaleBody>;
 
 /** The words a result carries, so the member knows what kind of change it is. */
@@ -129,10 +138,27 @@ export type AiImageRun = z.infer<typeof AiImageRun>;
  */
 export const ImageRunParams = {
   room_edit: z
-    .object({ instruction: z.string(), edit_id: id, base_version_id: id, kind: z.string(), scope: z.string(), concepts: z.literal(1) })
+    .object({
+      instruction: z.string(),
+      edit_id: id,
+      base_version_id: id,
+      kind: z.string(),
+      scope: z.string(),
+      concepts: z.literal(1),
+    })
     .strict(),
-  image_generate: z.object({ instruction: z.string(), concepts: z.number().int().min(1).max(4), aspect: z.string().optional() }).strict(),
-  image_outpaint: z.object({ instruction: z.string(), target_aspect: z.string(), concepts: z.literal(1) }).strict(),
+  image_generate: z
+    .object({
+      instruction: z.string(),
+      concepts: z.number().int().min(1).max(4),
+      aspect: z.string().optional(),
+    })
+    .strict(),
+  image_outpaint: z
+    .object({ instruction: z.string(), target_aspect: z.string(), concepts: z.literal(1) })
+    .strict(),
   image_enhance: z.object({ tier: z.enum(['basic', 'ai']), concepts: z.literal(1) }).strict(),
-  image_upscale: z.object({ factor: z.number().int().min(2).max(4), concepts: z.literal(1) }).strict(),
+  image_upscale: z
+    .object({ factor: z.number().int().min(2).max(4), concepts: z.literal(1) })
+    .strict(),
 } as const;

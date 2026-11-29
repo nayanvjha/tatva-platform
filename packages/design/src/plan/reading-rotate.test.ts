@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dominantWallAngle, rotateReading, straightenReading, type PlanReading, type ReadWall } from './reading';
+import {
+  dominantWallAngle,
+  rotateReading,
+  straightenReading,
+  type PlanReading,
+  type ReadWall,
+} from './reading';
 
 /** G-21 gap: the rotate step for drawings read at an angle. */
 const wall = (a: [number, number], b: [number, number], thickness = 230): ReadWall => ({
@@ -11,7 +17,12 @@ const wall = (a: [number, number], b: [number, number], thickness = 230): ReadWa
 const boxReading = (): PlanReading => ({
   source: 'dxf',
   mm_per_unit: 1,
-  walls: [wall([0, 0], [4000, 0]), wall([4000, 0], [4000, 3000]), wall([4000, 3000], [0, 3000]), wall([0, 3000], [0, 0])],
+  walls: [
+    wall([0, 0], [4000, 0]),
+    wall([4000, 0], [4000, 3000]),
+    wall([4000, 3000], [0, 3000]),
+    wall([0, 3000], [0, 0]),
+  ],
   openings: [{ wall: 0, kind: 'door', offset: 1000, width: 900, confidence: 0.8 }],
   labels: [{ text: 'Bedroom', at: { x: 2000, y: 1500 } }],
   warnings: [],

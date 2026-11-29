@@ -31,11 +31,31 @@ const HEIGHT = 800;
 
 /** Which screen stands for which module. Paths are on the public host. */
 export const SHOTS = [
-  { module: 'ideas', path: '/ideas', alt: 'The Ideas page in Tatva, showing rooms by verified professionals' },
-  { module: 'products', path: '/products', alt: 'The Products page in Tatva, showing furniture and finishes' },
-  { module: 'studio', path: '/studio/ai/workspace', alt: 'The Studio workspace in Tatva with a room photo' },
-  { module: 'plan', path: '/studio/plan', alt: 'Plan Studio in Tatva with a house plan and its checks' },
-  { module: 'professionals', path: '/professionals', alt: 'The list of verified professionals in Tatva' },
+  {
+    module: 'ideas',
+    path: '/ideas',
+    alt: 'The Ideas page in Tatva, showing rooms by verified professionals',
+  },
+  {
+    module: 'products',
+    path: '/products',
+    alt: 'The Products page in Tatva, showing furniture and finishes',
+  },
+  {
+    module: 'studio',
+    path: '/studio/ai/workspace',
+    alt: 'The Studio workspace in Tatva with a room photo',
+  },
+  {
+    module: 'plan',
+    path: '/studio/plan',
+    alt: 'Plan Studio in Tatva with a house plan and its checks',
+  },
+  {
+    module: 'professionals',
+    path: '/professionals',
+    alt: 'The list of verified professionals in Tatva',
+  },
 ];
 
 /** Hosts the script may capture: staging or local only. */
@@ -47,14 +67,28 @@ export function allowedBase(base) {
     return false;
   }
   const h = u.hostname;
-  if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.localhost') || h.endsWith('.test')) return true;
+  if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.localhost') || h.endsWith('.test'))
+    return true;
   return /(^|[.-])staging([.-]|$)/.test(h);
 }
 
 /** An Indian mobile number pattern (10 digits from 6 to 9, optional +91): member data in view. */
 export const PHONE_PATTERN = /(?:\+91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b/;
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 export function sourceLine(d = new Date()) {
   const ist = new Date(d.getTime() + 330 * 60_000);
   return `Product capture, ${ist.getUTCDate()} ${MONTHS[ist.getUTCMonth()]} ${ist.getUTCFullYear()}`;
@@ -97,14 +131,23 @@ async function upload(base, png, shot, source, ids) {
   const put = await fetch(opened.upload.url, { method: 'POST', body: form });
   if (!put.ok) throw new Error(`upload ${shot.module}: ${put.status}`);
   await staff(base, 'POST', `/assets/${asset.id}/upload/complete`, {});
-  return { module: shot.module, file_id: opened.file_id, alt: shot.alt, source, width: WIDTH, height: HEIGHT };
+  return {
+    module: shot.module,
+    file_id: opened.file_id,
+    alt: shot.alt,
+    source,
+    width: WIDTH,
+    height: HEIGHT,
+  };
 }
 
 async function main() {
   const base = (process.env.CAPTURE_BASE ?? '').replace(/\/+$/, '');
   const dry = process.argv.includes('--dry-run');
   if (!allowedBase(base)) {
-    console.error(`Refusing to capture ${base || '(no CAPTURE_BASE)'}: staging or local hosts only, never production.`);
+    console.error(
+      `Refusing to capture ${base || '(no CAPTURE_BASE)'}: staging or local hosts only, never production.`,
+    );
     process.exit(2);
   }
   const { chromium } = await import('@playwright/test');
@@ -119,7 +162,12 @@ async function main() {
   const ids = dry
     ? null
     : {
-        source: (await staff(base, 'POST', '/sources', { channel: 'tatva_editorial', name: `Tatva product captures ${source.slice(17)}` })).id,
+        source: (
+          await staff(base, 'POST', '/sources', {
+            channel: 'tatva_editorial',
+            name: `Tatva product captures ${source.slice(17)}`,
+          })
+        ).id,
         licence: null,
       };
   if (ids) {
@@ -144,7 +192,9 @@ async function main() {
     await page.goto(`${base}${shot.path}`, { waitUntil: 'networkidle' });
     const text = await page.evaluate(() => document.body.innerText);
     if (PHONE_PATTERN.test(text)) {
-      console.error(`Stopped: a phone number pattern is visible on ${shot.path}. Use a test account with no member data in view.`);
+      console.error(
+        `Stopped: a phone number pattern is visible on ${shot.path}. Use a test account with no member data in view.`,
+      );
       await browser.close();
       process.exit(3);
     }
