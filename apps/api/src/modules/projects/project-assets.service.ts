@@ -530,6 +530,14 @@ export class ProjectAssetsService {
       await tx.execute(
         sql`UPDATE home_projects SET last_activity_at = now(), updated_at = updated_at WHERE id = ${projectId}`,
       );
+      // W0.03: a room design version filed under a project files its room design there too (only
+      // when the design has no project yet and the project is its owner's; a link never moves).
+      if (t.kind === 'redesign_version')
+        await tx.execute(sql`
+          UPDATE design_projects dp SET home_project_id = ${projectId}
+            FROM redesign_versions rv, home_projects hp
+           WHERE rv.id = ${t.value} AND dp.id = rv.project_id AND dp.home_project_id IS NULL
+             AND hp.id = ${projectId} AND hp.owner_user_id = dp.owner_user_id`);
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'project_asset.add',
