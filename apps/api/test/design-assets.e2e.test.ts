@@ -34,13 +34,14 @@ const A = '/api/v1/admin/design-assets';
 const REASON = 'W0.06 design assets e2e';
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
-const send = (method: 'post' | 'patch', path: string, body: object, who = ops) =>
-  request(server())
-    [method](`${A}${path}`)
+const send = (method: 'post' | 'patch', path: string, body: object, who = ops) => {
+  const agent = request(server());
+  return agent[method](`${A}${path}`)
     .set('Cookie', who)
     .set('Origin', ADMIN_ORIGIN)
     .set('X-Action-Reason', encodeURIComponent(REASON))
     .send(body);
+};
 const member = (path: string) => request(server()).get(`/api/v1${path}`);
 
 async function licence(o: { type: string; display: boolean; expired?: boolean }) {
@@ -138,11 +139,17 @@ describe('staff register, review and publish (AC-01, AC-02)', () => {
   });
 
   it('refuses to publish a purchased bundle with every right false; members never see it (AC-02)', async () => {
-    const bundle = await register('TEST FIXTURE purchased plan bundle', purchased, 'plan_reference');
+    const bundle = await register(
+      'TEST FIXTURE purchased plan bundle',
+      purchased,
+      'plan_reference',
+    );
     expect(bundle.rights).toMatchObject({ display: false, commercial: false, current: true });
     const res = await send('patch', `/${bundle.id}`, { status: 'published' }).expect(409);
     expect(errorOf(res.body).code).toBe('RIGHTS_REQUIRED');
-    const after = AdminDesignAsset.parse((await request(server()).get(`${A}/${bundle.id}`).set('Cookie', ops).expect(200)).body);
+    const after = AdminDesignAsset.parse(
+      (await request(server()).get(`${A}/${bundle.id}`).set('Cookie', ops).expect(200)).body,
+    );
     expect(after.status).toBe('under_review');
     const list = DesignAssetList.parse(
       (await member('/design-assets?kind=plan_reference').expect(200)).body,
@@ -159,9 +166,8 @@ describe('staff register, review and publish (AC-01, AC-02)', () => {
     expect(errorOf(res.body).code).toBe('RIGHTS_REQUIRED');
     // Attaching a licence that allows display moves it to review; then it may publish.
     const attached = AdminDesignAsset.parse(
-      (
-        await send('patch', `/${bare.id}`, { source_id: sourceId, licence_id: cc0 }).expect(200)
-      ).body,
+      (await send('patch', `/${bare.id}`, { source_id: sourceId, licence_id: cc0 }).expect(200))
+        .body,
     );
     expect(attached).toMatchObject({ status: 'under_review', licence_id: cc0 });
     await send('patch', `/${bare.id}`, { status: 'published' }).expect(200);
@@ -191,7 +197,12 @@ describe('staff register, review and publish (AC-01, AC-02)', () => {
     const bytes = JPEG;
     const res = await request(server())
       .post('/api/v1/files')
-      .send({ purpose: 'design_asset', mime: 'image/jpeg', size_bytes: bytes.length, sha256: sha(bytes) });
+      .send({
+        purpose: 'design_asset',
+        mime: 'image/jpeg',
+        size_bytes: bytes.length,
+        sha256: sha(bytes),
+      });
     expect([401, 403]).toContain(res.status);
   });
 });
@@ -230,9 +241,11 @@ describe('member reads follow the rights view (AC-07, security)', () => {
       RETURNING id`;
     expect(withEvidence).toHaveLength(1);
     await member(`/design-assets/${evidence!.id}/link`).expect(404);
-    await request(server()).get(`/api/v1/files/${evidence!.id}`).expect((r) => {
-      expect([401, 404]).toContain(r.status);
-    });
+    await request(server())
+      .get(`/api/v1/files/${evidence!.id}`)
+      .expect((r) => {
+        expect([401, 404]).toContain(r.status);
+      });
   });
 
   it('answers 404 to members while the catalogue is off', async () => {

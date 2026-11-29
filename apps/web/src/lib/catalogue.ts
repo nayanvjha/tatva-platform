@@ -1,5 +1,11 @@
-import { CatalogueProductList, type CatalogueProduct } from '@tatva/contracts';
-import { catalogueEntries, type CatalogueFurnitureEntry } from '@tatva/design';
+import { CatalogueFinishList, CatalogueProductList, type CatalogueProduct } from '@tatva/contracts';
+import {
+  CODE_FINISHES,
+  catalogueEntries,
+  finishesFromCatalogue,
+  type CatalogueFurnitureEntry,
+  type FinishInfo,
+} from '@tatva/design';
 import { memberFetch } from './member-api';
 
 /**
@@ -77,4 +83,33 @@ export function loadRealProducts(fetcher?: typeof fetch): Promise<RealProducts> 
 /** Tests: forget the cached read. */
 export function resetRealProducts(): void {
   cache = null;
+  finishCache = null;
+}
+
+let finishCache: Promise<readonly FinishInfo[]> | null = null;
+
+/**
+ * Scenario 2 W0.06 (AS-3): the plan's finishes from `catalogue_finishes` (`GET /catalogue/finishes`),
+ * by slug. Any failure, or the catalogue being off (404), gives the code list (CODE_FINISHES), so
+ * the picker never empties; while the seed equals the code list nothing on screen changes.
+ */
+export async function readCatalogueFinishes(
+  fetcher: typeof fetch | undefined = typeof fetch === 'undefined'
+    ? undefined
+    : fetch.bind(globalThis),
+): Promise<readonly FinishInfo[]> {
+  const res = await memberFetch(
+    '/catalogue/finishes',
+    CatalogueFinishList,
+    {},
+    fetcher as typeof fetch,
+  );
+  if (!res.ok || res.data.data.length === 0) return CODE_FINISHES;
+  return finishesFromCatalogue(res.data.data);
+}
+
+/** The cached finishes read for this page load. */
+export function loadCatalogueFinishes(fetcher?: typeof fetch): Promise<readonly FinishInfo[]> {
+  finishCache ??= readCatalogueFinishes(fetcher).catch(() => CODE_FINISHES);
+  return finishCache;
 }

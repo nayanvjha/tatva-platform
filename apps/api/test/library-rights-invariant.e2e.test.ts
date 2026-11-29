@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { DbHandle } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorOf } from './conversations';
@@ -272,7 +271,7 @@ describe('every asset kind through asset_rights_v (Scenario 2 W0.06, AC-03, AC-0
 
   it('library-guard reads ai_use and ai_training from the view and refuses ai_use false (AC-09)', async () => {
     const guard = (ids: string[], use: 'features' | 'training') =>
-      libraryAiRefusals(h.db as unknown as DbHandle, ids, use);
+      libraryAiRefusals(h.db, ids, use);
     // The kit's library licences do not allow Tatva AI features.
     expect((await guard([made[0]!.file], 'features')).get(made[0]!.file)).toBe('licence');
     const allowed = await designAsset(await licence({ ai: true }));

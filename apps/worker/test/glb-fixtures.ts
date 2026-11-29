@@ -55,7 +55,9 @@ export async function boxGlb(o: BoxOptions): Promise<Uint8Array> {
     doc
       .createPrimitive()
       .setAttribute('POSITION', position)
-      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(faces)).setBuffer(buffer)),
+      .setIndices(
+        doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(faces)).setBuffer(buffer),
+      ),
   );
   if (o.extraTriangles) {
     const strip = new Uint32Array(o.extraTriangles + 2);

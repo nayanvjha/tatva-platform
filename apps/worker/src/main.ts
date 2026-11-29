@@ -78,6 +78,7 @@ import {
 } from './media/moderation';
 import { processFile } from './media/process-file';
 import { runDesignAssetValidate } from './media/design-asset-validate';
+import { FINISHES_SEED_CHECK_JOB, runFinishesSeedCheck } from './jobs/finishes-seed-check';
 import { runAiOutputModerationBackfill } from './media/ai-output-moderation';
 import {
   DisabledPushProvider,
@@ -312,6 +313,11 @@ async function main(): Promise<void> {
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
+      if (job.name === FINISHES_SEED_CHECK_JOB) {
+        const result = await runFinishesSeedCheck(db.sql);
+        log.info({ job: job.name, ...result }, 'finishes seed checked');
+        return result;
+      }
       if (job.name === PURGE_JOB) {
         const result = await runPurge(db.sql);
         log.info({ job: job.name, ...result }, 'purge completed');

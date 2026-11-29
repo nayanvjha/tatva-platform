@@ -30,6 +30,7 @@ import {
   supplierTeam,
 } from './supplier-client';
 import styles from './supplier.module.css';
+import { ProductModels } from './VariantModels';
 
 export type Loaded<T> =
   { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ok'; data: T };
@@ -190,6 +191,7 @@ export function SupplierProductsView() {
                   {p.review_state === 'rejected' && p.review_note ? (
                     <span>{p.review_note}</span>
                   ) : null}
+                  <ProductModels productId={p.id} />
                 </li>
               ))}
             </ul>

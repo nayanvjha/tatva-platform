@@ -7,6 +7,7 @@ import {
   AdminCatalogueProductDetail,
   AdminCatalogueSource,
   AdminCatalogueSupplier,
+  AdminDesignAsset,
   AdminSupplierMember,
   AdminSupplierProfile,
   CatalogueImagesRemoved,
@@ -44,6 +45,8 @@ const RESPONSE = {
   // EC-017: supplier members and profile changes.
   supplierMember: AdminSupplierMember,
   supplierProfile: AdminSupplierProfile,
+  // Scenario 2 W0.06: design asset review, publish and licence attach.
+  designAsset: AdminDesignAsset,
 } as const satisfies Record<string, ZodType>;
 
 /** Plain words for the EC-004 refusals; anything else uses the console's usual line. */
@@ -66,6 +69,10 @@ function refusal(err: unknown): string {
         return ingestRefusal(err.details.reason);
       case 'CATALOGUE_INGEST_STATE':
         return 'This import cannot do that now. Reload the page to see where it stands.';
+      case 'RIGHTS_REQUIRED':
+        return 'Its licence or permission does not allow display, or is not in force. Attach a licence that allows display first.';
+      case 'ASSET_REJECTED':
+        return 'The model has not passed its check. Upload a model that passes before publishing.';
       case 'SUPPLIER_MEMBER_TAKEN':
         return 'That mobile number already belongs to a supplier member. Remove it there first.';
       case 'INVALID_STATE':

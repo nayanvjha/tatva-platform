@@ -137,9 +137,7 @@ export const AdminDesignAsset = z
   .strict();
 export type AdminDesignAsset = z.infer<typeof AdminDesignAsset>;
 
-export const AdminDesignAssetList = z
-  .object({ data: z.array(AdminDesignAsset).max(200) })
-  .strict();
+export const AdminDesignAssetList = z.object({ data: z.array(AdminDesignAsset).max(200) }).strict();
 export type AdminDesignAssetList = z.infer<typeof AdminDesignAssetList>;
 
 export const AdminDesignAssetsQuery = z

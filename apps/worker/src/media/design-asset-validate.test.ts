@@ -3,11 +3,19 @@ import { boxGlb } from '../../test/glb-fixtures';
 import { checkGlb } from './design-asset-validate';
 
 /** Scenario 2 W0.06: the GLB check on small fixtures built in code (never a downloaded model). */
-const LIMITS = { max_bytes: 15_728_640, max_triangles: 1_000, max_textures: 2, max_texture_px: 1024 };
+const LIMITS = {
+  max_bytes: 15_728_640,
+  max_triangles: 1_000,
+  max_textures: 2,
+  max_texture_px: 1024,
+};
 
 describe('checkGlb', () => {
   it('passes a small Y-up box and measures it in whole millimetres', async () => {
-    const r = await checkGlb(await boxGlb({ width_mm: 1620, height_mm: 900, depth_mm: 2100 }), LIMITS);
+    const r = await checkGlb(
+      await boxGlb({ width_mm: 1620, height_mm: 900, depth_mm: 2100 }),
+      LIMITS,
+    );
     expect(r).toMatchObject({
       ok: true,
       reasons: [],
@@ -65,7 +73,10 @@ describe('checkGlb', () => {
     expect(big.reasons).toEqual([
       expect.objectContaining({ code: 'too_large', measured: 2000, limit: 1000 }),
     ]);
-    const png = await checkGlb(new Uint8Array(Buffer.from('not a model at all, just text')), LIMITS);
+    const png = await checkGlb(
+      new Uint8Array(Buffer.from('not a model at all, just text')),
+      LIMITS,
+    );
     expect(png.reasons.map((x) => x.code)).toEqual(['not_glb']);
   });
 });

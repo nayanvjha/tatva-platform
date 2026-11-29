@@ -1,9 +1,5 @@
 import { Logger as GltfLogger, NodeIO, getBounds, type Document } from '@gltf-transform/core';
-import {
-  DESIGN_ASSET_LIMITS,
-  type BBoxMm,
-  type DesignAssetRejectReason,
-} from '@tatva/contracts';
+import { DESIGN_ASSET_LIMITS, type BBoxMm, type DesignAssetRejectReason } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
 import type { Logger } from 'pino';
 import type { Sql } from 'postgres';
@@ -47,7 +43,8 @@ function triangles(doc: Document): number {
       const mesh = node.getMesh();
       if (!mesh) return;
       for (const prim of mesh.listPrimitives()) {
-        const count = prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION')?.getCount() ?? 0;
+        const count =
+          prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION')?.getCount() ?? 0;
         const mode = prim.getMode();
         // 4 TRIANGLES, 5 TRIANGLE_STRIP, 6 TRIANGLE_FAN; points and lines draw no triangles.
         if (mode === 4) total += Math.floor(count / 3);
@@ -84,7 +81,11 @@ export async function checkGlb(
     };
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.byteLength < 20 || view.getUint32(0, true) !== GLB_MAGIC || view.getUint32(4, true) !== 2) {
+  if (
+    bytes.byteLength < 20 ||
+    view.getUint32(0, true) !== GLB_MAGIC ||
+    view.getUint32(4, true) !== 2
+  ) {
     return {
       ok: false,
       ...empty,
@@ -93,7 +94,9 @@ export async function checkGlb(
   }
   let doc: Document;
   try {
-    doc = await new NodeIO().setLogger(new GltfLogger(GltfLogger.Verbosity.SILENT)).readBinary(bytes);
+    doc = await new NodeIO()
+      .setLogger(new GltfLogger(GltfLogger.Verbosity.SILENT))
+      .readBinary(bytes);
   } catch {
     return {
       ok: false,

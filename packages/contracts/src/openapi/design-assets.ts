@@ -29,7 +29,10 @@ interface Helpers {
  * `asset_rights_v` allows (404 while `features.plan_catalogue` is off); supplier members upload a
  * variant's GLB under one of their permissions.
  */
-export function registerDesignAssets(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+export function registerDesignAssets(
+  registry: OpenAPIRegistry,
+  { error, requestIdHeader }: Helpers,
+) {
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const ok = (description: string, schema: z.ZodType) => ({
     description,
@@ -169,14 +172,17 @@ export function registerDesignAssets(registry: OpenAPIRegistry, { error, request
     method: 'post',
     path: '/supplier/products/{id}/variants/{v}/assets',
     operationId: 'createSupplierVariantAsset',
-    summary: "Open a GLB upload for a variant's 3D slot under one of the organisation's permissions",
+    summary:
+      "Open a GLB upload for a variant's 3D slot under one of the organisation's permissions",
     tags: supplierTags,
     security: session,
     request: { params: variantParams, body: json(CreateSupplierVariantAsset) },
     responses: {
       201: ok('The upload', slotUpload),
       400: error('VALIDATION_FAILED'),
-      409: error('SLOT_TAKEN, or RIGHTS_REQUIRED for a permission not of this supplier or not in force'),
+      409: error(
+        'SLOT_TAKEN, or RIGHTS_REQUIRED for a permission not of this supplier or not in force',
+      ),
       413: error('FILE_TOO_LARGE'),
       ...supplierCommon,
     },

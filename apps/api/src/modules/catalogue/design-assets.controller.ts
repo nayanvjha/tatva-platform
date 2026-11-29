@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   AdminDesignAssetsQuery,
   CreateDesignAsset,
@@ -25,7 +35,12 @@ const OPS = ['ops', 'super_admin'] as const;
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 /** An estimate to tune: member design asset reads per minute. */
-const L_DESIGN_ASSETS: RateLimitPolicy = { id: 'design_assets', limit: 120, windowS: 60, key: 'ip' };
+const L_DESIGN_ASSETS: RateLimitPolicy = {
+  id: 'design_assets',
+  limit: 120,
+  windowS: 60,
+  key: 'ip',
+};
 
 /**
  * Scenario 2 W0.06: staff register and review design assets (`/admin/design-assets`). Every write

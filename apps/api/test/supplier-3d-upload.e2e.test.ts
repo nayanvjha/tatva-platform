@@ -36,8 +36,8 @@ const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const GLB = Buffer.concat([Buffer.from('glTF'), Buffer.from([2, 0, 0, 0]), Buffer.alloc(3_000, 1)]);
 
 const send = (method: 'post' | 'patch', path: string, body?: object) => {
-  const r = request(server())
-    [method](`${A}${path}`)
+  const agent = request(server());
+  const r = agent[method](`${A}${path}`)
     .set('Cookie', ops)
     .set('Origin', ADMIN_ORIGIN)
     .set('X-Action-Reason', encodeURIComponent(REASON));
@@ -84,7 +84,8 @@ let variantId: string;
 let permissionA: string;
 let permissionB: string;
 
-const path = (p = productId, v = variantId) => `/api/v1/supplier/products/${p}/variants/${v}/assets`;
+const path = (p = productId, v = variantId) =>
+  `/api/v1/supplier/products/${p}/variants/${v}/assets`;
 const open = (who: WebMember, body: object, p?: string) =>
   webWrite(h, who, 'post', path(p)).send(body);
 const createBody = (permission: string, bytes = GLB) => ({
@@ -227,9 +228,9 @@ describe('supplier 3D upload', () => {
        WHERE id = ${first.asset.id}`;
     const res = await webGet(h, ownerA, `${path()}/model_glb`).expect(422);
     expect(errorOf(res.body).code).toBe('ASSET_REJECTED');
-    expect((res.body as { error: { details: { reasons: unknown } } }).error.details.reasons).toEqual(
-      reasons,
-    );
+    expect(
+      (res.body as { error: { details: { reasons: unknown } } }).error.details.reasons,
+    ).toEqual(reasons);
     const assets = SupplierProductAssets.parse(
       (await webGet(h, ownerA, `/api/v1/supplier/products/${productId}/assets`).expect(200)).body,
     );

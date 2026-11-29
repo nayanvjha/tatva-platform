@@ -382,7 +382,11 @@ export class DesignAssetsService {
     const key = isModel ? row.storage_key : row.variants?.display;
     if (!key) throw new ApiError('NOT_FOUND');
     // A model link is for the 3D view; storage serves a non-image type as an attachment.
-    const signed = await this.storage.signedRead(key, isModel ? GLB_MIME : 'image/jpeg', LINK_TTL_S);
+    const signed = await this.storage.signedRead(
+      key,
+      isModel ? GLB_MIME : 'image/jpeg',
+      LINK_TTL_S,
+    );
     return { url: signed.url, expires_at: signed.expiresAt.toISOString() };
   }
 
@@ -621,7 +625,10 @@ function slotOut(r: SlotRow): SupplierVariantAsset {
     variant_id: r.variant_id,
     slot: 'model_glb',
     state: supplierState(
-      { status: r.status as AssetRow['status'], validation: r.validation as AssetRow['validation'] },
+      {
+        status: r.status as AssetRow['status'],
+        validation: r.validation as AssetRow['validation'],
+      },
       r.uploaded,
     ),
     reasons: r.validation_reasons ?? [],

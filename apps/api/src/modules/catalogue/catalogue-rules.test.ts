@@ -23,7 +23,9 @@ describe('catalogue SQL aliases', () => {
 
   it('refuses an alias outside the union at type level and at run time', () => {
     // @ts-expect-error AC-10: an alias outside the literal union does not typecheck.
-    expect(() => permissionCurrent('cp; DROP TABLE files; --')).toThrow(/unknown catalogue SQL alias/);
+    expect(() => permissionCurrent('cp; DROP TABLE files; --')).toThrow(
+      /unknown catalogue SQL alias/,
+    );
     // @ts-expect-error a source alias is not a product alias.
     expect(() => memberVisible('s')).not.toThrow();
     // @ts-expect-error anything outside the frozen list.
