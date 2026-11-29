@@ -1,4 +1,6 @@
 import {
+  ApprovalList,
+  type Approval,
   HomeProjectDetail,
   HomeProjectJobList,
   HomeProjectPeople,
@@ -14,6 +16,7 @@ import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { space } from '@/theme';
+import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
 import { PushedScreen } from '../PushedScreen';
@@ -34,6 +37,12 @@ export const homeProjectApi = {
   /** W0.03: the project with its brief, readable by every member. */
   detail: (id: string) =>
     api.request(`/home-projects/${enc(id)}`, { schema: HomeProjectDetail, screenId: 'EC-J-06' }),
+  /** W0.04: the project's Approvals history, newest first. */
+  approvals: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/approvals`, {
+      schema: ApprovalList,
+      screenId: 'EC-J-06',
+    }),
   /** W0.03: the professional jobs linked to the project. */
   jobs: (id: string) =>
     api.request(`/home-projects/${enc(id)}/jobs`, {
@@ -94,6 +103,20 @@ export const TEAM_APP = {
   briefNone: 'No brief written yet.',
   briefReadOnly: 'Read only: the owner keeps the brief up to date.',
   requirements: (n: number) => (n > 0 ? `${n} requirements noted.` : 'No requirements noted yet.'),
+  approvals: 'Approvals',
+  approvalsEmpty: 'No approvals yet. Every sign-off on this project is listed here, newest first.',
+  kind: {
+    estimate: 'Estimate',
+    plan_quote: 'Quote',
+    execution: 'Plan ready to build',
+    redesign: 'Room design',
+    plan_version: 'Plan',
+    design_version: 'Studio design',
+  } satisfies Record<Approval['subject_kind'], string>,
+  approverRole: { homeowner: 'Homeowner', professional: 'Professional' } satisfies Record<
+    Approval['approver_role'],
+    string
+  >,
   jobs: 'Jobs',
   jobsEmpty: 'No jobs yet. When a professional starts a job for this project, it shows here.',
   professionalFallback: 'Professional',
@@ -132,6 +155,14 @@ function personLine(p: HomeProjectPerson): string {
   const parts = [name, TEAM_APP.role[p.role]];
   if (p.status === 'invited') parts.push(TEAM_APP.invited);
   return parts.join('. ');
+}
+
+/** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
+export function approvalLine(a: Approval): { title: string; detail: string } {
+  return {
+    title: `${TEAM_APP.kind[a.subject_kind]}, version ${a.subject_version}. ${APPROVAL_FACTS_COPY.decision[a.decision]}`,
+    detail: `${a.approver_name}, ${TEAM_APP.approverRole[a.approver_role]}. ${formatDay(a.decided_at)}`,
+  };
 }
 
 /** W0.03: a job in one line, read out with its status. */
@@ -194,6 +225,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
+  const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
   const [who, setWho] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -287,6 +319,34 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
               </Text>
             </View>
           ))}
+        </View>
+      ) : null}
+      {approvals.data ? (
+        <View style={styles.block} testID="project-approvals">
+          <Text variant="title3" accessibilityRole="header">
+            {TEAM_APP.approvals}
+          </Text>
+          {approvals.data.data.length === 0 ? (
+            <Text variant="small" tone="secondary">
+              {TEAM_APP.approvalsEmpty}
+            </Text>
+          ) : null}
+          {approvals.data.data.map((a) => {
+            const l = approvalLine(a);
+            return (
+              <View
+                key={a.id}
+                style={styles.line}
+                accessible
+                accessibilityLabel={`${l.title}. ${l.detail}`}
+              >
+                <Text variant="body">{l.title}</Text>
+                <Text variant="caption" tone="tertiary">
+                  {l.detail}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       ) : null}
       {people.data ? (

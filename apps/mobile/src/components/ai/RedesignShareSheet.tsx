@@ -11,6 +11,7 @@ import { inboxApi } from '@/lib/inbox';
 import { redesignShareApi } from '@/lib/redesign';
 import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
+import { ApprovalFacts } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Radio } from '../Choice';
 import { BottomSheet, Dialog } from '../Overlays';
@@ -330,7 +331,16 @@ export function RedesignShareSheet({
         submitting={busy}
         onConfirm={() => void approve()}
         onCancel={() => setConfirming(false)}
-      />
+      >
+        {/* W0.04: the shared approval facts, as on every approval sheet. */}
+        {version ? (
+          <ApprovalFacts
+            subject={SHARE.approvalSubject(projectTitle)}
+            version={version.number}
+            scope="design"
+          />
+        ) : null}
+      </Dialog>
     </BottomSheet>
   );
 }

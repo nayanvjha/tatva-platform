@@ -1,4 +1,5 @@
 import { FORMER_PROFESSIONAL_NAME, projectEventFallbackText } from '@tatva/contracts';
+import { APPROVAL_FORMER_MEMBER } from '@tatva/core';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import type { Sql, TransactionSql } from 'postgres';
 
@@ -392,6 +393,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE execution_approvals SET withdrawn_by = NULL WHERE withdrawn_by = ${userId}`;
+  // W0.04 (0093): the person's approvals rows stay (append-only, the dispute record); only the name
+  // snapshot is replaced with the fixed former-member wording the freeze trigger allows.
+  await tx`
+    UPDATE approvals SET approver_name_snapshot = ${APPROVAL_FORMER_MEMBER}
+     WHERE approver_user_id = ${userId} AND approver_name_snapshot <> ${APPROVAL_FORMER_MEMBER}`;
   // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
   // plan and no longer names them (their own plans' captures cascade with the plans below).
   await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;

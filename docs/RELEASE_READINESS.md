@@ -187,3 +187,14 @@ Open: the five inline text paths still reserve nothing (lands with `callCapabili
 - **Requirement switch:** turn `projects.job_home_project` on only after that.
 - **Contracts and app build:** a contracts bump and an app build must ship before the server sends the `professional` role or the `design_version` kind to installed apps.
 
+## W0.04 approvals record: backfill (29 Nov 2026)
+
+- **Proven on fixtures** (`apps/worker/test/approvals-backfill.test.ts`):
+  - Dry-run counts one accepted estimate, one accepted quote, two execution halves and one redesign approval, and writes nothing.
+  - Live writes five `backfilled` rows whose hashes equal the live flows' builders.
+  - A re-run writes nothing.
+- **Still to do on a copy of staging:**
+  1. Read the dry-run counts in the worker log (`approvals backfill completed`).
+  2. Set `ops.approvals_backfill.mode` to `live` for one run, then back to `off`.
+  3. Check `GET /admin/projects/integrity` for `approvals_without_project`. Approvals of plans or designs with no home project are listed there; they are not failures.
+

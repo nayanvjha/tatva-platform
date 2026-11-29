@@ -335,3 +335,24 @@ Retention: purge after a settings age (J-09 pattern).
 | `ai_runs` new columns | existing J-10 path | mask file via J-31 | J-31 |
 | `collections`, `taxonomy_nodes`, `curation_slots` | staff data, not member | cover files are library files | J-35 unpublishes |
 | `job_failures` | ids only | n/a | J-09 by age |
+
+## approvals (migration 0093, Scenario 2 W0.04)
+
+One append-only row per human decision on a subject at a version.
+
+| Column | Meaning |
+|---|---|
+| `subject_kind` | `estimate` (a job's estimate), `plan_quote`, `execution` (a plan version approved for building), `redesign` (a room design version), `plan_version`, `design_version` |
+| `subject_id`, `subject_version`, `subject_ref_id` | The subject, the exact version, and a related row (the redesign version, the quote's plan, the review). No foreign key, so erasure of the subject never touches this table. |
+| `scope` | `commercial` (price and terms), `design`, `execution` |
+| `decision` | `approved`, `rejected`, `withdrawn`, `superseded` |
+| `approver_user_id`, `approver_role`, `approver_name_snapshot` | The person (users RESTRICT; users are tombstoned), `homeowner` or `professional`, and their name then. The name becomes `Former Tatva member` on erasure. |
+| `wording_version`, `wording` | The versioned words the person agreed to. |
+| `content_hash` | SHA-256 of the canonical JSON of the approved snapshot (`@tatva/core` approvals.ts). |
+| `pins` | The versions the decision was made against (an estimate pins the job's design version; its plan pin is null). |
+| `supersedes_id` | The previous row in the chain (subject, scope, approver role). Unique, so each row is followed once. The first row of a chain is unique too. |
+| `home_project_id` | The subject's home project, or NULL when it had none (listed by the integrity report). SET NULL on erasure. |
+| `backfilled` | Written by the worker for a decision made before the table existed. |
+
+A freeze trigger allows only the two erasure changes. Grants: `tatva_app` SELECT and INSERT; `tatva_worker` SELECT, INSERT and UPDATE (the trigger still limits it); `tatva_admin` SELECT.
+

@@ -259,6 +259,8 @@
                   "COLLECTION_ITEM_NOT_FOUND",
                   "PROJECT_NOT_FOUND",
                   "PROJECT_MISMATCH",
+                  "APPROVAL_CONFLICT",
+                  "APPROVAL_STALE",
                   "ASSET_KIND_MISMATCH",
                   "MEMBER_LIMIT_REACHED",
                   "MASK_EMPTY",
@@ -59185,6 +59187,223 @@
           "project_id",
           "cover_file_id",
           "cover_asset_id"
+        ],
+        "additionalProperties": false
+      },
+      "ApprovalList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "home_project_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "plan_quote",
+                    "execution",
+                    "redesign",
+                    "plan_version",
+                    "design_version"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "commercial",
+                    "design",
+                    "execution"
+                  ]
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn",
+                    "superseded"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "wording_version": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "content_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "supersedes_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "home_project_id",
+                "subject_kind",
+                "subject_id",
+                "subject_version",
+                "scope",
+                "decision",
+                "approver_name",
+                "approver_role",
+                "wording_version",
+                "content_hash",
+                "supersedes_id",
+                "backfilled",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "Approval": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "home_project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "plan_quote",
+              "execution",
+              "redesign",
+              "plan_version",
+              "design_version"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "commercial",
+              "design",
+              "execution"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "withdrawn",
+              "superseded"
+            ]
+          },
+          "approver_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "approver_role": {
+            "type": "string",
+            "enum": [
+              "homeowner",
+              "professional"
+            ]
+          },
+          "wording_version": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "content_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "supersedes_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "backfilled": {
+            "type": "boolean"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "home_project_id",
+          "subject_kind",
+          "subject_id",
+          "subject_version",
+          "scope",
+          "decision",
+          "approver_name",
+          "approver_role",
+          "wording_version",
+          "content_hash",
+          "supersedes_id",
+          "backfilled",
+          "decided_at"
         ],
         "additionalProperties": false
       },
@@ -119843,6 +120062,237 @@
           },
           "404": {
             "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/home-projects/{id}/approvals": {
+      "get": {
+        "operationId": "listProjectApprovals",
+        "summary": "The project Approvals history, newest first, for its members: subject, version, scope, decision, approver and role, hash (W0.04)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approvals",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProjectApproval",
+        "summary": "The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject_kind": {
+                    "type": "string",
+                    "enum": [
+                      "plan_version",
+                      "design_version"
+                    ]
+                  },
+                  "subject_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "design"
+                    ]
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ]
+                  },
+                  "wording_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "subject_kind",
+                  "subject_id",
+                  "version",
+                  "scope",
+                  "decision",
+                  "wording_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "APPROVAL_CONFLICT, APPROVAL_STALE",
             "headers": {
               "X-Request-Id": {
                 "schema": {

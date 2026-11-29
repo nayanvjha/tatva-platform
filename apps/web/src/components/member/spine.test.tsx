@@ -242,6 +242,7 @@ describe('/projects/[id]', () => {
       members?: ProjectMemberList;
       jobs?: unknown[];
       brief?: unknown;
+      approvals?: unknown[];
     } = {},
   ) =>
     memberFetch.mockImplementation((path: string) => {
@@ -249,6 +250,7 @@ describe('/projects/[id]', () => {
         return Promise.resolve(ok({ data: [project({ role: o.role ?? 'owner' })] }));
       if (path.endsWith('/members')) return Promise.resolve(ok(o.members ?? people()));
       if (path.endsWith('/jobs')) return Promise.resolve(ok({ data: o.jobs ?? [] }));
+      if (path.endsWith('/approvals')) return Promise.resolve(ok({ data: o.approvals ?? [] }));
       if (path === `/home-projects/${PID}`)
         return Promise.resolve(
           ok({
@@ -331,6 +333,40 @@ describe('/projects/[id]', () => {
     expect(host.querySelector('input[name="phone"]')).toBeNull();
     expect(host.textContent).not.toContain('Remove from project');
     expect(host.textContent).toContain('Leave this project');
+  });
+
+  it('W0.04: lists the approvals history in words, newest first, with an empty state', async () => {
+    routes({
+      approvals: [
+        {
+          id: '00000000-0000-4000-8000-0000000000c9',
+          home_project_id: PID,
+          subject_kind: 'estimate',
+          subject_id: '00000000-0000-4000-8000-0000000000c8',
+          subject_version: 2,
+          scope: 'commercial',
+          decision: 'superseded',
+          approver_name: 'Asha Rao',
+          approver_role: 'homeowner',
+          wording_version: 'estimate-accept-v1',
+          content_hash: 'a'.repeat(64),
+          supersedes_id: null,
+          backfilled: false,
+          decided_at: T,
+        },
+      ],
+    });
+    await render(<SpineProject id={PID} />);
+    const list = host.querySelector('[data-testid="approvals"]')!.textContent;
+    expect(list).toContain('Estimate, version 2. Replaced by a newer approval');
+    expect(list).toContain('Asha Rao, Homeowner');
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id={PID} />);
+    expect(host.querySelector('[data-testid="approvals"]')!.textContent).toContain(
+      'No approvals yet.',
+    );
   });
 
   it('W0.03: lists the jobs linked to the project, with an empty state', async () => {

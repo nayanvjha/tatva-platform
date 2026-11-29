@@ -92,6 +92,7 @@ import {
   runProjectSpineBackfill,
 } from './content/project-spine-backfill';
 import { PROJECT_JOB_BACKFILL_JOB, runProjectJobBackfill } from './content/project-job-backfill';
+import { APPROVALS_BACKFILL_JOB, runApprovalsBackfill } from './content/approvals-backfill';
 import {
   CANVAS_BOARD_MIGRATION_JOB,
   runCanvasBoardMigration,
@@ -250,6 +251,8 @@ async function main(): Promise<void> {
     // W0.03: jobs onto home projects (mode in ops.project_job_backfill: off, dry_run, live), with the
     // spine integrity report logged after each run.
     [PROJECT_JOB_BACKFILL_JOB, SCHEDULE.daily],
+    // W0.04: approvals rows for decisions made before the record (mode in ops.approvals_backfill).
+    [APPROVALS_BACKFILL_JOB, SCHEDULE.daily],
     // G-13 J-56: A4 boards become canvas documents (only while features.canvas_web is on).
     [CANVAS_BOARD_MIGRATION_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
@@ -391,6 +394,11 @@ async function main(): Promise<void> {
           },
           'canvas board migration completed',
         );
+        return result;
+      }
+      if (job.name === APPROVALS_BACKFILL_JOB) {
+        const result = await runApprovalsBackfill(db.sql);
+        log.info({ job: job.name, ...result }, 'approvals backfill completed');
         return result;
       }
       if (job.name === PROJECT_JOB_BACKFILL_JOB) {

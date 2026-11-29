@@ -43,6 +43,10 @@ const KEEP: Record<string, string> = {
   // plan's history (append-only, RESTRICT); it carries no text of theirs and reads "Former member".
   'home_plan_versions.created_by':
     "versions saved as an editor on another member's plan stay as that plan's history (DS-059)",
+  // Scenario 2 W0.04 (0093): the approvals record is append-only; the row stays and its name
+  // snapshot becomes the fixed former-member wording.
+  'approvals.approver_user_id':
+    'the approvals record is append-only; the name snapshot reads Former Tatva member (W0.04)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -440,6 +444,12 @@ async function seedEverything(): Promise<void> {
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;
 
+  // W0.04: an approval the person made.
+  await sql`INSERT INTO approvals (subject_kind, subject_id, subject_version, scope, decision, approver_user_id,
+                                   approver_role, approver_name_snapshot, wording_version, content_hash)
+            VALUES ('execution', ${randomUUID()}, 1, 'execution', 'approved', ${erased}, 'professional',
+                    'Asha Rao', 'draft-counsel-2026-11-16', ${'d'.repeat(64)})`;
+
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
 }
@@ -511,6 +521,10 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(
       await sql`SELECT visitor_user_id, visitor_name_snapshot FROM site_visits WHERE owner_user_id = ${other}`,
     ).toEqual([{ visitor_user_id: null, visitor_name_snapshot: 'Former Tatva professional' }]);
+    // W0.04: their approvals row stays with the former-member name (AC-10).
+    expect(
+      await sql`SELECT approver_name_snapshot AS name FROM approvals WHERE approver_user_id = ${erased}`,
+    ).toEqual([{ name: 'Former Tatva member' }]);
     // Their own plan's review, visit and approval went with the plan.
     expect(await sql`SELECT 1 FROM plan_reviews WHERE owner_user_id = ${erased}`).toEqual([]);
     expect(await sql`SELECT 1 FROM execution_approvals WHERE owner_user_id = ${erased}`).toEqual(

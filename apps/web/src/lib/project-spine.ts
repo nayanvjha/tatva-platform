@@ -1,4 +1,5 @@
 import type {
+  Approval,
   ProjectAsset,
   ProjectAssetKind,
   ProjectAssetSource,
@@ -62,6 +63,20 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
 /** W0.03: the one line the invite sheet shows under the Professional choice. */
 export const PROFESSIONAL_ROLE_HINT =
   'Professional: reads the brief, opens plans and canvases, edits items and ticks steps. Cannot add people, rename, archive or delete.';
+
+/** W0.04: the Approvals history in words (the phone's `TEAM_APP.kind` reads the same). */
+export const APPROVAL_KIND_LABEL: Record<Approval['subject_kind'], string> = {
+  estimate: 'Estimate',
+  plan_quote: 'Quote',
+  execution: 'Plan ready to build',
+  redesign: 'Room design',
+  plan_version: 'Plan',
+  design_version: 'Studio design',
+};
+export const APPROVER_ROLE_LABEL: Record<Approval['approver_role'], string> = {
+  homeowner: 'Homeowner',
+  professional: 'Professional',
+};
 
 /** W0.03: a job's status in plain words. */
 export const JOB_STATUS_LABEL: Record<ProjectStatus, string> = {

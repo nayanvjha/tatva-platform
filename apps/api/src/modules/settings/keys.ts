@@ -389,6 +389,8 @@ export const SETTING = {
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },
   projectJobBackfill: { key: 'ops.project_job_backfill', schema: ProjectJobBackfillSetting },
+  // W0.04 (seed 097): the approvals backfill's mode (the same off, dry_run, live shape).
+  approvalsBackfill: { key: 'ops.approvals_backfill', schema: ProjectJobBackfillSetting },
   realtime: { key: 'realtime', schema: RealtimeSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

@@ -26,7 +26,7 @@ import {
   type ProjectSide,
   type SendEstimateBody,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { ESTIMATE_APPROVAL_WORDING_VERSION, estimateSnapshot, screenText } from '@tatva/core';
 import { libraryMaterial } from '@tatva/design';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -34,6 +34,7 @@ import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { ApprovalsService } from '../projects/approvals.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
@@ -133,6 +134,7 @@ export class ProjectRecordService {
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
+    private readonly approvals: ApprovalsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -253,6 +255,55 @@ export class ProjectRecordService {
     if (!hp) throw new ApiError('PROJECT_NOT_FOUND');
     if (hp.owner_user_id !== homeownerId) throw new ApiError('PROJECT_MISMATCH');
     return body.home_project_id;
+  }
+
+  /**
+   * W0.04: the homeowner's decision on an estimate version, in the approvals record (scope
+   * commercial, role homeowner), with the design version the job was accepted against pinned. A job
+   * has no plan of its own, so the plan pin is null.
+   */
+  private async recordEstimate(
+    tx: Tx,
+    row: {
+      id: string;
+      design_project_id: string | null;
+      design_version: number | null;
+      board_id: string | null;
+    },
+    me: string,
+    version: number,
+    totalPaise: number,
+    decision: 'approved' | 'rejected',
+  ) {
+    const [j] = (await tx.execute(sql`
+      SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
+      home_project_id: string | null;
+    }[];
+    const design =
+      row.design_project_id && row.design_version !== null
+        ? { design_project_id: row.design_project_id, version: Number(row.design_version) }
+        : null;
+    await this.approvals.record(tx, {
+      homeProjectId: j?.home_project_id ?? null,
+      subjectKind: 'estimate',
+      subjectId: row.id,
+      subjectVersion: version,
+      scope: 'commercial',
+      decision,
+      snapshot: estimateSnapshot({
+        job_id: row.id,
+        version,
+        total_paise: totalPaise,
+        design_project_id: row.design_project_id,
+        design_version: row.design_version,
+        board_id: row.board_id,
+      }),
+      approverUserId: me,
+      approverRole: 'homeowner',
+      wordingVersion: ESTIMATE_APPROVAL_WORDING_VERSION,
+      pins: { design, plan: null },
+      same: 'skip',
+    });
   }
 
   /** A history row with no card (project_updated). */
@@ -470,6 +521,8 @@ export class ProjectRecordService {
     return this.db.db.transaction(async (tx) => {
       const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
       this.assertWritable(row);
+      // W0.04: the design an estimate was accepted against is pinned; it cannot change after that.
+      if (row.accepted_estimate_version !== null) throw state('accepted');
       let version: number | null = null;
       if (designId) {
         const [d] = (await tx.execute(sql`
@@ -1032,6 +1085,7 @@ export class ProjectRecordService {
       await tx.execute(sql`
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
+      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       const eventId = await this.card(
         tx,
         row,
@@ -1066,10 +1120,11 @@ export class ProjectRecordService {
     await this.assertOn();
     const me = actor.userId;
     return this.db.db.transaction(async (tx) => {
-      const { row } = await this.answerable(tx, actor, id, version, body);
+      const { row, e } = await this.answerable(tx, actor, id, version, body);
       await tx.execute(sql`
         UPDATE project_estimates SET status = 'declined', decided_at = now(), decided_by_user_id = ${me}
          WHERE project_id = ${row.id} AND version = ${version}`);
+      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'rejected');
       await this.touch(tx, row.id);
       const eventId = await this.card(
         tx,
