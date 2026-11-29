@@ -1839,6 +1839,10 @@ export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_shares',
 ] as const;
 
+/** G-24 (0082): credits. */
+export const M43_CREDIT_TABLES = ['credit_accounts', 'credit_ledger', 'credit_prices'] as const;
+/** 0083: failed background jobs kept for staff. */
+export const M44_JOB_FAILURE_TABLES = ['job_failures'] as const;
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1892,6 +1896,8 @@ export const ALL_TABLES = [
   ...M40_PROJECT_SPINE_TABLES,
   ...M41_CANVAS_TABLES,
   ...M42_CANVAS_COLLAB_TABLES,
+  ...M43_CREDIT_TABLES,
+  ...M44_JOB_FAILURE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
