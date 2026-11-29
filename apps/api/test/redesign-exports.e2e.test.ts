@@ -87,10 +87,10 @@ afterAll(async () => {
 describe('EC-011a redesign exports', () => {
   it('names the file safely after the project and version', () => {
     expect(redesignExportFileName('Our living/room', 2, 'image')).toBe(
-      'Our living room, version 2, Made with AI.png',
+      'Our living room, version 2, Made with Tatva AI.png',
     );
     expect(redesignExportFileName('  ', 3, 'before_after')).toBe(
-      'Room design, version 3 before and after, Made with AI.png',
+      'Room design, version 3 before and after, Made with Tatva AI.png',
     );
   });
 
@@ -107,7 +107,7 @@ describe('EC-011a redesign exports', () => {
       stage: 'queued',
       url: null,
       width: null,
-      file_name: 'Our living room, version 2, Made with AI.png',
+      file_name: 'Our living room, version 2, Made with Tatva AI.png',
     });
     const job = await jobs.getJob(`j41-${exp.id}`);
     expect(job?.name).toBe(REDESIGN_EXPORT_JOB);
@@ -124,7 +124,7 @@ describe('EC-011a redesign exports', () => {
       .expect(201);
     expect(pair.body.id).not.toBe(exp.id);
     expect(pair.body.file_name).toBe(
-      'Our living room, version 2 before and after, Made with AI.png',
+      'Our living room, version 2 before and after, Made with Tatva AI.png',
     );
   });
 
