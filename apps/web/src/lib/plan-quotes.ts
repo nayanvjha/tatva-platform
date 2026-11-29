@@ -47,3 +47,21 @@ export async function readPlanQuotes(
   if (res.status === 401) return { state: 'signed_out' };
   return { state: 'error' };
 }
+
+/**
+ * W0.02 (I16, register 5): the words for a refused accept of a quote made for an older plan version,
+ * in the ESTIMATE_STALE style of the project record. Both numbers are written in text, so the alert
+ * never depends on colour. Read from a `QUOTE_STALE` answer of `POST /plans/:id/quotes/:linkId/accept`;
+ * null for any other answer or when a version number is missing.
+ */
+export function quoteStaleMessage(res: {
+  ok: boolean;
+  code?: string;
+  details?: Record<string, unknown>;
+}): string | null {
+  if (res.ok || res.code !== 'QUOTE_STALE') return null;
+  const quote = res.details?.quote_version;
+  const current = res.details?.current_version;
+  if (!Number.isInteger(quote) || !Number.isInteger(current)) return null;
+  return `This quote is for version ${String(quote)}; the plan is now at version ${String(current)}. Ask for a new quote.`;
+}

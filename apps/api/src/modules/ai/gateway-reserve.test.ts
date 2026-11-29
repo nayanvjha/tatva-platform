@@ -80,11 +80,25 @@ describe('envelope reservation (debt 5)', () => {
     expect(await gateway({ spent: 9e9, inFlight: 0, estimate: 500 }).reserve(run())).toBe(500);
   });
 
-  it('reserves nothing for text capabilities or without a registry', async () => {
+  it('A19 (register 6) text capabilities reserve their estimate, and are refused past the cap', async () => {
     expect(
-      await gateway({ envelope: 0, spent: 10, inFlight: 0, estimate: 500 }).reserve(
+      await gateway({ envelope: 1800, spent: 1000, inFlight: 200, estimate: 500 }).reserve(
         run('room_analysis'),
       ),
+    ).toBe(500);
+    await expect(
+      gateway({ envelope: 1600, spent: 1000, inFlight: 200, estimate: 500 }).reserve(
+        run('room_analysis'),
+      ),
+    ).rejects.toMatchObject({ code: 'AI_DISABLED', details: { reason: 'paused' } });
+  });
+
+  it('reserves nothing for segmentation or without a registry', async () => {
+    expect(
+      await gateway({ envelope: 0, spent: 10, inFlight: 0, estimate: 500 }).reserve({
+        ...run(),
+        capability: 'room_segment',
+      }),
     ).toBe(0);
     expect(
       await gateway({
@@ -95,6 +109,18 @@ describe('envelope reservation (debt 5)', () => {
         registry: false,
       }).reserve(run()),
     ).toBe(0);
+  });
+
+  it('A19 (register 6) reads the spend on the connection it is given (the insert transaction under the lock)', async () => {
+    const g = gateway({ envelope: 1800, spent: 9e9, inFlight: 0, estimate: 500 });
+    const calls: string[] = [];
+    const tx = (strings: TemplateStringsArray) => {
+      calls.push(strings.join('?'));
+      return Promise.resolve([{ s: '1000', r: '200', e: null }]);
+    };
+    expect(await g.reserve(run('room_analysis'), new Date(), tx as never)).toBe(500);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('reserved_paise');
   });
 
   it('counts reservations in flight in the month spend', async () => {

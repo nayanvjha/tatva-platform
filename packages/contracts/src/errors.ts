@@ -243,6 +243,9 @@ export const ERROR_STATUS = {
   PLAN_ESTIMATE_NO_CARD: 422,
   PLAN_QUOTE_STATE: 409,
   PLAN_QUOTE_LINKED: 409,
+  // W0.02 (I16): accepting a quote made for a plan version that is no longer current
+  // (`details.quote_version`, `details.current_version`); nothing is accepted.
+  QUOTE_STALE: 409,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -350,6 +353,7 @@ export function statusForCode(code: ErrorCode): number {
  */
 export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   VALIDATION_FAILED: 'The request failed validation.',
+  QUOTE_STALE: 'This quote is for an older version of the plan. Ask for a new quote.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',
   MALFORMED_JSON: 'The request body is not valid JSON.',

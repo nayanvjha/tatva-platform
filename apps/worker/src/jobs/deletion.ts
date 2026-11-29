@@ -395,10 +395,17 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
   // plan and no longer names them (their own plans' captures cascade with the plans below).
   await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
-  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading; BF-131 /
-  // DS-058 quote links and their acceptance history cascade with the plans. Any link the person
-  // made on a plan that is not theirs (none should exist) goes first.
-  await tx`DELETE FROM plan_quotes WHERE linked_by_user_id = ${userId}`;
+  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading (0090 lets a
+  // version go only with its plan). BF-131 / DS-058 quote links and their acceptance history go with
+  // the plans too: that record is the homeowner's own (W0.02 decision, written in migration 0090).
+  // A link or an acceptance the person made on a plan that is not theirs (none can be made through
+  // the API) is another member's record: it stays, with the name replaced, as 0090 RESTRICT requires.
+  await tx`
+    UPDATE plan_quotes SET linked_by_name_snapshot = 'Former Tatva member'
+     WHERE linked_by_user_id = ${userId}`;
+  await tx`
+    UPDATE plan_quote_acceptances SET by_name_snapshot = 'Former Tatva member'
+     WHERE by_user_id = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
   // person named (steps also cascade with the home projects just below).

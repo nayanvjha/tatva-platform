@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (29 November 2026, Scenario 2 W0.02, five latent defects; version bump applied at merge)
+
+- `errors.ts`: new `QUOTE_STALE` (409) with `details.quote_version` and `details.current_version`, answered by
+  `POST /plans/:id/quotes/:linkId/accept` when the quote was linked to a plan version that is no longer
+  current; nothing is accepted. Additive: older clients see an unknown 409 and show their generic message.
+
 ## 0.165.0 (29 November 2026, Collections home tiles)
 
 - Follows 0.164.0. `collections.ts`: `HomeSectionKey` gains `collections` (tiles for live editorial collections,

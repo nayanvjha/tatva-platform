@@ -15,6 +15,7 @@ import {
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import {
   IdempotencyService,
@@ -23,6 +24,8 @@ import {
 } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
 import { blockedBetween, type Runner } from '../conversations/conversation-views';
+import { NTF } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -72,6 +75,10 @@ export function quoteSnapshotHash(s: {
  * with the fixed wording; it moves no money and is not a contract. Every route answers 404 while
  * `features.plan_quotes` is off, and the web keeps these hidden until SD-01 and BF-140.
  * Not written here: notifications to the professional (Found, not done in the record).
+ * W0.02 (I16): a quote is accepted only for the plan's current version; a stale accept is refused
+ * with 409 `QUOTE_STALE`, and the refusal, every accept and every withdraw write one audit row (the
+ * refusal also one in-app notice to the owner) in the same transaction, committed before the 409.
+ * Link and accept store the member's name (`linked_by_name_snapshot`, `by_name_snapshot`, 0090).
  */
 @Injectable()
 export class PlanQuotesService {
@@ -80,6 +87,8 @@ export class PlanQuotesService {
     private readonly settings: SettingsService,
     private readonly idempotency: IdempotencyService,
     private readonly plans: PlansService,
+    private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
   ) {}
 
   private get db() {
@@ -242,11 +251,13 @@ export class PlanQuotesService {
             INSERT INTO plan_quotes (plan_id, plan_version, pro_document_id, pro_document_version,
                                      conversation_id, professional_id, professional_name_snapshot,
                                      title_snapshot, body_snapshot, totals_snapshot, made_with_ai,
-                                     figures_removed, snapshot_hash, linked_by_user_id)
+                                     figures_removed, snapshot_hash, linked_by_user_id,
+                                     linked_by_name_snapshot)
             VALUES (${plan.id}, ${body.plan_version}, ${doc.id}, ${doc.version},
                     ${doc.conversation_id}, ${doc.professional_id}, ${doc.display_name.slice(0, 120)},
                     ${doc.title}, ${JSON.stringify(parsed.data)}::jsonb, ${JSON.stringify(totals)}::jsonb,
-                    ${doc.made_with_ai}, ${doc.figures_removed}, ${hash}, ${actor.userId})
+                    ${doc.made_with_ai}, ${doc.figures_removed}, ${hash}, ${actor.userId},
+                    (SELECT left(nullif(btrim(name), ''), 120) FROM users WHERE id = ${actor.userId}))
             RETURNING id`)) as unknown as { id: string }[];
           return {
             status: 201,
@@ -354,10 +365,30 @@ export class PlanQuotesService {
   /** `POST .../accept`: the owner's own recorded choice. No money moves; not a contract. */
   async accept(actor: UserActor, planId: string, linkId: string): Promise<QuoteAcceptance> {
     await this.assertOn();
-    return this.db.transaction(async (tx) => {
+    const out = await this.db.transaction(async (tx) => {
+      // The plan row is locked FOR UPDATE, so a save that moves current_version cannot interleave.
       const plan = await this.ownedPlan(tx, actor.userId, planId, true);
       const row = await this.one(tx, planId, linkId);
       if (row.status !== 'linked') throw new ApiError('PLAN_QUOTE_STATE', { reason: row.status });
+      if (row.plan_version !== plan.current_version) {
+        const stale = { quote_version: row.plan_version, current_version: plan.current_version };
+        await this.audit.write(tx, {
+          actor: { actorType: 'user', actorId: actor.userId },
+          action: 'plan_quote.accept_refused_stale',
+          entityType: 'plan_quote',
+          entityId: linkId,
+          after: { plan_id: planId, ...stale },
+        });
+        await this.notifications.emit(tx, {
+          userId: actor.userId,
+          copy: NTF.planQuoteStale(stale.quote_version, stale.current_version, planId),
+          entity: { type: 'home_plan', id: planId },
+          dedupeKey: `planquote:${linkId}:stale:${stale.current_version}`,
+          actorUserId: actor.userId,
+        });
+        // Returned, not thrown, so the audit row and the notice commit with the refusal.
+        return { stale } as const;
+      }
       const until = row.body_snapshot.valid_until;
       if (until && until < todayIndia())
         throw new ApiError('PLAN_QUOTE_STATE', { reason: 'expired' });
@@ -378,11 +409,23 @@ export class PlanQuotesService {
         UPDATE plan_quotes SET status = 'accepted', accepted_at = now() WHERE id = ${linkId}::uuid`);
       const [acc] = (await tx.execute(sql`
         INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, wording,
-                                            snapshot_hash)
+                                            snapshot_hash, by_name_snapshot)
         VALUES (${linkId}::uuid, 'accepted', ${actor.userId}, ${QUOTE_ACCEPT_WORDING_VERSION},
-                ${wording}, ${row.snapshot_hash})
+                ${wording}, ${row.snapshot_hash},
+                (SELECT left(nullif(btrim(name), ''), 120) FROM users WHERE id = ${actor.userId}))
         RETURNING at`)) as unknown as { at: string | Date }[];
-      return {
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: actor.userId },
+        action: 'plan_quote.accepted',
+        entityType: 'plan_quote',
+        entityId: linkId,
+        after: {
+          plan_id: planId,
+          plan_version: row.plan_version,
+          current_version: plan.current_version,
+        },
+      });
+      const accepted: QuoteAcceptance = {
         quote_id: linkId,
         action: 'accepted',
         at: iso(acc!.at),
@@ -390,7 +433,10 @@ export class PlanQuotesService {
         snapshot_hash: row.snapshot_hash,
         wording,
       };
+      return { accepted } as const;
     });
+    if ('stale' in out) throw new ApiError('QUOTE_STALE', out.stale);
+    return out.accepted;
   }
 
   /** The date the quotation was sent (`YYYY-MM-DD`), or the link date if the document is gone. */
@@ -408,17 +454,29 @@ export class PlanQuotesService {
   async withdraw(actor: UserActor, planId: string, linkId: string): Promise<QuoteAcceptance> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
-      await this.ownedPlan(tx, actor.userId, planId, true);
+      const plan = await this.ownedPlan(tx, actor.userId, planId, true);
       const row = await this.one(tx, planId, linkId);
       if (row.status !== 'accepted') throw new ApiError('PLAN_QUOTE_STATE', { reason: row.status });
       await tx.execute(sql`
         UPDATE plan_quotes SET status = 'linked', accepted_at = NULL WHERE id = ${linkId}::uuid`);
       const [acc] = (await tx.execute(sql`
         INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version,
-                                            snapshot_hash)
+                                            snapshot_hash, by_name_snapshot)
         VALUES (${linkId}::uuid, 'withdrawn', ${actor.userId}, ${QUOTE_ACCEPT_WORDING_VERSION},
-                ${row.snapshot_hash})
+                ${row.snapshot_hash},
+                (SELECT left(nullif(btrim(name), ''), 120) FROM users WHERE id = ${actor.userId}))
         RETURNING at`)) as unknown as { at: string | Date }[];
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: actor.userId },
+        action: 'plan_quote.withdrawn',
+        entityType: 'plan_quote',
+        entityId: linkId,
+        after: {
+          plan_id: planId,
+          plan_version: row.plan_version,
+          current_version: plan.current_version,
+        },
+      });
       return {
         quote_id: linkId,
         action: 'withdrawn',

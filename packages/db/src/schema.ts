@@ -3358,9 +3358,10 @@ export const planQuotes = pgTable('plan_quotes', {
   conversationId: uuid('conversation_id')
     .notNull()
     .references(() => conversations.id, { onDelete: 'cascade' }),
+  // W0.02 (0090): RESTRICT, so a raw delete cannot erase the homeowner's copy.
   professionalId: uuid('professional_id')
     .notNull()
-    .references(() => professionals.id, { onDelete: 'cascade' }),
+    .references(() => professionals.id, { onDelete: 'restrict' }),
   professionalNameSnapshot: text('professional_name_snapshot').notNull(),
   titleSnapshot: text('title_snapshot').notNull(),
   bodySnapshot: jsonb('body_snapshot').notNull(),
@@ -3371,7 +3372,9 @@ export const planQuotes = pgTable('plan_quotes', {
   status: text('status').notNull().default('linked'),
   linkedByUserId: uuid('linked_by_user_id')
     .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+    .references(() => users.id, { onDelete: 'restrict' }),
+  /** W0.02 (0090): the linker's name when linked; J-10 replaces it on erasure. */
+  linkedByNameSnapshot: text('linked_by_name_snapshot'),
   acceptedAt: tstz('accepted_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -3386,11 +3389,13 @@ export const planQuoteAcceptances = pgTable('plan_quote_acceptances', {
   action: text('action').notNull(),
   byUserId: uuid('by_user_id')
     .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+    .references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
   wordingVersion: text('wording_version').notNull(),
   wording: text('wording').notNull().default(''),
   snapshotHash: text('snapshot_hash').notNull(),
+  /** W0.02 (0090): the member's name when recorded; J-10 replaces it on erasure. */
+  byNameSnapshot: text('by_name_snapshot'),
 });
 
 /** BF-141 / DS-054 (0057): a professional review of one plan version; written by the review service only. */
