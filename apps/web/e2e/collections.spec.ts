@@ -69,7 +69,7 @@ test.describe('collections on the web (G-07)', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${PUBLIC}/collections/rooms/kitchen`);
-    await page.getByLabel('Hide AI images').check();
+    await page.getByLabel('Hide Tatva AI images').check();
     await page.getByLabel('Sort').selectOption('newest');
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect(page).toHaveURL(/hide_ai=true/);
