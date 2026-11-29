@@ -41,6 +41,11 @@ export interface RecordApproval {
   snapshot: unknown;
   approverUserId: string;
   approverRole: ApproverRole;
+  /**
+   * Who acted, when not the approver: an execution withdrawal voids the other party's approval too,
+   * so that party's chain gets a row in their own name, audited as the person who withdrew.
+   */
+  actorUserId?: string;
   wordingVersion: string;
   wording?: string;
   pins?: Record<string, unknown>;
@@ -101,27 +106,38 @@ export class ApprovalsService {
     private readonly features: FeatureFlagsService,
   ) {}
 
-  /** The newest row of the chain (one no other row supersedes), or null. */
-  private async head(
+  /**
+   * The chain's newest rows, newest first (the chain is linear: each row supersedes the previous
+   * one). `head` is the newest; `standing` is the approval still in force: the newest `approved`
+   * row with only rejections after it (a withdrawal or a supersession ends it).
+   */
+  private async chain(
     tx: Runner,
     kind: ApprovalSubjectKind,
     subjectId: string,
     scope: ApprovalScope,
     role: ApproverRole,
-  ): Promise<ChainRow | null> {
-    const [row] = (await tx.execute(sql`
-      SELECT a.id, a.decision, a.subject_version, a.subject_ref_id, a.content_hash, a.wording_version,
-             a.approver_user_id
-        FROM approvals a
-       WHERE a.subject_kind = ${kind} AND a.subject_id = ${subjectId} AND a.scope = ${scope}
-         AND a.approver_role = ${role}
-         AND NOT EXISTS (SELECT 1 FROM approvals b WHERE b.supersedes_id = a.id)
-       ORDER BY a.decided_at DESC, a.id DESC
-       LIMIT 1`)) as unknown as ChainRow[];
-    return row ? { ...row, subject_version: Number(row.subject_version) } : null;
+  ): Promise<{ head: ChainRow | null; standing: ChainRow | null }> {
+    const rows = (
+      (await tx.execute(sql`
+        SELECT a.id, a.decision, a.subject_version, a.subject_ref_id, a.content_hash, a.wording_version,
+               a.approver_user_id
+          FROM approvals a
+         WHERE a.subject_kind = ${kind} AND a.subject_id = ${subjectId} AND a.scope = ${scope}
+           AND a.approver_role = ${role}
+         ORDER BY a.decided_at DESC, a.id DESC
+         LIMIT 100`)) as unknown as ChainRow[]
+    ).map((r) => ({ ...r, subject_version: Number(r.subject_version) }));
+    let standing: ChainRow | null = null;
+    for (const r of rows) {
+      if (r.decision === 'rejected') continue;
+      if (r.decision === 'approved') standing = r;
+      break;
+    }
+    return { head: rows[0] ?? null, standing };
   }
 
-  /** The live approval of a chain (its head, when that head approves), or null. */
+  /** The approval of a chain still in force, or null. */
   async live(
     tx: Runner,
     kind: ApprovalSubjectKind,
@@ -129,8 +145,7 @@ export class ApprovalsService {
     scope: ApprovalScope,
     role: ApproverRole,
   ): Promise<ChainRow | null> {
-    const head = await this.head(tx, kind, subjectId, scope, role);
-    return head?.decision === 'approved' ? head : null;
+    return (await this.chain(tx, kind, subjectId, scope, role)).standing;
   }
 
   private async insert(
@@ -179,7 +194,7 @@ export class ApprovalsService {
   async record(tx: Runner, input: RecordApproval): Promise<string | null> {
     await tx.execute(sql`
       SELECT pg_advisory_xact_lock(hashtext(${`approval:${input.subjectKind}:${input.subjectId}:${input.scope}`}))`);
-    const head = await this.head(
+    const { head, standing } = await this.chain(
       tx,
       input.subjectKind,
       input.subjectId,
@@ -188,8 +203,8 @@ export class ApprovalsService {
     );
     const nothing =
       input.decision === 'approved'
-        ? head?.decision === 'approved' && head.subject_version === input.subjectVersion
-        : head?.decision !== 'approved' && input.decision === 'withdrawn';
+        ? standing !== null && standing.subject_version === input.subjectVersion
+        : input.decision === 'withdrawn' && standing === null;
     if (nothing) {
       if (input.same === 'conflict') throw new ApiError('APPROVAL_CONFLICT');
       return null;
@@ -209,18 +224,18 @@ export class ApprovalsService {
       name,
     };
     let supersedes = head?.id ?? null;
-    if (input.decision === 'approved' && head?.decision === 'approved') {
-      // The approval it replaces stays, marked superseded by this one.
+    if (input.decision === 'approved' && standing) {
+      // The approval it replaces stays, marked superseded by this one (after any rejections).
       supersedes = await this.insert(tx, {
         ...base,
-        version: head.subject_version,
-        refId: head.subject_ref_id,
+        version: standing.subject_version,
+        refId: standing.subject_ref_id,
         decision: 'superseded',
-        wordingVersion: head.wording_version,
+        wordingVersion: standing.wording_version,
         wording: '',
-        hash: head.content_hash,
+        hash: standing.content_hash,
         pins: {},
-        supersedes: head.id,
+        supersedes,
       });
     }
     const id = await this.insert(tx, {
@@ -235,7 +250,7 @@ export class ApprovalsService {
       supersedes,
     });
     await this.audit.write(tx as Tx, {
-      actor: { actorType: 'user', actorId: input.approverUserId },
+      actor: { actorType: 'user', actorId: input.actorUserId ?? input.approverUserId },
       action: 'approval.record',
       entityType: 'approval',
       entityId: id,

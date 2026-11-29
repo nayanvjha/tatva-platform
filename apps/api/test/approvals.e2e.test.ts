@@ -230,7 +230,7 @@ describe('estimate decisions (AC-01, AC-05)', () => {
     expect(after.design).toBeNull();
   });
 
-  it('a newer version accepted supersedes the old approval; a decline is a rejected row', async () => {
+  it('a newer version accepted supersedes the standing approval, also after a decline', async () => {
     await as(pro.token).put(`/projects/${job.id}/estimates/draft`, draft(60_000)).expect(200);
     const v2 = Estimate.parse(
       (
@@ -253,6 +253,18 @@ describe('estimate decisions (AC-01, AC-05)', () => {
     await as(ho.token)
       .post(`/projects/${job.id}/estimates/3/decline`, { version: 3, total_paise: v3.total_paise })
       .expect(200);
+    // A later acceptance still supersedes version 2, which stood through the decline.
+    await as(pro.token).put(`/projects/${job.id}/estimates/draft`, draft(80_000)).expect(200);
+    const v4 = Estimate.parse(
+      (
+        await as(pro.token)
+          .post(`/projects/${job.id}/estimates/draft/send`, { change_reason: 'Final' })
+          .expect(200)
+      ).body,
+    );
+    await as(ho.token)
+      .post(`/projects/${job.id}/estimates/4/accept`, { version: 4, total_paise: v4.total_paise })
+      .expect(200);
     const rows = (await history())
       .filter((a) => a.subject_id === job.id)
       .reverse()
@@ -262,6 +274,8 @@ describe('estimate decisions (AC-01, AC-05)', () => {
       ['superseded', 1],
       ['approved', 2],
       ['rejected', 3],
+      ['superseded', 2],
+      ['approved', 4],
     ]);
   });
 });

@@ -398,6 +398,48 @@ describe('execution approval (DS-055, SD-11 B)', () => {
     expect(audit!.n).toBeGreaterThanOrEqual(2);
   });
 
+  it('W0.04: a withdrawal voids the other party too, recorded in their name with the reason', async () => {
+    const { planId, reviewId } = await verifiedPlan();
+    await as(pro.token)
+      .post(`/api/v1/plan-reviews/${reviewId}/execution-approval/approve`, {
+        version: 2,
+        confirm: true,
+      })
+      .expect(200);
+    await as(ho.token)
+      .post(`/api/v1/plans/${planId}/execution-approval/withdraw`, { version: 2 })
+      .expect(200);
+    const rows = await h.db.sql<
+      { role: string; decision: string; approver: string; wording: string }[]
+    >`
+      SELECT approver_role AS role, decision, approver_user_id AS approver, wording FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} ORDER BY decided_at`;
+    expect(rows).toEqual([
+      { role: 'professional', decision: 'approved', approver: pro.userId, wording: '' },
+      {
+        role: 'professional',
+        decision: 'withdrawn',
+        approver: pro.userId,
+        wording: 'Withdrawn because the other party withdrew the approval.',
+      },
+    ]);
+    const [audit] = await h.db.sql<{ actor_id: string }[]>`
+      SELECT actor_id FROM audit_log WHERE action = 'approval.record'
+       AND after->>'subject_id' = ${planId} AND after->>'decision' = 'withdrawn'`;
+    expect(audit!.actor_id).toBe(ho.userId);
+    // The reviewer approves again: a new approved row, not a duplicate.
+    await as(pro.token)
+      .post(`/api/v1/plan-reviews/${reviewId}/execution-approval/approve`, {
+        version: 2,
+        confirm: true,
+      })
+      .expect(200);
+    const [again] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} AND decision = 'approved'`;
+    expect(again!.n).toBe(2);
+  });
+
   it('the same person cannot be both parties (database CHECK as well as the service)', async () => {
     const { planId } = await verifiedPlan();
     await expect(

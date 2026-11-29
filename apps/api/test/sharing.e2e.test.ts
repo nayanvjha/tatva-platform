@@ -10,6 +10,7 @@ import {
   RedesignSharing,
   SharedRedesign,
 } from '@tatva/contracts';
+import { runSpineIntegrityReport } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -286,6 +287,14 @@ describe('approval by name (spec 12.11 rule 3, D-EC-1806)', () => {
     ]);
     expect(rows[1]!.supersedes_id).toBe(rows[0]!.id);
     expect(rows[2]!.supersedes_id).toBe(rows[1]!.id);
+    // AC-09: this room design has no home project, so the rows carry none and the integrity
+    // report lists them; the flow answered exactly as before.
+    const [hp] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM approvals
+       WHERE subject_kind = 'redesign' AND subject_id = ${p.id} AND home_project_id IS NULL`;
+    expect(hp!.n).toBe(3);
+    const report = await runSpineIntegrityReport(h.db.sql);
+    expect(report.approvals_without_project).toBeGreaterThanOrEqual(3);
   });
 });
 

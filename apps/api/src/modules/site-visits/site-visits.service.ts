@@ -128,6 +128,7 @@ export class SiteVisitsService {
     reviewId: string | null,
     role: ApproverRole,
     decision: 'approved' | 'withdrawn',
+    actor?: string,
   ) {
     const [p] = (await tx.execute(sql`
       SELECT project_id FROM home_plans WHERE id = ${planId}`)) as unknown as {
@@ -144,6 +145,12 @@ export class SiteVisitsService {
       snapshot: executionSnapshot({ plan_id: planId, version, review_id: reviewId }),
       approverUserId: me,
       approverRole: role,
+      ...(actor && actor !== me
+        ? {
+            actorUserId: actor,
+            wording: 'Withdrawn because the other party withdrew the approval.',
+          }
+        : {}),
       wordingVersion: EXECUTION_APPROVAL_WORDING_VERSION,
       pins: { plan: { plan_id: planId, version } },
       same: 'skip',
@@ -925,18 +932,30 @@ export class SiteVisitsService {
       await tx.execute(sql`
         UPDATE execution_approvals SET withdrawn_at = now(), withdrawn_by = ${me} WHERE id = ${row.id}`);
       // W0.04: the withdrawal voids both halves in the source, so both chains get a withdrawn row
-      // (each only when it holds a live approval); the row names the person who withdrew.
-      for (const role of party.kind === 'owner'
-        ? (['homeowner', 'professional'] as const)
-        : (['professional', 'homeowner'] as const))
+      // (each only while it holds an approval in force). The other party's row is in their own name
+      // with wording that says the other party withdrew; the audit row names who acted.
+      const mine: ApproverRole = party.kind === 'owner' ? 'homeowner' : 'professional';
+      const theirs: ApproverRole = party.kind === 'owner' ? 'professional' : 'homeowner';
+      const theirId = party.kind === 'owner' ? row.reviewer_user_id : row.owner_user_id;
+      await this.recordExecution(
+        tx,
+        me,
+        planId,
+        body.version,
+        row.reviewer_review_id,
+        mine,
+        'withdrawn',
+      );
+      if (theirId)
         await this.recordExecution(
           tx,
-          me,
+          theirId,
           planId,
           body.version,
-          row.reviewer_review_id ?? null,
-          role,
+          row.reviewer_review_id,
+          theirs,
           'withdrawn',
+          me,
         );
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },

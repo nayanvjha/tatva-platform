@@ -17,8 +17,9 @@ import type { Sql } from 'postgres';
  * snapshot builders the API uses, so the hashes match a live approval of the same subject:
  * - each accepted estimate (role homeowner, scope commercial);
  * - each accepted plan quote, with the wording version and wording of its acceptance row;
- * - each completed execution approval, one row for the owner (homeowner) and one for the reviewer
- *   (professional) when the reviewer's account still exists;
+ * - each plan's latest completed execution approval, one row for the owner (homeowner) and one for
+ *   the reviewer (professional) when the reviewer's account still exists (one chain per party, so
+ *   an older completed version is not written);
  * - each room design's current approved redesign version.
  *
  * Idempotent: a subject whose chain (subject, scope and role) already has any row is skipped, so a
@@ -202,7 +203,7 @@ export async function runApprovalsBackfill(
       reviewer_at: Date;
     }[]
   >`
-    SELECT ea.plan_id, ea.version, ea.reviewer_review_id AS review_id, hp.project_id AS home_project_id,
+    SELECT DISTINCT ON (ea.plan_id) ea.plan_id, ea.version, ea.reviewer_review_id AS review_id, hp.project_id AS home_project_id,
            ea.wording_version, ea.owner_user_id AS owner, ou.name AS owner_name,
            (ou.status = 'deleted') AS owner_deleted, ea.owner_approved_at AS owner_at,
            ea.reviewer_user_id AS reviewer, ru.name AS reviewer_name,
@@ -211,7 +212,8 @@ export async function runApprovalsBackfill(
       JOIN home_plans hp ON hp.id = ea.plan_id
       JOIN users ou ON ou.id = ea.owner_user_id
       LEFT JOIN users ru ON ru.id = ea.reviewer_user_id
-     WHERE ea.completed_at IS NOT NULL AND ea.withdrawn_at IS NULL`;
+     WHERE ea.completed_at IS NOT NULL AND ea.withdrawn_at IS NULL
+     ORDER BY ea.plan_id, ea.version DESC`;
   for (const x of executions) {
     const snapshot = executionSnapshot({
       plan_id: x.plan_id,
