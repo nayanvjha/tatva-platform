@@ -20,11 +20,11 @@ const SHOTS =
   process.env.PLAN_OPTIONS_OUT ??
   '../../../TATVA-DOCS/32-AI-DESIGN-STUDIO/BEGINNER-FIRST-TRANSFORMATION/records/BF-050';
 const LABELS = [
-  "Understood by Tatva's rule-based reader (not AI)",
+  "Understood by Tatva's rule-based reader (not Tatva AI)",
   'Suggested by Tatva AI. Check before applying',
   "From Tatva's rule table",
   "Explained by Tatva AI from Tatva's rule table",
-  "Made by Tatva's layout rules (not AI)",
+  "Made by Tatva's layout rules (not Tatva AI)",
 ];
 
 interface AxeResult {
@@ -136,7 +136,7 @@ test.describe('Option cards and compare (BF-050)', () => {
     await expect(cards.first().getByRole('heading', { level: 3 })).toHaveText('Design A');
     await expect(cards.first()).toContainText('3 bedrooms');
     await expect(cards.first()).toContainText(/Built-up area about [\d,]+ sq ft/);
-    await expect(plan(page)).toContainText("Made by Tatva's layout rules (not AI)");
+    await expect(plan(page)).toContainText("Made by Tatva's layout rules (not Tatva AI)");
     await expectLog(
       page,
       onPhone,
@@ -267,7 +267,7 @@ test.describe('Regenerate with locks and preferences (BF-051)', () => {
         'New designs',
       );
       await expect(page.getByRole('log', { name: 'Conversation with Tatva' })).toContainText(
-        "Understood by Tatva's rule-based reader (not AI)",
+        "Understood by Tatva's rule-based reader (not Tatva AI)",
       );
     }
     const again = await cardsIn(page);
