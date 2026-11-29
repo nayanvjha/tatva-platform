@@ -7,7 +7,7 @@ import {
   furnitureBlocksFloor,
   doorSweeps,
   furnitureFootprint,
-  furnitureProblems,
+  pieceHasClearanceShortfall,
   insideRoom,
   roomAt,
 } from './clearance';
@@ -178,13 +178,8 @@ export const FREE_STANDING_MAX_CHECKS = 400;
 
 /** IE-M1c: true when the piece, added to the plan, has no walking-space shortfall of its own. */
 function clearAround(plan: PlanScene, piece: PlanFurniture, an: PlanAnalysis): boolean {
-  const withPiece = {
-    ...plan,
-    furniture: [...plan.furniture.filter((f) => f.id !== piece.id), piece],
-  };
-  return !furnitureProblems(withPiece, piece.level_id, an).some(
-    (p) => p.kind === 'clearance' && p.element_ids.includes(piece.id),
-  );
+  // Only this piece's own walking space is checked (not every piece on the level).
+  return !pieceHasClearanceShortfall(plan, piece, an);
 }
 
 /**
