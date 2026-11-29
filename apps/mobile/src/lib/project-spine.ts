@@ -106,6 +106,7 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   video_job: 'Videos',
   board: 'Boards',
   product: 'Products',
+  design_version: 'Room designs',
 };
 
 export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
@@ -119,6 +120,7 @@ export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
   video_job: 'image',
   board: 'dashboard',
   product: 'furniture-seating',
+  design_version: 'plan-view',
 };
 
 export const SOURCE_LABEL: Record<ProjectAssetSource, string> = {
@@ -137,6 +139,7 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
   editor: 'Can edit',
   commenter: 'Can comment',
   viewer: 'Can view',
+  professional: 'Professional',
 };
 
 /** The supporting line under an asset: where it came from, the AI label or credit, availability. */
