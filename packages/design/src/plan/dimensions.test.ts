@@ -493,6 +493,26 @@ describe('stored dimension lines on every output (W1.04)', () => {
     expect(free.attached).toEqual({ a: false, b: false });
   });
 
+  it('marks a node no wall reaches as estimated, even when every wall is site verified (PR #26 review)', () => {
+    const p = withTopDimension();
+    const verified: PlanScene = {
+      ...p,
+      walls: p.walls.map((w) => ({ ...w, length: { ...w.length, source: 'site_verified' } })),
+    };
+    const an = analysePlan(verified);
+    const [corner] = storedDimensionLines(verified, verified, an, p.levels[0]!.id);
+    expect(corner!.estimated).toBe(false);
+    const free = { ...verified.nodes[0]!, id: 'nfree', x_mm: 2_000, y_mm: 5_000 };
+    const d = verified.dimensions[0]!;
+    const loose: PlanScene = {
+      ...verified,
+      nodes: [...verified.nodes, free],
+      dimensions: [{ ...d, b: { type: 'node', node_id: 'nfree' } }],
+    };
+    const [line] = storedDimensionLines(loose, loose, analysePlan(loose), p.levels[0]!.id);
+    expect(line!.estimated).toBe(true);
+  });
+
   it('skips a dimension whose anchor node is gone (AC-05)', () => {
     const p = withTopDimension();
     const d = p.dimensions[0]!;
