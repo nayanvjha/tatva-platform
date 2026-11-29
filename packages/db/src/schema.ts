@@ -1899,6 +1899,11 @@ export const ALL_TABLES = [
   ...M42_CANVAS_COLLAB_TABLES,
   ...M43_AI_RULEBOOK_TABLES,
   ...M44_KNOWLEDGE_TABLES,
+  // 0082 and 0084 credits, 0083 job failures: defined at the end of this file (W0.01 parity fix).
+  'credit_accounts',
+  'credit_ledger',
+  'credit_prices',
+  'job_failures',
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
