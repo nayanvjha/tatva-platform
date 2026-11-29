@@ -15,6 +15,7 @@ import { PlanCommandError } from '../errors';
 import { nextPlanId } from '../model';
 import { type RefOption, resolveRoomRef } from '../refs';
 import type { PlanToolNumber, PlanToolRefusal } from '../tools';
+import { alternativeLines, productAlternatives } from './alternatives';
 import { roomAt } from './clearance';
 import { type FurnitureCommand, placeFurniture, type PlaceOptions } from './commands';
 import { notEnoughSpace } from './explain-space';
@@ -475,8 +476,13 @@ function placeProduct(
   if (!at.ok) {
     if (at.reason === 'no_room') throw new Refused('would_break_check', at.message);
     const why = at.message;
+    // IE-M1b: name the verified products of the same category that do fit; never swap one in.
+    const alts = alternativeLines(productAlternatives(ctx.plan, r.id, e, ctx.catalogue), (mm) =>
+      lengthIn(mm, ctx.units),
+    );
     throw new Refused('no_space', why, undefined, [
       fill(FURNITURE_COPY.could_not_fit, { label: item.label, reason: why }),
+      ...alts,
     ]);
   }
   const id = nextPlanId(ctx.plan, 'f');

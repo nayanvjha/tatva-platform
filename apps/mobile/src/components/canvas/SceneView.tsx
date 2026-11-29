@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     top: 8,
     backgroundColor: BADGE_BG,
     borderRadius: radius.xs,
-    paddingHorizontal: 6, // token-lint-ignore: badge inset between space[4] and space[8], kept as shipped
+    paddingHorizontal: space[4] + space[2],
     paddingVertical: space[2],
   },
   credit: { position: 'absolute', left: 4, top: '100%' },

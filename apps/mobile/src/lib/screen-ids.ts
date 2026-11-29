@@ -58,6 +58,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/share': 'B-05',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',
+  // G-17: the same canvas editor, opened by canvas id from a project or a link.
+  'canvases/[id]': 'B-04',
   'boards/[id]/present': 'B-07',
   'boards/shared/[id]/present': 'B-07',
   boards: 'self',

@@ -38,8 +38,7 @@ export function CreditsPage() {
   }, []);
   useEffect(() => {
     void readCredits().then((r) => setB(r.ok ? r.data : 'failed'));
-    // more() changes state only after its first await, never synchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
     void more();
   }, [more]);
 

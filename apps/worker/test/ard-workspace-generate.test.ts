@@ -882,9 +882,9 @@ describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)',
     const compile1 = (await events(r.id)).find((e) => e.step === 'compile:1')!;
     expect((compile1.detail as { fragments: string }).fragments).toBe('c12');
     const said = fake.requests[0]!.instruction;
-    expect(said).toContain(
-      'Keep the sofa, the wall colour and finish and "the brass mirror" exactly as there',
-    );
+    // locks.block, or locks.block_short when the room text fills the limit: both name the items.
+    expect(said).toMatch(/Locked/);
+    expect(said).toContain('the sofa, the wall colour and finish and "the brass mirror"');
     expect(said).toContain('on the largest surfaces except the walls (about 60%)');
     expect(said).toContain('never the first picture sent back: new bedding');
     expect((compile1.detail as { fragments: string }).fragments).toBe('c12');
@@ -971,7 +971,8 @@ describe('compiler 11 workspace runs (T2-5: the design knowledge in the brief)',
     });
     await temp.sql`UPDATE ai_runs SET prompt_version = 'c12' WHERE id = ${id}`;
     expect((await runAiJob(deps(), id)).status).toBe('done');
-    expect(fake.requests[0]!.instruction).toContain('Keep the sofa and the flooring exactly');
+    expect(fake.requests[0]!.instruction).toMatch(/Locked/);
+    expect(fake.requests[0]!.instruction).toContain('the sofa and the flooring');
     const made = await temp.sql<
       { source_version_id: string | null; original_file_id: string; kind: string }[]
     >`SELECT source_version_id, original_file_id, kind FROM redesign_versions

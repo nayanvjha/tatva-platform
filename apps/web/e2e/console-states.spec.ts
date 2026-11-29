@@ -101,6 +101,7 @@ test.describe('Console-wide states', () => {
     context,
   }) => {
     await signInStaff(context, 'ops');
+    // G-25 built /audit (super admin only); the rest are still outside the MVP.
     for (const path of ['/data-requests', '/settings', '/staff']) {
       await page.goto(`${ADMIN}${path}`);
       await expect(page.getByText("This page isn't available.")).toBeVisible();

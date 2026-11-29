@@ -211,9 +211,8 @@ describe('MasonryGrid pull to refresh (G-08 gap)', () => {
     );
     const list = screen.getByLabelText('Ideas');
     expect(list.props.onRefresh).toBeDefined();
-    const refresh = list.props.onRefresh as () => void;
     act(() => {
-      refresh();
+      (list.props as { onRefresh: () => void }).onRefresh();
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });

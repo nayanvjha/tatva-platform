@@ -71,10 +71,9 @@ export function useCanvasDoc(id: string) {
   }, [fetchDoc]);
 
   useEffect(() => {
-    // fetchDoc changes state only after its first await, never synchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchDoc();
-  }, [fetchDoc]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing load-on-mount behaviour; refactor tracked separately
+    void reload();
+  }, [reload]);
 
   // The phone's copy: the scene as elements, the version and what is still unsent.
   useEffect(() => {
