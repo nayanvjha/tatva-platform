@@ -1,4 +1,4 @@
-import type { CollectionItemCard } from '@tatva/contracts';
+import { OUTPUT_LEVEL_LABELS, type CollectionItemCard } from '@tatva/contracts';
 import { IdeaTile } from '../canvas/IdeaTile';
 import type { MasonryItem } from '../canvas/MasonryGrid';
 import { imageUri, tileLabel } from '@/lib/collections';
@@ -29,7 +29,10 @@ export function collectionItem(
           placeholderHash: null,
         }}
         room={c.title}
-        professional={c.made_with_ai ? COLLECTIONS.madeWithAi : (c.credit ?? '')}
+        // W1.01: plain words on a tile (the whole tile is one press target).
+        professional={
+          c.made_with_ai ? `${COLLECTIONS.madeWithAi}. ${OUTPUT_LEVEL_LABELS[1]}` : (c.credit ?? '')
+        }
         aiTag={c.made_with_ai}
         name={tileLabel(c)}
         width={width}

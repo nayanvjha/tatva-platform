@@ -118,6 +118,18 @@ beforeEach(async () => {
 });
 
 describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
+  it('W1.01 (AC-02): a level in a request body is refused and nothing is stored', async () => {
+    const p = await project(ho.userId);
+    const [before] = await h.db.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM redesign_shares`;
+    await api('post', `/rooms/versions/${p.v2}/shares`, ho.token)
+      .send({ expiry: '7_days', output_level: 3 })
+      .expect(400);
+    const [after] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM redesign_shares`;
+    expect(after!.n).toBe(before!.n);
+  });
+
   it('makes an unguessable link that shows that version only, without private details', async () => {
     const p = await project(ho.userId);
     const link = await makeLink(ho.token, p.v2);
@@ -140,6 +152,9 @@ describe('share links for one redesign version (spec 6.11, D-EC-1802)', () => {
       kind: 'ai_redesign',
       made_with_ai: true,
       approved: false,
+      // W1.01 (AC-01): derived on the server, level 1 for a Tatva AI picture.
+      output_level: 1,
+      output_level_reason: 'Made with Tatva AI',
     });
     expect(shared.image_url).toContain('display.jpg');
     expect(shared.before_url).toContain('display.jpg');
