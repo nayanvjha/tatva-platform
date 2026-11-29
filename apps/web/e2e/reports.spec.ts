@@ -41,7 +41,7 @@ test.describe('ADM-21 Reports queue', () => {
       }),
     ).toBeVisible();
     await expect(
-      table.getByRole('link', { name: /^AI output, inappropriate, made by Tatva AI/ }),
+      table.getByRole('link', { name: /^Tatva AI output, inappropriate, made by Tatva AI/ }),
     ).toBeVisible();
     await expect(table.getByRole('link', { name: /^Board, spam.*past 24 hours$/ })).toBeVisible();
     await expect(
