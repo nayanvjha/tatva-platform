@@ -140,7 +140,7 @@ export function TaxonomyView({
       key: 'path',
       label: 'Node',
       wrap: true,
-      render: (n) => (n.parent_id ? ` ${n.title}` : n.title),
+      render: (n) => (n.parent_id ? `\u2003${n.title}` : n.title),
     },
     { key: 'address', label: 'Address', wide: true, render: (n) => n.path },
     {

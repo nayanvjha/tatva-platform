@@ -50,7 +50,7 @@ export default async function ProductPage() {
         <ol className={styles.steps} data-testid="journey">
           {C.steps.map((step, i) => {
             const st = states[step.key];
-            const module = CAPTURE[step.key];
+            const capture = CAPTURE[step.key];
             return (
               <li key={step.key} className={styles.step} data-step={step.key} data-state={st.state}>
                 <span className={`${styles.stepNumber} t-eyebrow`}>{i + 1}</span>
@@ -64,7 +64,7 @@ export default async function ProductPage() {
                     {C.open}
                   </Link>
                 ) : null}
-                {st.state === 'live' && module ? <CaptureBlock module={module} /> : null}
+                {st.state === 'live' && capture ? <CaptureBlock module={capture} /> : null}
               </li>
             );
           })}
