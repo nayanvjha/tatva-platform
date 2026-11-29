@@ -319,6 +319,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'G-25',
         roles: ['ops'],
       },
+      // W0.03: jobs the backfill could not file under a home project, and the staff link.
+      {
+        href: '/projects/home-links',
+        label: 'Jobs without a project',
+        icon: 'checklist',
+        screen: 'ADM-W003-1',
+        phase: 'W0.03',
+        roles: ['ops'],
+      },
     ],
   },
   {
