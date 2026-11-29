@@ -133,6 +133,7 @@ describe('migrations', () => {
       '0085',
       '0086',
       '0087',
+      '0091',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -230,7 +231,8 @@ describe('seeds', () => {
     // G-23 adds `features.plan_export_ifc`, `.plan_export_boq_xlsx` (seed 087).
     // G-24 adds `features.credits`, `credits`, `ai.fx.inr_per_usd` (seed 088).
     // G-26 adds `features.admin_job_failures`, `ops.job_failures` (seed 089).
-    expect(settingsCount?.n).toBe(158);
+    // W0.03 adds `projects.job_home_project`, `ops.project_job_backfill` (seed 096).
+    expect(settingsCount?.n).toBe(160);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

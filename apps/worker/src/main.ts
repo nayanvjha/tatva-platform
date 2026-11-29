@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
-import { createDb } from '@tatva/db';
+import { createDb, runSpineIntegrityReport } from '@tatva/db';
 import {
   CATALOGUE_INGEST_JOB,
   catalogueIngestJobId,
@@ -91,6 +91,7 @@ import {
   PROJECT_SPINE_BACKFILL_JOB,
   runProjectSpineBackfill,
 } from './content/project-spine-backfill';
+import { PROJECT_JOB_BACKFILL_JOB, runProjectJobBackfill } from './content/project-job-backfill';
 import {
   CANVAS_BOARD_MIGRATION_JOB,
   runCanvasBoardMigration,
@@ -246,6 +247,9 @@ async function main(): Promise<void> {
     [COLLECTIONS_TRENDING_JOB, SCHEDULE.hourly],
     // G-10 J-55: links existing plans, room designs and boards into projects; idle while the switch is off.
     [PROJECT_SPINE_BACKFILL_JOB, SCHEDULE.hourly],
+    // W0.03: jobs onto home projects (mode in ops.project_job_backfill: off, dry_run, live), with the
+    // spine integrity report logged after each run.
+    [PROJECT_JOB_BACKFILL_JOB, SCHEDULE.daily],
     // G-13 J-56: A4 boards become canvas documents (only while features.canvas_web is on).
     [CANVAS_BOARD_MIGRATION_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
@@ -388,6 +392,23 @@ async function main(): Promise<void> {
           'canvas board migration completed',
         );
         return result;
+      }
+      if (job.name === PROJECT_JOB_BACKFILL_JOB) {
+        const result = await runProjectJobBackfill(db.sql);
+        const integrity = await runSpineIntegrityReport(db.sql);
+        log.info(
+          {
+            job: job.name,
+            mode: result.mode,
+            linked: result.linked.length,
+            ambiguous: result.ambiguous.length,
+            unlinked: result.unlinked.length,
+            erased: result.erased,
+            integrity,
+          },
+          'project job backfill completed',
+        );
+        return { ...result, integrity };
       }
       if (job.name === PROJECT_SPINE_BACKFILL_JOB) {
         const result = await runProjectSpineBackfill(db.sql);

@@ -1,5 +1,6 @@
 import {
   JobFailuresSetting,
+  ProjectJobBackfillSetting,
   AiFxSetting,
   CreditsSetting,
   PlanInputSetting,
@@ -385,6 +386,9 @@ export const SETTING = {
   // G-26 (seed 089): console retry and discard of failed jobs; dead-letter retention.
   adminJobFailuresFeatures: { key: 'features.admin_job_failures', schema: FeatureSwitchSetting },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
+  // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
+  jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },
+  projectJobBackfill: { key: 'ops.project_job_backfill', schema: ProjectJobBackfillSetting },
   realtime: { key: 'realtime', schema: RealtimeSetting },
   /** SI-002 (seed 056, Report 4; PROPOSED): the configurable index pillar weights (D-SI-04). */
   spatialWeights: { key: 'spatial.weights', schema: SpatialWeightsSetting },

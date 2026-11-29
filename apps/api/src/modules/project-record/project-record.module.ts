@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectRecordAdminController } from './project-record-admin.controller';
+import { ProjectHomeLinksAdminService } from './project-home-links-admin.service';
 import { ProjectRecordAdminService } from './project-record-admin.service';
 import { ProjectRecordController } from './project-record.controller';
 import { ProjectRecordService } from './project-record.service';
@@ -10,6 +11,6 @@ import { ProjectRecordService } from './project-record.service';
 @Module({
   imports: [NotificationsModule],
   controllers: [ProjectRecordController, ProjectRecordAdminController],
-  providers: [ProjectRecordService, ProjectRecordAdminService],
+  providers: [ProjectRecordService, ProjectRecordAdminService, ProjectHomeLinksAdminService],
 })
 export class ProjectRecordModule {}

@@ -237,7 +237,11 @@ export class PlanReviewsService {
        WHERE pr.user_id <> ${actor.userId}
          AND (pr.id IN (SELECT c.professional_id FROM conversations c WHERE c.homeowner_user_id = ${actor.userId})
               OR pr.user_id IN (SELECT m.user_id FROM plan_members m
-                                 WHERE m.plan_id = ${planId} AND m.status = 'active' AND m.user_id IS NOT NULL))
+                                 WHERE m.plan_id = ${planId} AND m.status = 'active' AND m.user_id IS NOT NULL)
+              -- W0.03: members of the plan's home project are candidates too.
+              OR pr.user_id IN (SELECT pm.user_id FROM project_members pm
+                                  JOIN home_plans hp2 ON hp2.project_id = pm.project_id AND hp2.id = ${planId}
+                                 WHERE pm.status = 'active' AND pm.user_id IS NOT NULL))
          AND NOT EXISTS (SELECT 1 FROM blocks b
                           WHERE (b.blocker_user_id = ${actor.userId} AND b.blocked_user_id = pr.user_id)
                              OR (b.blocker_user_id = pr.user_id AND b.blocked_user_id = ${actor.userId}))

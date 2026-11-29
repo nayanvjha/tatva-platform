@@ -257,6 +257,7 @@
                   "COLLECTION_NOT_FOUND",
                   "COLLECTION_ITEM_NOT_FOUND",
                   "PROJECT_NOT_FOUND",
+                  "PROJECT_MISMATCH",
                   "ASSET_KIND_MISMATCH",
                   "MEMBER_LIMIT_REACHED",
                   "MASK_EMPTY",
@@ -58556,7 +58557,8 @@
               "canvas_document",
               "video_job",
               "board",
-              "product"
+              "product",
+              "design_version"
             ]
           },
           "ref_id": {
@@ -58768,7 +58770,8 @@
                     "canvas_document",
                     "video_job",
                     "board",
-                    "product"
+                    "product",
+                    "design_version"
                   ]
                 },
                 "ref_id": {
@@ -59001,6 +59004,10 @@
               "product": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "design_version": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           },
@@ -59014,6 +59021,7 @@
               "editor",
               "commenter",
               "viewer",
+              "professional",
               null
             ]
           }
@@ -59038,7 +59046,8 @@
             "enum": [
               "editor",
               "commenter",
-              "viewer"
+              "viewer",
+              "professional"
             ]
           },
           "status": {
@@ -59103,7 +59112,8 @@
                     "owner",
                     "editor",
                     "commenter",
-                    "viewer"
+                    "viewer",
+                    "professional"
                   ]
                 },
                 "invite_id": {
@@ -59177,6 +59187,68 @@
         ],
         "additionalProperties": false
       },
+      "HomeProjectJobList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "proposed",
+                    "active",
+                    "handover",
+                    "closed",
+                    "cancelled"
+                  ]
+                },
+                "professional_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "accepted_estimate_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "status",
+                "professional_name",
+                "accepted_estimate_version",
+                "updated_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "ProjectMemberList": {
         "type": "object",
         "properties": {
@@ -59200,7 +59272,8 @@
                   "enum": [
                     "editor",
                     "commenter",
-                    "viewer"
+                    "viewer",
+                    "professional"
                   ]
                 },
                 "status": {
@@ -59251,7 +59324,8 @@
               "owner",
               "editor",
               "commenter",
-              "viewer"
+              "viewer",
+              "professional"
             ]
           },
           "viewer_member_id": {
@@ -110055,6 +110129,10 @@
                   "board_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "home_project_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -118494,7 +118572,8 @@
                 "canvas_document",
                 "video_job",
                 "board",
-                "product"
+                "product",
+                "design_version"
               ]
             },
             "required": false,
@@ -118653,7 +118732,8 @@
                 "canvas_document",
                 "video_job",
                 "board",
-                "product"
+                "product",
+                "design_version"
               ]
             },
             "required": false,
@@ -118941,6 +119021,9 @@
                         "minLength": 1,
                         "maxLength": 64
                       },
+                      "pinned": {
+                        "type": "boolean"
+                      },
                       "title": {
                         "type": "string",
                         "minLength": 1,
@@ -118950,6 +119033,38 @@
                     "required": [
                       "kind",
                       "plan_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "design_version"
+                        ]
+                      },
+                      "design_project_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "design_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "pinned": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "design_project_id"
                     ],
                     "additionalProperties": false
                   },
@@ -119764,6 +119879,87 @@
         }
       }
     },
+    "/home-projects/{id}/jobs": {
+      "get": {
+        "operationId": "listHomeProjectJobs",
+        "summary": "The professional jobs linked to the project, for every member (view): title, business name, status, accepted estimate version (W0.03)",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jobs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeProjectJobList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, PROJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/home-projects/{id}/members": {
       "get": {
         "operationId": "listProjectMembers",
@@ -119882,7 +120078,8 @@
                     "enum": [
                       "editor",
                       "commenter",
-                      "viewer"
+                      "viewer",
+                      "professional"
                     ]
                   }
                 },
@@ -120032,7 +120229,8 @@
                     "enum": [
                       "editor",
                       "commenter",
-                      "viewer"
+                      "viewer",
+                      "professional"
                     ]
                   }
                 },
@@ -121844,7 +122042,8 @@
                   }
                 },
                 "required": [
-                  "title"
+                  "title",
+                  "home_project_id"
                 ],
                 "additionalProperties": false
               }

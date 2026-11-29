@@ -175,7 +175,8 @@ export type ReceivedRedesign = z.infer<typeof ReceivedRedesign>;
 /** One person on a home project: the owner, or someone invited to one of its plans. */
 export const HomeProjectPerson = z
   .object({
-    role: z.union([z.literal('owner'), PlanMemberRole]),
+    /** W0.03: `professional` comes from the project's member list (`project_members`). */
+    role: z.union([z.literal('owner'), z.literal('professional'), PlanMemberRole]),
     status: z.union([z.literal('owner'), PlanMemberStatus]),
     first_name: z.string().max(80).nullable(),
     /** Only for an invitation to a number with no account yet, and only to the owner. */

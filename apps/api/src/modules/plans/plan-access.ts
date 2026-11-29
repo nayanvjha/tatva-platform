@@ -1,4 +1,5 @@
-import type { PlanFinding, PlanRole, PlanStatusStep } from '@tatva/contracts';
+import { Logger } from '@nestjs/common';
+import type { PlanFinding, PlanRole, PlanStatusStep, ProjectRole } from '@tatva/contracts';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import type { Runner } from '../conversations/conversation-views';
@@ -49,9 +50,46 @@ export interface PlanAccess {
 }
 
 /**
+ * W0.03: a project role read as a plan role. The project's professional and editors save versions
+ * (plan `editor`); commenters and viewers keep their plan meaning. The project owner who is not the
+ * plan's owner (none should exist: a project's plans are its owner's) is an editor, never the owner.
+ */
+const FROM_PROJECT: Record<ProjectRole, PlanRole> = {
+  owner: 'editor',
+  professional: 'editor',
+  editor: 'editor',
+  commenter: 'commenter',
+  viewer: 'viewer',
+};
+const PLAN_RANK: Record<PlanRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
+const log = new Logger('PlanAccess');
+
+/**
+ * W0.03: the people who may open plan `p` (a SQL alias with `owner_user_id`, `id` and `project_id`)
+ * besides its owner: an active member of the plan's live home project (or its owner), or, during the
+ * migration, an active `plan_members` row. For the reads that pick plans outside `planAccess`.
+ */
+export const planReachable = (p: string, userId: string) => sql`
+  (${sql.raw(p)}.owner_user_id = ${userId}
+   OR EXISTS (SELECT 1 FROM home_projects hp
+               WHERE hp.id = ${sql.raw(p)}.project_id AND hp.deleted_at IS NULL
+                 AND (hp.owner_user_id = ${userId}
+                      OR EXISTS (SELECT 1 FROM project_members pm
+                                  WHERE pm.project_id = hp.id AND pm.user_id = ${userId}
+                                    AND pm.status = 'active')))
+   OR EXISTS (SELECT 1 FROM plan_members m
+               WHERE m.plan_id = ${sql.raw(p)}.id AND m.user_id = ${userId} AND m.status = 'active'))`;
+
+/**
  * Loads plan `planId` for `userId` if their role meets `need`. `lock` takes `FOR UPDATE` on the plan
  * row (saves, restores and member or link counts). A deleted plan, a plan with no version, a plan the
  * person is not on, and a role below `need` are all NOT_FOUND.
+ *
+ * W0.03: the role comes from the plan's home project first (`project_members`, through the same
+ * table as `projectAccess`), so one project membership opens every plan in it. `plan_members` is read
+ * as a fallback during the migration: it never grants more than it granted before, and each time it
+ * decides the role a log line says so, so the fallback can be removed once unused. Removing a
+ * project member takes their access away at once (no cache).
  */
 export async function planAccess(
   runner: Runner,
@@ -64,17 +102,38 @@ export async function planAccess(
     SELECT p.id, p.title, p.owner_user_id, p.current_version, p.updated_at, p.project_id,
            (hp.archived_at IS NOT NULL) AS project_archived,
            v.scene, v.findings, v.errors, v.warnings, v.status,
-           CASE WHEN p.owner_user_id = ${userId} THEN 'owner' ELSE m.role END AS role
+           m.role AS plan_role,
+           CASE WHEN hp.id IS NULL THEN NULL
+                WHEN hp.owner_user_id = ${userId} THEN 'owner'
+                ELSE pm.role END AS project_role
       FROM home_plans p
-      LEFT JOIN home_projects hp ON hp.id = p.project_id
+      LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
       LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
       LEFT JOIN plan_members m ON m.plan_id = p.id AND m.user_id = ${userId} AND m.status = 'active'
+      LEFT JOIN project_members pm
+        ON pm.project_id = hp.id AND pm.user_id = ${userId} AND pm.status = 'active'
      WHERE p.id = ${planId} AND p.deleted_at IS NULL
-       AND (p.owner_user_id = ${userId} OR m.id IS NOT NULL)
-     ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as (PlanHead & { role: PlanRole })[];
+       AND (p.owner_user_id = ${userId} OR m.id IS NOT NULL OR pm.id IS NOT NULL
+            OR hp.owner_user_id = ${userId})
+     ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as (PlanHead & {
+    plan_role: PlanRole | null;
+    project_role: ProjectRole | null;
+  })[];
   const row = rows[0];
-  if (!row || row.current_version < 1 || !roleCan(row.role, need)) throw new ApiError('NOT_FOUND');
-  const { role, ...plan } = row;
+  if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
+  const { plan_role: planRole, project_role: projectRole, ...plan } = row;
+  let role: PlanRole;
+  if (plan.owner_user_id === userId) role = 'owner';
+  else {
+    const fromProject = projectRole ? FROM_PROJECT[projectRole] : null;
+    if (fromProject && (!planRole || PLAN_RANK[fromProject] >= PLAN_RANK[planRole]))
+      role = fromProject;
+    else {
+      role = planRole!;
+      log.log(`plan_members fallback decided the role on plan ${planId}`);
+    }
+  }
+  if (!roleCan(role, need)) throw new ApiError('NOT_FOUND');
   return { plan, role };
 }
 

@@ -16,6 +16,7 @@ import {
   SaveToProjectResult,
   SpineProjectList,
 } from '../project-spine';
+import { HomeProjectJobList } from '../project-record';
 import { z } from '../zod';
 
 interface Helpers {
@@ -172,6 +173,21 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     request: { params: project, query: ProjectImageQuery },
     responses: { 302: signed, 400: error('VALIDATION_FAILED'), 404: missing, 429: limited },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/jobs',
+    operationId: 'listHomeProjectJobs',
+    summary:
+      'The professional jobs linked to the project, for every member (view): title, business name, status, accepted estimate version (W0.03)',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Jobs', registry.register('HomeProjectJobList', HomeProjectJobList)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',
