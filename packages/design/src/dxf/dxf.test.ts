@@ -51,7 +51,10 @@ function parse(text: string): Parsed {
 
 const close = (a: number, b: number, tol = 0.01) => Math.abs(a - b) <= tol;
 const closePt = (a: Vertex, b: Point) => close(a.x, b.x) && close(a.y, b.y);
-const layerNames = (d: Parsed) => Object.keys(d.tables.layer.layers);
+/** The drawing's own layers (R2000 files also hold the required layer "0"). */
+const layerNames = (d: Parsed) => Object.keys(d.tables.layer.layers).filter((n) => n !== '0');
+/** The drawing's own blocks (R2000 files also hold *Model_Space and *Paper_Space). */
+const blockNames = (d: Parsed) => Object.keys(d.blocks).filter((n) => !n.startsWith('*'));
 const linesOn = (d: Parsed, layer: string) =>
   d.entities.filter((e) => e.type === 'LINE' && e.layer === layer);
 const textsOn = (d: Parsed, layer: string) =>
@@ -68,7 +71,7 @@ function expectLayersDeclared(d: Parsed) {
 /** Every INSERT names a defined BLOCK. */
 function expectInsertsDefined(d: Parsed) {
   for (const e of d.entities.filter((x) => x.type === 'INSERT'))
-    expect(Object.keys(d.blocks), e.name).toContain(e.name);
+    expect(blockNames(d), e.name).toContain(e.name);
 }
 
 /** Each expected segment (DXF frame) is drawn as a LINE on the layer, either way round. */
@@ -137,11 +140,15 @@ describe('layer standard (DS-062)', () => {
 });
 
 describe('room DXF read back by the parser', () => {
-  for (const f of ROOM_GOLDEN_FIXTURES) {
-    it(`${f.name}: layers, wall lines and notes`, () => {
+  for (const [f, version] of ROOM_GOLDEN_FIXTURES.flatMap((x) =>
+    (['R2000', 'R12'] as const).map((v) => [x, v] as const),
+  )) {
+    it(`${f.name} (${version}): layers, wall lines and notes`, () => {
       const scene = upgradeScene(f.scene());
-      const d = parse(sceneToDxf(f.scene()));
-      expect(d.header.$ACADVER).toBe('AC1009');
+      const d = parse(sceneToDxf(f.scene(), version === 'R12' ? { version } : {}));
+      // W1.05: R2000 by default, with $INSUNITS 4 (millimetres); R12 when asked, with no units.
+      expect(d.header.$ACADVER).toBe(version === 'R12' ? 'AC1009' : 'AC1015');
+      expect(d.header.$INSUNITS).toBe(version === 'R12' ? undefined : 4);
       expect(layerNames(d)).toEqual(DXF_LAYERS.map((l) => l.name));
       expectLayersDeclared(d);
       const D = scene.room.depth.value_mm;
@@ -201,8 +208,13 @@ describe('plan DXF read back by the parser', () => {
     expect(file!.filename_suffix).toBe('ground-floor');
     expect(file!.dxf).toBe(planDxf(plan, null, { status: 'Rule checked' }));
     const d = parse(file!.dxf);
-    expect(d.header.$ACADVER).toBe('AC1009');
-    expect(file!.dxf).not.toContain('$INSUNITS');
+    // W1.05: R2000 by default, millimetres in the header.
+    expect(d.header.$ACADVER).toBe('AC1015');
+    expect(d.header.$INSUNITS).toBe(4);
+    expect(d.header.$MEASUREMENT).toBe(1);
+    const r12 = planDxf(plan, null, { status: 'Rule checked', version: 'R12' });
+    expect(parse(r12).header.$ACADVER).toBe('AC1009');
+    expect(r12).not.toContain('$INSUNITS');
     expect(layerNames(d)).toEqual([...PLAN_DXF_LAYERS]);
     expectLayersDeclared(d);
     expectSegments(d, 'WALLS', wallSegments(plan));
@@ -282,7 +294,7 @@ describe('plan DXF read back by the parser', () => {
     const d = parse(planDxf(plan));
     expectLayersDeclared(d);
     expectInsertsDefined(d);
-    expect(Object.keys(d.blocks)).toEqual(['FURN_SOFA_3_2000X900']);
+    expect(blockNames(d)).toEqual(['FURN_SOFA_3_2000X900']);
     const maxY = planBounds(plan).maxY;
     const inserts = d.entities.filter((e) => e.type === 'INSERT');
     expect(inserts.map((e) => [e.position!.x, e.position!.y, e.rotation ?? 0])).toEqual([
@@ -392,5 +404,110 @@ describe('the parser is a dev dependency only', () => {
     };
     expect(pkg.dependencies['dxf-parser']).toBeUndefined();
     expect(pkg.devDependencies['dxf-parser']).toBe('1.1.2');
+  });
+});
+
+/** The group-code pairs of a DXF text. */
+function pairsOf(text: string): [number, string][] {
+  const lines = text.split('\n');
+  const out: [number, string][] = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) out.push([Number(lines[i]), lines[i + 1]!]);
+  return out;
+}
+
+describe('R2000 files (W1.05)', () => {
+  it('writes AC1015, millimetres, metric and a handle seed past every handle', () => {
+    const text = planDxf(withFurniture(groundBox()));
+    const pairs = pairsOf(text);
+    const header = (name: string) => pairs[pairs.findIndex(([c, v]) => c === 9 && v === name) + 1];
+    expect(header('$ACADVER')).toEqual([1, 'AC1015']);
+    expect(header('$INSUNITS')).toEqual([70, '4']);
+    expect(header('$MEASUREMENT')).toEqual([70, '1']);
+    const handles = pairs
+      .filter(([c, v], i) => (c === 5 || c === 105) && pairs[i - 1]?.[0] !== 9 && v !== '')
+      .map(([, v]) => v);
+    const seed = header('$HANDSEED')!;
+    expect(seed[0]).toBe(5);
+    const values = handles.filter((h) => h !== seed[1]).map((h) => Number.parseInt(h, 16));
+    expect(new Set(values).size).toBe(values.length);
+    expect(Math.max(...values)).toBeLessThan(Number.parseInt(seed[1], 16));
+    for (const h of handles) expect(h).toMatch(/^[0-9A-F]+$/);
+  });
+
+  it('gives every entity a handle, an owner that exists and its subclass markers', () => {
+    const text = planDxf(withFurniture(groundBox()));
+    const pairs = pairsOf(text);
+    const known = new Set(
+      pairs.filter(([c], i) => (c === 5 || c === 105) && pairs[i - 1]?.[0] !== 9).map(([, v]) => v),
+    );
+    const start = pairs.findIndex(([c, v]) => c === 2 && v === 'ENTITIES');
+    const end = pairs.findIndex(([c, v], i) => i > start && c === 0 && v === 'ENDSEC');
+    let entities = 0;
+    for (let i = start + 1; i < end; i++) {
+      if (pairs[i]![0] !== 0) continue;
+      entities++;
+      const type = pairs[i]![1];
+      expect(pairs[i + 1]![0], `${type} handle`).toBe(5);
+      expect(pairs[i + 2]![0], `${type} owner`).toBe(330);
+      expect(known.has(pairs[i + 2]![1]), `${type} owner exists`).toBe(true);
+      expect(pairs[i + 3]).toEqual([100, 'AcDbEntity']);
+      const sub = { LINE: 'AcDbLine', TEXT: 'AcDbText', INSERT: 'AcDbBlockReference' }[type];
+      expect(sub, type).toBeDefined();
+      const next = pairs.slice(i + 1).findIndex(([c]) => c === 0);
+      const body = pairs.slice(i + 1, i + 1 + next);
+      expect(body).toContainEqual([100, sub!]);
+    }
+    expect(entities).toBeGreaterThan(20);
+    for (const name of ['CLASSES', 'TABLES', 'BLOCKS', 'ENTITIES', 'OBJECTS'])
+      expect(pairs).toContainEqual([2, name]);
+    for (const name of [
+      'VPORT',
+      'LTYPE',
+      'LAYER',
+      'STYLE',
+      'VIEW',
+      'UCS',
+      'APPID',
+      'DIMSTYLE',
+      'BLOCK_RECORD',
+    ])
+      expect(pairs).toContainEqual([2, name]);
+    expect(pairs).toContainEqual([2, '*Model_Space']);
+    expect(pairs).toContainEqual([2, '*Paper_Space']);
+  });
+
+  it('writes the same coordinates and texts as R12: millimetres, not scaled', () => {
+    const plan = withFurniture(groundBox());
+    const a = parse(planDxf(plan));
+    const b = parse(planDxf(plan, null, { version: 'R12' }));
+    const shape = (d: Parsed) =>
+      d.entities.map((e) => [
+        e.type,
+        e.layer,
+        e.vertices ?? null,
+        e.text ?? null,
+        e.position ?? null,
+      ]);
+    expect(shape(a)).toEqual(shape(b));
+    expect(layerNames(a)).toEqual(layerNames(b));
+  });
+
+  it('is deterministic, and the room writer takes the same option', () => {
+    const plan = groundBox();
+    expect(planDxf(plan)).toBe(planDxf(plan));
+    const room = bedroom();
+    expect(sceneToDxf(room)).toBe(sceneToDxf(room));
+    expect(sceneToDxf(room)).toContain('\nAC1015\n');
+    expect(sceneToDxf(room, { version: 'R12' })).toContain('\nAC1009\n');
+    expect(planDxfByLevel(plan, { version: 'R12' })[0]!.dxf).toBe(
+      planDxf(plan, null, { version: 'R12' }),
+    );
+  });
+
+  it('still writes non-ASCII text as "?" in R2000', () => {
+    const plan = groundBox('घर Villa');
+    const text = planDxf(plan);
+    expect([...text].every((c) => c.charCodeAt(0) <= 0x7e)).toBe(true);
+    expect(textsOn(parse(text), 'NOTES')).toContain('?? Villa: Ground floor');
   });
 });

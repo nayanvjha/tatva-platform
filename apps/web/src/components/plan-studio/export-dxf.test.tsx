@@ -108,7 +108,9 @@ describe('Export dialog DXF (DS-062)', () => {
     open(ground());
     click(button('DXF for CAD'));
     expect(downloads.map((d) => [d.name, d.mime])).toEqual([['Our-house.dxf', 'application/dxf']]);
-    expect(downloads[0]!.data).toContain('AC1009');
+    // W1.05: DXF 2000 by default, millimetres in the header.
+    expect(downloads[0]!.data).toContain('AC1015');
+    expect(downloads[0]!.data).toContain('$INSUNITS\n70\n4');
     expect(downloads[0]!.data).toContain('Status: User edited');
     expect(status()).toBe('DXF downloaded.');
   });
