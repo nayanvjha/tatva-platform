@@ -159,8 +159,10 @@ export function measureRoomSurfaces(
     ...ringEdges(face.polygon, face.ring_walls, r.inner_polygon),
     ...face.holes.flatMap((h, k) => ringEdges(h, face.hole_walls[k] ?? [], r.inner_holes[k] ?? [])),
   ];
-  if (edges.length === 0 || !Number.isFinite(r.net_area_mm2))
-    throw new Error(`Room ${id} has no finite outline`);
+  if (!Number.isFinite(r.net_area_mm2)) throw new Error(`Room ${id} has no finite outline`);
+  // Walls thicker than the room is wide (`area_exact` false): no inside outline, so no wall faces;
+  // the floor and ceiling keep the approximate area, as the BOQ always gave them.
+  if (edges.length === 0 && r.area_exact) throw new Error(`Room ${id} has no finite outline`);
   const wallSource = (w: string) => an.walls.get(w)?.wall.length.source;
   const roomWallSources = [...new Set(edges.map((e) => e.wall_id))]
     .sort()

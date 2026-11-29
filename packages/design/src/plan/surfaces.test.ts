@@ -4,7 +4,7 @@ import { analysePlan } from './analyse';
 import { applyPlanCommand, applyPlanCommands } from './commands';
 import { finishSchedule } from './finish-schedule';
 import { createBlankPlan } from './model';
-import { resolveSurfaceFinish, surfaceAreas } from './surfaces';
+import { measureRoomSurfaces, resolveSurfaceFinish, surfaceAreas } from './surfaces';
 
 /**
  * Scenario 2 W2.08: per-surface areas against hand calculations (rectangle, L-shaped and angled
@@ -207,6 +207,26 @@ describe('surfaceAreas (W2.08)', () => {
     const inner = ws.reduce((s, w) => s + w.length_mm!, 0);
     expect(inner).toBeCloseTo(2 * (4_000 - t) + 2 * (3_000 - t), -1);
     expect(inner).toBeCloseTo(analysePlan(p).rooms[0]!.inner_perimeter_mm, 6);
+  });
+
+  it('keeps the floor and ceiling of a room with no inside outline (walls thicker than the room)', () => {
+    const p = benchmark();
+    const an = analysePlan(p);
+    const r = an.rooms[0]!;
+    // The engine's fallback shape for such a room: no inside outline, the approximate area.
+    const approx = {
+      ...r,
+      inner_polygon: [],
+      inner_holes: [],
+      area_exact: false,
+      net_area_mm2: 1_000_000,
+    };
+    const rs = measureRoomSurfaces(p, an, approx, []);
+    expect(rs.surfaces.map((s) => s.surface)).toEqual(['floor', 'ceiling']);
+    expect(rs.surfaces[0]!.net_mm2).toBe(1_000_000);
+    expect(() => measureRoomSurfaces(p, an, { ...approx, area_exact: true }, [])).toThrow(
+      /no finite outline/,
+    );
   });
 
   it('lists an unclosed room as not closed with no area (AC-05)', () => {

@@ -337,7 +337,26 @@ function roomLines(ctx: LevelCtx, r: RoomGeom, furniture: PlanFurniture[]): BoqL
   }
   const net = (fs: RoomSurface[]) => fs.reduce((s, f) => s + f.net_mm2, 0);
   const main = wallGroups.get('room');
-  if (main && wallGroups.size === 1) {
+  if (wallGroups.size === 0) {
+    // No wall faces (walls thicker than the room is wide): the line as before, from the perimeter.
+    lines.push(
+      tag(
+        makeLine(
+          `${id}:wall_finish`,
+          'wall_finish',
+          'Wall paint area, net of openings',
+          'area',
+          perimeter * H - openArea,
+          `Inside face perimeter ${Math.round(perimeter)} mm × height ${H} mm − openings ${openArea} mm²`,
+          [...walls, heightSource, ...onRoom.map((o) => o.opening.provenance.source)],
+          units,
+        ),
+        resolveSurfaceFinish(ctx.scene, r.room, { surface: 'wall', band: 'full', face_ref: null })
+          .finish_id,
+        `room:${id}:walls`,
+      ),
+    );
+  } else if (main && wallGroups.size === 1) {
     lines.push(
       tag(
         makeLine(
