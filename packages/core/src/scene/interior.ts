@@ -132,19 +132,17 @@ export function presetBoxes(
 /** Update ops placing the frame's children (in z order) into the preset; one undoable batch. */
 export function arrangeOps(frame: SceneElement, children: readonly SceneElement[], preset: Preset) {
   const boxes = presetBoxes(preset, frame, children.length);
-  return children
-    .slice(0, boxes.length)
-    .map((c, i) => ({
-      op: 'update' as const,
-      id: c.id,
-      fields: {
-        x: Math.round(boxes[i]!.x),
-        y: Math.round(boxes[i]!.y),
-        w: Math.round(boxes[i]!.w),
-        h: Math.round(boxes[i]!.h),
-        rotation: 0,
-      },
-    }));
+  return children.slice(0, boxes.length).map((c, i) => ({
+    op: 'update' as const,
+    id: c.id,
+    fields: {
+      x: Math.round(boxes[i]!.x),
+      y: Math.round(boxes[i]!.y),
+      w: Math.round(boxes[i]!.w),
+      h: Math.round(boxes[i]!.h),
+      rotation: 0,
+    },
+  }));
 }
 
 // ---- product cards -------------------------------------------------------------------------------
