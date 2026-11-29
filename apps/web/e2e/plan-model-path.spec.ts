@@ -9,7 +9,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 //     exec playwright test --project=plan-model-path
 const ON = 'http://localhost:3010';
 const OFF = 'http://localhost:3000';
-const RULE_LABEL = "Understood by Tatva's rule-based reader (not AI)";
+const RULE_LABEL = "Understood by Tatva's rule-based reader (not Tatva AI)";
 const MODEL_LABEL = 'Suggested by Tatva AI. Check before applying';
 const FALLBACK_LINE = 'The usual reader answered this time.';
 const LABELS = [
@@ -17,7 +17,7 @@ const LABELS = [
   MODEL_LABEL,
   "From Tatva's rule table",
   "Explained by Tatva AI from Tatva's rule table",
-  "Made by Tatva's layout rules (not AI)",
+  "Made by Tatva's layout rules (not Tatva AI)",
 ];
 const WORDS = 'A 3 bedroom house on a 40 by 50 feet plot, east facing';
 
