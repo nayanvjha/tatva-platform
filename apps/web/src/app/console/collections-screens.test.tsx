@@ -261,6 +261,7 @@ describe('reorder without dragging (WCAG 2.5.7)', () => {
     expect(order()).toEqual(['2', '1', '3']);
     expect(saves()).toBe(before + 1);
     const pos = host.querySelectorAll<HTMLInputElement>('input[type="number"]')[2]!;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the DOM setter is called with .call
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     act(() => {
       setter.call(pos, '1');
