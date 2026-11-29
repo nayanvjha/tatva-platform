@@ -514,16 +514,22 @@ describe('W0.02 shared files', () => {
     made.push(g!.id, await image(nested, { parent: g!.id }));
     // A file on another document of the owner: a guessed id through this link reveals nothing.
     const other = CanvasDocument.parse(
-      (await as(owner.token).post('/canvas/documents', { title: 'Other' }, randomUUID()).expect(201))
-        .body,
+      (
+        await as(owner.token)
+          .post('/canvas/documents', { title: 'Other' }, randomUUID())
+          .expect(201)
+      ).body,
     ).id;
     await h.db.sql`
       INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, props, file_id, created_by)
       VALUES (${other}, 'image', 1, 0, 0, 10, 10, ${JSON.stringify({ file_id: otherDocFile })}::jsonb,
               ${otherDocFile}, ${owner.userId})`;
     const s = CanvasShareCreated.parse(
-      (await as(owner.token).post(`/canvas/documents/${doc}/shares`, { role: 'viewer' }).expect(201))
-        .body,
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc}/shares`, { role: 'viewer' })
+          .expect(201)
+      ).body,
     );
     try {
       const at = (f: string) => anon.get(`/shared/canvas/${s.token}/files/${f}?variant=thumb`);

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PlansModule } from '../plans/plans.module';
 import { PlanEstimatesController } from './plan-estimates.controller';
 import { PlanEstimatesService } from './plan-estimates.service';
@@ -14,7 +15,7 @@ import { RateCardsService } from './rate-cards.service';
  * payment, ledger or contract module exists or is imported (DS-058 item 11).
  */
 @Module({
-  imports: [PlansModule],
+  imports: [PlansModule, NotificationsModule],
   controllers: [RateCardsController, RateCardsAdminController, PlanEstimatesController],
   providers: [RateCardsService, PlanEstimatesService, PlanQuotesService],
 })

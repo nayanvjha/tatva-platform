@@ -303,3 +303,83 @@ describe('linking (DS-058 item 7)', () => {
     expect(money).toEqual([]);
   });
 });
+
+describe('W0.02 stale quotes and the accept audit trail', () => {
+  const save = async () => {
+    const cur = PlanDetail.parse(
+      (await request(server()).get(`/api/v1/plans/${planId}`).set(bearer(ho.token)).expect(200))
+        .body,
+    );
+    await request(server())
+      .put(`/api/v1/plans/${planId}`)
+      .set(bearer(ho.token))
+      .send({
+        base_version: cur.current_version,
+        scene: { ...cur.scene, name: `Quote flat ${cur.current_version + 1}` },
+      })
+      .expect(200);
+    return cur.current_version + 1;
+  };
+  const auditOf = (linkId: string) =>
+    h.db.sql<{ action: string; after: Record<string, unknown> }[]>`
+      SELECT action, after FROM audit_log WHERE entity_type = 'plan_quote' AND entity_id = ${linkId}
+       ORDER BY created_at`;
+
+  it('AC-08: accepting a quote for the current version records it and writes plan_quote.accepted; withdrawing writes plan_quote.withdrawn', async () => {
+    const cur = PlanDetail.parse(
+      (await request(server()).get(`/api/v1/plans/${planId}`).set(bearer(ho.token)).expect(200))
+        .body,
+    );
+    const doc = await document(conversation2, pro2.userId, { rate: 47_000 });
+    const l = PlanQuoteLink.parse((await link(ho.token, doc, cur.current_version)).body);
+    expect((await accept(ho.token, l.id)).status).toBe(200);
+    expect((await withdraw(ho.token, l.id)).status).toBe(200);
+    const audit = await auditOf(l.id);
+    expect(audit.map((a) => a.action)).toEqual(['plan_quote.accepted', 'plan_quote.withdrawn']);
+    expect(audit[0]!.after).toMatchObject({ plan_id: planId, plan_version: cur.current_version });
+    const [names] = await h.db.sql<{ linker: string | null; accepter: string | null }[]>`
+      SELECT q.linked_by_name_snapshot AS linker,
+             (SELECT by_name_snapshot FROM plan_quote_acceptances WHERE quote_id = q.id ORDER BY at LIMIT 1) AS accepter
+        FROM plan_quotes q WHERE q.id = ${l.id}`;
+    expect(names).toEqual({ linker: 'Quote Owner', accepter: 'Quote Owner' });
+    await request(server()).delete(`${Q()}/${l.id}`).set(bearer(ho.token)).expect(204);
+  });
+
+  it('I16 (register 5) stale quote refused: a quote for version 2 on a plan at version 5 is 409 QUOTE_STALE, nothing accepted, one audit row and one notice', async () => {
+    // Bring the plan to version 2, link there, then save three more times to reach version 5.
+    while ((await save()) < 2);
+    const doc = await document(conversation2, pro2.userId, { rate: 46_000 });
+    const l = PlanQuoteLink.parse((await link(ho.token, doc, 2)).body);
+    let v = 2;
+    while (v < 5) v = await save();
+    expect(v).toBe(5);
+    const res = await accept(ho.token, l.id);
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(errorOf(res.body)).toMatchObject({
+      code: 'QUOTE_STALE',
+      details: { quote_version: 2, current_version: 5 },
+    });
+    const [q] = await h.db.sql<{ status: string; accepted_at: Date | null }[]>`
+      SELECT status, accepted_at FROM plan_quotes WHERE id = ${l.id}`;
+    expect(q).toEqual({ status: 'linked', accepted_at: null });
+    expect(
+      await h.db.sql`SELECT 1 FROM plan_quote_acceptances WHERE quote_id = ${l.id}`,
+    ).toHaveLength(0);
+    const audit = await auditOf(l.id);
+    expect(audit).toEqual([
+      {
+        action: 'plan_quote.accept_refused_stale',
+        after: { plan_id: planId, quote_version: 2, current_version: 5 },
+      },
+    ]);
+    const notices = await h.db.sql<{ event_code: string; body: string }[]>`
+      SELECT event_code, body FROM notifications
+       WHERE user_id = ${ho.userId} AND dedupe_key LIKE ${`planquote:${l.id}:stale:%`}`;
+    expect(notices).toEqual([
+      {
+        event_code: 'NTF-90',
+        body: 'This quote is for version 2; the plan is now at version 5. Ask for a new quote.',
+      },
+    ]);
+  });
+});

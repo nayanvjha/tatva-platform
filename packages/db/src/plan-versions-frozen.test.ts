@@ -45,17 +45,17 @@ describe('FD-04 (register 4) saved plan versions are frozen', () => {
     await expect(
       temp.sql`DELETE FROM home_plan_versions WHERE plan_id = ${planId} AND version = 1`,
     ).rejects.toMatchObject({ code: '23514' });
-    expect(
-      await temp.sql`SELECT 1 FROM home_plan_versions WHERE plan_id = ${planId}`,
-    ).toHaveLength(2);
+    expect(await temp.sql`SELECT 1 FROM home_plan_versions WHERE plan_id = ${planId}`).toHaveLength(
+      2,
+    );
   });
 
   it('deleting the plan removes its versions through the cascade, with no trigger error', async () => {
     const { planId } = await savedPlan();
     await temp.sql`DELETE FROM home_plans WHERE id = ${planId}`;
-    expect(
-      await temp.sql`SELECT 1 FROM home_plan_versions WHERE plan_id = ${planId}`,
-    ).toHaveLength(0);
+    expect(await temp.sql`SELECT 1 FROM home_plan_versions WHERE plan_id = ${planId}`).toHaveLength(
+      0,
+    );
   });
 
   it('tatva_app has no UPDATE on home_plan_versions; it keeps SELECT, INSERT and DELETE', async () => {

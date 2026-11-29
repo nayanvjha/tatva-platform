@@ -224,6 +224,7 @@
                   "PLAN_ESTIMATE_NO_CARD",
                   "PLAN_QUOTE_STATE",
                   "PLAN_QUOTE_LINKED",
+                  "QUOTE_STALE",
                   "PLAN_REVIEW_NOT_ELIGIBLE",
                   "PLAN_REVIEW_DUPLICATE",
                   "PLAN_REVIEW_STATE",
