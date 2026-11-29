@@ -300,6 +300,8 @@ export const ERROR_STATUS = {
   // G-10: a project the caller cannot use (never 403), an asset whose id does not match its kind or
   // whose row the caller cannot read, and a project at `projects.max_members`.
   PROJECT_NOT_FOUND: 404,
+  // W0.03: a job's home project is not owned by the job's homeowner.
+  PROJECT_MISMATCH: 409,
   ASSET_KIND_MISMATCH: 422,
   MEMBER_LIMIT_REACHED: 422,
   // G-11: a mask with nothing to change, one that covers everything, and one whose size cannot be

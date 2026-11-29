@@ -1678,6 +1678,10 @@ export const designProjects = pgTable('design_projects', {
     onDelete: 'set null',
   }),
   approvedAt: tstz('approved_at'),
+  /** W0.03 (0091): the home project this room design belongs to; SET NULL on erasure. */
+  homeProjectId: uuid('home_project_id').references((): AnyPgColumn => homeProjects.id, {
+    onDelete: 'set null',
+  }),
   /** ARD 03A (0067, D-ARD-02): an AI Redesign workspace project is a `kind = 'workspace'` row. */
   kind: text('kind').notNull().default('design'),
   workspaceSettings: jsonb('workspace_settings')
@@ -2610,6 +2614,10 @@ export const projects = pgTable('projects', {
   designProjectId: uuid('design_project_id'),
   designVersion: integer('design_version'),
   boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+  /** W0.03 (0091): the homeowner's home project this job hangs from; SET NULL on erasure. */
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
   acceptedEstimateVersion: integer('accepted_estimate_version'),
   acceptedAt: tstz('accepted_at'),
   closedAt: tstz('closed_at'),
@@ -3949,6 +3957,13 @@ export const projectAssets = pgTable('project_assets', {
   catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, {
     onDelete: 'set null',
   }),
+  /** W0.03 (0091): a studio design at a version (composite key of `design_versions`). */
+  designProjectId: uuid('design_project_id').references(() => designProjects.id, {
+    onDelete: 'cascade',
+  }),
+  designVersion: integer('design_version'),
+  /** W0.03 (0091): a pinned plan or design link names its version. */
+  pinned: boolean('pinned').notNull().default(false),
   title: text('title'),
   sourceKind: text('source_kind').notNull(),
   madeWithAi: boolean('made_with_ai').notNull().default(false),

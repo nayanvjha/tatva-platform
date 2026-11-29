@@ -33,6 +33,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
@@ -131,6 +132,7 @@ export class ProjectRecordService {
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly audit: AuditService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -220,6 +222,37 @@ export class ProjectRecordService {
                        AND m.kind = 'board' AND m.card->>'board_id' = ${boardId}::text)
        LIMIT 1`)) as unknown as unknown[];
     if (rows.length === 0) throw new ApiError('NOT_FOUND');
+  }
+
+  /**
+   * W0.03: the home project a new job hangs from. It must be a live project owned by the job's
+   * homeowner: an unknown or deleted one is 404 PROJECT_NOT_FOUND, one owned by someone else 409
+   * PROJECT_MISMATCH. While `projects.job_home_project` is off a job may still be created without one
+   * (installed apps); once on, it is required.
+   */
+  private async homeProjectFor(
+    tx: Tx,
+    homeownerId: string,
+    body: CreateProjectBody,
+  ): Promise<string | null> {
+    if (!body.home_project_id) {
+      const required = await this.settings.get(
+        SETTING.jobHomeProject.key,
+        SETTING.jobHomeProject.schema,
+      );
+      if (required.enabled)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ field: 'home_project_id', rule: 'required' }],
+        });
+      return null;
+    }
+    const [hp] = (await tx.execute(sql`
+      SELECT owner_user_id FROM home_projects
+       WHERE id = ${body.home_project_id} AND deleted_at IS NULL
+       FOR SHARE`)) as unknown as { owner_user_id: string }[];
+    if (!hp) throw new ApiError('PROJECT_NOT_FOUND');
+    if (hp.owner_user_id !== homeownerId) throw new ApiError('PROJECT_MISMATCH');
+    return body.home_project_id;
   }
 
   /** A history row with no card (project_updated). */
@@ -327,6 +360,7 @@ export class ProjectRecordService {
       if (counterpartState(conv, 'professional') !== 'active') throw state('member_left');
       screen(body.title);
       if (body.board_id) await this.assertSharedBoard(tx, conv.id, body.board_id);
+      const homeProjectId = await this.homeProjectFor(tx, conv.homeowner_user_id, body);
       const [open] = (await tx.execute(sql`
         SELECT 1 FROM projects WHERE conversation_id = ${conv.id} AND status IN ('proposed', 'active')`)) as unknown as unknown[];
       if (open) throw state('open_project');
@@ -340,11 +374,20 @@ export class ProjectRecordService {
       if (Number(made?.n ?? 0) >= limit) throw this.rateLimited(made?.oldest ?? null, DAY_S);
 
       const [inserted] = (await tx.execute(sql`
-        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, board_id, created_by_user_id)
+        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, board_id,
+                              created_by_user_id, home_project_id)
         VALUES (${conv.id}, ${conv.homeowner_user_id}, ${conv.professional_id}, ${body.title},
-                ${body.board_id ?? null}, ${me})
+                ${body.board_id ?? null}, ${me}, ${homeProjectId})
         RETURNING id`)) as unknown as { id: string }[];
       const projectId = inserted!.id;
+      if (homeProjectId)
+        await this.audit.write(tx, {
+          actor: { actorType: 'user', actorId: me },
+          action: 'project.home_project_link',
+          entityType: 'project',
+          entityId: projectId,
+          after: { home_project_id: homeProjectId, linked_by: 'create' },
+        });
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, 1)`);
       await this.history(tx, projectId, 'project_updated', me, { change: 'created' });

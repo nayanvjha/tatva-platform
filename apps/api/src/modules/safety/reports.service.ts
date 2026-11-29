@@ -334,7 +334,13 @@ export class ReportsService {
                  (p.owner_user_id = ${me} OR EXISTS (
                     SELECT 1 FROM plan_members m
                      WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'
-                       AND m.role IN ('editor', 'commenter'))) AS readable
+                       AND m.role IN ('editor', 'commenter'))
+                  -- W0.03: a commenting member of the plan's home project reads comments too.
+                  OR EXISTS (
+                    SELECT 1 FROM project_members pm
+                      JOIN home_projects hp ON hp.id = pm.project_id AND hp.deleted_at IS NULL
+                     WHERE pm.project_id = p.project_id AND pm.user_id = ${me} AND pm.status = 'active'
+                       AND pm.role IN ('editor', 'commenter', 'professional'))) AS readable
             FROM plan_comments c
             JOIN plan_threads t ON t.id = c.thread_id
             JOIN home_plans p ON p.id = t.plan_id AND p.deleted_at IS NULL

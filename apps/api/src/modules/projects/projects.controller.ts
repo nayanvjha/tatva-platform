@@ -20,6 +20,7 @@ import {
   ProjectImageQuery,
   ProjectMemberInvite,
   ProjectMemberPatch,
+  type HomeProjectJobList,
   type ProjectAsset,
   type ProjectAssetList,
   type ProjectCoverResult,
@@ -35,6 +36,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ProjectAssetsService } from './project-assets.service';
+import { ProjectJobsService } from './project-jobs.service';
 import { ProjectMembersService } from './project-members.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('PROJECT_NOT_FOUND') });
@@ -58,6 +60,7 @@ export class ProjectsController {
   constructor(
     private readonly assets: ProjectAssetsService,
     private readonly members: ProjectMembersService,
+    private readonly jobs: ProjectJobsService,
   ) {}
 
   @Get('me/projects')
@@ -170,6 +173,17 @@ export class ProjectsController {
     const url = await this.assets.coverImage(actor, id, q.variant);
     res.setHeader('Cache-Control', 'private, no-store');
     res.redirect(302, url);
+  }
+
+  /** W0.03: the professional jobs linked to this project, for every member. */
+  @Get('home-projects/:id/jobs')
+  @Access(MEMBER_READ)
+  @RateLimit(L_LIST)
+  projectJobs(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<HomeProjectJobList> {
+    return this.jobs.list(actor, id);
   }
 
   @Get('home-projects/:id/members')

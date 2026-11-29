@@ -63,11 +63,12 @@ describe('schema parity (0073)', () => {
     expect(schema.M40_PROJECT_SPINE_TABLES).toEqual(['project_members', 'project_assets']);
   });
 
-  it('the CHECK allows exactly the ten kinds the contracts name', async () => {
+  it('the CHECK allows exactly the eleven kinds the contracts name (W0.03 adds design_version)', async () => {
     const [c] = await temp.sql<{ def: string }[]>`
       SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'project_assets_kind_ck'`;
     for (const k of PROJECT_ASSET_KINDS) expect(c!.def).toContain(`'${k}'`);
-    expect(PROJECT_ASSET_KINDS).toHaveLength(10);
+    expect(PROJECT_ASSET_KINDS).toHaveLength(11);
+    expect(PROJECT_ASSET_KINDS).toContain('design_version');
   });
 });
 

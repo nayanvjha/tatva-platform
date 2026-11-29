@@ -451,7 +451,16 @@ export type ProjectList = z.infer<typeof ProjectList>;
  * board shared in this conversation as a `board` card (PR1.2, D-PR1-26).
  */
 export const CreateProjectBody = z
-  .object({ title: z.string().trim().min(1).max(PROJECT_TITLE_MAX), board_id: id.optional() })
+  .object({
+    title: z.string().trim().min(1).max(PROJECT_TITLE_MAX),
+    board_id: id.optional(),
+    /**
+     * W0.03: the homeowner's home project this job hangs from. It must be owned by the
+     * conversation's homeowner (409 PROJECT_MISMATCH otherwise). Required once
+     * `projects.job_home_project` says so (after the job backfill reports zero unexplained jobs).
+     */
+    home_project_id: id.optional(),
+  })
   .strict();
 export type CreateProjectBody = z.infer<typeof CreateProjectBody>;
 
@@ -623,3 +632,77 @@ export type AdminProjectListItem = z.infer<typeof AdminProjectListItem>;
 /** Newest first. A conversation holds at most one open project, so the list stays short. */
 export const AdminProjectList = z.object({ data: z.array(AdminProjectListItem).max(100) }).strict();
 export type AdminProjectList = z.infer<typeof AdminProjectList>;
+
+// ---------------------------------------------------------------------------------------------
+// W0.03: the jobs on a home project (`GET /home-projects/{id}/jobs`), for its members
+// ---------------------------------------------------------------------------------------------
+
+export const HomeProjectJob = z
+  .object({
+    id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    /** The business name snapshot taken at the first send; null before it. */
+    professional_name: z.string().max(PROJECT_NAME_MAX).nullable(),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    updated_at: isoInstant,
+  })
+  .strict();
+export type HomeProjectJob = z.infer<typeof HomeProjectJob>;
+
+export const HomeProjectJobList = z.object({ data: z.array(HomeProjectJob) }).strict();
+export type HomeProjectJobList = z.infer<typeof HomeProjectJobList>;
+
+/** W0.03 (seed 096): the job backfill's mode, as the worker reads it. */
+export const ProjectJobBackfillSetting = z
+  .object({ mode: z.enum(['off', 'dry_run', 'live']) })
+  .strict();
+export type ProjectJobBackfillSetting = z.infer<typeof ProjectJobBackfillSetting>;
+
+// ---------------------------------------------------------------------------------------------
+// W0.03 console: jobs awaiting a home project, the staff link, and the spine integrity report
+// ---------------------------------------------------------------------------------------------
+
+/** A job with no home project and a live homeowner: ambiguous (two or more candidates) or none. */
+export const AdminJobHomeLink = z
+  .object({
+    job_id: id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    conversation_id: id,
+    state: z.enum(['ambiguous', 'unlinked']),
+    /** The homeowner's live projects that hold something shared in the job's conversation. */
+    candidates: z.array(z.object({ id, name: z.string().max(120) }).strict()),
+    /** Every live project of the homeowner, for a manual link when there is no candidate. */
+    homeowner_projects: z.array(z.object({ id, name: z.string().max(120) }).strict()),
+    created_at: isoInstant,
+  })
+  .strict();
+export type AdminJobHomeLink = z.infer<typeof AdminJobHomeLink>;
+
+export const AdminJobHomeLinkList = z.object({ data: z.array(AdminJobHomeLink).max(100) }).strict();
+export type AdminJobHomeLinkList = z.infer<typeof AdminJobHomeLinkList>;
+
+/** `POST /admin/projects/{id}/home-project`: staff link one waiting job to one of its homeowner's projects. */
+export const AdminJobHomeLinkBody = z.object({ home_project_id: id }).strict();
+export type AdminJobHomeLinkBody = z.infer<typeof AdminJobHomeLinkBody>;
+
+const count = z.number().int().min(0);
+export const SpineIntegrity = z
+  .object({
+    jobs: z
+      .object({
+        total: count,
+        linked: count,
+        erased: count,
+        ambiguous: count,
+        unlinked: count,
+        unexplained: count,
+      })
+      .strict(),
+    canvases_without_project: count,
+    canvases_without_project_since: count.nullable(),
+    plans_without_project: count,
+    pinned_without_version: count,
+  })
+  .strict();
+export type SpineIntegrity = z.infer<typeof SpineIntegrity>;

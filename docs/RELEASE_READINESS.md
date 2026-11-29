@@ -173,3 +173,17 @@ Branch `s2/w0-02-fix-latent-defects`, draft PR #16. Each defect has a regression
 | A19 (register 6) concurrent Tatva AI runs could pass the envelope; text reserved nothing | Envelope check and hold under one global advisory lock in the insert transaction; text runs priced | `apps/api/test/ai-envelope-concurrency.e2e.test.ts` "A19 (register 6) two users at the cap, only one passes" |
 
 Open: the five inline text paths still reserve nothing (lands with `callCapability()` in W0.05).
+## W0.03 one home project: backfill and integrity (29 Nov 2026)
+
+- **Backfill report:**
+  - Proven on fixtures only (`apps/worker/test/project-job-backfill.test.ts`).
+  - Dry-run lists a job that touches two projects as ambiguous and links nothing.
+  - Live links only the unambiguous job, writes one audit row per link, and changes nothing on a re-run.
+  - Afterwards the integrity report shows zero unexplained jobs.
+- **Still to do on a copy of staging data:**
+  1. Run the job with `ops.project_job_backfill.mode = dry_run`.
+  2. Read the logged report and the console list `/projects/home-links`.
+  3. Switch to `live`, then read `GET /admin/projects/integrity`. `jobs.unexplained` must be 0.
+- **Requirement switch:** turn `projects.job_home_project` on only after that.
+- **Contracts and app build:** a contracts bump and an app build must ship before the server sends the `professional` role or the `design_version` kind to installed apps.
+

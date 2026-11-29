@@ -240,12 +240,30 @@ describe('/projects/[id]', () => {
       role?: SpineProjectRow['role'];
       assets?: ProjectAsset[];
       members?: ProjectMemberList;
+      jobs?: unknown[];
+      brief?: unknown;
     } = {},
   ) =>
     memberFetch.mockImplementation((path: string) => {
       if (path === '/me/projects')
         return Promise.resolve(ok({ data: [project({ role: o.role ?? 'owner' })] }));
       if (path.endsWith('/members')) return Promise.resolve(ok(o.members ?? people()));
+      if (path.endsWith('/jobs')) return Promise.resolve(ok({ data: o.jobs ?? [] }));
+      if (path === `/home-projects/${PID}`)
+        return Promise.resolve(
+          ok({
+            id: PID,
+            name: 'Our flat',
+            archived: false,
+            plan_count: 1,
+            updated_at: T,
+            cover: null,
+            brief: o.brief ?? null,
+            requirements: null,
+            design: null,
+            plans: [],
+          }),
+        );
       if (path.endsWith('/steps'))
         return Promise.resolve(
           ok({
@@ -313,6 +331,65 @@ describe('/projects/[id]', () => {
     expect(host.querySelector('input[name="phone"]')).toBeNull();
     expect(host.textContent).not.toContain('Remove from project');
     expect(host.textContent).toContain('Leave this project');
+  });
+
+  it('W0.03: lists the jobs linked to the project, with an empty state', async () => {
+    routes({
+      jobs: [
+        {
+          id: '00000000-0000-4000-8000-0000000000a9',
+          title: 'Kitchen and living',
+          status: 'active',
+          professional_name: 'Sharma Interiors',
+          accepted_estimate_version: 2,
+          updated_at: T,
+        },
+      ],
+    });
+    await render(<SpineProject id={PID} />);
+    const jobs = host.querySelector('[data-testid="jobs"]')!.textContent;
+    expect(jobs).toContain('Kitchen and living');
+    expect(jobs).toContain('Sharma Interiors · In progress · estimate version 2 accepted');
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id={PID} />);
+    expect(host.querySelector('[data-testid="jobs"]')!.textContent).toContain('No jobs yet');
+  });
+
+  it('W0.03: the brief shows read-only to a member; the invite offers Professional with its line', async () => {
+    routes({
+      role: 'professional',
+      brief: {
+        home: 'apartment',
+        plot_width_mm: 9000,
+        plot_depth_mm: 12000,
+        facing: null,
+        bedrooms: 2,
+        bathrooms: 2,
+        kitchen: 'open',
+        extras: [],
+        priorities: [],
+        vastu: false,
+      },
+      members: people({
+        viewer_role: 'professional',
+        viewer_member_id: '00000000-0000-4000-8000-0000000000e1',
+      }),
+    });
+    await render(<SpineProject id={PID} />);
+    const brief = host.querySelector('[data-testid="brief"]')!.textContent;
+    expect(brief).toContain('Apartment · 2 bedrooms · 2 bathrooms · open kitchen');
+    expect(brief).toContain('Read only');
+    expect(host.querySelector('input[name="phone"]')).toBeNull();
+    expect(host.textContent).toContain('New canvas in this project');
+    act(() => root.unmount());
+    root = createRoot(host);
+    routes();
+    await render(<SpineProject id={PID} />);
+    expect(host.querySelector('option[value="professional"]')!.textContent).toBe('Professional');
+    expect(host.textContent).toContain('Cannot add people, rename, archive or delete.');
+    expect(host.querySelector('[data-testid="brief"]')!.textContent).not.toContain('Read only');
   });
 
   it('empty project and a project the person cannot use', async () => {
