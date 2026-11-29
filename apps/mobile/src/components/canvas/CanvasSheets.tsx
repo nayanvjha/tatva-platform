@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { canvasDocsApi } from '@/lib/canvas/api';
-import { color, space } from '@/theme';
+import { color, radius, space } from '@/theme';
 import { Button } from '../Button';
 import { BottomSheet, Dialog } from '../Overlays';
 import { Text } from '../Text';
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.borderControl,
-    borderRadius: 8,
+    borderRadius: radius.float,
     padding: space[8],
     color: color.textPrimary,
   },
