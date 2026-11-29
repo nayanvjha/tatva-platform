@@ -148,6 +148,7 @@ export class AiIntakeService {
         route,
         estimatePaise: estimateCall(resolved, 'analyseImage', req),
         inputFileIds: [file.id],
+        params,
       },
     );
     try {

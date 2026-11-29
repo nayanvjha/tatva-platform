@@ -73,12 +73,12 @@ beforeEach(async () => {
 });
 
 describe('the usage row of an inline call (W0.05)', () => {
-  it('starts provisional and never active: failed, unfinished, the estimate held in cost_paise', async () => {
+  it('starts provisional and never active: cancelled, unfinished, the estimate held in cost_paise', async () => {
     const run = await start(a.userId);
     expect(await row(run.id)).toMatchObject({
-      status: 'failed',
+      status: 'cancelled',
       cost_paise: ESTIMATE,
-      error_code: 'PROVIDER_UNAVAILABLE',
+      error_code: null,
       finished_at: null,
     });
     // Not queued, running or partial: a second same-capability call is not refused by the

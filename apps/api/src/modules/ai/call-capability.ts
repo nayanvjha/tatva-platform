@@ -204,6 +204,8 @@ export interface CapabilityRunStart {
   estimatePaise: number;
   /** The member files the call reads (photo intake). */
   inputFileIds?: string[];
+  /** Params known before the call (photo intake: `{ stage: 'intake' }`, which keeps it off run lists). */
+  params?: Record<string, unknown>;
 }
 
 export interface CapabilityRunFinish {
@@ -232,8 +234,10 @@ type Query = Pick<Sql, 'begin'> & Sql;
  * The one `ai_runs` usage row of an inline call. `start` reserves the estimate under the global
  * `ai_envelope` lock (the key W0.02 Part 5 uses in `createRun`) and inserts the row in one short
  * transaction of its own, never the caller's, and never across a provider call. The row is
- * provisional until `finish`: status `failed`, error `PROVIDER_UNAVAILABLE`, `finished_at` null and
- * the estimate in `cost_paise`. `monthSpend` already sums `cost_paise` of every row this month, so
+ * provisional until `finish`: status `cancelled`, no error code, `finished_at` null, progress stage
+ * `calling` and the estimate in `cost_paise` (a row left so by a crashed process reads as a call
+ * that never finished, and keeps its estimate in the month spend). `cancelled` is neither listed on
+ * Home (H-11 lists failed runs) nor counted as a failure. `monthSpend` already sums `cost_paise` of every row this month, so
  * a second request that starts while this one is in flight sees the reservation. The status is not
  * active (`queued`, `running`, `partial`), so the row never takes the member's one active run per
  * capability (0067), a `max_active` slot, or a reaper pass. `finish` writes the real outcome on the
@@ -267,13 +271,13 @@ export class CapabilityRun {
         throw new ApiError('AI_DISABLED', { reason: 'paused' });
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                             consent_version, data_left_india, cost_paise, error_code, progress, started_at,
-                             input_file_ids)
-        VALUES (${input.userId}, ${input.capability}::ai_capability, 'failed', ${input.route.primary},
+                             consent_version, data_left_india, cost_paise, progress, started_at,
+                             input_file_ids, params)
+        VALUES (${input.userId}, ${input.capability}::ai_capability, 'cancelled', ${input.route.primary},
                 ${input.route.model_id}, ${input.route.region}, ${input.promptVersion}, ${input.inputHash},
                 ${input.consentVersion}, ${dataLeavesIndia(input.route.region)}, ${estimate},
-                'PROVIDER_UNAVAILABLE', ${JSON.stringify({ stage: 'calling' })}::jsonb, ${now.toISOString()}::timestamptz,
-                ${pgArray(input.inputFileIds ?? [])}::uuid[])
+                ${JSON.stringify({ stage: 'calling' })}::jsonb, ${now.toISOString()}::timestamptz,
+                ${pgArray(input.inputFileIds ?? [])}::uuid[], ${JSON.stringify(input.params ?? {})}::jsonb)
         RETURNING id`;
       return row!.id;
     });

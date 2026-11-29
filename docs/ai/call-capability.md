@@ -44,8 +44,9 @@ uses in `createRun`), reads the month spend and inserts the call's one `ai_runs`
 transaction of its own (never the caller's, never across a provider call). When month spend plus
 the estimate passes `ai.envelope_paise_month` it refuses with 503 `AI_DISABLED` reason `paused`.
 
-The row is provisional until the path's final write: status `failed`, error `PROVIDER_UNAVAILABLE`,
-`finished_at` null and the estimate in `cost_paise`. `monthSpend` sums `cost_paise` of every row in
+The row is provisional until the path's final write: status `cancelled`, no error code, `finished_at`
+null, progress stage `calling` and the estimate in `cost_paise` (not listed on Home, which lists
+failed runs; a row a crashed process leaves keeps its estimate in the month spend). `monthSpend` sums `cost_paise` of every row in
 the month, so a request that starts while this one is in flight sees the reservation. The status is
 never `queued`, `running` or `partial`, so the row takes no active-run slot (index
 `ai_runs_one_active_per_cap_uq`), no `max_active` slot and no reaper pass.
