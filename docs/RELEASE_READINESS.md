@@ -158,3 +158,18 @@ The founder said in chat: "MAKE EVERY FEATURE SWITCHED. ON AND LIVE IN PRODUCTIO
   - **cost_estimation:** not set up; no published rate card.
 - **Open legal point:** AI features now run for real members while counsel on pictures leaving India (D-RW-01) is not recorded (section 8).
 - **Realtime:** `canvas_realtime` is on with no realtime service; the canvas stays on the save path.
+
+## W0.03 one home project: backfill and integrity (29 Nov 2026)
+
+- **Backfill report:**
+  - Proven on fixtures only (`apps/worker/test/project-job-backfill.test.ts`).
+  - Dry-run lists a job that touches two projects as ambiguous and links nothing.
+  - Live links only the unambiguous job, writes one audit row per link, and changes nothing on a re-run.
+  - Afterwards the integrity report shows zero unexplained jobs.
+- **Still to do on a copy of staging data:**
+  1. Run the job with `ops.project_job_backfill.mode = dry_run`.
+  2. Read the logged report and the console list `/projects/home-links`.
+  3. Switch to `live`, then read `GET /admin/projects/integrity`. `jobs.unexplained` must be 0.
+- **Requirement switch:** turn `projects.job_home_project` on only after that.
+- **Contracts and app build:** a contracts bump and an app build must ship before the server sends the `professional` role or the `design_version` kind to installed apps.
+
