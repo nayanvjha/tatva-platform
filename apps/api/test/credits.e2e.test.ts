@@ -288,7 +288,7 @@ describe('two paid runs at the same moment (G-27 gap, task 5)', () => {
       }),
     ]);
     const ok = results.filter((r) => r.status === 'fulfilled');
-    const refused = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+    const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     expect(ok).toHaveLength(1);
     expect(refused).toHaveLength(1);
     // The refusal is a credits answer or the one-active-run rule; never two runs held on 3 credits.
