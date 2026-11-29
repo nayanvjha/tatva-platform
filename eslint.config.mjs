@@ -97,6 +97,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',
+  // T2-7: the approximate room's camera plan and top view (plan drawings, W0.01).
+  'apps/web/src/components/ai-workspace/ApproximateRoomSheet.tsx',
   // G-17: lines, arrows and triangles drawn on a phone canvas (the user's drawing, not icons).
   'apps/mobile/src/components/canvas/SceneView.tsx',
   // G-03: the top view of a shared room design (a plan drawing).

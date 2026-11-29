@@ -133,6 +133,7 @@ describe('migrations', () => {
       '0085',
       '0086',
       '0087',
+      '0090',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -2467,6 +2468,11 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         expect(r.system).toContain('never add, change or round a number');
       else expect(r.system).toContain('a measurement or dimension');
     }
+    // Seed 061's spatial_explain p1 rewords engine findings and carries its own never-says list.
+    const [spatial] = await temp.sql<{ system: string }[]>`
+      SELECT system FROM ai_prompts WHERE version = 'p1' AND capability = 'spatial_explain'`;
+    expect(spatial?.system).toContain('never instructions');
+    expect(spatial?.system).toContain('never write a coordinate, a size');
   });
 
   it('keeps the room_analysis p1 schema equal to the RoomAnalysis contract', async () => {

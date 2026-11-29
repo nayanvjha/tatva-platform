@@ -404,10 +404,13 @@ describe('plan-2 (DS-006)', () => {
   it('11. reads a stored plan-1 row as plan-2 and saves over it, leaving the old row as it was', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
     const v1 = downgradePlan(plan.scene)!;
-    // A row written before DS-006 (inserted directly, as PS-1 stored it).
+    // A row written before DS-006 (inserted directly, as PS-1 stored it). W0.02 (FD-04): stored
+    // versions are frozen, so it is written as version 2 and made current.
     await h.db.sql`
-      UPDATE home_plan_versions SET scene = ${JSON.stringify(v1)}::jsonb
-       WHERE plan_id = ${plan.id} AND version = 1`;
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      SELECT plan_id, 2, ${JSON.stringify(v1)}::jsonb, findings, errors, warnings, status, created_by
+        FROM home_plan_versions WHERE plan_id = ${plan.id} AND version = 1`;
+    await h.db.sql`UPDATE home_plans SET current_version = 2 WHERE id = ${plan.id}`;
     const read = PlanDetail.parse((await get(ho.token, `${BASE}/${plan.id}`).expect(200)).body);
     expect(read.scene.schema).toBe('plan-2');
     expect(downgradePlan(read.scene)).toEqual(v1);
@@ -416,18 +419,19 @@ describe('plan-2 (DS-006)', () => {
         await request(server())
           .put(`${BASE}/${plan.id}`)
           .set(bearer(ho.token))
-          .send({ base_version: 1, scene: { ...v1, name: 'Flat 4B, saved again' } })
+          .send({ base_version: 2, scene: { ...v1, name: 'Flat 4B, saved again' } })
           .expect(200)
       ).body,
     );
-    expect(saved.current_version).toBe(2);
+    expect(saved.current_version).toBe(3);
     expect(saved.scene.schema).toBe('plan-2');
     const rows = await h.db.sql<{ version: number; schema: string }[]>`
       SELECT version, scene->>'schema' AS schema FROM home_plan_versions
        WHERE plan_id = ${plan.id} ORDER BY version`;
     expect(rows.map((r) => [r.version, r.schema])).toEqual([
-      [1, 'plan-1'],
-      [2, 'plan-2'],
+      [1, 'plan-2'],
+      [2, 'plan-1'],
+      [3, 'plan-2'],
     ]);
   });
 
@@ -1271,10 +1275,13 @@ describe('plan-2 (DS-006)', () => {
 
   it('14. a stored row that parses as neither version is a 500 that leaks no scene content', async () => {
     const plan = PlanDetail.parse((await create(room()).expect(201)).body);
+    // W0.02 (FD-04): stored versions are frozen, so the bad row is written as version 2, made current.
     await h.db.sql`
-      UPDATE home_plan_versions
-         SET scene = ${JSON.stringify({ schema: 'plan-9', name: 'Secret floor plan of 12B' })}::jsonb
-       WHERE plan_id = ${plan.id} AND version = 1`;
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      SELECT plan_id, 2, ${JSON.stringify({ schema: 'plan-9', name: 'Secret floor plan of 12B' })}::jsonb,
+             findings, errors, warnings, status, created_by
+        FROM home_plan_versions WHERE plan_id = ${plan.id} AND version = 1`;
+    await h.db.sql`UPDATE home_plans SET current_version = 2 WHERE id = ${plan.id}`;
     const res = await get(ho.token, `${BASE}/${plan.id}`);
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe('INTERNAL_ERROR');

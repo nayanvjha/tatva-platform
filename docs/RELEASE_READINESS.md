@@ -158,3 +158,18 @@ The founder said in chat: "MAKE EVERY FEATURE SWITCHED. ON AND LIVE IN PRODUCTIO
   - **cost_estimation:** not set up; no published rate card.
 - **Open legal point:** AI features now run for real members while counsel on pictures leaving India (D-RW-01) is not recorded (section 8).
 - **Realtime:** `canvas_realtime` is on with no realtime service; the canvas stays on the save path.
+
+
+## Scenario 2 W0.02: the five latent defects closed (29 Nov 2026)
+
+Branch `s2/w0-02-fix-latent-defects`, draft PR #16. Each defect has a regression test that failed on the old code and passes after the fix.
+
+| Defect | Closed by | Test |
+|---|---|---|
+| FD-02 (register 2) share link served hidden images by file id | `CanvasCollabService.sharedFile` serves only files on visible elements | `apps/api/test/canvas-collab.e2e.test.ts` "FD-02 (register 2) share link refuses hidden element" |
+| FD-03 (register 3) quote records cascaded on a person delete | Migration 0090 Part 2 (RESTRICT links, name snapshots); J-10 replaces names | `packages/db/src/plan-quotes-restrict.test.ts`; `apps/worker/test/deletion.test.ts` "FD-03 (register 3)" |
+| FD-04 (register 4) saved plan versions could be changed | Migration 0090 Part 3 (freeze trigger, no UPDATE for tatva_app) | `packages/db/src/plan-versions-frozen.test.ts` |
+| I16 (register 5) a quote could be accepted for an old plan version | 409 `QUOTE_STALE`, audit rows, NTF-90 notice | `apps/api/test/plan-quotes.e2e.test.ts` "I16 (register 5) stale quote refused" |
+| A19 (register 6) concurrent Tatva AI runs could pass the envelope; text reserved nothing | Envelope check and hold under one global advisory lock in the insert transaction; text runs priced | `apps/api/test/ai-envelope-concurrency.e2e.test.ts` "A19 (register 6) two users at the cap, only one passes" |
+
+Open: the five inline text paths still reserve nothing (lands with `callCapability()` in W0.05).
