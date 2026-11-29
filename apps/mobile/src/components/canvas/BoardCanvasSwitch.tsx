@@ -13,7 +13,7 @@ import { CanvasScreen } from './CanvasScreen';
  */
 export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
   const on = featureOn(useFeatures(), 'canvas_phone');
-  const [found, setDoc] = useState<string | null | undefined>(undefined);
+  const [doc, setDoc] = useState<string | null | undefined>(on ? undefined : null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour since before CI returned; refactor tracked separately
     if (!on) return setDoc(null);
@@ -25,8 +25,6 @@ export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
       live = false;
     };
   }, [on, boardId]);
-  // With the switch off the A4 editor shows at once; no state is set during the effect for it.
-  const doc = on ? found : null;
   if (doc === undefined)
     return (
       <View style={{ flex: 1 }}>

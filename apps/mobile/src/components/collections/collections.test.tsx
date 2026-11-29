@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import type { CollectionItemCard, CollectionItemDetail, FeatureFlagId } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';

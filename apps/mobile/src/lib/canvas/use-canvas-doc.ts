@@ -38,9 +38,8 @@ export function useCanvasDoc(id: string) {
     setDoc(ref.current);
   }, []);
 
-  // Reads the server copy; the first load starts in 'loading' already, so the effect below calls
-  // this without a synchronous state change (react-hooks/set-state-in-effect).
-  const fetchDoc = useCallback(async () => {
+  const reload = useCallback(async () => {
+    setLoad('loading');
     const kept = await readKeptDoc(id);
     try {
       const r = await canvasDocsApi.read(id);
@@ -65,10 +64,6 @@ export function useCanvasDoc(id: string) {
       setLoad(e instanceof NetworkError ? 'failed' : 'failed');
     }
   }, [id]);
-  const reload = useCallback(async () => {
-    setLoad('loading');
-    await fetchDoc();
-  }, [fetchDoc]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- existing load-on-mount behaviour; refactor tracked separately
