@@ -138,8 +138,14 @@ test.describe('AI controls (ARD 13)', () => {
     await routes.getByLabel('Primary provider').fill('gemini');
     await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
     await routes.getByLabel('Region').fill('global');
+    // Let the form take every value before saving, so the preview never shows a stale route.
+    await expect(routes.getByLabel('Primary provider')).toHaveValue('gemini');
+    await expect(routes.getByLabel('Model id')).toHaveValue('gemini-nano-banana-2.1');
+    await expect(routes.getByLabel('Region')).toHaveValue('global');
+    await routes.getByLabel('Region').press('Tab');
     await routes.getByRole('button', { name: 'Save route' }).click();
     const dialog = page.getByRole('dialog', { name: 'Save this Tatva AI settings change?' });
+    await expect(dialog).toBeVisible();
     const diff = dialog.getByRole('table', { name: 'Change preview' });
     await expect(
       diff.getByRole('row', {
@@ -184,7 +190,9 @@ test.describe('AI controls (ARD 13)', () => {
     await expect(dialog.getByRole('row', { name: /Kill switch.*Off.*On/ })).toBeVisible();
     await dialog.getByLabel('Reason (required)').fill('Incident drill');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('Only a super admin can change AI settings.')).toBeVisible();
+    await expect(
+      dialog.getByText('Only a super admin can change Tatva AI settings.'),
+    ).toBeVisible();
   });
 
   test('prompts: text is readable and Make active sends prompt_activation with a reason', async ({

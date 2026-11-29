@@ -75,7 +75,9 @@ test.describe('The beginner journey (BF-170)', () => {
       ).toHaveText('3 bedrooms');
       info.annotations.push({ type: `design ${i + 1}`, description: facts.replace(/\s+/g, ' ') });
     }
-    await expect(page.getByText("Made by Tatva's layout rules (not AI)").first()).toBeVisible();
+    await expect(
+      page.getByText("Made by Tatva's layout rules (not Tatva AI)").first(),
+    ).toBeVisible();
     await expectTouchTargets(page, cards.first(), 'option card');
     await step(page, info, '05-options');
     await chooseOption(page, 1);
