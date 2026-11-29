@@ -516,7 +516,8 @@ describe('W0.02 shared files', () => {
     const other = CanvasDocument.parse(
       (
         await as(owner.token)
-          .post('/canvas/documents', { title: 'Other' }, randomUUID())
+          // W0.03: a canvas is always made in a home project.
+          .post('/canvas/documents', { title: 'Other', home_project_id: projectId }, randomUUID())
           .expect(201)
       ).body,
     ).id;

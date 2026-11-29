@@ -21,6 +21,8 @@ const HELPER = 'modules/ai/call-capability.ts';
  */
 const ALLOWED: readonly { file: string; match: RegExp }[] = [
   { file: 'modules/ai/gateway.service.ts', match: /\.primary\s*\.\s*estimate\(\s*'editImage'/ },
+  // W0.02 (A19): the price of a text or reading run before it is queued; a pure estimate, no call.
+  { file: 'modules/ai/gateway.service.ts', match: /\.primary\s*\.\s*estimate\(\s*op,\s*req\)/ },
 ];
 
 const OPS = 'generateText|analyseImage|editImage|segment|generateImage|upscale|estimate|health';
