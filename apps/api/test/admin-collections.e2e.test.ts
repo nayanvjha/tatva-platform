@@ -37,10 +37,8 @@ function call(
   path: string,
   reason: string | null = 'Curating the launch set',
 ) {
-  let r = request(h.app.getHttpServer())
-    [method](`/api/v1/admin${path}`)
-    .set('Cookie', cookie)
-    .set('Origin', ADMIN_ORIGIN);
+  const agent = request(h.app.getHttpServer());
+  let r = agent[method](`/api/v1/admin${path}`).set('Cookie', cookie).set('Origin', ADMIN_ORIGIN);
   if (reason) r = r.set('X-Action-Reason', encodeURIComponent(reason));
   return r;
 }
