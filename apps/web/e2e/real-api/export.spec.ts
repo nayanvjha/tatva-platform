@@ -34,7 +34,9 @@ test('drawing sheets are made by the worker and download as a PDF', async ({ pag
     paper: 'A3',
     schedules: { doors: true, windows: true, furniture: true, materials: true },
   });
-  expect(started).toMatchObject({ status: 'queued', url: null });
+  // Two answers, on purpose: the real worker may already have picked the job up when the POST answers.
+  expect(['queued', 'preparing']).toContain(started.status);
+  expect(started.url).toBeNull();
 
   let ready: Export | null = null;
   await expect

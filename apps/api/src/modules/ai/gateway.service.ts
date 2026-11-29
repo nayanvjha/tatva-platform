@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import type { Sql } from 'postgres';
 import {
   AI_ACTIVE_STATUSES,
   AiCapabilityLive,
