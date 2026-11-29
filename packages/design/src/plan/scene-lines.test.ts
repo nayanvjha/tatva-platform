@@ -1,6 +1,6 @@
 import type { PlanCamera } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { bedroomPlan } from './__fixtures__/furniture-plans';
+import { bedroomPlan, piece } from './__fixtures__/furniture-plans';
 import { BENCH_IE_ROOMS, buildBenchPlan } from './bench-ie';
 import { applyPlanCommands } from './commands';
 import { furnishRoom } from './furniture/furnish';
@@ -90,5 +90,72 @@ describe('IE-M5 step 1: a line drawing of a plan from a saved camera', () => {
     };
     const { writeFileSync } = await import('node:fs');
     writeFileSync(out, lineImageSvg(sceneLineImage(plan, cam, { width_px: 1024, height_px: 768 })));
+    const vis = sceneLineImage(plan, cam, { width_px: 1024, height_px: 768, mode: 'visible' });
+    writeFileSync(out.replace(/\.svg$/, '-visible.svg'), lineImageSvg(vis));
+    writeFileSync(out.replace(/\.svg$/, '-visible.json'), JSON.stringify(vis));
+  });
+
+  describe('visible mode (the IE-M5 step 3 reference)', () => {
+    const opts = { width_px: 800, height_px: 600, mode: 'visible' as const };
+
+    it('draws the far wall on its inside face, not its centre line', () => {
+      const plan = bedroomPlan();
+      const half = plan.walls[0]!.thickness_mm / 2;
+      const img = sceneLineImage(plan, walk(180), opts);
+      const f = 300 / Math.tan((70 * Math.PI) / 360);
+      // The far inside face is at y = half; the eye is at y = 2,900.
+      const floorY = 300 + (f * 1_500) / (2_900 - half);
+      const horiz = img.lines.filter((l) => l.kind === 'wall' && Math.abs(l.y1 - l.y2) < 0.2);
+      expect(horiz.some((l) => Math.abs(l.y1 - floorY) < 0.3)).toBe(true);
+      expect(img.lines.some((l) => l.kind === 'floor')).toBe(false);
+    });
+
+    it('cuts the far wall where a wardrobe stands in front of it', () => {
+      const base = bedroomPlan();
+      const level = base.levels[0]!.id;
+      const withBox = {
+        ...base,
+        furniture: [piece('wardrobe_2door', 'w1', 2_000, 1_500, 0, level)],
+      };
+      const f = 300 / Math.tan((70 * Math.PI) / 360);
+      const half = base.walls[0]!.thickness_mm / 2;
+      const floorY = 300 + (f * 1_500) / (2_900 - half);
+      const farFloor = (lines: ReturnType<typeof sceneLineImage>['lines']) =>
+        lines.filter(
+          (l) =>
+            l.kind === 'wall' && Math.abs(l.y1 - floorY) < 0.5 && Math.abs(l.y2 - floorY) < 0.5,
+        );
+      const open = farFloor(sceneLineImage(base, walk(180), opts).lines);
+      const cut = farFloor(sceneLineImage(withBox, walk(180), opts).lines);
+      // Unblocked, one run crosses the middle of the picture; behind the wardrobe it is in two parts
+      // and none of them crosses the middle.
+      expect(open.some((l) => Math.min(l.x1, l.x2) < 400 && Math.max(l.x1, l.x2) > 400)).toBe(true);
+      expect(cut.length).toBeGreaterThanOrEqual(2);
+      expect(cut.some((l) => Math.min(l.x1, l.x2) < 400 && Math.max(l.x1, l.x2) > 400)).toBe(false);
+    });
+
+    it('keeps the door frame when facing the door, on the inside face', () => {
+      const plan = bedroomPlan();
+      const back = { ...walk(0), eye: { x_mm: 2_000, y_mm: 1_000, z_mm: 1_500 } };
+      const img = sceneLineImage(plan, back, opts);
+      expect(img.lines.some((l) => l.kind === 'opening')).toBe(true);
+    });
+
+    it('in a 2BHK, hides the rooms behind a solid wall', () => {
+      const spec = BENCH_IE_ROOMS.find((r) => r.id === 'ie-09-indian-2bhk')!;
+      const plan = buildBenchPlan(spec);
+      const id = (name: string) => plan.rooms.find((r) => r.name === name)!.id;
+      // Stand at the west end of Bedroom 1 and look east, at the solid wall shared with the bathroom.
+      const cam: PlanCamera = { ...walk(90), eye: { x_mm: 300, y_mm: 6_000, z_mm: 1_500 } };
+      const all = sceneLineImage(plan, cam, { width_px: 800, height_px: 600 });
+      const vis = sceneLineImage(plan, cam, opts);
+      expect(vis.lines.length).toBeLessThan(all.lines.length);
+      const ids = new Set(vis.lines.map((l) => l.element_id));
+      expect(ids.has(id('Bedroom 1'))).toBe(true);
+      expect(ids.has(id('Bathroom'))).toBe(false);
+      expect(ids.has(id('Bedroom 2'))).toBe(false);
+      expect(sceneLineImage(plan, cam, opts)).toEqual(vis);
+      for (const l of vis.lines) expect([l.x1, l.y1, l.x2, l.y2].every(Number.isFinite)).toBe(true);
+    });
   });
 });

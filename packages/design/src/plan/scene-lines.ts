@@ -22,6 +22,14 @@ export interface LineImageOptions {
   fov_deg?: number;
   /** Level to draw; default the camera's level, else the first. */
   level_id?: string | null;
+  /**
+   * `all` (default): every edge of the level, walls on their centre lines (a plan check).
+   * `visible`: what a photo from the camera could show, the reference for IE-M5 step 3. Walls are
+   * drawn on each room's inside faces (`inner_polygon`), door and window frames on the face toward
+   * the camera, room floors are left out (they are the walls' floor lines), and a line is cut where
+   * a wall (with its door and window holes open) or a furniture box stands in front of it.
+   */
+  mode?: 'all' | 'visible';
 }
 
 export type LineKind = 'wall' | 'opening' | 'floor' | 'furniture';
@@ -50,6 +58,12 @@ interface V3 {
 }
 
 const NEAR_MM = 50;
+/** Visible mode: a line is tested for being hidden about every 2 px along its drawn length. */
+const SAMPLE_PX = 2;
+const MAX_SAMPLES = 400;
+/** Gaps (mm) so a line is not hidden by the surface it lies on. */
+const WALL_GAP_MM = 1;
+const BOX_GAP_MM = 5;
 const rad = (d: number) => (d * Math.PI) / 180;
 const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const dot = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -110,10 +124,14 @@ export function sceneLineImage(
     return { x: dot(d, right), y: dot(d, up), z: dot(d, forward) };
   };
   const lines: ImageLine[] = [];
-  const seg = (kind: LineKind, id: string, a: V3, b: V3) => {
+  const W = opts.width_px;
+  const H = opts.height_px;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  /** The segment clipped at the near plane and projected, or null when it is out of the picture. */
+  const project = (a: V3, b: V3) => {
     let p = toCam(a);
     let q = toCam(b);
-    if (p.z < NEAR_MM && q.z < NEAR_MM) return;
+    if (p.z < NEAR_MM && q.z < NEAR_MM) return null;
     if (p.z < NEAR_MM || q.z < NEAR_MM) {
       const s = (NEAR_MM - p.z) / (q.z - p.z);
       const m = { x: p.x + (q.x - p.x) * s, y: p.y + (q.y - p.y) * s, z: NEAR_MM };
@@ -123,17 +141,45 @@ export function sceneLineImage(
     const px = (v: V3) => ({ x: cx + (f * v.x) / v.z, y: cy - (f * v.y) / v.z });
     const P = px(p);
     const Q = px(q);
-    const W = opts.width_px;
-    const H = opts.height_px;
     if (
       (P.x < 0 && Q.x < 0) ||
       (P.x > W && Q.x > W) ||
       (P.y < 0 && Q.y < 0) ||
       (P.y > H && Q.y > H)
     )
-      return;
-    const r = (n: number) => Math.round(n * 10) / 10;
-    lines.push({ kind, element_id: id, x1: r(P.x), y1: r(P.y), x2: r(Q.x), y2: r(Q.y) });
+      return null;
+    return { P, Q };
+  };
+  const emit = (kind: LineKind, id: string, a: V3, b: V3) => {
+    const pr = project(a, b);
+    if (!pr) return;
+    const { P, Q } = pr;
+    lines.push({ kind, element_id: id, x1: r1(P.x), y1: r1(P.y), x2: r1(Q.x), y2: r1(Q.y) });
+  };
+  const visible = opts.mode === 'visible';
+  const hidden = visible ? occluders(plan, an, levelId, wallH) : null;
+  const seg = (kind: LineKind, id: string, a: V3, b: V3) => {
+    if (!hidden) return emit(kind, id, a, b);
+    const pr = project(a, b);
+    if (!pr) return;
+    const n = Math.min(
+      MAX_SAMPLES,
+      Math.max(2, Math.ceil(Math.hypot(pr.Q.x - pr.P.x, pr.Q.y - pr.P.y) / SAMPLE_PX) + 1),
+    );
+    const pt = (i: number): V3 => {
+      const s = i / (n - 1);
+      return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, z: a.z + (b.z - a.z) * s };
+    };
+    let run = -1;
+    for (let i = 0; i <= n; i++) {
+      const p = i < n ? pt(i) : null;
+      const shown = p !== null && toCam(p).z >= NEAR_MM && !hidden(eye, p);
+      if (shown && run < 0) run = i;
+      if (!shown && run >= 0) {
+        if (i - 1 > run) emit(kind, id, pt(run), pt(i - 1));
+        run = -1;
+      }
+    }
   };
   const box = (
     kind: LineKind,
@@ -150,22 +196,40 @@ export function sceneLineImage(
       seg(kind, id, at(a.x, a.y, h0), at(a.x, a.y, h1));
     }
   };
-  const ordered = [...an.walls.values()].sort((a, b) => (a.wall.id < b.wall.id ? -1 : 1));
-  for (const w of ordered) box('wall', w.wall.id, [w.a, w.b], 0, wallH);
-  for (const r of [...an.rooms].sort((a, b) => (a.room.id < b.room.id ? -1 : 1))) {
-    const floor = r.inner_polygon.length >= 3 ? r.inner_polygon : (r.polygon ?? []);
-    for (let i = 0; i < floor.length; i++) {
-      const a = floor[i]!;
-      const b = floor[(i + 1) % floor.length]!;
-      seg('floor', r.room.id, at(a.x, a.y, 0), at(b.x, b.y, 0));
+  const rooms = [...an.rooms].sort((a, b) => (a.room.id < b.room.id ? -1 : 1));
+  if (visible) {
+    // A photo shows each room's inside faces, not the centre lines.
+    for (const r of rooms) {
+      const ring = r.inner_polygon.length >= 3 ? r.inner_polygon : (r.polygon ?? []);
+      if (ring.length >= 3) box('wall', r.room.id, ring, 0, wallH);
+    }
+  } else {
+    const ordered = [...an.walls.values()].sort((a, b) => (a.wall.id < b.wall.id ? -1 : 1));
+    for (const w of ordered) box('wall', w.wall.id, [w.a, w.b], 0, wallH);
+    for (const r of rooms) {
+      const floor = r.inner_polygon.length >= 3 ? r.inner_polygon : (r.polygon ?? []);
+      for (let i = 0; i < floor.length; i++) {
+        const a = floor[i]!;
+        const b = floor[(i + 1) % floor.length]!;
+        seg('floor', r.room.id, at(a.x, a.y, 0), at(b.x, b.y, 0));
+      }
     }
   }
   for (const o of an.openings) {
     if (!o.wall || !o.centre) continue;
     const hw = o.opening.width_mm / 2;
     const d = o.wall.dir;
-    const p0 = { x: o.centre.x - d.x * hw, y: o.centre.y - d.y * hw };
-    const p1 = { x: o.centre.x + d.x * hw, y: o.centre.y + d.y * hw };
+    let c = o.centre;
+    if (visible) {
+      // The frame on the wall face toward the camera.
+      const nx = -d.y;
+      const ny = d.x;
+      const side = Math.sign((eye.x - c.x) * nx + (eye.z - c.y) * ny) || 1;
+      const t = (side * o.wall.wall.thickness_mm) / 2;
+      c = { x: c.x + nx * t, y: c.y + ny * t };
+    }
+    const p0 = { x: c.x - d.x * hw, y: c.y - d.y * hw };
+    const p1 = { x: c.x + d.x * hw, y: c.y + d.y * hw };
     const s = o.opening.sill_mm;
     const top = s + o.opening.height_mm;
     seg('opening', o.opening.id, at(p0.x, p0.y, s), at(p1.x, p1.y, s));
@@ -180,7 +244,114 @@ export function sceneLineImage(
     const h0 = p.elevation_mm ?? 0;
     box('furniture', p.id, furnitureFootprint(p), h0, h0 + p.size.height_mm);
   }
-  return { width_px: opts.width_px, height_px: opts.height_px, fov_deg: fov, lines };
+  return { width_px: W, height_px: H, fov_deg: fov, lines };
+}
+
+/**
+ * Visible mode: a test of whether something solid stands between the eye and a point (scene
+ * millimetres). Walls are thin panels on their centre lines from the floor to the wall height, with
+ * their door and window holes open; furniture pieces are solid boxes on their footprints.
+ */
+function occluders(
+  plan: PlanScene,
+  an: ReturnType<typeof analysePlan>,
+  levelId: string | null,
+  wallH: number,
+): (eye: V3, p: V3) => boolean {
+  const holes = new Map<string, { lo: number; hi: number; s0: number; s1: number }[]>();
+  for (const o of an.openings) {
+    if (!o.wall || !o.centre) continue;
+    const along =
+      (o.centre.x - o.wall.a.x) * o.wall.dir.x + (o.centre.y - o.wall.a.y) * o.wall.dir.y;
+    const list = holes.get(o.wall.wall.id) ?? [];
+    list.push({
+      lo: along - o.opening.width_mm / 2,
+      hi: along + o.opening.width_mm / 2,
+      s0: o.opening.sill_mm,
+      s1: o.opening.sill_mm + o.opening.height_mm,
+    });
+    holes.set(o.wall.wall.id, list);
+  }
+  const walls = [...an.walls.values()];
+  const boxes = plan.furniture
+    .filter((p) => levelId === null || p.level_id === levelId)
+    .map((p) => {
+      const ring = furnitureFootprint(p);
+      const h0 = p.elevation_mm ?? 0;
+      const mx = ring.reduce((s, q) => s + q.x, 0) / ring.length;
+      const my = ring.reduce((s, q) => s + q.y, 0) / ring.length;
+      // Each side as an inward half-plane: n . (point - q) >= 0.
+      const sides = ring.map((q, i) => {
+        const r = ring[(i + 1) % ring.length]!;
+        let nx = -(r.y - q.y);
+        let ny = r.x - q.x;
+        if (nx * (mx - q.x) + ny * (my - q.y) < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        return { qx: q.x, qy: q.y, nx, ny };
+      });
+      return { sides, h0, h1: h0 + p.size.height_mm };
+    });
+  return (eye, p) => {
+    // Plan coordinates: x, y = scene x, z; height = scene y.
+    const ex = eye.x;
+    const ey = eye.z;
+    const eh = eye.y;
+    const dx = p.x - ex;
+    const dy = p.z - ey;
+    const dh = p.y - eh;
+    const len = Math.hypot(dx, dy, dh);
+    if (len < 1) return false;
+    const tWall = 1 - WALL_GAP_MM / len;
+    for (const w of walls) {
+      const exx = w.b.x - w.a.x;
+      const eyy = w.b.y - w.a.y;
+      const den = dx * eyy - dy * exx;
+      if (Math.abs(den) < 1e-9) continue;
+      const ax = w.a.x - ex;
+      const ay = w.a.y - ey;
+      const t = (ax * eyy - ay * exx) / den;
+      if (t <= 0 || t >= tWall) continue;
+      const s = (ax * dy - ay * dx) / den;
+      if (s < 0 || s > 1) continue;
+      const h = eh + t * dh;
+      if (h < 0 || h > wallH) continue;
+      const along = s * w.length_mm;
+      const open = (holes.get(w.wall.id) ?? []).some(
+        (o) => along >= o.lo && along <= o.hi && h >= o.s0 && h <= o.s1,
+      );
+      if (!open) return true;
+    }
+    const tBox = 1 - BOX_GAP_MM / len;
+    for (const b of boxes) {
+      let t0 = 0;
+      let t1 = tBox;
+      // Height: h0 <= eh + t dh <= h1.
+      if (Math.abs(dh) < 1e-9) {
+        if (eh < b.h0 || eh > b.h1) continue;
+      } else {
+        const ta = (b.h0 - eh) / dh;
+        const tb = (b.h1 - eh) / dh;
+        t0 = Math.max(t0, Math.min(ta, tb));
+        t1 = Math.min(t1, Math.max(ta, tb));
+      }
+      for (const sd of b.sides) {
+        if (t1 - t0 <= 1e-6) break;
+        const c0 = sd.nx * (ex - sd.qx) + sd.ny * (ey - sd.qy);
+        const c1 = sd.nx * dx + sd.ny * dy;
+        if (Math.abs(c1) < 1e-12) {
+          if (c0 < 0) t1 = -1;
+          continue;
+        }
+        const tc = -c0 / c1;
+        if (c1 > 0) t0 = Math.max(t0, tc);
+        else t1 = Math.min(t1, tc);
+      }
+      if (t1 - t0 > 1e-6) return true;
+    }
+    return false;
+  };
 }
 
 /** The drawing as a standalone SVG (black lines on white), for a reference image. */
