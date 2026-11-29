@@ -61328,6 +61328,74 @@
           "moodboards"
         ],
         "additionalProperties": false
+      },
+      "WorkspaceDesignStatuses": {
+        "type": "object",
+        "properties": {
+          "concepts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "output_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "design_status": {
+                  "type": "string",
+                  "enum": [
+                    "visual_concept",
+                    "preliminary_design",
+                    "dimensioned_design",
+                    "auto_checked",
+                    "professionally_reviewed",
+                    "approved_for_production"
+                  ]
+                }
+              },
+              "required": [
+                "output_id",
+                "design_status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "design_project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "design_status": {
+                  "type": "string",
+                  "enum": [
+                    "visual_concept",
+                    "preliminary_design",
+                    "dimensioned_design",
+                    "auto_checked",
+                    "professionally_reviewed",
+                    "approved_for_production"
+                  ]
+                }
+              },
+              "required": [
+                "design_project_id",
+                "design_status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "concepts",
+          "rooms"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -86005,6 +86073,127 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DesignStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/rules": {
+      "get": {
+        "operationId": "getDesignRules",
+        "summary": "AI3-03: the active clearance rule values the validator uses, with a version (also the ETag). Clients keep the compiled defaults when this fails",
+        "tags": [
+          "Design"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The active rule set",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 40,
+                            "pattern": "^[A-Z0-9]+(-[A-Z0-9]+)*$"
+                          },
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
+                          },
+                          "preferred_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
+                          },
+                          "source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value_mm",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 200
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "rules"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the version)"
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -125018,6 +125207,123 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (no realtime service configured)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/design-status": {
+      "get": {
+        "operationId": "getWorkspaceDesignStatuses",
+        "summary": "The honest status of every made concept and every room made from this project (AI3-02)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One status per concept and per room",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDesignStatuses"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
