@@ -1,5 +1,7 @@
 import { AdminAiSettingsView } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AI_POLICY_HREF, AI_POLICY_LINK } from '@/content/console/ai-policy';
 import { AiSettingsEditor } from '@/components/admin/ai/AiSettingsEditor';
 import { ProviderHealth } from '@/components/admin/g25/ProviderHealth';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -33,6 +35,10 @@ export default async function AiSettingsPage() {
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title={AI_ADMIN_COPY.settingsTitle} />
+      {/* W1.03 (AC-04): the rules every setting here works under. */}
+      <p>
+        <Link href={AI_POLICY_HREF}>{AI_POLICY_LINK}</Link>
+      </p>
       {res.ok ? (
         <>
           <AiSettingsEditor initial={res.data} canWrite={me.role === 'super_admin'} />

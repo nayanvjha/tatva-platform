@@ -169,13 +169,15 @@ export class AdminFilesService {
           : null,
       duplicate_of: hints.get(r.id) ?? [],
     }));
+    // W1.03: the age of the queue, from the oldest waiting image (rows are oldest first).
+    const oldest_waiting_at = items[0]?.created_at ?? null;
     if (query.filter === 'duplicates') {
       // The filter applies to the page of waiting images (100, oldest first); at pilot volume the
       // whole queue fits in one page (D-MB6-06).
       const dupes = items.filter((i) => i.duplicate_of.length > 0);
-      return { data: dupes, total: dupes.length };
+      return { data: dupes, total: dupes.length, oldest_waiting_at };
     }
-    return { data: items, total };
+    return { data: items, total, oldest_waiting_at };
   }
 
   /**
