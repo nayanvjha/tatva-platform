@@ -38,8 +38,9 @@ export function useCanvasDoc(id: string) {
     setDoc(ref.current);
   }, []);
 
-  const reload = useCallback(async () => {
-    setLoad('loading');
+  // Reads the server copy; the first load starts in 'loading' already, so the effect below calls
+  // this without a synchronous state change (react-hooks/set-state-in-effect).
+  const fetchDoc = useCallback(async () => {
     const kept = await readKeptDoc(id);
     try {
       const r = await canvasDocsApi.read(id);
@@ -64,10 +65,16 @@ export function useCanvasDoc(id: string) {
       setLoad(e instanceof NetworkError ? 'failed' : 'failed');
     }
   }, [id]);
+  const reload = useCallback(async () => {
+    setLoad('loading');
+    await fetchDoc();
+  }, [fetchDoc]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    // fetchDoc changes state only after its first await, never synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchDoc();
+  }, [fetchDoc]);
 
   // The phone's copy: the scene as elements, the version and what is still unsent.
   useEffect(() => {

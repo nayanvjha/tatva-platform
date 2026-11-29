@@ -87,7 +87,7 @@ beforeEach(() => mockRequest.mockReset());
 describe('helpers (same words as the web)', () => {
   it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
     expect(lib.spineOn({ project_spine: { state: 'on', missing: [] } } as never)).toBe(true);
-    expect(lib.spineOn({} as never)).toBe(false);
+    expect(lib.spineOn({})).toBe(false);
     expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe(
       'From Collections · Made with Tatva AI',
     );

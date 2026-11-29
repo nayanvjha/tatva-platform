@@ -162,6 +162,9 @@ export function CanvasScreen({ id }: { id: string }) {
       const hit = hitTest(sc, toCanvas(v, e.x, e.y));
       if (hit) setSelected((s) => (s.includes(hit) ? s.filter((x) => x !== hit) : [...s, hit]));
     });
+  // The gesture callbacks below run on touch events, not during render; the React compiler rule
+  // cannot see that through the gesture-handler builder chain (W0.01; W2.01 owns the canvas).
+  /* eslint-disable react-hooks/refs */
   const pan = Gesture.Pan()
     .runOnJS(true)
     .minDistance(TAP_SLOP)
@@ -232,6 +235,7 @@ export function CanvasScreen({ id }: { id: string }) {
         ]);
       }
     });
+  /* eslint-enable react-hooks/refs */
   const gestures = Gesture.Race(Gesture.Simultaneous(pan, zoom), Gesture.Exclusive(long, tap));
 
   // Handles for the one selected item: resize (corner) and rotate (round), each 44 pt.
