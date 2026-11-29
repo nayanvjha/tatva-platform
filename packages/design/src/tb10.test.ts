@@ -188,7 +188,8 @@ function texts(entities: Entity[], layer: string) {
 
 describe('DXF export (D-TB-90)', () => {
   it('writes R12 with the seven layers and the units note', () => {
-    const dxf = sceneToDxf(bedroom());
+    // W1.05: R2000 is the default; R12 is one option away and keeps this structure.
+    const dxf = sceneToDxf(bedroom(), { version: 'R12' });
     const { pairs, sections } = readDxf(dxf);
     expect(pairs[pairs.length - 1]).toEqual([0, 'EOF']);
     expect([...sections.keys()]).toEqual(['HEADER', 'TABLES', 'ENTITIES']);
@@ -300,7 +301,7 @@ describe('DXF export (D-TB-90)', () => {
 
   it('writes furniture as blocks and inserts with { furniture: "blocks" } (DS-062)', () => {
     const scene = lLiving();
-    const { sections } = readDxf(sceneToDxf(scene, { furniture: 'blocks' }));
+    const { sections } = readDxf(sceneToDxf(scene, { furniture: 'blocks', version: 'R12' }));
     expect([...sections.keys()]).toEqual(['HEADER', 'TABLES', 'BLOCKS', 'ENTITIES']);
     const blocks = sections
       .get('BLOCKS')!
@@ -318,6 +319,22 @@ describe('DXF export (D-TB-90)', () => {
     expect(texts(entities, 'FURNITURE')).toEqual(
       [...scene.objects].sort((a, b) => (a.id < b.id ? -1 : 1)).map((o) => o.label),
     );
+  });
+
+  it('writes R2000 by default, with the millimetre header and the same sections plus CLASSES and OBJECTS (W1.05)', () => {
+    const { sections } = readDxf(sceneToDxf(bedroom()));
+    expect([...sections.keys()]).toEqual([
+      'HEADER',
+      'CLASSES',
+      'TABLES',
+      'BLOCKS',
+      'ENTITIES',
+      'OBJECTS',
+    ]);
+    const header = sections.get('HEADER')!.flatMap((e) => e.codes);
+    const at = (name: string) => header[header.findIndex(([c, v]) => c === 9 && v === name) + 1];
+    expect(at('$ACADVER')).toEqual([1, 'AC1015']);
+    expect(at('$INSUNITS')).toEqual([70, '4']);
   });
 
   it('is deterministic and the same for a v1 scene and its upgrade', () => {
