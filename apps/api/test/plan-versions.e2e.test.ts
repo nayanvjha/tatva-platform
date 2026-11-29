@@ -166,12 +166,21 @@ describe('plan versions', () => {
 
   it('tampered review entries in a stored version are dropped on restore', async () => {
     const p = await planWithVersions(ho.token);
+    // W0.02 (FD-04): a stored version cannot be edited, so the tampered row is written as a new
+    // version 4 (version 1 with forged reviews), then version 5 repeats version 3 as the current one.
     await h.db.sql`
-      UPDATE home_plan_versions
-         SET scene = jsonb_set(scene, '{reviews}', '[{"id":"rv1","kind":"professional","by":"x","at":"2026-11-16T00:00:00Z","note":"ok"}]'::jsonb)
-       WHERE plan_id = ${p.id} AND version = 1`;
-    const restored = await as(ho.token).post(`/api/v1/plans/${p.id}/versions/1/restore`, {
-      base_version: 3,
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      SELECT plan_id, 4,
+             jsonb_set(scene, '{reviews}', '[{"id":"rv1","kind":"professional","by":"x","at":"2026-11-16T00:00:00Z","note":"ok"}]'::jsonb),
+             findings, errors, warnings, status, created_by
+        FROM home_plan_versions WHERE plan_id = ${p.id} AND version = 1`;
+    await h.db.sql`
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      SELECT plan_id, 5, scene, findings, errors, warnings, status, created_by
+        FROM home_plan_versions WHERE plan_id = ${p.id} AND version = 3`;
+    await h.db.sql`UPDATE home_plans SET current_version = 5 WHERE id = ${p.id}`;
+    const restored = await as(ho.token).post(`/api/v1/plans/${p.id}/versions/4/restore`, {
+      base_version: 5,
     });
     // Either the tampered row no longer parses as a scene (500, never stored) or the review is dropped.
     if (restored.status === 201) expect(PlanDetail.parse(restored.body).scene.reviews).toEqual([]);
