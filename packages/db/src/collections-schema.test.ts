@@ -49,10 +49,11 @@ async function file(kind: 'tatva_owned' | 'ai_output' = 'tatva_owned'): Promise<
   const id = randomUUID();
   await temp.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
-                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights)
+                       moderation_status, exif_stripped, upload_completed_at, source_kind, rights, variants)
     VALUES (${id}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${id}/original.jpg`}, 'image/jpeg', 1000,
             2400, 1600, 'clean', 'approved', true, now(), ${kind},
-            ${kind === 'tatva_owned' ? '{"licence_id":"tatva-assignment"}' : null}::jsonb)`;
+            ${kind === 'tatva_owned' ? '{"licence_id":"tatva-assignment"}' : null}::jsonb,
+            ${JSON.stringify({ display: `files/${id}/display.jpg` })}::jsonb)`;
   return id;
 }
 
