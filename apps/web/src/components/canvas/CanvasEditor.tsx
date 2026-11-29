@@ -910,7 +910,7 @@ export function CanvasEditor({
         tag.add(
           new K.Text({
             text: p.name,
-            padding: 4,
+            padding: 4, // token-lint-ignore: Konva canvas pixels, not CSS
             fontSize: typePx(TYPE.caption, TYPE.body),
             fill: colour('white', 'white'),
           }),

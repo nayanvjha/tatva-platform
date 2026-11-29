@@ -38,11 +38,11 @@
   background: var(--tv-bg-subtle);
 }
 .input {
-  max-width: 560px;
+  max-width: 560px; /* token-lint-ignore: field width, no layout token */
 }
 .chosen {
   border-color: var(--tv-border-strong);
-  outline: 2px solid var(--tv-border-strong);
+  outline: var(--tv-border-width-focus) solid var(--tv-border-strong);
 }
 .image {
   display: block;
@@ -92,7 +92,7 @@
 .chip {
   padding: var(--tv-space-4) var(--tv-space-12);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
-  border-radius: 999px;
+  border-radius: var(--tv-radius-round);
   background: var(--tv-bg-page);
   color: var(--tv-text-primary);
   font: inherit;
