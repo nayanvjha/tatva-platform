@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AiRegistry, dataLeavesIndia } from '@tatva/ai';
+import { AiRegistry } from '@tatva/ai';
 import {
-  AiProviderError,
   type AiFileRef,
   type RoomPhotoCheck,
   type RoomPhotoRefusal,
@@ -15,6 +14,8 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import type { Sql } from 'postgres';
+import { CapabilityRun, estimateCall } from './call-capability';
 import { AiGatewayService } from './gateway.service';
 import { AI_REGISTRY } from './registry.token';
 
@@ -122,6 +123,8 @@ export class AiIntakeService {
     const started = Date.now();
     let verdict: z.infer<typeof IntakeVerdict>;
     let usage = { tokens_in: 0, tokens_out: 0, cost_paise: 0 };
+    let answered = { provider: route.primary, model_id: route.model_id, region: route.region };
+    let answeredModel: string | null = null;
     const req = {
       capability: 'room_analysis' as const,
       model_id: resolved.modelId,
@@ -132,72 +135,59 @@ export class AiIntakeService {
       schema: INTAKE_SCHEMA,
       max_output_tokens: 200,
     };
-    try {
-      const result = await Promise.race([
-        resolved.primary.analyseImage(req),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new AiProviderError('timeout', 'intake_timeout')),
-            this.callTimeoutMs,
-          ),
-        ),
-      ]);
-      verdict = IntakeVerdict.parse(result.output);
-      // EC-020 (D-EC-2005): the check is a real model call once a provider is routed, so its
-      // estimated cost counts toward the monthly envelope like every other run (it was 0).
-      usage = {
-        tokens_in: result.usage.tokens_in,
-        tokens_out: result.usage.tokens_out,
-        cost_paise: resolved.primary.estimate('analyseImage', req).paise,
-      };
-    } catch (err) {
-      await this.record(
-        actor,
-        file,
-        route,
-        consentVersion,
+    const params = { stage: 'intake' };
+    // W0.05: the usage row and the envelope reserve (W0.02 Part 5) come from callCapability.
+    const run = await CapabilityRun.start(
+      { sql: this.db.sql, gateway: this.gateway, settings: this.settings },
+      {
+        userId: actor.userId,
+        capability: 'room_analysis',
         promptVersion,
-        'failed',
-        null,
-        started,
-        usage,
-      );
-      if (err instanceof ApiError) throw err;
-      throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
-    }
-
-    const refusal = verdict.refusal ?? (verdict.contains_document ? 'document' : null);
-    const output = { refusal, warnings: verdict.warnings };
-    if (refusal) {
-      await this.record(
-        actor,
-        file,
-        route,
+        inputHash: AiGatewayService.inputHash([file.sha256 ?? ''], params, ''),
         consentVersion,
-        promptVersion,
-        'unclear_photo',
-        output,
-        started,
-        usage,
-      );
-      return this.refuse(file, refusal);
-    }
-    await this.record(
-      actor,
-      file,
-      route,
-      consentVersion,
-      promptVersion,
-      'done',
-      output,
-      started,
-      usage,
+        route,
+        estimatePaise: estimateCall(resolved, 'analyseImage', req),
+        inputFileIds: [file.id],
+        params,
+      },
     );
-    return {
-      file_id: file.id,
-      result: verdict.warnings.length ? 'warn' : 'ok',
-      reasons: verdict.warnings,
-    };
+    try {
+      try {
+        const answer = await run.call({
+          resolved,
+          op: 'analyseImage',
+          req,
+          timeoutMs: this.callTimeoutMs,
+          timeoutMessage: 'intake_timeout',
+          validate: (o) => IntakeVerdict.parse(o),
+        });
+        verdict = answer.output;
+        // EC-020 (D-EC-2005): the check is a real model call once a provider is routed, so its
+        // estimated cost counts toward the monthly envelope like every other run (it was 0).
+        usage = { ...answer.usage, cost_paise: answer.cost_paise };
+        answered = { provider: answer.provider, model_id: answer.model_id, region: answer.region };
+        answeredModel = answer.answered_model;
+      } catch (err) {
+        await this.record(run, 'failed', null, started, usage, answered, answeredModel);
+        if (err instanceof ApiError) throw err;
+        throw new ApiError('AI_DISABLED', { reason: 'unavailable' });
+      }
+
+      const refusal = verdict.refusal ?? (verdict.contains_document ? 'document' : null);
+      const output = { refusal, warnings: verdict.warnings };
+      if (refusal) {
+        await this.record(run, 'unclear_photo', output, started, usage, answered, answeredModel);
+        return await this.refuse(file, refusal);
+      }
+      await this.record(run, 'done', output, started, usage, answered, answeredModel);
+      return {
+        file_id: file.id,
+        result: verdict.warnings.length ? 'warn' : 'ok',
+        reasons: verdict.warnings,
+      };
+    } finally {
+      await run.settle();
+    }
   }
 
   private async file(userId: string, id: string): Promise<FileRow | undefined> {
@@ -219,27 +209,33 @@ export class AiIntakeService {
   }
 
   private async record(
-    actor: UserActor,
-    file: FileRow,
-    route: { primary: string; model_id: string; region: string },
-    consentVersion: string,
-    promptVersion: string,
+    run: CapabilityRun,
     status: 'done' | 'unclear_photo' | 'failed',
     output: Record<string, unknown> | null,
     started: number,
     usage: { tokens_in: number; tokens_out: number; cost_paise: number },
+    answered: { provider: string; model_id: string; region: string },
+    answeredModel: string | null,
   ): Promise<void> {
-    const params = { stage: 'intake' };
-    const hash = AiGatewayService.inputHash([file.sha256 ?? ''], params, '');
-    await this.db.sql`
-      INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                           input_file_ids, params, progress, consent_version, data_left_india, output,
-                           tokens_in, tokens_out, cost_paise, latency_ms, error_code, started_at, finished_at)
-      VALUES (${actor.userId}, 'room_analysis', ${status}::ai_run_status, ${route.primary}, ${route.model_id},
-              ${route.region}, ${promptVersion}, ${hash}, ARRAY[${file.id}]::uuid[], ${JSON.stringify(params)}::jsonb,
-              ${JSON.stringify({ stage: 'checking_photo' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
-              ${output ? JSON.stringify(output) : null}::jsonb, ${usage.tokens_in}, ${usage.tokens_out}, ${usage.cost_paise},
-              ${Date.now() - started}, ${status === 'failed' ? 'PROVIDER_UNAVAILABLE' : status === 'unclear_photo' ? 'UNCLEAR_PHOTO' : null},
-              to_timestamp(${started / 1000}), now())`;
+    await this.db.sql.begin((tx) =>
+      run.finish(tx as unknown as Sql, {
+        status,
+        ...answered,
+        answered_model: answeredModel,
+        params: { stage: 'intake' },
+        progress: { stage: 'checking_photo' },
+        output,
+        tokens_in: usage.tokens_in,
+        tokens_out: usage.tokens_out,
+        cost_paise: usage.cost_paise,
+        error_code:
+          status === 'failed'
+            ? 'PROVIDER_UNAVAILABLE'
+            : status === 'unclear_photo'
+              ? 'UNCLEAR_PHOTO'
+              : null,
+        started,
+      }),
+    );
   }
 }

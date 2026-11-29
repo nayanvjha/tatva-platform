@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  dataLeavesIndia,
   INJECTION_RE,
   OUTPUT_HOOKS,
   stripPii,
@@ -15,12 +14,13 @@ import {
   type AiRunStatus,
   type PromptAssistResponse,
   type StructuredRequest,
-  type StructuredResult,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import type { Sql } from 'postgres';
+import { CapabilityOutputInvalid, CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { SETTING } from '../settings/keys';
@@ -112,80 +112,137 @@ export class PromptAssistService {
     let provider = route.primary;
     let modelId = route.model_id;
     let region = route.region;
-    const call = async (r: StructuredRequest): Promise<StructuredResult> => {
-      let timer: NodeJS.Timeout | undefined;
-      cost += resolved.primary.estimate('generateText', r).paise;
-      return Promise.race([
-        resolved.primary.generateText(r),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new AiProviderError('timeout', 'prompt_assist_timeout')),
-            PROMPT_ASSIST_TIMEOUT_MS,
-          );
-        }),
-      ]).finally(() => clearTimeout(timer));
+    let answeredModel: string | null = null;
+    // The old verdict order on an answer: the stored JSON schema, the policy hook, then the contract.
+    const judge = (
+      raw: unknown,
+    ): { code: AiRunErrorCode | null; output: PromptAssistOutput | null } => {
+      const verdict = validateOutput(raw, schema);
+      if (!verdict.ok) return { code: verdict.error_code, output: null };
+      const issues = OUTPUT_HOOKS.design_spec?.(raw, {}) ?? [];
+      if (issues.length > 0) return { code: 'POLICY_BLOCKED', output: null };
+      const parsed = PromptAssistOutput.safeParse(raw);
+      return parsed.success
+        ? { code: null, output: parsed.data }
+        : { code: 'POLICY_BLOCKED', output: null };
     };
+    // W0.05: the usage row and the envelope reserve (W0.02 Part 5) come from callCapability.
+    const run = await CapabilityRun.start(
+      { sql: this.handle.sql, gateway: this.gateway, settings: this.settings },
+      {
+        userId: me,
+        capability: 'design_spec',
+        promptVersion: PROMPT_ASSIST_VERSION,
+        inputHash: hash,
+        consentVersion,
+        route,
+        estimatePaise: estimateCall(resolved, 'generateText', req),
+      },
+    );
     try {
-      let res: StructuredResult;
+      const call = async (r: StructuredRequest) => {
+        const answer = await run.call({
+          resolved,
+          op: 'generateText',
+          req: r,
+          timeoutMs: PROMPT_ASSIST_TIMEOUT_MS,
+          timeoutMessage: 'prompt_assist_timeout',
+          // A schema or contract failure is a failed attempt (the fallback is tried). The policy hook
+          // is a refusal decided below, never a reason to ask another model.
+          validate: (raw) => {
+            const verdict = validateOutput(raw, schema);
+            if (!verdict.ok) throw new Error(verdict.error_code);
+            return PromptAssistOutput.parse(raw);
+          },
+        });
+        cost += answer.cost_paise;
+        return answer;
+      };
       try {
-        res = await call(req);
+        let res;
+        try {
+          res = await call(req);
+        } catch (err) {
+          if (
+            !(err instanceof AiProviderError && err.kind === 'malformed') ||
+            err instanceof CapabilityOutputInvalid
+          )
+            throw err;
+          res = await call({ ...req, system: `${req.system}${JSON_ONLY}` });
+        }
+        usage = res.usage;
+        provider = res.provider;
+        modelId = res.model_id;
+        region = res.region;
+        answeredModel = res.answered_model;
+        const issues = OUTPUT_HOOKS.design_spec?.(res.raw, {}) ?? [];
+        if (issues.length > 0) {
+          status = 'blocked_policy';
+          errorCode = 'POLICY_BLOCKED';
+        } else {
+          output = res.output;
+        }
       } catch (err) {
-        if (!(err instanceof AiProviderError && err.kind === 'malformed')) throw err;
-        res = await call({ ...req, system: `${req.system}${JSON_ONLY}` });
+        if (err instanceof CapabilityOutputInvalid) {
+          // Every route answered outside the contract: the same refusal and code as before W0.05.
+          status = 'blocked_policy';
+          errorCode = judge(err.output).code ?? 'POLICY_BLOCKED';
+          usage = err.answer.usage;
+          cost += err.answer.cost_paise;
+          provider = err.answer.provider;
+          modelId = err.answer.model_id;
+          region = err.answer.region;
+        } else {
+          status = 'failed';
+          errorCode =
+            err instanceof AiProviderError && err.kind === 'timeout'
+              ? 'TIMED_OUT'
+              : err instanceof AiProviderError && err.kind === 'policy'
+                ? 'POLICY_BLOCKED'
+                : err instanceof AiProviderError && err.kind === 'malformed'
+                  ? 'EMPTY_OUTPUT'
+                  : 'PROVIDER_UNAVAILABLE';
+        }
       }
-      usage = { tokens_in: res.usage.tokens_in, tokens_out: res.usage.tokens_out };
-      provider = res.provider;
-      modelId = res.model_id;
-      region = res.region;
-      const verdict = validateOutput(res.output, schema);
-      const issues = verdict.ok ? (OUTPUT_HOOKS.design_spec?.(res.output, {}) ?? []) : [];
-      const parsed = PromptAssistOutput.safeParse(res.output);
-      if (!verdict.ok || issues.length > 0 || !parsed.success) {
-        status = 'blocked_policy';
-        errorCode = verdict.ok ? 'POLICY_BLOCKED' : verdict.error_code;
-      } else {
-        output = parsed.data;
-      }
-    } catch (err) {
-      status = 'failed';
-      errorCode =
-        err instanceof AiProviderError && err.kind === 'timeout'
-          ? 'TIMED_OUT'
-          : err instanceof AiProviderError && err.kind === 'policy'
-            ? 'POLICY_BLOCKED'
-            : err instanceof AiProviderError && err.kind === 'malformed'
-              ? 'EMPTY_OUTPUT'
-              : 'PROVIDER_UNAVAILABLE';
-    }
 
-    await this.handle.sql.begin(async (tx) => {
-      const [run] = await tx<{ id: string }[]>`
-        INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                             params, progress, consent_version, data_left_india, output, tokens_in, tokens_out,
-                             cost_paise, latency_ms, error_code, started_at, finished_at)
-        VALUES (${me}, 'design_spec', ${status}::ai_run_status, ${provider}, ${modelId}, ${region},
-                ${PROMPT_ASSIST_VERSION}, ${hash}, ${JSON.stringify({ ...params, user_text: words })}::jsonb,
-                ${JSON.stringify({ stage: 'storing' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(region)},
-                ${output ? JSON.stringify(output) : null}::jsonb, ${usage.tokens_in}, ${usage.tokens_out},
-                ${status === 'failed' && usage.tokens_in === 0 ? 0 : cost}, ${Date.now() - started},
-                ${errorCode}, to_timestamp(${started / 1000}), now())
-        RETURNING id`;
-      if (status === 'done')
-        await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${run!.id}, 0)`;
-      // Fair use of the inline step (ai.limits.design_spec), never a room_redesign use.
-      const limits = await this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema);
-      const periodMs = (limits?.design_spec?.period_days ?? 30) * 86_400_000;
-      const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
-        .toISOString()
-        .slice(0, 10);
-      await tx`
+      await this.handle.sql.begin(async (tx) => {
+        const runRowId = await run.finish(tx as unknown as Sql, {
+          status: status as 'done' | 'failed' | 'blocked_policy',
+          provider,
+          model_id: modelId,
+          region,
+          answered_model: answeredModel,
+          params: { ...params, user_text: words },
+          output,
+          tokens_in: usage.tokens_in,
+          tokens_out: usage.tokens_out,
+          cost_paise: status === 'failed' && usage.tokens_in === 0 ? 0 : cost,
+          error_code: errorCode,
+          started,
+        });
+        if (status === 'done')
+          await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${runRowId}, 0)`;
+        // Fair use of the inline step (ai.limits.design_spec), never a room_redesign use.
+        const limits = await this.settings.getOptional(
+          SETTING.aiLimits.key,
+          SETTING.aiLimits.schema,
+        );
+        const periodMs = (limits?.design_spec?.period_days ?? 30) * 86_400_000;
+        const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
+          .toISOString()
+          .slice(0, 10);
+        await tx`
         INSERT INTO ai_usage (user_id, capability, period_start, count)
         VALUES (${me}, 'design_spec', ${periodStart}::date, 1)
         ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
-    });
+      });
 
-    if (output) return { prompt: output.prompt.slice(0, max) };
-    if (status === 'blocked_policy') throw new ApiError('AI_POLICY_BLOCKED', { reason: 'content' });
-    throw new ApiError('AI_DISABLED', { reason: 'provider_unavailable' });
+      if (output) return { prompt: output.prompt.slice(0, max) };
+      if (status === 'blocked_policy')
+        throw new ApiError('AI_POLICY_BLOCKED', { reason: 'content' });
+      throw new ApiError('AI_DISABLED', { reason: 'provider_unavailable' });
+    } finally {
+      await run.settle();
+    }
   }
 }

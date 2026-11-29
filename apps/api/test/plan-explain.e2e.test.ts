@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanAiService } from '../src/modules/plans/plan-ai.service';
 import { planFixture } from './ai/plan-eval/plans';
+import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -184,6 +185,29 @@ describe('POST /plans/:id/explain (DS-046)', () => {
     expect(r.run_id).toBeTruthy();
     expect(r.explanation.citations).toEqual([{ rule_id: finding.rule_id }]);
     expect(await explainRuns()).toBe(runs + 1);
+  });
+
+  it('W0.05 AC-06: the primary fails, the fallback answers through callCapability, one run names it', async () => {
+    await setting('features.ai', { enabled: true });
+    await setting('ai.capabilities', { ...seededCaps, plan_explain: true });
+    // Older runs out of the dedupe window, so this call asks the model again.
+    await h.db
+      .sql`UPDATE ai_runs SET created_at = created_at - interval '30 days' WHERE user_id = ${ho.userId}`;
+    const before = (await runsOf(h, ho.userId, 'plan_explain')).length;
+    const restore = await useFallbackRoute(h, 'plan_explain');
+    try {
+      const r = await ok({ version: 1, target });
+      expect(r.explanation.reader).toBe('model');
+      const runs = await runsOf(h, ho.userId, 'plan_explain');
+      expect(runs).toHaveLength(before + 1);
+      expect(runs[0]).toMatchObject({
+        id: r.run_id,
+        status: 'done',
+        answered_model: FAKE_FALLBACK_MODEL,
+      });
+    } finally {
+      await restore();
+    }
   });
 
   it('switched on: a misbehaving model output falls back to the template, never an error', async () => {

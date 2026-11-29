@@ -2,7 +2,7 @@ import type { DesignSceneAny, FurnitureCategory, SceneObject } from '@tatva/cont
 import { footprint } from './geometry';
 import { libraryItem } from './library';
 import { solidPolygons, upgradeScene } from './outline';
-import { type ClearanceRule, rulesForScene } from './rules';
+import { type ClearanceRule, type RuleSet, rulesForScene } from './rules';
 import {
   DOUBLE_BED_MIN_WIDTH_MM,
   FLOOR_BLOCKING_MAX_ELEVATION_MM,
@@ -62,10 +62,14 @@ function verifiedPiece(o: SceneObject): boolean {
 const blocksFloor = (o: SceneObject) =>
   !o.floor_layer && o.elevation_mm < FLOOR_BLOCKING_MAX_ELEVATION_MM;
 
-/** Up to three lines, short gaps first, then the walk from the door, then the good gaps. */
-export function clearanceLines(input: DesignSceneAny): ClearanceLine[] {
+/**
+ * Up to three lines, short gaps first, then the walk from the door, then the good gaps. `base` is
+ * the rule set before the scene's own overrides (AI3-03: the API passes the active rulebook set);
+ * left out, the compiled defaults.
+ */
+export function clearanceLines(input: DesignSceneAny, base?: RuleSet): ClearanceLine[] {
   const scene = upgradeScene(input);
-  const rules = rulesForScene(scene);
+  const rules = rulesForScene(scene, base);
   const W = scene.room.width.value_mm;
   const D = scene.room.depth.value_mm;
   const ctx: FloorCtx = {

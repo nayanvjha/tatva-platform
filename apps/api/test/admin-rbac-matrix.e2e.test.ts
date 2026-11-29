@@ -72,7 +72,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // reads of ARD 13 (run detail, metrics, settings, prompts), and the 18 Collections routes of G-06.
     // G-24 adds the four credits routes (rows 105 and 106); G-25 the three console reads (107 to 109); G-26 the three job-failure routes (110).
     // W0.03 adds the three home-link routes (rows 112 to 114).
-    expect(staffRoutes().length).toBe(181);
+    // W0.05 (merge of AI3-03 and AI3-04) adds the six /admin/ai/rules and six /admin/ai/knowledge routes.
+    expect(staffRoutes().length).toBe(193);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

@@ -59,6 +59,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { IdeasService } from '../ideas/ideas.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { LiveRulesService } from '../rulebook/live-rules.service';
 
 interface ProjectRow {
   id: string;
@@ -145,6 +146,7 @@ export class DesignService {
     private readonly settings: SettingsService,
     private readonly idempotency: IdempotencyService,
     private readonly ideas: IdeasService,
+    private readonly live: LiveRulesService,
   ) {}
 
   private get db() {
@@ -325,7 +327,7 @@ export class DesignService {
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.designLimits.key, SETTING.designLimits.schema);
     const scene = upgradeScene(normaliseSceneStates(input.scene));
-    const report = validateScene(scene);
+    const report = validateScene(scene, { rules: this.live.forScene(scene) });
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT 1 FROM users WHERE id = ${me} FOR UPDATE`);
       const [count] = (await tx.execute(sql`
@@ -395,7 +397,7 @@ export class DesignService {
         me,
         new Date().toISOString(),
       );
-      const report = validateScene(scene);
+      const report = validateScene(scene, { rules: this.live.forScene(scene) });
       const version = row.current_version + 1;
       await tx.execute(sql`
         INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
@@ -451,7 +453,8 @@ export class DesignService {
     const scene = readScene(row.scene);
     const source = ideaId ?? row.source_idea_id;
     const dna = source ? await this.dna(actor, source) : null;
-    const candidates = adaptRoom({ ...scene, objects: [] }, { dna });
+    const empty = { ...scene, objects: [] };
+    const candidates = adaptRoom(empty, { dna, rules: this.live.forScene(empty) });
     if (clientAcceptsSceneV2()) return { method: ADAPT_METHOD, dna, candidates };
     // An older app reads v1 candidates only: a candidate whose scene cannot downgrade (an
     // L-shaped room, a column, an override) is left out, so such a room answers none (D-TB-56).
@@ -471,7 +474,8 @@ export class DesignService {
     await this.assertOn();
     const row = await this.owned(this.db, actor.userId, id);
     if (row.current_version === 0) throw new ApiError('DESIGN_ROOM_REQUIRED');
-    const proposal = proposeBenchOptions(readScene(row.scene), body);
+    const scene = readScene(row.scene);
+    const proposal = proposeBenchOptions(scene, { ...body, rules: this.live.forScene(scene) });
     return BenchProposal.parse({ ...proposal, assumptions: { ...proposal.assumptions } });
   }
 

@@ -12,6 +12,7 @@ import {
 } from '@tatva/contracts';
 import {
   copyReferenceAnalysis,
+  certificationIssues,
   referenceAnalysisIssues,
   validateOutput,
   type JsonSchema,
@@ -246,7 +247,10 @@ async function analyseRound(ctx: ReferenceRunContext, rows: Row[], round: number
     const copied = copyReferenceAnalysis(output, params);
     const v = validateOutput(copied, schema);
     const parsed = v.ok ? ReferenceAnalysisRun.safeParse(v.output) : null;
-    const issues = parsed?.success ? referenceAnalysisIssues(parsed.data) : [];
+    // AI3-02: the certification guard too (paths stay `$.items[i]...`).
+    const issues = parsed?.success
+      ? [...referenceAnalysisIssues(parsed.data), ...certificationIssues(parsed.data, params)]
+      : [];
     return { parsed: parsed?.success ? parsed.data : null, issues, v };
   };
   const at = Date.now();

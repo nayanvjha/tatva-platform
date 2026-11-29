@@ -8,6 +8,7 @@ import {
   startHistory,
   undo,
   upgradeScene,
+  rulesForScene,
   validateScene,
   type AlignEdge,
   type DesignCommand,
@@ -24,6 +25,7 @@ import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
 import { designApi } from '@/lib/design';
 import { useAssistantAvailable } from '@/lib/design-assistant';
+import { useDesignRules } from '@/lib/design-rules';
 import { useFeatureSnapshot } from '@/lib/features';
 import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
@@ -101,7 +103,12 @@ export function DesignEditor({
   const features = useFeatureSnapshot();
   const editable = features.editor_2d?.state !== 'off';
   const scene = history.present;
-  const report = useMemo(() => validateScene(scene), [scene]);
+  // AI3-03: the same active rules the server validates with (compiled defaults until fetched).
+  const liveRules = useDesignRules();
+  const report = useMemo(
+    () => validateScene(scene, { rules: rulesForScene(scene, liveRules) }),
+    [scene, liveRules],
+  );
   const object = multi ? null : (scene.objects.find((o) => o.id === selected) ?? null);
   const fixture =
     !multi && selected

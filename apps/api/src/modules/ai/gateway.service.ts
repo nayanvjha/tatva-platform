@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import type { Sql } from 'postgres';
 import {
   AI_ACTIVE_STATUSES,
   AiCapabilityLive,
@@ -625,6 +626,7 @@ export class AiGatewayService {
    * LIVE-02 (F-3): a summary stored as a JSON string (staging row 4172ad2a) is parsed and counted,
    * unless an object row of the same group, capability and provider exists (4172ad2a is a duplicate
    * write of e0235bcf's round), so that round is not counted twice.
+   * W0.05: `q` lets callCapability read inside its `ai_envelope` lock transaction.
    */
   async monthSpend(
     now = new Date(),

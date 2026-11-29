@@ -55,6 +55,7 @@ const detail: AdminAiRunDetail = {
     started_at: '2026-11-25T09:00:01.000Z',
     nonce_set: true,
     reserved_paise: 0,
+    answered_model: 'fake-fallback-1',
   },
   request_id: REQ,
   params: null,
@@ -114,6 +115,9 @@ describe('ARD 13 run detail', () => {
     expect(out).toContain('pending');
     expect(out).toContain(id(31));
     expect(out).toContain('₹3.50');
+    // W0.05: the fallback model that answered.
+    expect(out).toContain('Answered by fallback');
+    expect(out).toContain('fake-fallback-1');
     expect(out).not.toContain('<img');
   });
 

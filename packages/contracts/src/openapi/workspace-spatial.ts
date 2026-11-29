@@ -5,6 +5,7 @@ import {
   FromThisDesignQuery,
   WorkspaceSceneSizes,
 } from '../workspace-spatial';
+import { WorkspaceDesignStatuses } from '../design-status';
 import { z } from '../zod';
 
 interface Helpers {
@@ -32,6 +33,23 @@ export function registerWorkspaceSpatial(
   const sizes = registry.register('WorkspaceSceneSizes', WorkspaceSceneSizes);
   const check = registry.register('ApproximateSceneCheck', ApproximateSceneCheck);
   const fromDesign = registry.register('FromThisDesign', FromThisDesign);
+  const statuses = registry.register('WorkspaceDesignStatuses', WorkspaceDesignStatuses);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/design-status',
+    operationId: 'getWorkspaceDesignStatuses',
+    summary:
+      'The honest status of every made concept and every room made from this project (AI3-02)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('One status per concept and per room', statuses),
+      ...common,
+      404: error('NOT_FOUND (not yours, or the workspace is off)'),
+    },
+  });
 
   registry.registerPath({
     method: 'get',

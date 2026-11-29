@@ -1,5 +1,7 @@
 import { AdminContentModule } from './modules/admin-content/admin-content.module';
 import { AiModule } from './modules/ai/ai.module';
+import { RulebookModule } from './modules/rulebook/rulebook.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { Module, type DynamicModule, type Type } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
@@ -104,6 +106,8 @@ export const FEATURE_MODULES: Type[] = [
   SupplierModule,
   PlanEstimatesModule,
   WorkspaceModule,
+  RulebookModule,
+  KnowledgeModule,
 ];
 
 @Module({})
