@@ -245,4 +245,31 @@ describe('supplier 3D upload', () => {
     // A new upload for the slot is accepted now.
     await open(ownerA, createBody(permissionA)).expect(201);
   });
+
+  it('retires a published model with staff and frees the slot in the same step', async () => {
+    // What the worker leaves on a pass: the asset published and the slot filled.
+    const [live] = await h.db.sql<{ id: string; file_id: string }[]>`
+      SELECT id, file_id FROM design_assets
+       WHERE variant_id = ${variantId} AND status NOT IN ('rejected', 'removed')`;
+    await h.db.sql`UPDATE files SET scan_status = 'clean' WHERE id = ${live!.file_id}`;
+    await h.db.sql`
+      UPDATE design_assets SET validation = 'passed', status = 'published', published_at = now(),
+             bbox_width_mm = 1620, bbox_depth_mm = 2100, bbox_height_mm = 900, up_axis = 'y'
+       WHERE id = ${live!.id}`;
+    await h.db.sql`
+      INSERT INTO catalogue_variant_assets (variant_id, kind, file_id, permission_id)
+      VALUES (${variantId}, 'model_glb', ${live!.file_id}, ${permissionA})`;
+    await open(ownerA, createBody(permissionA)).expect(409);
+    await request(server())
+      .patch(`/api/v1/admin/design-assets/${live!.id}`)
+      .set('Cookie', ops)
+      .set('Origin', ADMIN_ORIGIN)
+      .set('X-Action-Reason', encodeURIComponent(REASON))
+      .send({ status: 'removed' })
+      .expect(200);
+    expect(
+      await h.db.sql`SELECT 1 FROM catalogue_variant_assets WHERE variant_id = ${variantId}`,
+    ).toHaveLength(0);
+    await open(ownerA, createBody(permissionA)).expect(201);
+  });
 });

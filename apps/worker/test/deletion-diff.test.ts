@@ -432,10 +432,22 @@ async function seedEverything(): Promise<void> {
     VALUES ('7a7e11b0-0000-4000-8000-000000000001', 'design_asset', 'incoming/' || gen_random_uuid(),
             'model/gltf-binary', 100)
     RETURNING id`;
-  await sql`INSERT INTO design_assets (kind, status, title, file_id, owner_kind, owner_id, validation,
-                                       created_by_user)
-            VALUES ('model', 'awaiting_permission', 'Diff model', ${daFile!.id}, 'supplier', ${sup!.id},
-                    'pending', ${erased})`;
+  // Published under a permission that has since been revoked: the erasure must still pass.
+  const [daSrc] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_sources (kind, name, supplier_id)
+    VALUES ('supplier_sheet', 'Diff sheet', ${sup!.id}) RETURNING id`;
+  const [daPerm] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+                                              allow_display, allow_download, allow_transform,
+                                              allow_commercial)
+    VALUES (${daSrc!.id}, 'Diff owner', current_date - 2, 'Diff evidence', true, false, false, true)
+    RETURNING id`;
+  await sql`INSERT INTO design_assets (kind, status, title, file_id, permission_id, owner_kind,
+                                       owner_id, validation, published_at, created_by_user)
+            VALUES ('model', 'published', 'Diff model', ${daFile!.id}, ${daPerm!.id}, 'supplier',
+                    ${sup!.id}, 'passed', now(), ${erased})`;
+  await sql`UPDATE catalogue_source_permissions SET revoked_at = now(), revoked_reason = 'Diff revoked'
+             WHERE id = ${daPerm!.id}`;
   const [enq] = await sql<{ id: string }[]>`
     INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at, consent_version)
     VALUES (${sup!.id}, 'Diff bed', ${erased}, now(), 'ec017-1') RETURNING id`;

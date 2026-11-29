@@ -262,13 +262,17 @@ export class DesignAssetsService {
     try {
       await this.db.transaction(async (tx) => {
         const [row] = (await tx.execute(sql`
-          SELECT id, status::text AS status, licence_id, permission_id, validation
+          SELECT id, status::text AS status, licence_id, permission_id, validation, file_id,
+                 variant_id, variant_slot
             FROM design_assets WHERE id = ${id} FOR UPDATE`)) as unknown as {
           id: string;
           status: string;
           licence_id: string | null;
           permission_id: string | null;
           validation: string;
+          file_id: string;
+          variant_id: string | null;
+          variant_slot: string | null;
         }[];
         if (!row) throw new ApiError('NOT_FOUND');
         const actor = { actorType: 'staff' as const, actorId: staff.staffId, reason };
@@ -303,6 +307,14 @@ export class DesignAssetsService {
                                        ELSE published_at END,
                    removed_at = CASE WHEN ${body.status} = 'removed' THEN now() ELSE removed_at END
              WHERE id = ${id}`);
+          // A retired or rejected supplier model leaves its variant slot in the same step, so the
+          // catalogue stops showing it and the supplier (or staff) can upload a replacement.
+          if ((body.status === 'removed' || body.status === 'rejected') && row.variant_id) {
+            await tx.execute(sql`
+              DELETE FROM catalogue_variant_assets
+               WHERE variant_id = ${row.variant_id} AND kind = ${row.variant_slot}
+                 AND file_id = ${row.file_id}`);
+          }
           await this.audit.write(tx, {
             actor,
             action:
