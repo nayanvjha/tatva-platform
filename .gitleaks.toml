@@ -76,3 +76,21 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^apps/web/src/components/plan-studio/''']
 regexes = ['''_KEY = 'tatva\.plans\.[a-z0-9.-]+\.v[0-9]+';''']
+
+[[allowlists]]
+# Fixed catalogue product keys in the RR-6/7/8 workspace e2e test are product slugs, not
+# credentials (W0.01, 29 Nov 2026). Only `key: 'test-rr...'` in that one test file is allowed.
+description = "Product slug keys in the workspace RR e2e test"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^apps/api/test/workspace-rr678\.e2e\.test\.ts$''']
+regexes = ['''key: 'test-rr[0-9]+-[a-z0-9-]+'''']
+
+[[allowlists]]
+# Prompt-engine fragment key lists spread the previous version's keys and add named fragment
+# ids such as 'preservation.strict9'. They are fragment names, not credentials (W0.01).
+description = "Fragment key lists in the prompt engine"
+condition = "AND"
+regexTarget = "match"
+paths = ['''^packages/ai/src/prompt-engine/fragments\.ts$''']
+regexes = ['''\.\.\.FRAGMENT_KEYS_V[0-9]+,\s*'[a-z]+(\.[a-z0-9]+)+'''']

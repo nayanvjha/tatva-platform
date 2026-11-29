@@ -13,6 +13,7 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "ci:local": "bash scripts/local-ci.sh",
     "check": "pnpm format:check && turbo run lint typecheck test --concurrency=4 && pnpm test:scripts",
     "local:up": "bash infra/local/up.sh",
     "local:down": "bash infra/local/down.sh",
@@ -22,7 +23,7 @@
     "dev:web": "pnpm --filter @tatva/web dev",
     "dev:worker": "pnpm --filter @tatva/worker dev",
     "dev:mobile": "pnpm --filter @tatva/mobile start",
-    "test:scripts": "node --test scripts/staging-act.test.mjs scripts/plan-beginner-staging-smoke.test.mjs scripts/ideas-related-score.test.mjs scripts/content/licence-dry-run.test.mjs"
+    "test:scripts": "node --test scripts/staging-act.test.mjs scripts/plan-beginner-staging-smoke.test.mjs scripts/ideas-related-score.test.mjs scripts/content/licence-dry-run.test.mjs scripts/local-ci.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
