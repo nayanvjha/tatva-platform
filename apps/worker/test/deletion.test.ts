@@ -495,3 +495,60 @@ describe('J-10 deletion and drawing sheets (DS-063, D-DS-252)', () => {
     expect(left).toEqual({ exports: 0, plans: 0, pdf_gone: true });
   });
 });
+
+describe('J-10 deletion and quote records (W0.02, FD-03 register 3)', () => {
+  it("FD-03 (register 3) erasing a professional keeps the homeowner's quote and acceptance, named 'Former Tatva professional'", async () => {
+    const sql = temp.sql;
+    const due = await memberInGrace('+919810000301', "now() - interval '1 hour'");
+    const [duePro] = await sql<
+      { id: string }[]
+    >`SELECT id FROM professionals WHERE user_id = ${due.id}`;
+    const [neha] = await sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status, active_role)
+      VALUES ('+919810000302', 'Neha Jain', 'active', 'homeowner') RETURNING id`;
+    const [conv] = await sql<{ id: string }[]>`
+      INSERT INTO conversations (homeowner_user_id, professional_id, status, first_reply_at)
+      VALUES (${neha!.id}, ${duePro!.id}, 'active', now()) RETURNING id`;
+    const [plan] = await sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${neha!.id}, 'Her flat', 1)
+      RETURNING id`;
+    const quote = async (linkedBy: string, docVersion: number) => {
+      const [q] = await sql<{ id: string }[]>`
+        INSERT INTO plan_quotes (plan_id, plan_version, pro_document_version, conversation_id,
+                                 professional_id, professional_name_snapshot, title_snapshot,
+                                 body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id,
+                                 linked_by_name_snapshot)
+        VALUES (${plan!.id}, 1, ${docVersion}, ${conv!.id}, ${duePro!.id}, 'Asha Rao', 'Quote',
+                '{}'::jsonb, '{}'::jsonb, ${'d'.repeat(64)}, ${linkedBy}, 'Someone')
+        RETURNING id`;
+      return q!.id;
+    };
+    const hers = await quote(neha!.id, 1);
+    await sql`INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, snapshot_hash,
+                                                  by_name_snapshot)
+              VALUES (${hers}, 'accepted', ${neha!.id}, 'qa-1', ${'d'.repeat(64)}, 'Neha Jain')`;
+    // A link and an acceptance the erased person made on Neha's plan (not possible through the API):
+    // Neha's record, so it stays with the name replaced instead of being deleted.
+    const theirs = await quote(due.id, 2);
+    await sql`INSERT INTO plan_quote_acceptances (quote_id, action, by_user_id, wording_version, snapshot_hash,
+                                                  by_name_snapshot)
+              VALUES (${theirs}, 'withdrawn', ${due.id}, 'qa-1', ${'d'.repeat(64)}, 'Asha Rao')`;
+
+    expect(await runDeletion(sql)).toEqual({ erased: 1 });
+
+    expect(
+      await sql`SELECT id, professional_name_snapshot AS pro, linked_by_name_snapshot AS linker
+                  FROM plan_quotes WHERE plan_id = ${plan!.id} ORDER BY pro_document_version`,
+    ).toEqual([
+      { id: hers, pro: 'Former Tatva professional', linker: 'Someone' },
+      { id: theirs, pro: 'Former Tatva professional', linker: 'Former Tatva member' },
+    ]);
+    expect(
+      await sql`SELECT quote_id, by_name_snapshot AS name FROM plan_quote_acceptances
+                 WHERE quote_id IN (${hers}, ${theirs}) ORDER BY action`,
+    ).toEqual([
+      { quote_id: hers, name: 'Neha Jain' },
+      { quote_id: theirs, name: 'Former Tatva member' },
+    ]);
+  });
+});
