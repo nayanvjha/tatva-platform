@@ -76,10 +76,14 @@ describe('filters in the query string', () => {
       style: 'japandi',
     });
     expect(filtered.robots).toEqual({ index: false, follow: true });
-    expect(String(filtered.alternates?.canonical)).toMatch(/\/collections\/rooms\/kitchen$/);
+    expect(String(filtered.alternates?.canonical as string)).toMatch(
+      /\/collections\/rooms\/kitchen$/,
+    );
     const p2 = listingMetadata('/collections/rooms/kitchen', 'Kitchen', 'd', { page: '2' });
     expect(p2.robots).toBeUndefined();
-    expect(String(p2.alternates?.canonical)).toMatch(/\/collections\/rooms\/kitchen\?page=2$/);
+    expect(String(p2.alternates?.canonical as string)).toMatch(
+      /\/collections\/rooms\/kitchen\?page=2$/,
+    );
     expect(String(p2.title && (p2.title as { absolute: string }).absolute)).toBe(
       'Kitchen designs and ideas | Tatva',
     );
