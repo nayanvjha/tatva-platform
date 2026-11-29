@@ -17,18 +17,31 @@ export function AuditSearch() {
   const search = async (cursor?: string) => {
     setError(null);
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...f, ...(cursor ? { cursor } : {}) })) if (v) q.set(k, String(v));
+    for (const [k, v] of Object.entries({ ...f, ...(cursor ? { cursor } : {}) }))
+      if (v) q.set(k, String(v));
     try {
-      const res = await adminRead(`/audit?${q.toString()}`, AdminAuditPage, { actionReason: reason.trim() });
-      setPage((p) => (cursor && p ? { data: [...p.data, ...res.data], next_cursor: res.next_cursor } : res));
+      const res = await adminRead(`/audit?${q.toString()}`, AdminAuditPage, {
+        actionReason: reason.trim(),
+      });
+      setPage((p) =>
+        cursor && p ? { data: [...p.data, ...res.data], next_cursor: res.next_cursor } : res,
+      );
     } catch (e) {
-      setError(e instanceof AdminApiError && e.code === 'VALIDATION_FAILED' ? 'Check the filters: ids are long codes and dates are YYYY-MM-DD.' : 'The audit log could not be read. Try again.');
+      setError(
+        e instanceof AdminApiError && e.code === 'VALIDATION_FAILED'
+          ? 'Check the filters: ids are long codes and dates are YYYY-MM-DD.'
+          : 'The audit log could not be read. Try again.',
+      );
     }
   };
   const field = (key: keyof AdminAuditQuery, label: string, placeholder: string) => (
     <label>
       <span>{label}</span>
-      <input value={(f[key]) ?? ''} placeholder={placeholder} onChange={(e) => setF({ ...f, [key]: e.target.value.trim() || undefined })} />
+      <input
+        value={f[key] ?? ''}
+        placeholder={placeholder}
+        onChange={(e) => setF({ ...f, [key]: e.target.value.trim() || undefined })}
+      />
     </label>
   );
   return (
@@ -41,7 +54,13 @@ export function AuditSearch() {
       >
         <label>
           <span>Why are you reading the audit log?</span>
-          <input required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input
+            required
+            minLength={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         {field('action', 'Action', 'credits.grant')}
         {field('actor_id', 'Staff or member id', '')}

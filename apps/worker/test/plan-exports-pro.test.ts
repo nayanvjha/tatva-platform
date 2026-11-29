@@ -1,5 +1,13 @@
 import { PLAN_PRECISION_SENTENCE } from '@tatva/contracts';
-import { boqXlsx, DEFAULT_BRIEF, generatePlans, planBoq, planDxf, planIfc, planSvg } from '@tatva/design';
+import {
+  boqXlsx,
+  DEFAULT_BRIEF,
+  generatePlans,
+  planBoq,
+  planDxf,
+  planIfc,
+  planSvg,
+} from '@tatva/design';
 import { readXlsx } from '@tatva/storage';
 import * as WebIFC from 'web-ifc';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +47,8 @@ describe('IFC4 export (web-ifc read back)', () => {
       const spaces = api.GetLineIDsWithType(model, WebIFC.IFCSPACE);
       expect(spaces.size()).toBeGreaterThan(0);
       const names = new Set<string>();
-      for (let i = 0; i < spaces.size(); i++) names.add((api.GetLine(model, spaces.get(i)) as { Name: { value: string } }).Name.value);
+      for (let i = 0; i < spaces.size(); i++)
+        names.add((api.GetLine(model, spaces.get(i)) as { Name: { value: string } }).Name.value);
       for (const r of plan.rooms) expect(names.has(r.name)).toBe(true);
       expect(count(WebIFC.IFCPROPERTYSET)).toBeGreaterThanOrEqual(plan.walls.length);
       // Geometry builds: every wall gives a mesh.
@@ -70,7 +79,9 @@ describe('BOQ spreadsheet export', () => {
     const all = summary.rows;
     const from = all.findIndex((r) => r[0] === 'Description') + 1;
     // The reader skips empty rows, so the totals end at the next block's heading.
-    const end = all.findIndex((r, i) => i >= from && (r[0] === 'Whole-home items' || !r.some(Boolean)));
+    const end = all.findIndex(
+      (r, i) => i >= from && (r[0] === 'Whole-home items' || !r.some(Boolean)),
+    );
     const totals = all.slice(from, end < 0 ? undefined : end);
     expect(totals.length).toBeGreaterThan(3);
     for (const r of totals) expect(Number.isFinite(Number(r[2]))).toBe(true);

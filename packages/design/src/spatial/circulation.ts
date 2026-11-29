@@ -101,10 +101,11 @@ export function circulationHeatmap(scene: PlanScene): CirculationHeatmap {
     for (const e of entries) reached.add(e);
     while (queue.length) {
       const v = queue.shift()!;
-      for (const w of adj.get(v) ?? []) if (!reached.has(w)) {
-        reached.add(w);
-        queue.push(w);
-      }
+      for (const w of adj.get(v) ?? [])
+        if (!reached.has(w)) {
+          reached.add(w);
+          queue.push(w);
+        }
     }
 
     const bet = betweenness(nodeIds, adj);

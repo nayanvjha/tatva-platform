@@ -53,12 +53,14 @@ export function siteFeaturesFrom(
     memberShell: signIn && (flags?.flags.web_member_shell?.state ?? 'off') === 'on',
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
     flagsRead: flags !== null,
-    collections: on('design_collections') && (flags?.flags.design_collections?.state ?? 'off') === 'on',
+    collections:
+      on('design_collections') && (flags?.flags.design_collections?.state ?? 'off') === 'on',
     // G-04: `/canvas` exists only once `features.canvas_web` exists (G-13) and is on. It is not
     // in the registry yet, so this is false and there is no page and no link.
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
-    canvas: (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
-      ?.state === 'on',
+    canvas:
+      (flags?.flags as Record<string, { state: string } | undefined> | undefined)?.canvas_web
+        ?.state === 'on',
   };
 }
 

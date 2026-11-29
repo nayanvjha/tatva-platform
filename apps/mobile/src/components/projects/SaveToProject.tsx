@@ -22,7 +22,10 @@ export function useSaveToProject(itemId: string) {
     setVisible(true);
     setProjects(null);
     spineApi.projects().then(
-      (r) => setProjects(r.data.filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'))),
+      (r) =>
+        setProjects(
+          r.data.filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor')),
+        ),
       () => setProjects([]),
     );
   };
@@ -40,7 +43,13 @@ export function useSaveToProject(itemId: string) {
       {projects === null ? <Text tone="secondary">Loading your projects</Text> : null}
       {projects?.length === 0 ? <Text tone="secondary">{SPINE_COPY.noProjectToSave}</Text> : null}
       {(projects ?? []).map((p) => (
-        <ListRow key={p.id} icon="project" title={p.name} onPress={() => void save(p)} testID={`pick-${p.id}`} />
+        <ListRow
+          key={p.id}
+          icon="project"
+          title={p.name}
+          onPress={() => void save(p)}
+          testID={`pick-${p.id}`}
+        />
       ))}
     </BottomSheet>
   );

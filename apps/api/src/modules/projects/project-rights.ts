@@ -15,9 +15,13 @@ export interface RightsCheck {
   rights: ProjectRightsSnapshot | null;
 }
 
-const iso = (v: string | Date | null) => (v === null ? null : new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z'));
+const iso = (v: string | Date | null) =>
+  v === null ? null : new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 
-export async function liveRights(runner: Runner, studioDesignId: string): Promise<RightsCheck | null> {
+export async function liveRights(
+  runner: Runner,
+  studioDesignId: string,
+): Promise<RightsCheck | null> {
   const [d] = (await runner.execute(sql`
     SELECT source_kind::text AS source_kind FROM studio_designs WHERE id = ${studioDesignId}`)) as unknown as {
     source_kind: string;
@@ -62,7 +66,11 @@ export const snapshotRights = liveRights;
  * The later-use check (AI edit or export, G-11 onward): the asset's design must still be usable now,
  * and for `ai` its live licence must allow AI features. Non-licensed designs pass.
  */
-export async function mayUse(runner: Runner, studioDesignId: string, use: 'display' | 'ai' | 'export'): Promise<boolean> {
+export async function mayUse(
+  runner: Runner,
+  studioDesignId: string,
+  use: 'display' | 'ai' | 'export',
+): Promise<boolean> {
   const live = await liveRights(runner, studioDesignId);
   if (!live) return false;
   if (!live.licensed) return true;

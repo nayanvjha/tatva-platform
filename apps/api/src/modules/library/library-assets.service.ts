@@ -279,7 +279,10 @@ export class LibraryAssetsService {
           const licence = await this.records.licenceRow(tx, body.licence_id);
           if (licence.source_id !== body.source_id) throw new ApiError('LIBRARY_LICENCE_NOT_FOUND');
           // D-AIC-01 (narrows D-TC-58): an AI concept only under a Tatva licence, so the file is Tatva-owned.
-          if (body.content_kind === 'ai_concept' && !TATVA_LICENCE_TYPES.has(licence.licence_type)) {
+          if (
+            body.content_kind === 'ai_concept' &&
+            !TATVA_LICENCE_TYPES.has(licence.licence_type)
+          ) {
             throw new ApiError('LIBRARY_CHANNEL_REFUSED', { reason: 'ai_concept' });
           }
           const facts = this.baseFacts();

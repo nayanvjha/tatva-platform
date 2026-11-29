@@ -10,7 +10,12 @@ type P = { params: Promise<{ family: string; node: string }>; searchParams: Prom
 export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const { family, node } = await params;
   const r = await resolveNode(family, node);
-  return listingMetadata(r.path, r.title, r.description ?? `${r.title} designs and ideas on Tatva.`, await searchParams);
+  return listingMetadata(
+    r.path,
+    r.title,
+    r.description ?? `${r.title} designs and ideas on Tatva.`,
+    await searchParams,
+  );
 }
 
 /** G-07: a node listing (`/collections/rooms/kitchen`). */

@@ -17,18 +17,22 @@ export function journeyStates(
 ): Record<JourneyStepKey, StepState> {
   const on = (x: string | null) => x === 'on';
   return {
-    discover: f.ideas ? { state: 'live', href: '/ideas' } : f.products ? { state: 'live', href: '/products' } : { state: 'not_set_up' },
+    discover: f.ideas
+      ? { state: 'live', href: '/ideas' }
+      : f.products
+        ? { state: 'live', href: '/products' }
+        : { state: 'not_set_up' },
     // Boards are built in the phone app; the web has no boards page yet.
     save: { state: 'app' },
     studio: f.redesign ? { state: 'live', href: '/studio' } : { state: 'not_set_up' },
     edit: f.redesign && on(s.edits) ? { state: 'live', href: '/studio' } : { state: 'not_set_up' },
     canvas: f.canvas ? { state: 'live', href: '/canvas' } : { state: 'not_set_up' },
-    variations: f.redesign && on(s.variations) ? { state: 'live', href: '/studio' } : { state: 'not_set_up' },
+    variations:
+      f.redesign && on(s.variations) ? { state: 'live', href: '/studio' } : { state: 'not_set_up' },
     animate: { state: 'not_set_up' },
     export: on(s.sharing) ? { state: 'live', href: null } : { state: 'not_set_up' },
   };
 }
-
 
 /** The rows to show with their live status: on is Live, not set up says so, off is absent. */
 export function capabilityRows(
@@ -43,4 +47,3 @@ export function capabilityRows(
   }
   return out;
 }
-

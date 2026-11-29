@@ -29,7 +29,10 @@ interface Row {
   document_id: string;
   requested_by: string;
   format: 'png' | 'jpg' | 'pdf';
-  scope: { kind: 'board' } | { kind: 'frames' | 'selection'; ids: string[]; save_to_project?: boolean } | { kind: 'board'; save_to_project?: boolean };
+  scope:
+    | { kind: 'board' }
+    | { kind: 'frames' | 'selection'; ids: string[]; save_to_project?: boolean }
+    | { kind: 'board'; save_to_project?: boolean };
   scale: 1 | 2;
 }
 
@@ -49,7 +52,11 @@ async function stage(sql: Sql, id: string, s: string, progress: number): Promise
 }
 
 /** Pictures as data URIs at the size they are drawn (display copy; AI pictures keep their mark). */
-async function loadImages(deps: CanvasExportDeps, els: readonly CanvasElement[], scale: number): Promise<Map<string, string | null>> {
+async function loadImages(
+  deps: CanvasExportDeps,
+  els: readonly CanvasElement[],
+  scale: number,
+): Promise<Map<string, string | null>> {
   const want = new Map<string, number>();
   for (const e of els) {
     const fid = typeof e.props.file_id === 'string' ? e.props.file_id : null;
@@ -57,7 +64,15 @@ async function loadImages(deps: CanvasExportDeps, els: readonly CanvasElement[],
   }
   const out = new Map<string, string | null>();
   if (!want.size) return out;
-  const rows = await deps.sql<{ id: string; variants: Record<string, string> | null; storage_key: string; purpose: string; deleted: boolean }[]>`
+  const rows = await deps.sql<
+    {
+      id: string;
+      variants: Record<string, string> | null;
+      storage_key: string;
+      purpose: string;
+      deleted: boolean;
+    }[]
+  >`
     SELECT id, variants, storage_key, purpose::text AS purpose, deleted_at IS NOT NULL AS deleted FROM files
      WHERE id IN ${deps.sql([...want.keys()])}`;
   for (const f of rows) {
@@ -70,7 +85,11 @@ async function loadImages(deps: CanvasExportDeps, els: readonly CanvasElement[],
     try {
       const bytes = await deps.storage.read(key, MAX_IMAGE_BYTES);
       const long = Math.max(16, Math.min(4000, Math.round(want.get(f.id)!)));
-      const jpg = await sharp(bytes, { failOn: 'none' }).rotate().resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      const jpg = await sharp(bytes, { failOn: 'none' })
+        .rotate()
+        .resize({ width: long, height: long, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toBuffer();
       out.set(f.id, `data:image/jpeg;base64,${jpg.toString('base64')}`);
     } catch {
       out.set(f.id, null);
@@ -95,7 +114,11 @@ export function shownOnly(els: CanvasElement[]): CanvasElement[] {
   }
 }
 
-export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, maxPixels = 40_000_000): Promise<Outcome> {
+export async function runCanvasExport(
+  deps: CanvasExportDeps,
+  exportId: string,
+  maxPixels = 40_000_000,
+): Promise<Outcome> {
   const { sql, storage } = deps;
   const [row] = await sql<Row[]>`
     UPDATE canvas_exports SET status = 'preparing', stage = 'preparing', progress = 0
@@ -111,17 +134,30 @@ export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, 
       ).map((e) => ({ ...e, z: Number(e.z), rotation: Number(e.rotation) })) as CanvasElement[],
     );
     if (!els.length) throw new CanvasExportError('empty');
-    const scope = row.scope.kind === 'board' ? { kind: 'board' as const } : { kind: row.scope.kind, ids: row.scope.ids };
+    const scope =
+      row.scope.kind === 'board'
+        ? { kind: 'board' as const }
+        : { kind: row.scope.kind, ids: row.scope.ids };
     const pages = exportPages(els, scope);
-    for (const p of pages) if (p.rect.w * p.rect.h * row.scale * row.scale > maxPixels) throw new CanvasExportError('too_large');
+    for (const p of pages)
+      if (p.rect.w * p.rect.h * row.scale * row.scale > maxPixels)
+        throw new CanvasExportError('too_large');
     if (!(await stage(sql, row.id, 'pictures', 10))) return 'skipped';
     const images = await loadImages(deps, els, row.scale);
     const rasters: { png: Buffer; w: number; h: number }[] = [];
     for (const [i, p] of pages.entries()) {
       if (!(await stage(sql, row.id, 'drawing', 20 + (60 * i) / pages.length))) return 'skipped';
-      const svg = p.missing ? missingPageSvg(p.rect, row.scale) : canvasSvg(els, p.rect, { scale: row.scale, images, ...(p.only ? { only: p.only } : {}) });
-      const png = await sharp(Buffer.from(svg), { limitInputPixels: maxPixels + 1, density: 72 }).png().toBuffer();
-      rasters.push({ png, w: Math.round(p.rect.w * row.scale), h: Math.round(p.rect.h * row.scale) });
+      const svg = p.missing
+        ? missingPageSvg(p.rect, row.scale)
+        : canvasSvg(els, p.rect, { scale: row.scale, images, ...(p.only ? { only: p.only } : {}) });
+      const png = await sharp(Buffer.from(svg), { limitInputPixels: maxPixels + 1, density: 72 })
+        .png()
+        .toBuffer();
+      rasters.push({
+        png,
+        w: Math.round(p.rect.w * row.scale),
+        h: Math.round(p.rect.h * row.scale),
+      });
     }
     if (!(await stage(sql, row.id, 'writing', 85))) return 'skipped';
     let bytes: Buffer;
@@ -150,9 +186,20 @@ export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, 
           top += r.h + GAP;
           return l;
         });
-        one = await sharp({ create: { width: W, height: H, channels: 3, background: { r: 255, g: 255, b: 255 } } }).composite(layers).png().toBuffer();
+        one = await sharp({
+          create: { width: W, height: H, channels: 3, background: { r: 255, g: 255, b: 255 } },
+        })
+          .composite(layers)
+          .png()
+          .toBuffer();
       }
-      bytes = row.format === 'jpg' ? await sharp(one).flatten({ background: { r: 255, g: 255, b: 255 } }).jpeg({ quality: 88, mozjpeg: true }).toBuffer() : one;
+      bytes =
+        row.format === 'jpg'
+          ? await sharp(one)
+              .flatten({ background: { r: 255, g: 255, b: 255 } })
+              .jpeg({ quality: 88, mozjpeg: true })
+              .toBuffer()
+          : one;
       mime = row.format === 'jpg' ? 'image/jpeg' : 'image/png';
     }
     if (bytes.byteLength > MAX_IMAGE_BYTES * 4) throw new CanvasExportError('file_too_large');
@@ -182,7 +229,10 @@ export async function runCanvasExport(deps: CanvasExportDeps, exportId: string, 
     return 'ready';
   } catch (err) {
     const code = err instanceof CanvasExportError ? err.code : 'render';
-    deps.log?.warn({ exportId, err: err instanceof Error ? err.name : 'Error', code }, 'canvas export failed');
+    deps.log?.warn(
+      { exportId, err: err instanceof Error ? err.name : 'Error', code },
+      'canvas export failed',
+    );
     await markFailed(sql, row.id, code);
     return 'failed';
   }
@@ -199,7 +249,10 @@ export async function markFailed(sql: Sql, exportId: string, code: string): Prom
  * The sweep (on `maintenance`): export files older than `sweep_after_minutes` are removed unless the
  * member saved them to a project (a live project asset keeps the file); rows older than a day go.
  */
-export async function runCanvasExportSweep(deps: { sql: Sql; storage: Storage }, sweepAfterMinutes: number): Promise<{ removed: number }> {
+export async function runCanvasExportSweep(
+  deps: { sql: Sql; storage: Storage },
+  sweepAfterMinutes: number,
+): Promise<{ removed: number }> {
   const old = await deps.sql<{ id: string; file_id: string; storage_key: string }[]>`
     SELECT e.id, e.file_id, f.storage_key FROM canvas_exports e JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
      WHERE e.finished_at < now() - make_interval(mins => ${sweepAfterMinutes})

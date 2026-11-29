@@ -754,15 +754,31 @@ export function boqXlsx(boq: PlanBoq): Uint8Array<ArrayBuffer> {
   for (const r of boq.rooms) {
     const key = r.level_name ?? 'Plan';
     const rows = floors.get(key) ?? [];
-    if (r.status !== 'measured') rows.push(['', r.status === 'not_closed' ? 'Room not closed' : 'Could not measure', '', null, r.room_name, r.reason ?? '', '']);
+    if (r.status !== 'measured')
+      rows.push([
+        '',
+        r.status === 'not_closed' ? 'Room not closed' : 'Could not measure',
+        '',
+        null,
+        r.room_name,
+        r.reason ?? '',
+        '',
+      ]);
     else for (const l of r.lines) rows.push(row(r.room_name, l));
     floors.set(key, rows);
   }
   if (!floors.size) floors.set('Plan', []);
   const totals = new Map<string, { item: string; unit: string; quantity: number }>();
-  for (const l of [...boq.rooms.flatMap((r) => (r.status === 'measured' ? r.lines : [])), ...boq.home_lines]) {
+  for (const l of [
+    ...boq.rooms.flatMap((r) => (r.status === 'measured' ? r.lines : [])),
+    ...boq.home_lines,
+  ]) {
     const key = `${l.category}|${l.item}|${l.unit}`;
-    const t = totals.get(key) ?? { item: `${BOQ_CATEGORY_LABEL[l.category]}: ${l.item}`, unit: QUOTATION_UNIT_LABEL[l.unit], quantity: 0 };
+    const t = totals.get(key) ?? {
+      item: `${BOQ_CATEGORY_LABEL[l.category]}: ${l.item}`,
+      unit: QUOTATION_UNIT_LABEL[l.unit],
+      quantity: 0,
+    };
     t.quantity = Math.round((t.quantity + l.quantity) * 100) / 100;
     totals.set(key, t);
   }
@@ -775,7 +791,9 @@ export function boqXlsx(boq: PlanBoq): Uint8Array<ArrayBuffer> {
     [],
     ['Description', 'Unit', 'Quantity, whole home'],
     ...[...totals.values()].map((t) => [t.item, t.unit, t.quantity]),
-    ...(boq.home_lines.length ? [[], ['Whole-home items'], head, ...boq.home_lines.map((l) => row('Whole home', l))] : []),
+    ...(boq.home_lines.length
+      ? [[], ['Whole-home items'], head, ...boq.home_lines.map((l) => row('Whole home', l))]
+      : []),
   ];
   const widths = [28, 46, 10, 12, 22, 40, 60];
   return writeXlsx([

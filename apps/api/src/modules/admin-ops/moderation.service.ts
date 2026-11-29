@@ -309,16 +309,24 @@ export class ModerationService {
         // G-24 gap: the run's credits go back once no picture from it is left to the member.
         const refund = await refundRunAfterTakedown(tx, id);
         if (refund) {
-          await this.events.write(tx, { system: true, subjectUserId: refund.userId }, 'credits_refunded', {
-            run_id: refund.runId,
-            amount: refund.amount,
-          });
+          await this.events.write(
+            tx,
+            { system: true, subjectUserId: refund.userId },
+            'credits_refunded',
+            {
+              run_id: refund.runId,
+              amount: refund.amount,
+            },
+          );
         }
         const refunded = refund?.amount ?? 0;
         return {
           subjectUserId: o.owner,
           before: { file_moderation_status: o.file_status },
-          after: { file_moderation_status: o.file_id ? 'removed' : null, ...(refunded ? { credits_refunded: refunded } : {}) },
+          after: {
+            file_moderation_status: o.file_id ? 'removed' : null,
+            ...(refunded ? { credits_refunded: refunded } : {}),
+          },
           notice: {
             copy: NTF.contentHidden('Tatva AI design', reasonCode, null),
             entity: { type: 'ai_output', id },

@@ -31,7 +31,11 @@ export const SAVE_WORDS: Record<PhoneDoc['status'], string> = {
 
 const strip = ({ file_id: _f, ...rest }: CanvasElement): scene.SceneElement => rest;
 
-export function fromServer(version: number, elements: readonly CanvasElement[], pending: CanvasOp[] = []): PhoneDoc {
+export function fromServer(
+  version: number,
+  elements: readonly CanvasElement[],
+  pending: CanvasOp[] = [],
+): PhoneDoc {
   let sc = scene.sceneFrom(elements.map(strip));
   try {
     sc = scene.applyOps(sc, pending);
@@ -71,23 +75,58 @@ export function redo(s: PhoneDoc): PhoneDoc {
   return r ? { ...change(s, r.ops, false), history: r.history } : s;
 }
 
-export function beginSave(s: PhoneDoc): { state: PhoneDoc; batch: { base_version: number; ops: CanvasOp[] } | null } {
-  if (!s.pending.length || s.sending.length || s.status === 'conflict') return { state: s, batch: null };
-  return { state: { ...s, sending: s.pending, pending: [], status: 'saving' }, batch: { base_version: s.version, ops: s.pending } };
+export function beginSave(s: PhoneDoc): {
+  state: PhoneDoc;
+  batch: { base_version: number; ops: CanvasOp[] } | null;
+} {
+  if (!s.pending.length || s.sending.length || s.status === 'conflict')
+    return { state: s, batch: null };
+  return {
+    state: { ...s, sending: s.pending, pending: [], status: 'saving' },
+    batch: { base_version: s.version, ops: s.pending },
+  };
 }
-export const saved = (s: PhoneDoc, version: number): PhoneDoc => ({ ...s, version, sending: [], retries: 0, status: s.pending.length ? 'unsaved' : 'saved' });
+export const saved = (s: PhoneDoc, version: number): PhoneDoc => ({
+  ...s,
+  version,
+  sending: [],
+  retries: 0,
+  status: s.pending.length ? 'unsaved' : 'saved',
+});
 export function saveFailed(s: PhoneDoc): PhoneDoc {
   const retries = s.retries + 1;
-  return { ...s, pending: [...s.sending, ...s.pending], sending: [], retries, status: retries > RETRY_MS.length ? 'offline' : 'unsaved' };
+  return {
+    ...s,
+    pending: [...s.sending, ...s.pending],
+    sending: [],
+    retries,
+    status: retries > RETRY_MS.length ? 'offline' : 'unsaved',
+  };
 }
-export const retryDelay = (s: PhoneDoc): number | null => (s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null);
-export const conflicted = (s: PhoneDoc): PhoneDoc => ({ ...s, pending: [...s.sending, ...s.pending], sending: [], status: 'conflict' });
+export const retryDelay = (s: PhoneDoc): number | null =>
+  s.retries >= 1 && s.retries <= RETRY_MS.length ? RETRY_MS[s.retries - 1]! : null;
+export const conflicted = (s: PhoneDoc): PhoneDoc => ({
+  ...s,
+  pending: [...s.sending, ...s.pending],
+  sending: [],
+  status: 'conflict',
+});
 /** "Keep mine": resend on the server's current version. "Use theirs": reload from the server. */
-export const keepMine = (s: PhoneDoc, serverVersion: number): PhoneDoc => ({ ...s, version: serverVersion, status: 'unsaved' });
+export const keepMine = (s: PhoneDoc, serverVersion: number): PhoneDoc => ({
+  ...s,
+  version: serverVersion,
+  status: 'unsaved',
+});
 
 /** The ops that line up the selection: left, centre or top edges (one undo step). */
-export function alignOps(s: PhoneDoc, ids: readonly string[], to: 'left' | 'centre' | 'top'): scene.SceneOp[] {
-  const els = ids.map((id) => s.scene.get(id)).filter((e): e is scene.SceneElement => !!e && !e.locked);
+export function alignOps(
+  s: PhoneDoc,
+  ids: readonly string[],
+  to: 'left' | 'centre' | 'top',
+): scene.SceneOp[] {
+  const els = ids
+    .map((id) => s.scene.get(id))
+    .filter((e): e is scene.SceneElement => !!e && !e.locked);
   if (els.length < 2) return [];
   if (to === 'left') {
     const x = Math.min(...els.map((e) => e.x));
@@ -103,9 +142,14 @@ export function alignOps(s: PhoneDoc, ids: readonly string[], to: 'left' | 'cent
 
 /** Evenly spaced across, by left edge (three or more). */
 export function distributeOps(s: PhoneDoc, ids: readonly string[]): scene.SceneOp[] {
-  const els = ids.map((id) => s.scene.get(id)).filter((e): e is scene.SceneElement => !!e && !e.locked).sort((a, b) => a.x - b.x);
+  const els = ids
+    .map((id) => s.scene.get(id))
+    .filter((e): e is scene.SceneElement => !!e && !e.locked)
+    .sort((a, b) => a.x - b.x);
   if (els.length < 3) return [];
   const first = els[0]!.x;
   const step = (els.at(-1)!.x - first) / (els.length - 1);
-  return els.slice(1, -1).map((e, i) => ({ op: 'update', id: e.id, fields: { x: Math.round(first + step * (i + 1)) } }));
+  return els
+    .slice(1, -1)
+    .map((e, i) => ({ op: 'update', id: e.id, fields: { x: Math.round(first + step * (i + 1)) } }));
 }

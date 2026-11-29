@@ -1,5 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { ProjectAsset, ProjectAssetList, ProjectMemberList, SpineProject } from '@tatva/contracts';
+import type {
+  ProjectAsset,
+  ProjectAssetList,
+  ProjectMemberList,
+  SpineProject,
+} from '@tatva/contracts';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
@@ -49,7 +54,10 @@ const project = (o: Partial<SpineProject> = {}): SpineProject => ({
   owner_first_name: 'Asha',
   ...o,
 });
-const list = (data: ProjectAsset[], counts: ProjectAssetList['counts'] = { studio_design: data.length }): ProjectAssetList => ({
+const list = (
+  data: ProjectAsset[],
+  counts: ProjectAssetList['counts'] = { studio_design: data.length },
+): ProjectAssetList => ({
   data,
   next_cursor: null,
   counts,
@@ -58,7 +66,15 @@ const list = (data: ProjectAsset[], counts: ProjectAssetList['counts'] = { studi
 const people = (o: Partial<ProjectMemberList> = {}): ProjectMemberList => ({
   owner_first_name: 'Asha',
   data: [
-    { id: '00000000-0000-4000-8000-0000000000e1', role: 'editor', status: 'active', first_name: 'Ravi', phone_last4: null, pending_account: false, created_at: T },
+    {
+      id: '00000000-0000-4000-8000-0000000000e1',
+      role: 'editor',
+      status: 'active',
+      first_name: 'Ravi',
+      phone_last4: null,
+      pending_account: false,
+      created_at: T,
+    },
   ],
   viewer_role: 'owner',
   viewer_member_id: null,
@@ -72,19 +88,38 @@ describe('helpers (same words as the web)', () => {
   it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
     expect(lib.spineOn({ project_spine: { state: 'on', missing: [] } } as never)).toBe(true);
     expect(lib.spineOn({} as never)).toBe(false);
-    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe('From Collections · Made with Tatva AI');
-    expect(lib.assetMeta(asset({ available: false }))).toBe('From Collections · Photo: Tatva Environment · No longer available');
-    expect(lib.assetRoute(asset({ kind: 'board' }))).toBe('/boards/00000000-0000-4000-8000-0000000000d1');
+    expect(lib.assetMeta(asset({ made_with_ai: true, credit: null }))).toBe(
+      'From Collections · Made with Tatva AI',
+    );
+    expect(lib.assetMeta(asset({ available: false }))).toBe(
+      'From Collections · Photo: Tatva Environment · No longer available',
+    );
+    expect(lib.assetRoute(asset({ kind: 'board' }))).toBe(
+      '/boards/00000000-0000-4000-8000-0000000000d1',
+    );
     expect(lib.assetRoute(asset())).toBeUndefined();
-    expect(lib.spineQuery({ kind: 'board', made_with_ai: true })).toBe('kind=board&made_with_ai=true&limit=24');
-    expect(lib.kindsWithItems({ board: 1, studio_design: 0, plan_version: 2 })).toEqual(['plan_version', 'board']);
+    expect(lib.spineQuery({ kind: 'board', made_with_ai: true })).toBe(
+      'kind=board&made_with_ai=true&limit=24',
+    );
+    expect(lib.kindsWithItems({ board: 1, studio_design: 0, plan_version: 2 })).toEqual([
+      'plan_version',
+      'board',
+    ]);
   });
 });
 
 describe('HP-01 Projects', () => {
   it('lists projects and an invitation (no project name until accepted); accept answers it', async () => {
     mockRequest.mockResolvedValueOnce({
-      data: [project(), project({ id: '00000000-0000-4000-8000-0000000000a2', name: 'Secret', role: 'viewer', invite_id: '00000000-0000-4000-8000-0000000000e9' })],
+      data: [
+        project(),
+        project({
+          id: '00000000-0000-4000-8000-0000000000a2',
+          name: 'Secret',
+          role: 'viewer',
+          invite_id: '00000000-0000-4000-8000-0000000000e9',
+        }),
+      ],
     });
     wrap(<SpineProjectsScreen />);
     await flush();
@@ -94,7 +129,10 @@ describe('HP-01 Projects', () => {
     mockRequest.mockResolvedValue({ data: [project()] });
     fireEvent.press(screen.getByText('Accept'));
     await flush();
-    expect(mockRequest).toHaveBeenCalledWith('/me/project-invites/00000000-0000-4000-8000-0000000000e9/accept', expect.objectContaining({ method: 'POST' }));
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/me/project-invites/00000000-0000-4000-8000-0000000000e9/accept',
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 
   it('empty', async () => {
@@ -106,12 +144,26 @@ describe('HP-01 Projects', () => {
 });
 
 describe('HP-02 a project', () => {
-  const routes = (o: { assets?: ProjectAsset[]; members?: ProjectMemberList; projects?: SpineProject[] } = {}) =>
+  const routes = (
+    o: { assets?: ProjectAsset[]; members?: ProjectMemberList; projects?: SpineProject[] } = {},
+  ) =>
     mockRequest.mockImplementation((path: string) => {
       if (path === '/me/projects') return Promise.resolve({ data: o.projects ?? [project()] });
       if (path.endsWith('/members')) return Promise.resolve(o.members ?? people());
       if (path.includes('/assets'))
-        return Promise.resolve(list(o.assets ?? [asset(), asset({ id: '00000000-0000-4000-8000-0000000000b2', kind: 'plan_version', title: 'Ground floor' })], { studio_design: 1, plan_version: 1 }));
+        return Promise.resolve(
+          list(
+            o.assets ?? [
+              asset(),
+              asset({
+                id: '00000000-0000-4000-8000-0000000000b2',
+                kind: 'plan_version',
+                title: 'Ground floor',
+              }),
+            ],
+            { studio_design: 1, plan_version: 1 },
+          ),
+        );
       return Promise.reject(new ApiError('PROJECT_NOT_FOUND', 404, 'r'));
     });
 
@@ -129,12 +181,21 @@ describe('HP-02 a project', () => {
   });
 
   it('a member can leave', async () => {
-    routes({ projects: [project({ role: 'viewer' })], members: people({ viewer_role: 'viewer', viewer_member_id: '00000000-0000-4000-8000-0000000000e1' }) });
+    routes({
+      projects: [project({ role: 'viewer' })],
+      members: people({
+        viewer_role: 'viewer',
+        viewer_member_id: '00000000-0000-4000-8000-0000000000e1',
+      }),
+    });
     wrap(<SpineProjectScreen id={PID} />);
     await flush();
     fireEvent.press(screen.getByText('Leave this project'));
     await flush();
-    expect(mockRequest).toHaveBeenCalledWith(`/home-projects/${PID}/members/00000000-0000-4000-8000-0000000000e1`, expect.objectContaining({ method: 'DELETE' }));
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/home-projects/${PID}/members/00000000-0000-4000-8000-0000000000e1`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
   });
 
   it('empty project, and a project the person cannot use', async () => {
@@ -152,14 +213,27 @@ describe('HP-02 a project', () => {
 
 describe('HP-03 Library', () => {
   it('lists, filters by Made with Tatva AI through the API, and offers to clear an empty filter', async () => {
-    mockRequest.mockResolvedValueOnce(list([asset(), asset({ id: '00000000-0000-4000-8000-0000000000b3', made_with_ai: true, credit: null, title: 'Tatva AI bedroom' })]));
+    mockRequest.mockResolvedValueOnce(
+      list([
+        asset(),
+        asset({
+          id: '00000000-0000-4000-8000-0000000000b3',
+          made_with_ai: true,
+          credit: null,
+          title: 'Tatva AI bedroom',
+        }),
+      ]),
+    );
     wrap(<SpineLibraryScreen />);
     await flush();
     expect(screen.getByText('Tatva AI bedroom')).toBeTruthy();
     mockRequest.mockResolvedValueOnce(list([]));
     fireEvent.press(screen.getByTestId('made-with-ai-filter'));
     await flush();
-    expect(mockRequest).toHaveBeenLastCalledWith('/me/library?made_with_ai=true&limit=24', expect.anything());
+    expect(mockRequest).toHaveBeenLastCalledWith(
+      '/me/library?made_with_ai=true&limit=24',
+      expect.anything(),
+    );
     expect(screen.getByText('Nothing matches these filters')).toBeTruthy();
   });
 

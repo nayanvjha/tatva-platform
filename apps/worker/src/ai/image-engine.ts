@@ -16,7 +16,16 @@ import type { Sql } from 'postgres';
 import { storeAiOutput } from '../media/ai-output';
 import { CompositeError, compositeOutput } from './composite';
 import { fitImageRequest } from './fit-request';
-import { decodeMask, fitMask, MaskError, maskProblem, padForOutpaint, portMaskPng, rawRgb, type RawMask } from './mask';
+import {
+  decodeMask,
+  fitMask,
+  MaskError,
+  maskProblem,
+  padForOutpaint,
+  portMaskPng,
+  rawRgb,
+  type RawMask,
+} from './mask';
 import { readSetting } from './settings';
 
 /**
@@ -54,7 +63,15 @@ export const OUTPAINT_TEMPLATE =
   'Extend the picture into the transparent area so it continues the room naturally. Keep everything already in the picture exactly as it is.';
 export const MAX_LONG_EDGE = 4096;
 
-const ASPECTS: Record<string, number> = { '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '3:2': 3 / 2, '2:3': 2 / 3, '16:9': 16 / 9, '9:16': 9 / 16 };
+const ASPECTS: Record<string, number> = {
+  '1:1': 1,
+  '4:3': 4 / 3,
+  '3:4': 3 / 4,
+  '3:2': 3 / 2,
+  '2:3': 2 / 3,
+  '16:9': 16 / 9,
+  '9:16': 9 / 16,
+};
 
 export interface EngineRun {
   id: string;
@@ -86,7 +103,12 @@ export interface EngineContext {
   params: Record<string, unknown>;
   inputIds: string[];
   finish: (f: EngineFinish) => Promise<{ status: AiRunStatus; error_code?: AiRunErrorCode }>;
-  event: (step: string, at: number, outcome: string, extra?: { provider?: string; detail?: Record<string, unknown> }) => Promise<void>;
+  event: (
+    step: string,
+    at: number,
+    outcome: string,
+    extra?: { provider?: string; detail?: Record<string, unknown> },
+  ) => Promise<void>;
   progress: (p: Record<string, unknown>) => Promise<unknown>;
   log: { warn: (o: object, m: string) => void };
 }
@@ -94,7 +116,11 @@ export interface EngineContext {
 export interface ProviderContext extends EngineContext {
   route: { primary: AiProvider; region: string; modelId: string };
   modelFor: (p: AiProvider) => string;
-  attempt: <T>(step: string, call: (p: AiProvider) => Promise<T>, detail?: () => Record<string, unknown> | undefined) => Promise<{ result: T; provider: AiProvider }>;
+  attempt: <T>(
+    step: string,
+    call: (p: AiProvider) => Promise<T>,
+    detail?: () => Record<string, unknown> | undefined,
+  ) => Promise<{ result: T; provider: AiProvider }>;
   callTimeoutMs: number;
   test?: ImageEditRequest['test'];
   promptTemplate: string;
@@ -108,7 +134,9 @@ class EngineFailure extends Error {
 
 /** The base picture a run reads: an output's untagged master when it has one, else the display. */
 export async function loadBase(sql: Sql, storage: Storage, userId: string, fileId: string) {
-  const [row] = await sql<{ id: string; storage_key: string; variants: unknown; master_key: string | null }[]>`
+  const [row] = await sql<
+    { id: string; storage_key: string; variants: unknown; master_key: string | null }[]
+  >`
     SELECT f.id, f.storage_key, f.variants,
            (SELECT mf.storage_key FROM ai_run_outputs o JOIN files mf ON mf.id = o.master_file_id
              WHERE f.purpose = 'ai_output' AND o.file_id = f.id AND mf.deleted_at IS NULL AND mf.purpose = 'ai_master'
@@ -116,7 +144,9 @@ export async function loadBase(sql: Sql, storage: Storage, userId: string, fileI
       FROM files f
      WHERE f.id = ${fileId} AND f.owner_user_id = ${userId} AND f.deleted_at IS NULL AND f.scan_status = 'clean'`;
   if (!row) throw new EngineFailure('INPUT_UNAVAILABLE');
-  const variants = (typeof row.variants === 'string' ? JSON.parse(row.variants) : row.variants) as Record<string, string> | null;
+  const variants = (
+    typeof row.variants === 'string' ? JSON.parse(row.variants) : row.variants
+  ) as Record<string, string> | null;
   const key = row.master_key ?? variants?.display ?? row.storage_key;
   try {
     const bytes = await storage.read(key, 60 * 1024 * 1024);
@@ -126,7 +156,12 @@ export async function loadBase(sql: Sql, storage: Storage, userId: string, fileI
   }
 }
 
-async function loadMask(sql: Sql, storage: Storage, userId: string, maskId: string): Promise<RawMask> {
+async function loadMask(
+  sql: Sql,
+  storage: Storage,
+  userId: string,
+  maskId: string,
+): Promise<RawMask> {
   const [row] = await sql<{ storage_key: string }[]>`
     SELECT storage_key FROM files
      WHERE id = ${maskId} AND owner_user_id = ${userId} AND purpose = 'ai_mask' AND deleted_at IS NULL
@@ -140,7 +175,9 @@ async function loadMask(sql: Sql, storage: Storage, userId: string, maskId: stri
 }
 
 const editSetting = (sql: Sql) =>
-  readSetting(sql, 'ai.edit', AiEditSetting).then((v) => v ?? { feather_px: 4, aspect_tolerance: 0.02 });
+  readSetting(sql, 'ai.edit', AiEditSetting).then(
+    (v) => v ?? { feather_px: 4, aspect_tolerance: 0.02 },
+  );
 
 /** The labels a result carries (10_IMAGE_ENGINE section 6). */
 export function labelsFor(cap: AiCapability, params: Record<string, unknown>): string[] {
@@ -150,7 +187,14 @@ export function labelsFor(cap: AiCapability, params: Record<string, unknown>): s
 }
 
 /** Links a stored result into the run's spine project (G-10), with provenance. Never fails the run. */
-async function linkToProject(ctx: EngineContext, kind: 'ai_output' | 'redesign_version', id: string, title: string, model: string, aiMade: boolean) {
+async function linkToProject(
+  ctx: EngineContext,
+  kind: 'ai_output' | 'redesign_version',
+  id: string,
+  title: string,
+  model: string,
+  aiMade: boolean,
+) {
   if (!ctx.run.project_id) return;
   const provenance = {
     origin: 'studio',
@@ -173,11 +217,24 @@ async function linkToProject(ctx: EngineContext, kind: 'ai_output' | 'redesign_v
 }
 
 /** Keeps the workspace edit row in step with its run (G-11 task 8). */
-export async function syncEdit(sql: Sql, params: Record<string, unknown>, status: string, code?: AiRunErrorCode | null) {
+export async function syncEdit(
+  sql: Sql,
+  params: Record<string, unknown>,
+  status: string,
+  code?: AiRunErrorCode | null,
+) {
   const editId = typeof params.edit_id === 'string' ? params.edit_id : null;
   if (!editId) return;
   const editStatus =
-    status === 'done' ? 'done' : status === 'cancelled' ? 'cancelled' : status === 'blocked_policy' ? 'refused' : status === 'running' || status === 'partial' ? 'running' : 'failed';
+    status === 'done'
+      ? 'done'
+      : status === 'cancelled'
+        ? 'cancelled'
+        : status === 'blocked_policy'
+          ? 'refused'
+          : status === 'running' || status === 'partial'
+            ? 'running'
+            : 'failed';
   await sql`
     UPDATE workspace_edits SET status = ${editStatus},
            failure_code = ${editStatus === 'failed' || editStatus === 'refused' ? (code ?? 'INTERNAL') : null}
@@ -199,24 +256,66 @@ export async function runDeterministic(ctx: EngineContext) {
     let bytes: Buffer;
     if (ctx.cap === 'image_upscale') {
       const asked = Number(ctx.params.factor ?? 2);
-      const allowed = Math.max(1, Math.floor(MAX_LONG_EDGE / Math.max(base.rgb.width, base.rgb.height)));
+      const allowed = Math.max(
+        1,
+        Math.floor(MAX_LONG_EDGE / Math.max(base.rgb.width, base.rgb.height)),
+      );
       const factor = Math.min(asked, allowed);
       if (factor < asked) notes.push(`factor_clamped:${factor}`);
       if (factor < 2) throw new EngineFailure('INPUT_REJECTED');
-      bytes = await sharp(base.bytes).rotate().resize(base.rgb.width * factor, base.rgb.height * factor, { kernel: 'lanczos3' }).png().toBuffer();
+      bytes = await sharp(base.bytes)
+        .rotate()
+        .resize(base.rgb.width * factor, base.rgb.height * factor, { kernel: 'lanczos3' })
+        .png()
+        .toBuffer();
     } else {
-      bytes = await sharp(base.bytes).rotate().normalise().sharpen({ sigma: 0.8 }).modulate({ saturation: 1.05 }).png().toBuffer();
+      bytes = await sharp(base.bytes)
+        .rotate()
+        .normalise()
+        .sharpen({ sigma: 0.8 })
+        .modulate({ saturation: 1.05 })
+        .png()
+        .toBuffer();
     }
     const meta = await sharp(bytes).metadata();
-    const concept: ImageConcept = { bytes, mime: 'image/png', width: meta.width ?? 0, height: meta.height ?? 0 };
+    const concept: ImageConcept = {
+      bytes,
+      mime: 'image/png',
+      width: meta.width ?? 0,
+      height: meta.height ?? 0,
+    };
     const stored = await storeAiOutput(
       { sql: ctx.sql, storage: ctx.storage },
-      { runId: ctx.run.id, ownerUserId: ctx.run.user_id, variantIndex: 0, concept, sourceFileId: base.fileId, provider: 'fixed', model: 'sharp', aiMade: false },
+      {
+        runId: ctx.run.id,
+        ownerUserId: ctx.run.user_id,
+        variantIndex: 0,
+        concept,
+        sourceFileId: base.fileId,
+        provider: 'fixed',
+        model: 'sharp',
+        aiMade: false,
+      },
     );
     await ctx.sql`UPDATE ai_run_outputs SET checks = ${JSON.stringify({ notes })}::jsonb WHERE id = ${stored.outputId}`;
     await ctx.event('fixed_step', at, 'ok', { detail: { notes } });
-    await linkToProject(ctx, 'ai_output', stored.outputId, ctx.cap === 'image_upscale' ? 'Enlarged picture' : 'Adjusted picture', 'sharp', false);
-    return await ctx.finish({ status: 'done', output: { notes, labels: labelsFor(ctx.cap, ctx.params) }, provider: 'fixed', model: 'sharp', region: 'local', imagesOut: 1, cost: 0 });
+    await linkToProject(
+      ctx,
+      'ai_output',
+      stored.outputId,
+      ctx.cap === 'image_upscale' ? 'Enlarged picture' : 'Adjusted picture',
+      'sharp',
+      false,
+    );
+    return await ctx.finish({
+      status: 'done',
+      output: { notes, labels: labelsFor(ctx.cap, ctx.params) },
+      provider: 'fixed',
+      model: 'sharp',
+      region: 'local',
+      imagesOut: 1,
+      cost: 0,
+    });
   } catch (err) {
     const code = err instanceof EngineFailure ? err.code : 'INTERNAL';
     await ctx.event('fixed_step', at, code);
@@ -252,11 +351,21 @@ export async function runProviderImage(ctx: ProviderContext) {
   const runNotes: string[] = [];
   const output = () => ({ notes: [...new Set(runNotes)], labels: labelsFor(ctx.cap, ctx.params) });
   const end = (f: EngineFinish) =>
-    ctx.finish({ provider: used.name, model: ctx.modelFor(used), region: ctx.route.region, tokensIn, imagesOut: stored, cost, output: output(), ...f });
+    ctx.finish({
+      provider: used.name,
+      model: ctx.modelFor(used),
+      region: ctx.route.region,
+      tokensIn,
+      imagesOut: stored,
+      cost,
+      output: output(),
+      ...f,
+    });
   try {
     const setting = await editSetting(ctx.sql);
     const ttl = Math.ceil(ctx.callTimeoutMs / 1000) + 120;
-    const sign = async (key: string, mime: string) => (await ctx.storage.signedRead(key, mime, ttl)).url;
+    const sign = async (key: string, mime: string) =>
+      (await ctx.storage.signedRead(key, mime, ttl)).url;
     const put = async (name: string, bytes: Buffer) => {
       const key = `ai-port/${ctx.run.id}/${name}.png`;
       written.push(key);
@@ -269,23 +378,30 @@ export async function runProviderImage(ctx: ProviderContext) {
       runNotes.push('negative_folded');
       return `${instruction} Do not show: ${negative}.`.slice(0, 4000);
     };
-    const userInstruction = typeof ctx.params.instruction === 'string' ? ctx.params.instruction : '';
+    const userInstruction =
+      typeof ctx.params.instruction === 'string' ? ctx.params.instruction : '';
 
     if (ctx.cap === 'image_generate') {
       const n = Math.min(4, Math.max(1, Number(ctx.params.concepts ?? 1) || 1));
       for (let i = 0; i < n; i++) {
-        const [c] = await ctx.sql<{ cancel_requested_at: unknown }[]>`SELECT cancel_requested_at FROM ai_runs WHERE id = ${ctx.run.id}`;
-        if (c?.cancel_requested_at) return await end({ status: 'cancelled', error_code: 'CANCELLED' });
+        const [c] = await ctx.sql<
+          { cancel_requested_at: unknown }[]
+        >`SELECT cancel_requested_at FROM ai_runs WHERE id = ${ctx.run.id}`;
+        if (c?.cancel_requested_at)
+          return await end({ status: 'cancelled', error_code: 'CANCELLED' });
         await ctx.progress({ stage: 'concept', concept: i + 1, of: n });
         const { result, provider } = await ctx.attempt(`provider_concept_${i + 1}`, async (p) => {
-          if (!p.generateImage || !p.features.ops.includes('generateImage')) throw new AiProviderError('refused', 'unsupported_operation');
+          if (!p.generateImage || !p.features.ops.includes('generateImage'))
+            throw new AiProviderError('refused', 'unsupported_operation');
           const req: ImageGenerateRequest = {
             capability: ctx.cap,
             model_id: ctx.modelFor(p),
             prompt_version: ctx.run.prompt_version,
             instruction: fold(`${ctx.promptTemplate} ${userInstruction}`.trim()),
             concepts: 1,
-            ...(typeof ctx.params.aspect === 'string' && ctx.params.aspect in ASPECTS ? { output: { aspect: ctx.params.aspect as never } } : {}),
+            ...(typeof ctx.params.aspect === 'string' && ctx.params.aspect in ASPECTS
+              ? { output: { aspect: ctx.params.aspect as never } }
+              : {}),
             ...(ctx.test ? { test: ctx.test } : {}),
           };
           return p.generateImage(req);
@@ -297,11 +413,27 @@ export async function runProviderImage(ctx: ProviderContext) {
         if (!concept) throw new EngineFailure('EMPTY_OUTPUT');
         const s = await storeAiOutput(
           { sql: ctx.sql, storage: ctx.storage },
-          { runId: ctx.run.id, ownerUserId: ctx.run.user_id, variantIndex: i, concept, sourceFileId: null, provider: provider.name, model: result.model_id },
+          {
+            runId: ctx.run.id,
+            ownerUserId: ctx.run.user_id,
+            variantIndex: i,
+            concept,
+            sourceFileId: null,
+            provider: provider.name,
+            model: result.model_id,
+          },
         );
         stored += 1;
-        await linkToProject(ctx, 'ai_output', s.outputId, userInstruction || 'New picture', result.model_id, true);
-        if (stored < n) await ctx.sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${ctx.run.id}`;
+        await linkToProject(
+          ctx,
+          'ai_output',
+          s.outputId,
+          userInstruction || 'New picture',
+          result.model_id,
+          true,
+        );
+        if (stored < n)
+          await ctx.sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${ctx.run.id}`;
       }
       return await end({ status: 'done' });
     }
@@ -316,7 +448,11 @@ export async function runProviderImage(ctx: ProviderContext) {
     if (ctx.cap === 'room_edit' && ctx.params.scope !== 'whole') {
       if (!ctx.run.mask_file_id) throw new EngineFailure('INPUT_UNAVAILABLE');
       try {
-        const fitted = await fitMask(await loadMask(ctx.sql, ctx.storage, ctx.run.user_id, ctx.run.mask_file_id), baseRgb.width, baseRgb.height);
+        const fitted = await fitMask(
+          await loadMask(ctx.sql, ctx.storage, ctx.run.user_id, ctx.run.mask_file_id),
+          baseRgb.width,
+          baseRgb.height,
+        );
         runNotes.push(...fitted.notes);
         mask = fitted.mask;
       } catch (err) {
@@ -339,7 +475,14 @@ export async function runProviderImage(ctx: ProviderContext) {
     // The picture the provider receives: the base master as stored, or the padded base (outpaint).
     const baseKey =
       ctx.cap === 'image_outpaint'
-        ? await put('base', await sharp(Buffer.from(baseRgb.data), { raw: { width: baseRgb.width, height: baseRgb.height, channels: 3 } }).png().toBuffer())
+        ? await put(
+            'base',
+            await sharp(Buffer.from(baseRgb.data), {
+              raw: { width: baseRgb.width, height: baseRgb.height, channels: 3 },
+            })
+              .png()
+              .toBuffer(),
+          )
         : await put('base', await sharp(base.bytes).rotate().png().toBuffer());
     const maskKey = mask ? await put('mask', await portMaskPng(baseRgb.data, mask)) : null;
     const ref = async (key: string): Promise<AiFileRef> => ({
@@ -353,29 +496,33 @@ export async function runProviderImage(ctx: ProviderContext) {
 
     await ctx.progress({ stage: 'concept', concept: 1, of: 1 });
     let callNotes: string[] = [];
-    const { result, provider } = await ctx.attempt('provider_concept_1', async (p) => {
-      const notes: string[] = [];
-      let text = fold(`${ctx.promptTemplate} ${instruction}`.trim());
-      const sendMask = mask && p.features.mask !== 'none';
-      if (mask && !sendMask) {
-        notes.push('mask_described');
-        text = `${text} ${describeRegion(mask)}`.slice(0, 4000);
-      }
-      const raw: ImageEditRequest = {
-        capability: ctx.cap,
-        model_id: ctx.modelFor(p),
-        prompt_version: ctx.run.prompt_version,
-        instruction: text,
-        images: [{ ...(await ref(baseKey)), role: 'base' }],
-        concepts: 1,
-        ...(sendMask && maskKey ? { mask: await ref(maskKey) } : {}),
-        ...(ctx.test ? { test: ctx.test } : {}),
-      };
-      const fitted = fitImageRequest(raw, p.features);
-      const out: ImageResult = await p.editImage(fitted.req);
-      callNotes = [...notes, ...fitted.notes, ...out.notes];
-      return out;
-    }, () => ({ notes: callNotes }));
+    const { result, provider } = await ctx.attempt(
+      'provider_concept_1',
+      async (p) => {
+        const notes: string[] = [];
+        let text = fold(`${ctx.promptTemplate} ${instruction}`.trim());
+        const sendMask = mask && p.features.mask !== 'none';
+        if (mask && !sendMask) {
+          notes.push('mask_described');
+          text = `${text} ${describeRegion(mask)}`.slice(0, 4000);
+        }
+        const raw: ImageEditRequest = {
+          capability: ctx.cap,
+          model_id: ctx.modelFor(p),
+          prompt_version: ctx.run.prompt_version,
+          instruction: text,
+          images: [{ ...(await ref(baseKey)), role: 'base' }],
+          concepts: 1,
+          ...(sendMask && maskKey ? { mask: await ref(maskKey) } : {}),
+          ...(ctx.test ? { test: ctx.test } : {}),
+        };
+        const fitted = fitImageRequest(raw, p.features);
+        const out: ImageResult = await p.editImage(fitted.req);
+        callNotes = [...notes, ...fitted.notes, ...out.notes];
+        return out;
+      },
+      () => ({ notes: callNotes }),
+    );
     used = provider;
     tokensIn += result.usage.tokens_in;
     runNotes.push(...callNotes);
@@ -387,13 +534,27 @@ export async function runProviderImage(ctx: ProviderContext) {
     let checks: Record<string, unknown> = {};
     if (mask) {
       try {
-        const c = await compositeOutput({ base: baseRgb, output: concept.bytes, mask, featherPx: setting.feather_px, aspectTolerance: setting.aspect_tolerance });
+        const c = await compositeOutput({
+          base: baseRgb,
+          output: concept.bytes,
+          mask,
+          featherPx: setting.feather_px,
+          aspectTolerance: setting.aspect_tolerance,
+        });
         runNotes.push(...c.notes);
         finalConcept = { bytes: c.png, mime: 'image/png', width: c.width, height: c.height };
-        checks = { outside_changed_px: c.outside_changed_px, structure_overlap: c.structure_overlap, notes: c.notes };
+        checks = {
+          outside_changed_px: c.outside_changed_px,
+          structure_overlap: c.structure_overlap,
+          notes: c.notes,
+        };
       } catch (err) {
         if (err instanceof CompositeError) {
-          await ctx.event('composite', storeAt, err.reason === 'aspect' ? 'CHECK_FAILED' : 'INTERNAL');
+          await ctx.event(
+            'composite',
+            storeAt,
+            err.reason === 'aspect' ? 'CHECK_FAILED' : 'INTERNAL',
+          );
           throw new EngineFailure(err.reason === 'aspect' ? 'CHECK_FAILED' : 'INTERNAL');
         }
         throw err;
@@ -401,19 +562,40 @@ export async function runProviderImage(ctx: ProviderContext) {
       await ctx.event('composite', storeAt, 'ok', { detail: checks });
     } else if (concept.width !== baseRgb.width || concept.height !== baseRgb.height) {
       // No mask: the result is brought to the base size so versions line up.
-      const resized = await sharp(concept.bytes).resize(baseRgb.width, baseRgb.height, { fit: 'fill', kernel: 'lanczos3' }).png().toBuffer();
+      const resized = await sharp(concept.bytes)
+        .resize(baseRgb.width, baseRgb.height, { fit: 'fill', kernel: 'lanczos3' })
+        .png()
+        .toBuffer();
       runNotes.push(`output_resized:${baseRgb.width}x${baseRgb.height}`);
-      finalConcept = { bytes: resized, mime: 'image/png', width: baseRgb.width, height: baseRgb.height };
+      finalConcept = {
+        bytes: resized,
+        mime: 'image/png',
+        width: baseRgb.width,
+        height: baseRgb.height,
+      };
     }
     const s = await storeAiOutput(
       { sql: ctx.sql, storage: ctx.storage },
-      { runId: ctx.run.id, ownerUserId: ctx.run.user_id, variantIndex: 0, concept: finalConcept, sourceFileId: base.fileId, provider: provider.name, model: result.model_id },
+      {
+        runId: ctx.run.id,
+        ownerUserId: ctx.run.user_id,
+        variantIndex: 0,
+        concept: finalConcept,
+        sourceFileId: base.fileId,
+        provider: provider.name,
+        model: result.model_id,
+      },
     );
     stored = 1;
     await ctx.sql`UPDATE ai_run_outputs SET checks = ${JSON.stringify(checks)}::jsonb WHERE id = ${s.outputId}`;
-    if (result.seed_used !== null) await ctx.sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used} WHERE id = ${s.outputId}`;
+    if (result.seed_used !== null)
+      await ctx.sql`UPDATE ai_run_outputs SET seed_used = ${result.seed_used} WHERE id = ${s.outputId}`;
 
-    if (ctx.cap === 'room_edit' && typeof ctx.params.edit_id === 'string' && typeof ctx.params.base_version_id === 'string') {
+    if (
+      ctx.cap === 'room_edit' &&
+      typeof ctx.params.edit_id === 'string' &&
+      typeof ctx.params.base_version_id === 'string'
+    ) {
       // A new `ai_edit` version beside the base; the original's bytes are never touched.
       const [v] = await ctx.sql<{ id: string }[]>`
         INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai, run_id, source_version_id)
@@ -427,7 +609,14 @@ export async function runProviderImage(ctx: ProviderContext) {
         await linkToProject(ctx, 'redesign_version', v.id, 'Edited version', result.model_id, true);
       }
     } else {
-      await linkToProject(ctx, 'ai_output', s.outputId, ctx.cap === 'image_outpaint' ? 'Extended picture' : 'Improved picture', result.model_id, true);
+      await linkToProject(
+        ctx,
+        'ai_output',
+        s.outputId,
+        ctx.cap === 'image_outpaint' ? 'Extended picture' : 'Improved picture',
+        result.model_id,
+        true,
+      );
     }
     await ctx.event('store_concept_1', storeAt, 'ok');
     return await end({ status: 'done' });

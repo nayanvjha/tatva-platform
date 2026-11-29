@@ -35,7 +35,11 @@ export function LayersSheet({
         {order.length === 0 ? <Text tone="secondary">Nothing on this canvas yet.</Text> : null}
         {order.map((e) => (
           <View key={e.id} style={[styles.row, selected.includes(e.id) && styles.on]}>
-            <Pressable accessibilityRole="button" onPress={() => onSelect(e.id)} style={[styles.grow, e.parent_id ? styles.child : null]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onSelect(e.id)}
+              style={[styles.grow, e.parent_id ? styles.child : null]}
+            >
               <Text variant="body" numberOfLines={1}>
                 {describe(e)}
                 {e.locked ? ' · locked' : ''}
@@ -43,9 +47,35 @@ export function LayersSheet({
             </Pressable>
             {canEdit ? (
               <>
-                <Button size="sm" variant="tertiary" fullWidth={false} label={e.locked ? 'Unlock' : 'Lock'} onPress={() => apply([{ op: 'update', id: e.id, fields: { locked: !e.locked } }])} />
-                <Button size="sm" variant="tertiary" fullWidth={false} label="Up" accessibilityLabel="Bring forward" onPress={() => { const z = scene.zFor(sc, e.id, 'forward'); if (z !== null) apply([{ op: 'reorder', id: e.id, z }]); }} />
-                <Button size="sm" variant="tertiary" fullWidth={false} label="Down" accessibilityLabel="Send backward" onPress={() => { const z = scene.zFor(sc, e.id, 'backward'); if (z !== null) apply([{ op: 'reorder', id: e.id, z }]); }} />
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  fullWidth={false}
+                  label={e.locked ? 'Unlock' : 'Lock'}
+                  onPress={() => apply([{ op: 'update', id: e.id, fields: { locked: !e.locked } }])}
+                />
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  fullWidth={false}
+                  label="Up"
+                  accessibilityLabel="Bring forward"
+                  onPress={() => {
+                    const z = scene.zFor(sc, e.id, 'forward');
+                    if (z !== null) apply([{ op: 'reorder', id: e.id, z }]);
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  fullWidth={false}
+                  label="Down"
+                  accessibilityLabel="Send backward"
+                  onPress={() => {
+                    const z = scene.zFor(sc, e.id, 'backward');
+                    if (z !== null) apply([{ op: 'reorder', id: e.id, z }]);
+                  }}
+                />
               </>
             ) : null}
           </View>
@@ -56,7 +86,19 @@ export function LayersSheet({
 }
 
 /** G-17: the comments sheet: open threads first, replies, resolve and reopen, a new comment. */
-export function CommentsSheet({ visible, onClose, docId, canComment, at }: { visible: boolean; onClose: () => void; docId: string; canComment: boolean; at: { x: number; y: number } }) {
+export function CommentsSheet({
+  visible,
+  onClose,
+  docId,
+  canComment,
+  at,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  docId: string;
+  canComment: boolean;
+  at: { x: number; y: number };
+}) {
   const [threads, setThreads] = useState<CanvasThread[] | null>(null);
   const [tick, setTick] = useState(0);
   const [draft, setDraft] = useState('');
@@ -81,14 +123,26 @@ export function CommentsSheet({ visible, onClose, docId, canComment, at }: { vis
       <ScrollView>
         {canComment ? (
           <View style={styles.form}>
-            <TextInput accessibilityLabel="New comment" value={draft} onChangeText={setDraft} maxLength={2000} placeholder="Add a comment on this spot" style={styles.input} multiline />
+            <TextInput
+              accessibilityLabel="New comment"
+              value={draft}
+              onChangeText={setDraft}
+              maxLength={2000}
+              placeholder="Add a comment on this spot"
+              style={styles.input}
+              multiline
+            />
             <Button
               size="sm"
               label="Post"
               disabled={!draft.trim()}
               onPress={() =>
                 void canvasDocsApi
-                  .createThread(docId, { kind: 'point', x: Math.round(at.x), y: Math.round(at.y) }, draft.trim())
+                  .createThread(
+                    docId,
+                    { kind: 'point', x: Math.round(at.x), y: Math.round(at.y) },
+                    draft.trim(),
+                  )
                   .then(() => {
                     setDraft('');
                     track('canvas_comment_added', { kind: 'thread' });
@@ -112,7 +166,15 @@ export function CommentsSheet({ visible, onClose, docId, canComment, at }: { vis
   );
 }
 
-function Thread({ t, canComment, done }: { t: CanvasThread; canComment: boolean; done: (ok: boolean, words: string) => void }) {
+function Thread({
+  t,
+  canComment,
+  done,
+}: {
+  t: CanvasThread;
+  canComment: boolean;
+  done: (ok: boolean, words: string) => void;
+}) {
   const [reply, setReply] = useState('');
   return (
     <View style={styles.thread}>
@@ -136,9 +198,43 @@ function Thread({ t, canComment, done }: { t: CanvasThread; canComment: boolean;
       ))}
       {canComment ? (
         <View style={styles.form}>
-          <TextInput accessibilityLabel="Reply" value={reply} onChangeText={setReply} maxLength={2000} placeholder="Reply" style={styles.input} />
-          <Button size="sm" variant="secondary" fullWidth={false} label="Reply" disabled={!reply.trim()} onPress={() => void canvasDocsApi.reply(t.id, reply.trim()).then(() => { setReply(''); track('canvas_comment_added', { kind: 'reply' }); done(true, 'Reply added.'); }).catch(() => done(false, ''))} />
-          <Button size="sm" variant="tertiary" fullWidth={false} label={t.resolved_at ? 'Reopen' : 'Resolve'} onPress={() => void canvasDocsApi.resolve(t.id, !t.resolved_at).then(() => done(true, t.resolved_at ? 'Reopened.' : 'Resolved.')).catch(() => done(false, ''))} />
+          <TextInput
+            accessibilityLabel="Reply"
+            value={reply}
+            onChangeText={setReply}
+            maxLength={2000}
+            placeholder="Reply"
+            style={styles.input}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            fullWidth={false}
+            label="Reply"
+            disabled={!reply.trim()}
+            onPress={() =>
+              void canvasDocsApi
+                .reply(t.id, reply.trim())
+                .then(() => {
+                  setReply('');
+                  track('canvas_comment_added', { kind: 'reply' });
+                  done(true, 'Reply added.');
+                })
+                .catch(() => done(false, ''))
+            }
+          />
+          <Button
+            size="sm"
+            variant="tertiary"
+            fullWidth={false}
+            label={t.resolved_at ? 'Reopen' : 'Resolve'}
+            onPress={() =>
+              void canvasDocsApi
+                .resolve(t.id, !t.resolved_at)
+                .then(() => done(true, t.resolved_at ? 'Reopened.' : 'Resolved.'))
+                .catch(() => done(false, ''))
+            }
+          />
         </View>
       ) : null}
     </View>
@@ -146,10 +242,23 @@ function Thread({ t, canComment, done }: { t: CanvasThread; canComment: boolean;
 }
 
 /** The same confirm words as the web (`VersionsPanel.tsx`). */
-export const RESTORE_WORDS = 'The canvas will look as it did then. This is saved as a new version, so nothing is lost.';
+export const RESTORE_WORDS =
+  'The canvas will look as it did then. This is saved as a new version, so nothing is lost.';
 
 /** G-17: the versions sheet: read-only list; editors restore after the same confirm as the web. */
-export function VersionsSheet({ visible, onClose, docId, canEdit, onRestored }: { visible: boolean; onClose: () => void; docId: string; canEdit: boolean; onRestored: () => void }) {
+export function VersionsSheet({
+  visible,
+  onClose,
+  docId,
+  canEdit,
+  onRestored,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  docId: string;
+  canEdit: boolean;
+  onRestored: () => void;
+}) {
   const [items, setItems] = useState<CanvasVersion[] | null>(null);
   const [confirm, setConfirm] = useState<CanvasVersion | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,7 +277,9 @@ export function VersionsSheet({ visible, onClose, docId, canEdit, onRestored }: 
     <BottomSheet visible={visible} onClose={onClose} title="Versions">
       <ScrollView>
         {items === null ? <Text tone="secondary">Loading</Text> : null}
-        {items?.length === 0 ? <Text tone="secondary">No saved versions yet. Save one on the web.</Text> : null}
+        {items?.length === 0 ? (
+          <Text tone="secondary">No saved versions yet. Save one on the web.</Text>
+        ) : null}
         {(items ?? []).map((v) => (
           <View key={v.number} style={styles.row}>
             <View style={styles.grow}>
@@ -177,7 +288,15 @@ export function VersionsSheet({ visible, onClose, docId, canEdit, onRestored }: 
                 {v.element_count} items{v.made_by_name ? ` · ${v.made_by_name}` : ''}
               </Text>
             </View>
-            {canEdit ? <Button size="sm" variant="secondary" fullWidth={false} label="Restore" onPress={() => setConfirm(v)} /> : null}
+            {canEdit ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                fullWidth={false}
+                label="Restore"
+                onPress={() => setConfirm(v)}
+              />
+            ) : null}
           </View>
         ))}
       </ScrollView>
@@ -207,12 +326,30 @@ export function VersionsSheet({ visible, onClose, docId, canEdit, onRestored }: 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[8], paddingVertical: space[8], minHeight: 44 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[8],
+    paddingVertical: space[8],
+    minHeight: 44,
+  },
   on: { backgroundColor: color.surfaceSelected },
   grow: { flex: 1 },
   child: { paddingLeft: space[16] },
   form: { gap: space[8], paddingVertical: space[8] },
-  input: { minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderColor: color.borderControl, borderRadius: 8, padding: space[8], color: color.textPrimary },
-  thread: { gap: space[4], paddingVertical: space[8], borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.borderSubtle },
+  input: {
+    minHeight: 44,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderControl,
+    borderRadius: 8,
+    padding: space[8],
+    color: color.textPrimary,
+  },
+  thread: {
+    gap: space[4],
+    paddingVertical: space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: color.borderSubtle,
+  },
   bold: { fontWeight: '600' },
 });

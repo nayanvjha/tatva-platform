@@ -48,7 +48,7 @@ export function sunPathSeries(
 }
 
 const angleBetween = (a: number, b: number): number => {
-  const d = Math.abs(((a % 360) + 360) % 360 - (((b % 360) + 360) % 360)) % 360;
+  const d = Math.abs((((a % 360) + 360) % 360) - (((b % 360) + 360) % 360)) % 360;
   return d > 180 ? 360 - d : d;
 };
 
@@ -89,9 +89,7 @@ export function roomSunByHour(
         levelId: level.id,
         hours: series.map((pt) => ({
           localHour: pt.localHour,
-          lit:
-            pt.daylight &&
-            usable.some((f) => angleBetween(f.azimuthDeg, pt.azimuthDeg) < 90),
+          lit: pt.daylight && usable.some((f) => angleBetween(f.azimuthDeg, pt.azimuthDeg) < 90),
         })),
       });
     }

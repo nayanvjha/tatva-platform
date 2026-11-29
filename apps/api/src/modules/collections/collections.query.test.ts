@@ -39,7 +39,20 @@ describe('collections facet query builder (G-05 task 8)', () => {
       expect(b.text).not.toContain(v);
     }
     expect(b.params).toEqual(
-      expect.arrayContaining([C, ['l-shaped'], ['japandi'], 'styles', ['greens'], 'colours', ['marble'], 'materials', 'medium', '3bhk', 'villa', 25]),
+      expect.arrayContaining([
+        C,
+        ['l-shaped'],
+        ['japandi'],
+        'styles',
+        ['greens'],
+        'colours',
+        ['marble'],
+        'materials',
+        'medium',
+        '3bhk',
+        'villa',
+        25,
+      ]),
     );
     expect(b.text).toContain(`v.source_kind = 'idea'`);
     expect(b.text).toContain('NOT v.made_with_ai');
@@ -51,8 +64,12 @@ describe('collections facet query builder (G-05 task 8)', () => {
 
   it('sorts by editor order, newest or real saves in 30 days, never by price', () => {
     const f = filtersFrom({});
-    expect(itemsQuery(C, f, 'recommended', null, 24).text).toContain('CASE WHEN v.pinned THEN 0 ELSE 1 END');
-    expect(itemsQuery(C, f, 'newest', null, 24).text).toContain('-extract(epoch FROM v.published_at)');
+    expect(itemsQuery(C, f, 'recommended', null, 24).text).toContain(
+      'CASE WHEN v.pinned THEN 0 ELSE 1 END',
+    );
+    expect(itemsQuery(C, f, 'newest', null, 24).text).toContain(
+      '-extract(epoch FROM v.published_at)',
+    );
     const saved = itemsQuery(C, f, 'most_saved', null, 24).text;
     expect(saved).toContain("interval '30 days'");
     expect(saved).toContain('count(DISTINCT b.added_by_user_id)');

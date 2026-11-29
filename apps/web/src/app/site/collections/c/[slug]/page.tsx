@@ -23,7 +23,12 @@ async function find(slug: string) {
 
 export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const c = await find((await params).slug);
-  return listingMetadata(`/collections/c/${c.slug}`, c.title, c.dek ?? `${c.title} on Tatva.`, await searchParams);
+  return listingMetadata(
+    `/collections/c/${c.slug}`,
+    c.title,
+    c.dek ?? `${c.title} on Tatva.`,
+    await searchParams,
+  );
 }
 
 /** G-07: an editorial or seasonal collection (`/collections/c/{slug}`). */

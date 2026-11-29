@@ -35,10 +35,7 @@ export type SiteCapture = z.infer<typeof SiteCapture>;
 export const CaptureManifest = z.object({ captures: z.array(SiteCapture) }).strict();
 
 /** The stored capture for a module, or null. An entry that fails the shape is ignored. */
-export function captureFor(
-  module: CaptureModule,
-  m: unknown = manifest,
-): SiteCapture | null {
+export function captureFor(module: CaptureModule, m: unknown = manifest): SiteCapture | null {
   const parsed = CaptureManifest.safeParse(m);
   if (!parsed.success) return null;
   return parsed.data.captures.find((c) => c.module === module) ?? null;

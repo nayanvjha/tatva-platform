@@ -50,7 +50,11 @@ export function SpatialCalibrationControl({ initial }: { initial: SpatialCalibra
   }
 
   return (
-    <section className={styles.region} aria-label="Spatial calibration" data-testid="si-calibration">
+    <section
+      className={styles.region}
+      aria-label="Spatial calibration"
+      data-testid="si-calibration"
+    >
       <p className="t-title-3" data-testid="si-assessment-state">
         {allowed
           ? 'The index may be called a professional assessment.'
@@ -108,7 +112,9 @@ export function SpatialCalibrationControl({ initial }: { initial: SpatialCalibra
         <textarea
           maxLength={400}
           value={draft.note ?? ''}
-          onChange={(e) => setDraft({ ...draft, note: e.target.value === '' ? null : e.target.value })}
+          onChange={(e) =>
+            setDraft({ ...draft, note: e.target.value === '' ? null : e.target.value })
+          }
         />
       </label>
 

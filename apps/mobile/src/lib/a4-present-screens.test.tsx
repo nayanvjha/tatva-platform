@@ -240,7 +240,9 @@ describe('B-07 Present board (A4 11.5)', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByText('Made with Tatva AI. A concept to discuss with a professional. Not to scale.'),
+      screen.getByText(
+        'Made with Tatva AI. A concept to discuss with a professional. Not to scale.',
+      ),
     ).toBeTruthy();
     expect(screen.getAllByText('Made with Tatva AI').length).toBeGreaterThan(0);
     expect(screen.getByText('Limewash sand, #EAE4D8')).toBeTruthy();
@@ -331,7 +333,9 @@ describe('B-07 Present board (A4 11.5)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Include notes')).toBeTruthy();
     expect(screen.getByText('Living room, Sector 56, Tatva board.pdf')).toBeTruthy();
-    expect(screen.getByText('Tatva AI designs keep their Made with Tatva AI tag in the PDF.')).toBeTruthy();
+    expect(
+      screen.getByText('Tatva AI designs keep their Made with Tatva AI tag in the PDF.'),
+    ).toBeTruthy();
   });
 
   it('B-07 / Export options, image warning: a failed image warns and Try again reloads it', async () => {

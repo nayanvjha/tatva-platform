@@ -28,7 +28,16 @@ export const PROJECT_ASSET_KINDS = [
 export const ProjectAssetKind = z.enum(PROJECT_ASSET_KINDS);
 export type ProjectAssetKind = z.infer<typeof ProjectAssetKind>;
 
-export const ProjectAssetSource = z.enum(['upload', 'collection', 'studio', 'canvas', 'plan', 'video', 'catalogue', 'board']);
+export const ProjectAssetSource = z.enum([
+  'upload',
+  'collection',
+  'studio',
+  'canvas',
+  'plan',
+  'video',
+  'catalogue',
+  'board',
+]);
 export type ProjectAssetSource = z.infer<typeof ProjectAssetSource>;
 
 /** The licence terms copied when an asset is made (03 section 5.2 rule 2); re-checked on every later use. */
@@ -110,7 +119,9 @@ export const ProjectAssetListQuery = z
 export type ProjectAssetListQuery = z.infer<typeof ProjectAssetListQuery>;
 
 /** `GET /me/library`: every asset across the projects the member can view. */
-export const LibraryQuery = ProjectAssetListQuery.extend({ project_id: z.uuid().optional() }).strict();
+export const LibraryQuery = ProjectAssetListQuery.extend({
+  project_id: z.uuid().optional(),
+}).strict();
 export type LibraryQuery = z.infer<typeof LibraryQuery>;
 
 const title = z.string().trim().min(1).max(120).optional();
@@ -201,7 +212,9 @@ export type SpineProjectList = z.infer<typeof SpineProjectList>;
  * answer a short 302 to a signed picture link, for someone on the project only. The two picture
  * sizes a card or a cover draws.
  */
-export const ProjectImageQuery = z.object({ variant: z.enum(['display', 'thumb']).default('display') }).strict();
+export const ProjectImageQuery = z
+  .object({ variant: z.enum(['display', 'thumb']).default('display') })
+  .strict();
 export type ProjectImageQuery = z.infer<typeof ProjectImageQuery>;
 
 /** `POST /home-projects/{id}/assets/{assetId}/cover` (owner or editor): the project's cover now. */

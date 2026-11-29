@@ -489,7 +489,8 @@ export const WS = {
   'ws.versions.model': 'Model: {model}',
   'ws.home_project.label': 'Add to a home project',
   'ws.home_project.none': 'None',
-  'ws.home_project.help': 'Your room photo is added to the project, so everyone on it can see where this design started.',
+  'ws.home_project.help':
+    'Your room photo is added to the project, so everyone on it can see where this design started.',
   // ARD 13 (D-ARD-20): the image check of an AI output.
   'ws.review.checking': 'This image is being checked. You can share it once the check is done.',
   'ws.review.held': 'This image was held by our safety check. Nothing was used up.',
@@ -513,7 +514,8 @@ export const WS = {
   'ws.level.ai_image_help':
     'A picture made by Tatva AI from your photo. It is an idea, not a measured drawing.',
   'ws.level.ai_edit': 'Tatva AI edit',
-  'ws.level.ai_edit_help': 'One part changed by Tatva AI. The rest is kept from the version before.',
+  'ws.level.ai_edit_help':
+    'One part changed by Tatva AI. The rest is kept from the version before.',
   'ws.level.approximate': 'Approximate layout from a photo',
   'ws.level.approximate_help': 'Sizes are the ones you typed. Check them before you buy or build.',
   'ws.state.empty': 'Start with a photo of your room',

@@ -55,7 +55,9 @@ async function featherWeights(mask: RawMask, featherPx: number): Promise<Float32
     for (let i = 0; i < n; i++) w[i] = mask.data[i]! >= 128 ? 1 : 0;
     return w;
   }
-  const blurred = await sharp(Buffer.from(mask.data), { raw: { width: mask.width, height: mask.height, channels: 1 } })
+  const blurred = await sharp(Buffer.from(mask.data), {
+    raw: { width: mask.width, height: mask.height, channels: 1 },
+  })
     .blur(Math.max(0.3, featherPx / 2))
     .extractChannel(0)
     .raw()
@@ -66,7 +68,8 @@ async function featherWeights(mask: RawMask, featherPx: number): Promise<Float32
 
 function sobelEdges(rgb: Uint8Array, width: number, height: number): Uint8Array {
   const grey = new Float32Array(width * height);
-  for (let i = 0; i < grey.length; i++) grey[i] = 0.299 * rgb[i * 3]! + 0.587 * rgb[i * 3 + 1]! + 0.114 * rgb[i * 3 + 2]!;
+  for (let i = 0; i < grey.length; i++)
+    grey[i] = 0.299 * rgb[i * 3]! + 0.587 * rgb[i * 3 + 1]! + 0.114 * rgb[i * 3 + 2]!;
   const edges = new Uint8Array(width * height);
   for (let y = 1; y < height - 1; y++)
     for (let x = 1; x < width - 1; x++) {
@@ -79,7 +82,12 @@ function sobelEdges(rgb: Uint8Array, width: number, height: number): Uint8Array 
 }
 
 /** Share of the base's strong edges that are edges in the result too (no threshold is set on it yet). */
-export function structureOverlap(base: Uint8Array, result: Uint8Array, width: number, height: number): number {
+export function structureOverlap(
+  base: Uint8Array,
+  result: Uint8Array,
+  width: number,
+  height: number,
+): number {
   const a = sobelEdges(base, width, height);
   const b = sobelEdges(result, width, height);
   let edges = 0;
@@ -110,8 +118,10 @@ export async function compositeOutput(input: {
   const meta = await sharp(input.output).metadata();
   const ow = meta.width ?? 0;
   const oh = meta.height ?? 0;
-  if (!ow || !oh || !sameShape({ width: ow, height: oh }, base, input.aspectTolerance)) throw new CompositeError('aspect');
-  if (ow !== base.width || oh !== base.height) notes.push(`output_resized:${base.width}x${base.height}`);
+  if (!ow || !oh || !sameShape({ width: ow, height: oh }, base, input.aspectTolerance))
+    throw new CompositeError('aspect');
+  if (ow !== base.width || oh !== base.height)
+    notes.push(`output_resized:${base.width}x${base.height}`);
   const out = await rawRgb(input.output, { width: base.width, height: base.height });
   const weights = await featherWeights(mask, input.featherPx);
   const n = base.width * base.height;
@@ -120,17 +130,31 @@ export async function compositeOutput(input: {
     const a = weights[i]!;
     for (let c = 0; c < 3; c++) {
       const k = i * 3 + c;
-      blended[k] = a === 0 ? base.data[k]! : a === 1 ? out.data[k]! : Math.round(base.data[k]! * (1 - a) + out.data[k]! * a);
+      blended[k] =
+        a === 0
+          ? base.data[k]!
+          : a === 1
+            ? out.data[k]!
+            : Math.round(base.data[k]! * (1 - a) + out.data[k]! * a);
     }
   }
   const outsideMask = dilate(mask, Math.max(input.marginPx ?? 0, Math.ceil(input.featherPx)));
   let outside = 0;
   for (let i = 0; i < n; i++) {
     if (outsideMask[i]) continue;
-    if (blended[i * 3] !== base.data[i * 3] || blended[i * 3 + 1] !== base.data[i * 3 + 1] || blended[i * 3 + 2] !== base.data[i * 3 + 2]) outside += 1;
+    if (
+      blended[i * 3] !== base.data[i * 3] ||
+      blended[i * 3 + 1] !== base.data[i * 3 + 1] ||
+      blended[i * 3 + 2] !== base.data[i * 3 + 2]
+    )
+      outside += 1;
   }
   if (outside !== 0) throw new CompositeError('outside_changed');
-  const png = await sharp(Buffer.from(blended), { raw: { width: base.width, height: base.height, channels: 3 } }).png().toBuffer();
+  const png = await sharp(Buffer.from(blended), {
+    raw: { width: base.width, height: base.height, channels: 3 },
+  })
+    .png()
+    .toBuffer();
   return {
     png,
     width: base.width,

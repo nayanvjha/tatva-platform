@@ -38,7 +38,12 @@ export default async function ProductPage() {
         <h1 className={styles.headline}>{C.title}</h1>
         <p className={`${styles.lede} t-body-lg`}>{C.lede}</p>
       </header>
-      <SiteSection page="product" section="journey" className={styles.section} labelledBy="journey-title">
+      <SiteSection
+        page="product"
+        section="journey"
+        className={styles.section}
+        labelledBy="journey-title"
+      >
         <h2 id="journey-title" className="visually-hidden">
           {C.title}
         </h2>

@@ -8,7 +8,8 @@ export const EVAL_COPY = {
   title: 'Tatva AI eval',
   caption: 'Eval runs, newest first',
   forbidden: "You don't have access to Tatva AI eval",
-  forbiddenLine: 'Tatva AI eval is open to Ops and Super admin. Ask a super admin if you need access.',
+  forbiddenLine:
+    'Tatva AI eval is open to Ops and Super admin. Ask a super admin if you need access.',
   empty: 'No eval runs yet.',
   emptyLine:
     'Runs appear here after the room eval harness runs. Real runs wait for an image provider key.',

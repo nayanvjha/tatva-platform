@@ -3,7 +3,20 @@ import { type scene } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, NetworkError } from '../api';
 import { canvasDocsApi } from './api';
-import { beginSave, change, conflicted, fromServer, keepMine, redo, retryDelay, SAVE_DEBOUNCE_MS, saved, saveFailed, undo, type PhoneDoc } from './doc';
+import {
+  beginSave,
+  change,
+  conflicted,
+  fromServer,
+  keepMine,
+  redo,
+  retryDelay,
+  SAVE_DEBOUNCE_MS,
+  saved,
+  saveFailed,
+  undo,
+  type PhoneDoc,
+} from './doc';
 import { readKeptDoc, writeKeptDoc } from './store';
 
 /**
@@ -39,7 +52,10 @@ export function useCanvasDoc(id: string) {
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return setLoad('missing');
       if (kept) {
-        const next = { ...fromServer(kept.version, kept.elements, kept.pending), status: 'offline' as const };
+        const next = {
+          ...fromServer(kept.version, kept.elements, kept.pending),
+          status: 'offline' as const,
+        };
         ref.current = next;
         setDoc(next);
         setLoad('ready');
@@ -58,29 +74,42 @@ export function useCanvasDoc(id: string) {
     if (!doc) return;
     writeKeptDoc(id, {
       version: doc.version,
-      elements: [...doc.scene.values()].map((e) => ({ ...e, file_id: doc.files.get(e.id) ?? null })),
+      elements: [...doc.scene.values()].map((e) => ({
+        ...e,
+        file_id: doc.files.get(e.id) ?? null,
+      })),
       pending: [...doc.sending, ...doc.pending],
     });
   }, [doc, id]);
 
   // The save loop.
   useEffect(() => {
-    if (!doc || !doc.pending.length || doc.sending.length || doc.status === 'conflict' || doc.status === 'offline') return;
-    const t = setTimeout(() => {
-      const cur = ref.current;
-      if (!cur) return;
-      const { state, batch } = beginSave(cur);
-      if (!batch) return;
-      ref.current = state;
-      setDoc(state);
-      void canvasDocsApi
-        .ops(id, batch.base_version, batch.ops)
-        .then((r) => update((s) => saved(s, r.version)))
-        .catch((e: unknown) => {
-          if (e instanceof ApiError && e.status === 409) return update(conflicted);
-          update(saveFailed);
-        });
-    }, retryDelay(doc) ?? SAVE_DEBOUNCE_MS);
+    if (
+      !doc ||
+      !doc.pending.length ||
+      doc.sending.length ||
+      doc.status === 'conflict' ||
+      doc.status === 'offline'
+    )
+      return;
+    const t = setTimeout(
+      () => {
+        const cur = ref.current;
+        if (!cur) return;
+        const { state, batch } = beginSave(cur);
+        if (!batch) return;
+        ref.current = state;
+        setDoc(state);
+        void canvasDocsApi
+          .ops(id, batch.base_version, batch.ops)
+          .then((r) => update((s) => saved(s, r.version)))
+          .catch((e: unknown) => {
+            if (e instanceof ApiError && e.status === 409) return update(conflicted);
+            update(saveFailed);
+          });
+      },
+      retryDelay(doc) ?? SAVE_DEBOUNCE_MS,
+    );
     return () => clearTimeout(t);
   }, [doc, id, update]);
 

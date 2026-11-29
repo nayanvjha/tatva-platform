@@ -1,6 +1,11 @@
 'use client';
 
-import { type AiCapability, CreditBalance, creditPriceLine, CreditLedgerPage } from '@tatva/contracts';
+import {
+  type AiCapability,
+  CreditBalance,
+  creditPriceLine,
+  CreditLedgerPage,
+} from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 
@@ -9,9 +14,15 @@ import { memberFetch } from '@/lib/member-api';
  * line on an AI submit. Every figure comes from the API; nothing here is a hard-coded price. With
  * credits switched off (or the member signed out) there is no line at all.
  */
-export const readCredits = (fetcher?: typeof fetch) => memberFetch('/me/credits', CreditBalance, {}, fetcher);
+export const readCredits = (fetcher?: typeof fetch) =>
+  memberFetch('/me/credits', CreditBalance, {}, fetcher);
 export const readLedger = (cursor?: string, fetcher?: typeof fetch) =>
-  memberFetch(`/me/credits/ledger${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, CreditLedgerPage, {}, fetcher);
+  memberFetch(
+    `/me/credits/ledger${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+    CreditLedgerPage,
+    {},
+    fetcher,
+  );
 
 export function priceLineFor(b: CreditBalance | null, capability: AiCapability): string | null {
   if (!b?.enabled) return null;

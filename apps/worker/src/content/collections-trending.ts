@@ -20,7 +20,9 @@ interface Trending {
 }
 
 async function setting(sql: Sql): Promise<Trending> {
-  const [r] = await sql<{ value: Trending }[]>`SELECT value FROM settings WHERE key = 'collections.trending'`;
+  const [r] = await sql<
+    { value: Trending }[]
+  >`SELECT value FROM settings WHERE key = 'collections.trending'`;
   return r?.value ?? { window_days: 14, min_activity: 20, min_items: 8 };
 }
 
@@ -49,7 +51,8 @@ export async function runCollectionsTrending(
      LIMIT 48`;
   const activity = rows.reduce((a, r) => a + Number(r.score), 0);
   const written = activity >= t.min_activity && rows.length >= t.min_items;
-  if (written) await valkey.set(TRENDING_KEY, JSON.stringify(rows.map((r) => r.design_id)), 'EX', TTL_S);
+  if (written)
+    await valkey.set(TRENDING_KEY, JSON.stringify(rows.map((r) => r.design_id)), 'EX', TTL_S);
   else await valkey.del(TRENDING_KEY);
   return { activity, ranked: rows.length, written, pruned };
 }

@@ -19,12 +19,18 @@ describe('G-05 collections contracts', () => {
   });
 
   it('item filters take one or many node slugs and refuse anything else, including a price', () => {
-    const q = CollectionItemsQuery.parse({ style: 'japandi', colour: ['greens', 'blues'], hide_ai: 'true' });
+    const q = CollectionItemsQuery.parse({
+      style: 'japandi',
+      colour: ['greens', 'blues'],
+      hide_ai: 'true',
+    });
     expect(q).toEqual({ style: ['japandi'], colour: ['greens', 'blues'], hide_ai: true });
     expect(() => CollectionItemsQuery.parse({ style: 'Japandi; drop' })).toThrow();
     expect(() => CollectionItemsQuery.parse({ max_price: '5000' })).toThrow();
     expect(() => CollectionItemsQuery.parse({ sort: 'price' })).toThrow();
-    expect(CollectionListQuery.parse({ node: 'rooms/kitchen/l-shaped' }).node).toBe('rooms/kitchen/l-shaped');
+    expect(CollectionListQuery.parse({ node: 'rooms/kitchen/l-shaped' }).node).toBe(
+      'rooms/kitchen/l-shaped',
+    );
     expect(() => CollectionListQuery.parse({ node: '../etc' })).toThrow();
   });
 

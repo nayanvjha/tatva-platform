@@ -203,7 +203,9 @@ export class AiGatewayService {
   ): Promise<{ route: AiRoute; consentVersion: string }> {
     await this.assertEnabled();
     // G-24 (TD-22): every estimate converts at the rate in settings.
-    const fx = await this.settings.getOptional(SETTING.aiFx.key, SETTING.aiFx.schema).catch(() => undefined);
+    const fx = await this.settings
+      .getOptional(SETTING.aiFx.key, SETTING.aiFx.schema)
+      .catch(() => undefined);
     setInrPerUsd(fx?.inr_per_usd);
     const caps = (await this.capabilitiesOn()) as Record<string, boolean> | undefined;
     if (!caps?.[capability]) throw new ApiError('AI_DISABLED', { reason: 'capability_off' });
@@ -428,7 +430,9 @@ export class AiGatewayService {
         : {}),
     };
     const userText = stripPii(input.userText ?? '').text;
-    const negative = input.negativePrompt ? stripPii(input.negativePrompt).text.slice(0, 1000) : null;
+    const negative = input.negativePrompt
+      ? stripPii(input.negativePrompt).text.slice(0, 1000)
+      : null;
     // ARD 03C (debt 4): the nonce joins the hashed params; the spec id never does.
     const hash = AiGatewayService.inputHash(
       [
@@ -465,7 +469,9 @@ export class AiGatewayService {
         }
         // G-24: with credits on, a priced run is refused when the available balance is short; the
         // price shown now is stored on the run and is what the worker charges when it finishes.
-        const creditPrice = this.credits ? await this.credits.checkForRun(tx, actor.userId, input.capability) : null;
+        const creditPrice = this.credits
+          ? await this.credits.checkForRun(tx, actor.userId, input.capability)
+          : null;
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,

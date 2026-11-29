@@ -54,7 +54,12 @@ const BASE = { ai: 'on', room_upload: 'on', ai_redesign: 'on', ai_workspace: 'on
 const status: AiStatus = {
   enabled: true,
   paused: false,
-  consent: { required: false, given_at: '2026-11-20T10:00:00.000Z', notice_id: ID(9), notice_version: '1' },
+  consent: {
+    required: false,
+    given_at: '2026-11-20T10:00:00.000Z',
+    notice_id: ID(9),
+    notice_version: '1',
+  },
   active_run_id: null,
   capabilities: { room_redesign: { enabled: true } },
   data_processing_regions: ['global'],
@@ -73,7 +78,12 @@ const ai = (f: AppFeatures): AiContext => ({
 });
 
 const json = (code: number, body: unknown) =>
-  Promise.resolve(new Response(JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json' } }));
+  Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status: code,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
 
 let host: HTMLDivElement;
 let root: Root;
@@ -91,7 +101,8 @@ afterEach(() => {
 const flush = async (n = 12) => {
   for (let i = 0; i < n; i += 1) await act(() => Promise.resolve());
 };
-const picker = () => host.querySelector<HTMLSelectElement>('[data-testid="home-project-picker"] select');
+const picker = () =>
+  host.querySelector<HTMLSelectElement>('[data-testid="home-project-picker"] select');
 
 describe('home project picker rules', () => {
   it('keeps owner and editor projects with accepted invitations, in list order', () => {
@@ -105,7 +116,10 @@ describe('home project picker rules', () => {
   });
 
   it('sends the field only with the Studio switch on and a project chosen', () => {
-    expect(newProjectBody(ID(7), true, ID(3))).toEqual({ source_photo_set_id: ID(7), home_project_id: ID(3) });
+    expect(newProjectBody(ID(7), true, ID(3))).toEqual({
+      source_photo_set_id: ID(7),
+      home_project_id: ID(3),
+    });
     expect(newProjectBody(ID(7), true, null)).toEqual({ source_photo_set_id: ID(7) });
     expect(newProjectBody(ID(7), false, ID(3))).toEqual({ source_photo_set_id: ID(7) });
   });
@@ -145,7 +159,9 @@ describe('new design screen', () => {
       if (url === '/api/v1/me/projects') return projects();
       if (url === '/api/v1/workspace/styles') return json(200, { items: [] });
       if (url === '/api/v1/workspace/room-types') return json(200, { items: [] });
-      return json(404, { error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'r' } });
+      return json(404, {
+        error: { code: 'NOT_FOUND', message: 'x', details: {}, request_id: 'r' },
+      });
     });
     vi.stubGlobal('fetch', f);
     return f;
@@ -179,7 +195,9 @@ describe('new design screen', () => {
   });
 
   it('when the list cannot load (project spine off): no picker', async () => {
-    stub(() => json(404, { error: { code: 'FEATURE_OFF', message: 'x', details: {}, request_id: 'r' } }));
+    stub(() =>
+      json(404, { error: { code: 'FEATURE_OFF', message: 'x', details: {}, request_id: 'r' } }),
+    );
     render(features({ ...BASE, studio_workspace_v2: 'on' }));
     await flush();
     expect(picker()).toBeNull();
@@ -204,9 +222,22 @@ describe('history line per version', () => {
     ...over,
   });
   const VERSIONS = [
-    version(1, { kind: 'original', made_with_ai: false, run_id: null, instruction_summary: null, model: null }),
-    version(2, { instruction_summary: 'Warm and calm, more plants', model: { provider: 'fake', model_id: 'fake-image-1' } }),
-    version(3, { kind: 'ai_edit', instruction_summary: null, model: { provider: 'fake', model_id: 'fake-edit-1' } }),
+    version(1, {
+      kind: 'original',
+      made_with_ai: false,
+      run_id: null,
+      instruction_summary: null,
+      model: null,
+    }),
+    version(2, {
+      instruction_summary: 'Warm and calm, more plants',
+      model: { provider: 'fake', model_id: 'fake-image-1' },
+    }),
+    version(3, {
+      kind: 'ai_edit',
+      instruction_summary: null,
+      model: { provider: 'fake', model_id: 'fake-edit-1' },
+    }),
   ];
   const actions: VersionActions = {
     onView: vi.fn(),
@@ -221,13 +252,23 @@ describe('history line per version', () => {
   const show = (history: boolean) =>
     act(() =>
       root.render(
-        <VersionList versions={VERSIONS} currentId={null} picked={[]} busy={false} readOnly={false} actions={actions} history={history} />,
+        <VersionList
+          versions={VERSIONS}
+          currentId={null}
+          picked={[]}
+          busy={false}
+          readOnly={false}
+          actions={actions}
+          history={history}
+        />,
       ),
     );
 
   it('shows the stored words and the model, and leaves out what is not there', () => {
     show(true);
-    expect(row(2).querySelector('[data-version-asked]')!.textContent).toBe('You asked: Warm and calm, more plants');
+    expect(row(2).querySelector('[data-version-asked]')!.textContent).toBe(
+      'You asked: Warm and calm, more plants',
+    );
     expect(row(2).querySelector('[data-version-model]')!.textContent).toBe('Model: fake-image-1');
     expect(row(3).querySelector('[data-version-asked]')).toBeNull();
     expect(row(3).querySelector('[data-version-model]')!.textContent).toBe('Model: fake-edit-1');

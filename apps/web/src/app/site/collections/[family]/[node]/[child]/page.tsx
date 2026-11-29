@@ -5,12 +5,20 @@ import { resolveNode } from '@/lib/web-collection-node';
 
 export const dynamic = 'force-dynamic';
 
-type P = { params: Promise<{ family: string; node: string; child: string }>; searchParams: Promise<Search> };
+type P = {
+  params: Promise<{ family: string; node: string; child: string }>;
+  searchParams: Promise<Search>;
+};
 
 export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const { family, node, child } = await params;
   const r = await resolveNode(family, node, child);
-  return listingMetadata(r.path, r.title, r.description ?? `${r.title} designs and ideas on Tatva.`, await searchParams);
+  return listingMetadata(
+    r.path,
+    r.title,
+    r.description ?? `${r.title} designs and ideas on Tatva.`,
+    await searchParams,
+  );
 }
 
 /** G-07: a child listing (`/collections/rooms/kitchen/l-shaped`): the parent's list, one child. */

@@ -124,7 +124,12 @@ export function DesignScreen({ id }: { id: string }) {
         ) : null}
         {d.summary ? <Text tone="secondary">{d.summary}</Text> : null}
         {projectSaver.note ? (
-          <Text variant="small" tone="secondary" accessibilityLiveRegion="polite" testID="saved-to-project">
+          <Text
+            variant="small"
+            tone="secondary"
+            accessibilityLiveRegion="polite"
+            testID="saved-to-project"
+          >
             {projectSaver.note}
           </Text>
         ) : null}

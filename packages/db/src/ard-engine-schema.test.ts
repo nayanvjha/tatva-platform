@@ -113,11 +113,25 @@ describe('0066 and 0067 apply (ARD 03A)', () => {
       ],
       redesign_versions: ['edit_id', 'spec_id', 'label', 'source_version_id'],
       room_findings: ['analysis', 'analysis_version'],
-      ai_runs: ['nonce', 'seed', 'spec_id', 'instruction_hash', 'base_version_id', 'reserved_paise'],
+      ai_runs: [
+        'nonce',
+        'seed',
+        'spec_id',
+        'instruction_hash',
+        'base_version_id',
+        'reserved_paise',
+      ],
       ai_run_outputs: ['master_file_id', 'concept_label', 'seed_used', 'checks'],
       styles: ['spec', 'room_types', 'sort_order'],
       workspace_specs: ['spec', 'compiler_version', 'prompt_version', 'instruction_hash'],
-      workspace_references: ['file_id', 'role', 'analysis_run_id', 'analysis', 'analysis_status', 'deleted_at'],
+      workspace_references: [
+        'file_id',
+        'role',
+        'analysis_run_id',
+        'analysis',
+        'analysis_status',
+        'deleted_at',
+      ],
       workspace_edits: [
         'base_version_id',
         'mask_file_id',
@@ -143,7 +157,16 @@ describe('0066 and 0067 apply (ARD 03A)', () => {
         'scores',
         'failures',
       ],
-      ai_run_events: ['run_id', 'step', 'started_at', 'finished_at', 'outcome', 'provider', 'latency_ms', 'detail'],
+      ai_run_events: [
+        'run_id',
+        'step',
+        'started_at',
+        'finished_at',
+        'outcome',
+        'provider',
+        'latency_ms',
+        'detail',
+      ],
     };
     for (const [table, cols] of Object.entries(want)) {
       const rows = await temp.sql<{ c: string }[]>`
@@ -184,7 +207,9 @@ describe('worker insert grant (D-ARD-23)', () => {
         INSERT INTO ai_run_outputs (run_id, variant_index, file_id) VALUES (${runId}, 0, ${fileId})
         RETURNING id`;
       expect(row!.id).toBeTruthy();
-      const [own] = await asWorker<{ v: boolean }[]>`SELECT ai_file_is_owned_by_project(${fileId}) AS v`;
+      const [own] = await asWorker<
+        { v: boolean }[]
+      >`SELECT ai_file_is_owned_by_project(${fileId}) AS v`;
       expect(own!.v).toBe(false);
     } finally {
       await asWorker.end();

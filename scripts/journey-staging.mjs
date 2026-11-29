@@ -67,10 +67,17 @@ await step('1 Discover', async () => {
   if (!item) throw new Error('collection has no items');
 });
 await step('2 Save', async () => {
-  const p = await call('POST', '/home-projects', { name: `Journey ${new Date().toISOString().slice(0, 16)}` });
+  const p = await call('POST', '/home-projects', {
+    name: `Journey ${new Date().toISOString().slice(0, 16)}`,
+  });
   if (p.status !== 201) throw new Error(`project answered ${p.status}`);
   projectId = p.json.id;
-  const s = await call('POST', `/collections/items/${item}/save-to-project`, { project_id: projectId }, randomUUID());
+  const s = await call(
+    'POST',
+    `/collections/items/${item}/save-to-project`,
+    { project_id: projectId },
+    randomUUID(),
+  );
   if (s.status !== 200) throw new Error(`save answered ${s.status}`);
   assetId = s.json.asset_id;
 });
@@ -84,30 +91,52 @@ await step('4 Generate variation', async () => {
     say('4 Generate variation', 'SKIP', 'not_set_up (image key D-EC-03)');
     return 'skip';
   }
-  say('4 Generate variation', 'SKIP', 'run it from Studio on the phone walk; this script does not spend');
+  say(
+    '4 Generate variation',
+    'SKIP',
+    'run it from Studio on the phone walk; this script does not spend',
+  );
   return 'skip';
 });
 await step('5 Send to Canvas', async () => {
-  const d = await call('POST', '/canvas/documents', { title: 'Journey board', home_project_id: projectId }, randomUUID());
+  const d = await call(
+    'POST',
+    '/canvas/documents',
+    { title: 'Journey board', home_project_id: projectId },
+    randomUUID(),
+  );
   if (d.status !== 201) throw new Error(`canvas answered ${d.status} (features.canvas_web?)`);
   docId = d.json.id;
-  const i = await call('POST', `/canvas/documents/${docId}/import`, { source: 'project_asset', asset_id: assetId, x: 40, y: 40 });
+  const i = await call('POST', `/canvas/documents/${docId}/import`, {
+    source: 'project_asset',
+    asset_id: assetId,
+    x: 40,
+    y: 40,
+  });
   if (i.status !== 201) throw new Error(`import answered ${i.status}`);
 });
 await step('6 Edit board', async () => {
   const full = await call('GET', `/canvas/documents/${docId}`);
   const el = full.json.elements.find((e) => e.type === 'image');
-  const o = await call('POST', `/canvas/documents/${docId}/ops`, { base_version: full.json.document.version, ops: [{ op: 'update', id: el.id, fields: { x: 120 } }] });
+  const o = await call('POST', `/canvas/documents/${docId}/ops`, {
+    base_version: full.json.document.version,
+    ops: [{ op: 'update', id: el.id, fields: { x: 120 } }],
+  });
   if (o.status !== 200) throw new Error(`ops answered ${o.status}`);
 });
 say('7 Generate video', 'SKIP', 'video skipped by the founder (G-18 to G-20)');
 await step('8 Export', async () => {
-  const e = await call('POST', `/canvas/documents/${docId}/exports`, { format: 'pdf', scope: { kind: 'board' } });
+  const e = await call('POST', `/canvas/documents/${docId}/exports`, {
+    format: 'pdf',
+    scope: { kind: 'board' },
+  });
   if (e.status !== 202) throw new Error(`export answered ${e.status} (features.canvas_export?)`);
 });
 await step('Clean up', async () => {
   if (projectId) await call('POST', `/home-projects/${projectId}/archive`);
 });
 const failed = results.filter((r) => r.outcome === 'FAIL').length;
-console.log(failed ? `${failed} step(s) failed.` : 'Every step passed or was skipped with its gate.');
+console.log(
+  failed ? `${failed} step(s) failed.` : 'Every step passed or was skipped with its gate.',
+);
 process.exit(failed ? 1 : 0);

@@ -9,7 +9,10 @@ import { z } from './zod';
  */
 const id = z.uuid();
 const isoInstant = z.iso.datetime({ offset: false });
-const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80);
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .max(80);
 
 export const NodeStatus = z.enum(['draft', 'live', 'retired']);
 export const CollectionStatus = z.enum(['draft', 'scheduled', 'live', 'unpublished']);
@@ -75,7 +78,15 @@ export const TaxonomyNodePatch = z
   .refine((b) => Object.keys(b).length > 0, 'empty_patch');
 export type TaxonomyNodePatch = z.infer<typeof TaxonomyNodePatch>;
 
-export const SpecFieldType = z.enum(['text', 'number_mm', 'enum', 'list', 'size', 'finish_ref', 'product_ref']);
+export const SpecFieldType = z.enum([
+  'text',
+  'number_mm',
+  'enum',
+  'list',
+  'size',
+  'finish_ref',
+  'product_ref',
+]);
 export const SpecField = z
   .object({
     key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
@@ -111,9 +122,7 @@ export const AdminCollection = z
   .strict();
 export type AdminCollection = z.infer<typeof AdminCollection>;
 
-export const AdminCollectionListQuery = z
-  .object({ status: CollectionStatus.optional() })
-  .strict();
+export const AdminCollectionListQuery = z.object({ status: CollectionStatus.optional() }).strict();
 export type AdminCollectionListQuery = z.infer<typeof AdminCollectionListQuery>;
 
 export const AdminCollectionList = z
@@ -155,7 +164,10 @@ export const CollectionPatch = z
     expected_updated_at: isoInstant.optional(),
   })
   .strict()
-  .refine((b) => Object.keys(b).filter((k) => k !== 'expected_updated_at').length > 0, 'empty_patch');
+  .refine(
+    (b) => Object.keys(b).filter((k) => k !== 'expected_updated_at').length > 0,
+    'empty_patch',
+  );
 export type CollectionPatch = z.infer<typeof CollectionPatch>;
 
 export const SpecValueInput = z
@@ -165,7 +177,10 @@ export const SpecValueInput = z
     band: z.enum(['small', 'medium', 'large']).optional(),
   })
   .strict();
-export const SpecInput = z.record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), SpecValueInput.nullable());
+export const SpecInput = z.record(
+  z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+  SpecValueInput.nullable(),
+);
 
 export const CollectionItemAdd = z
   .object({
@@ -177,7 +192,10 @@ export const CollectionItemAdd = z
     spec: SpecInput.optional(),
   })
   .strict()
-  .refine((b) => (b.studio_design_id ? 1 : 0) + (b.library_asset_id ? 1 : 0) === 1, 'exactly_one_source');
+  .refine(
+    (b) => (b.studio_design_id ? 1 : 0) + (b.library_asset_id ? 1 : 0) === 1,
+    'exactly_one_source',
+  );
 export type CollectionItemAdd = z.infer<typeof CollectionItemAdd>;
 
 /** A null spec value removes that field; `node_ids` replaces the item's nodes. */
@@ -212,7 +230,10 @@ export const AdminCollectionItem = z
     /** False when the read rule hides it now (expired licence, hidden design, ...). */
     visible: z.boolean(),
     node_ids: z.array(id),
-    spec: z.record(z.string(), z.object({ value: z.string(), state: SpecValueState, band: z.string().optional() })),
+    spec: z.record(
+      z.string(),
+      z.object({ value: z.string(), state: SpecValueState, band: z.string().optional() }),
+    ),
   })
   .strict();
 export type AdminCollectionItem = z.infer<typeof AdminCollectionItem>;
@@ -238,7 +259,9 @@ export const TaggingQueueItem = z
     /** Keys whose value is AI-read and waits for staff. */
     ai_read_keys: z.array(z.string()),
     /** Those values, for the confirm step. */
-    ai_read_values: z.array(z.object({ key: z.string(), value: z.string(), band: z.string().optional() }).strict()),
+    ai_read_values: z.array(
+      z.object({ key: z.string(), value: z.string(), band: z.string().optional() }).strict(),
+    ),
     suggestions: z.array(TagSuggestion),
   })
   .strict();

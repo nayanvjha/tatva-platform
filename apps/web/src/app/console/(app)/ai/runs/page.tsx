@@ -59,8 +59,17 @@ export default async function AiRunsPage({
     const v = AdminAiRunsQuery.shape[k].safeParse(param(sp[k]) || undefined);
     return v.success ? (v.data as AdminAiRunsQuery[K]) : undefined;
   };
-  const filters = { capability: pick('capability'), provider: pick('provider'), from: pick('from'), to: pick('to'), left_india: pick('left_india') };
-  const res = await adminGet(hrefWith('/ai/runs', { ...query, ...filters, limit: 50 }), AdminAiRunList);
+  const filters = {
+    capability: pick('capability'),
+    provider: pick('provider'),
+    from: pick('from'),
+    to: pick('to'),
+    left_india: pick('left_india'),
+  };
+  const res = await adminGet(
+    hrefWith('/ai/runs', { ...query, ...filters, limit: 50 }),
+    AdminAiRunList,
+  );
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const rows = res.ok ? res.data.data : [];
   const run = selected ? rows.find((r) => r.id === selected) : undefined;
@@ -100,7 +109,13 @@ export default async function AiRunsPage({
           value: t.value ?? 'all',
         }))}
       />
-      <form method="get" action="/ai/runs" className={styles.actions} aria-label="Narrow AI runs" data-testid="run-filters">
+      <form
+        method="get"
+        action="/ai/runs"
+        className={styles.actions}
+        aria-label="Narrow AI runs"
+        data-testid="run-filters"
+      >
         {status ? <input type="hidden" name="status" value={status} /> : null}
         <label>
           <span>Capability</span>
@@ -115,7 +130,12 @@ export default async function AiRunsPage({
         </label>
         <label>
           <span>Provider</span>
-          <input name="provider" defaultValue={filters.provider ?? ''} placeholder="anthropic" pattern="[a-z0-9_-]{1,40}" />
+          <input
+            name="provider"
+            defaultValue={filters.provider ?? ''}
+            placeholder="anthropic"
+            pattern="[a-z0-9_-]{1,40}"
+          />
         </label>
         <label>
           <span>From</span>

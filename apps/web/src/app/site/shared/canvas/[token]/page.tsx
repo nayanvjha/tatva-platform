@@ -81,8 +81,8 @@ export default async function SharedCanvasRoute({
       )}
       {c.threads ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
-        Pictures marked Made with Tatva AI were made with Tatva AI. Product cards show how close a product is to
-        the design; prices are not shown.
+        Pictures marked Made with Tatva AI were made with Tatva AI. Product cards show how close a
+        product is to the design; prices are not shown.
       </p>
       <Link href="/">Make your own on Tatva</Link>
     </article>

@@ -155,12 +155,8 @@ export function SpatialSection({
           onExplain={onExplain}
         />
       )}
-      {flags.recommendations && rescoreResult && (
-        <SpatialRescorePanel rescore={rescoreResult} />
-      )}
-      {flags.recommendations && (
-        <SpatialRecommendationsPanel recommendations={recommendations} />
-      )}
+      {flags.recommendations && rescoreResult && <SpatialRescorePanel rescore={rescoreResult} />}
+      {flags.recommendations && <SpatialRecommendationsPanel recommendations={recommendations} />}
       {flags.simulation && sim && (
         <SpatialSimulationPanel
           layer={sim.layer}

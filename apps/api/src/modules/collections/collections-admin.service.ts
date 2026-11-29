@@ -73,7 +73,10 @@ export class CollectionsAdminService {
   }
 
   private minLive(): Promise<number> {
-    return this.settings.get(SETTING.collectionsMinLiveItems.key, SETTING.collectionsMinLiveItems.schema);
+    return this.settings.get(
+      SETTING.collectionsMinLiveItems.key,
+      SETTING.collectionsMinLiveItems.schema,
+    );
   }
 
   private static mapError(err: unknown): never {
@@ -86,7 +89,8 @@ export class CollectionsAdminService {
       if (hit) throw new ApiError(hit);
     }
     if (code === UNIQUE_VIOLATION) {
-      if (/collection_items_(design|asset)_uq/.test(msg)) throw new ApiError('COLLECTION_ITEM_EXISTS');
+      if (/collection_items_(design|asset)_uq/.test(msg))
+        throw new ApiError('COLLECTION_ITEM_EXISTS');
       throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'slug', rule: 'unique' }] });
     }
     if (code === '23503') throw new ApiError('NOT_FOUND');
@@ -98,7 +102,13 @@ export class CollectionsAdminService {
     try {
       let cursor = '0';
       do {
-        const [next, keys] = await this.valkey.scan(cursor, 'MATCH', 'collections:facets:v1:*', 'COUNT', 200);
+        const [next, keys] = await this.valkey.scan(
+          cursor,
+          'MATCH',
+          'collections:facets:v1:*',
+          'COUNT',
+          200,
+        );
         cursor = next;
         if (keys.length) await this.valkey.del(...keys);
       } while (cursor !== '0');
@@ -150,8 +160,13 @@ export class CollectionsAdminService {
 
   async nodes(): Promise<AdminTaxonomyNodeList> {
     await this.assertOn();
-    const r = await this.db.sql.unsafe<Row[]>(`${this.nodeSql('TRUE')} ORDER BY n.kind, coalesce(p.position, n.position), p.id NULLS FIRST, n.position, n.slug`);
-    return { data: r.map((x) => CollectionsAdminService.node(x)), min_live_items: await this.minLive() };
+    const r = await this.db.sql.unsafe<Row[]>(
+      `${this.nodeSql('TRUE')} ORDER BY n.kind, coalesce(p.position, n.position), p.id NULLS FIRST, n.position, n.slug`,
+    );
+    return {
+      data: r.map((x) => CollectionsAdminService.node(x)),
+      min_live_items: await this.minLive(),
+    };
   }
 
   private async nodeById(id: string): Promise<AdminTaxonomyNode> {
@@ -160,12 +175,22 @@ export class CollectionsAdminService {
     return CollectionsAdminService.node(r);
   }
 
-  async createNode(staff: StaffActor, body: TaxonomyNodeCreate, reason: string): Promise<AdminTaxonomyNode> {
+  async createNode(
+    staff: StaffActor,
+    body: TaxonomyNodeCreate,
+    reason: string,
+  ): Promise<AdminTaxonomyNode> {
     await this.assertOn();
     if (body.parent_id) {
       const parent = await this.nodeById(body.parent_id);
-      if (parent.parent_id) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'parent_id', rule: 'two_levels' }] });
-      if (parent.kind !== body.kind) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'kind', rule: 'parent_kind' }] });
+      if (parent.parent_id)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ path: 'parent_id', rule: 'two_levels' }],
+        });
+      if (parent.kind !== body.kind)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ path: 'kind', rule: 'parent_kind' }],
+        });
     }
     let created: string;
     try {
@@ -178,11 +203,20 @@ export class CollectionsAdminService {
                     ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(body.synonyms ?? [])}::jsonb)))
             RETURNING id`),
         );
-        await this.write(tx, staff, reason, 'taxonomy.node.create', 'taxonomy_node', r!.id as string, null, {
-          kind: body.kind,
-          slug: body.slug,
-          status: 'draft',
-        });
+        await this.write(
+          tx,
+          staff,
+          reason,
+          'taxonomy.node.create',
+          'taxonomy_node',
+          r!.id as string,
+          null,
+          {
+            kind: body.kind,
+            slug: body.slug,
+            status: 'draft',
+          },
+        );
         return r!.id as string;
       });
     } catch (err) {
@@ -191,7 +225,12 @@ export class CollectionsAdminService {
     return this.nodeById(created);
   }
 
-  async patchNode(staff: StaffActor, id: string, body: TaxonomyNodePatch, reason: string): Promise<AdminTaxonomyNode> {
+  async patchNode(
+    staff: StaffActor,
+    id: string,
+    body: TaxonomyNodePatch,
+    reason: string,
+  ): Promise<AdminTaxonomyNode> {
     await this.assertOn();
     const before = await this.nodeById(id);
     let action = 'taxonomy.node.update';
@@ -199,14 +238,22 @@ export class CollectionsAdminService {
       if (body.status === 'live') {
         // The thin-page rule (07 section 11 rule 4): enough live items before it is linked.
         const min = await this.minLive();
-        if (before.live_items < min) throw new ApiError('COLLECTION_THIN', { min_live_items: min, live_items: before.live_items });
+        if (before.live_items < min)
+          throw new ApiError('COLLECTION_THIN', {
+            min_live_items: min,
+            live_items: before.live_items,
+          });
         action = 'taxonomy.node.publish';
       } else if (body.status === 'retired') {
         const replacement = body.replacement_id ?? null;
-        if (before.filed_items > 0 && !replacement) throw new ApiError('TAXONOMY_IN_USE', { filed_items: before.filed_items });
+        if (before.filed_items > 0 && !replacement)
+          throw new ApiError('TAXONOMY_IN_USE', { filed_items: before.filed_items });
         if (replacement) {
           const r = await this.nodeById(replacement);
-          if (r.id === id || r.status !== 'live') throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'replacement_id', rule: 'live_other_node' }] });
+          if (r.id === id || r.status !== 'live')
+            throw new ApiError('VALIDATION_FAILED', {
+              fields: [{ path: 'replacement_id', rule: 'live_other_node' }],
+            });
         }
         action = 'taxonomy.node.retire';
       } else {
@@ -222,7 +269,9 @@ export class CollectionsAdminService {
       if (body.seo_description !== undefined) put('seo_description', body.seo_description);
       if (body.position !== undefined) put('position', body.position);
       if (body.synonyms !== undefined)
-        set.push(sql`synonyms = ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(body.synonyms)}::jsonb))`);
+        set.push(
+          sql`synonyms = ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(body.synonyms)}::jsonb))`,
+        );
       if (body.status !== undefined) put('status', body.status);
       if (body.status === 'retired') put('replacement_id', body.replacement_id ?? null);
       else if (body.status !== undefined) put('replacement_id', null);
@@ -235,7 +284,16 @@ export class CollectionsAdminService {
           ON CONFLICT DO NOTHING`);
         await tx.execute(sql`DELETE FROM collection_item_nodes WHERE node_id = ${id}`);
       }
-      await this.write(tx, staff, reason, action, 'taxonomy_node', id, { status: before.status }, { ...body });
+      await this.write(
+        tx,
+        staff,
+        reason,
+        action,
+        'taxonomy_node',
+        id,
+        { status: before.status },
+        { ...body },
+      );
     });
     await this.published([]);
     return this.nodeById(id);
@@ -256,18 +314,33 @@ export class CollectionsAdminService {
     };
   }
 
-  async putSpecFields(staff: StaffActor, id: string, body: SpecFieldList, reason: string): Promise<SpecFieldList> {
+  async putSpecFields(
+    staff: StaffActor,
+    id: string,
+    body: SpecFieldList,
+    reason: string,
+  ): Promise<SpecFieldList> {
     await this.assertOn();
     await this.nodeById(id);
     const keys = body.data.map((f) => f.key);
-    if (new Set(keys).size !== keys.length) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'data', rule: 'unique_key' }] });
+    if (new Set(keys).size !== keys.length)
+      throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'data', rule: 'unique_key' }] });
     await this.db.db.transaction(async (tx) => {
       await tx.execute(sql`DELETE FROM collection_spec_fields WHERE node_id = ${id}`);
       for (const [i, f] of body.data.entries())
         await tx.execute(sql`
           INSERT INTO collection_spec_fields (node_id, key, label, type, options, position)
           VALUES (${id}, ${f.key}, ${f.label}, ${f.type}, ${JSON.stringify(f.options)}::jsonb, ${i})`);
-      await this.write(tx, staff, reason, 'taxonomy.spec_fields.update', 'taxonomy_node', id, null, { keys });
+      await this.write(
+        tx,
+        staff,
+        reason,
+        'taxonomy.spec_fields.update',
+        'taxonomy_node',
+        id,
+        null,
+        { keys },
+      );
     });
     return this.specFields(id);
   }
@@ -314,9 +387,15 @@ export class CollectionsAdminService {
   async list(q: AdminCollectionListQuery): Promise<AdminCollectionList> {
     await this.assertOn();
     const r = q.status
-      ? await this.db.sql.unsafe<Row[]>(`${this.collectionSql('c.status = $1')} ORDER BY c.updated_at DESC`, [q.status])
+      ? await this.db.sql.unsafe<Row[]>(
+          `${this.collectionSql('c.status = $1')} ORDER BY c.updated_at DESC`,
+          [q.status],
+        )
       : await this.db.sql.unsafe<Row[]>(`${this.collectionSql('TRUE')} ORDER BY c.updated_at DESC`);
-    return { data: r.map((x) => CollectionsAdminService.collection(x)), min_live_items: await this.minLive() };
+    return {
+      data: r.map((x) => CollectionsAdminService.collection(x)),
+      min_live_items: await this.minLive(),
+    };
   }
 
   private async collectionRow(id: string): Promise<AdminCollection> {
@@ -359,7 +438,11 @@ export class CollectionsAdminService {
     return { collection, items };
   }
 
-  async create(staff: StaffActor, body: CollectionCreate, reason: string): Promise<AdminCollection> {
+  async create(
+    staff: StaffActor,
+    body: CollectionCreate,
+    reason: string,
+  ): Promise<AdminCollection> {
     await this.assertOn();
     let id: string;
     try {
@@ -372,14 +455,26 @@ export class CollectionsAdminService {
                     ${body.rule ? JSON.stringify(body.rule) : null}::jsonb, ${staff.staffId})
             RETURNING id`),
         );
-        await this.write(tx, staff, reason, 'collections.create', 'collection', r!.id as string, null, {
-          slug: body.slug,
-          kind: body.kind,
-        });
+        await this.write(
+          tx,
+          staff,
+          reason,
+          'collections.create',
+          'collection',
+          r!.id as string,
+          null,
+          {
+            slug: body.slug,
+            kind: body.kind,
+          },
+        );
         return r!.id as string;
       });
     } catch (err) {
-      if (pgCode(err) === CHECK_VIOLATION) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'kind', rule: 'kind_fields' }] });
+      if (pgCode(err) === CHECK_VIOLATION)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ path: 'kind', rule: 'kind_fields' }],
+        });
       CollectionsAdminService.mapError(err);
     }
     return this.collectionRow(id);
@@ -390,12 +485,19 @@ export class CollectionsAdminService {
       throw new ApiError('COLLECTION_STALE', { current });
   }
 
-  async patch(staff: StaffActor, id: string, body: CollectionPatch, reason: string): Promise<AdminCollection> {
+  async patch(
+    staff: StaffActor,
+    id: string,
+    body: CollectionPatch,
+    reason: string,
+  ): Promise<AdminCollection> {
     await this.assertOn();
     const before = await this.collectionRow(id);
     this.assertFresh(before, body.expected_updated_at);
     if (body.status === 'scheduled' && !body.published_at)
-      throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'published_at', rule: 'required_to_schedule' }] });
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'published_at', rule: 'required_to_schedule' }],
+      });
     try {
       await this.db.db.transaction(async (tx) => {
         const set: ReturnType<typeof sql>[] = [];
@@ -406,16 +508,27 @@ export class CollectionsAdminService {
         if (body.cover_file_id !== undefined) put('cover_file_id', body.cover_file_id);
         if (body.starts_at !== undefined) put('starts_at', body.starts_at);
         if (body.ends_at !== undefined) put('ends_at', body.ends_at);
-        if (body.rule !== undefined) set.push(sql`rule = ${body.rule ? JSON.stringify(body.rule) : null}::jsonb`);
+        if (body.rule !== undefined)
+          set.push(sql`rule = ${body.rule ? JSON.stringify(body.rule) : null}::jsonb`);
         if (body.status !== undefined) put('status', body.status);
         if (body.published_at !== undefined) put('published_at', body.published_at);
         if (body.unpublished_at !== undefined) put('unpublished_at', body.unpublished_at);
         await tx.execute(sql`UPDATE collections SET ${sql.join(set, sql`, `)} WHERE id = ${id}`);
         const { expected_updated_at: _e, ...after } = body;
-        await this.write(tx, staff, reason, body.status === 'scheduled' ? 'collections.schedule' : 'collections.update', 'collection', id, { status: before.status }, after);
+        await this.write(
+          tx,
+          staff,
+          reason,
+          body.status === 'scheduled' ? 'collections.schedule' : 'collections.update',
+          'collection',
+          id,
+          { status: before.status },
+          after,
+        );
       });
     } catch (err) {
-      if (pgCode(err) === CHECK_VIOLATION) throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'status', rule: 'dates' }] });
+      if (pgCode(err) === CHECK_VIOLATION)
+        throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'status', rule: 'dates' }] });
       CollectionsAdminService.mapError(err);
     }
     if (before.status === 'live') await this.published([]);
@@ -427,12 +540,24 @@ export class CollectionsAdminService {
     const before = await this.collectionRow(id);
     const min = await this.minLive();
     if (before.visible_count < min)
-      throw new ApiError('COLLECTION_THIN', { min_live_items: min, visible_items: before.visible_count });
+      throw new ApiError('COLLECTION_THIN', {
+        min_live_items: min,
+        visible_items: before.visible_count,
+      });
     await this.db.db.transaction(async (tx) => {
       await tx.execute(sql`
         UPDATE collections SET status = 'live', published_at = coalesce(published_at, now()), unpublished_at = NULL
          WHERE id = ${id}`);
-      await this.write(tx, staff, reason, 'collections.publish', 'collection', id, { status: before.status }, { status: 'live' });
+      await this.write(
+        tx,
+        staff,
+        reason,
+        'collections.publish',
+        'collection',
+        id,
+        { status: before.status },
+        { status: 'live' },
+      );
     });
     await this.published(await this.designsOf(id));
     return this.collectionRow(id);
@@ -442,8 +567,19 @@ export class CollectionsAdminService {
     await this.assertOn();
     const before = await this.collectionRow(id);
     await this.db.db.transaction(async (tx) => {
-      await tx.execute(sql`UPDATE collections SET status = 'unpublished', unpublished_at = now() WHERE id = ${id}`);
-      await this.write(tx, staff, reason, 'collections.unpublish', 'collection', id, { status: before.status }, { status: 'unpublished' });
+      await tx.execute(
+        sql`UPDATE collections SET status = 'unpublished', unpublished_at = now() WHERE id = ${id}`,
+      );
+      await this.write(
+        tx,
+        staff,
+        reason,
+        'collections.unpublish',
+        'collection',
+        id,
+        { status: before.status },
+        { status: 'unpublished' },
+      );
     });
     await this.published(await this.designsOf(id));
     return this.collectionRow(id);
@@ -460,10 +596,15 @@ export class CollectionsAdminService {
   private async writeNodes(tx: Tx, itemId: string, nodeIds: string[]): Promise<void> {
     await tx.execute(sql`DELETE FROM collection_item_nodes WHERE item_id = ${itemId}`);
     for (const n of [...new Set(nodeIds)])
-      await tx.execute(sql`INSERT INTO collection_item_nodes (item_id, node_id) VALUES (${itemId}, ${n})`);
+      await tx.execute(
+        sql`INSERT INTO collection_item_nodes (item_id, node_id) VALUES (${itemId}, ${n})`,
+      );
   }
 
-  private static mergeSpec(current: Record<string, unknown>, input: CollectionItemAdd['spec']): Record<string, unknown> {
+  private static mergeSpec(
+    current: Record<string, unknown>,
+    input: CollectionItemAdd['spec'],
+  ): Record<string, unknown> {
     const next = { ...current };
     for (const [k, v] of Object.entries(input ?? {})) {
       if (v === null) delete next[k];
@@ -472,12 +613,21 @@ export class CollectionsAdminService {
     return next;
   }
 
-  async addItem(staff: StaffActor, id: string, body: CollectionItemAdd, reason: string): Promise<AdminCollectionDetail> {
+  async addItem(
+    staff: StaffActor,
+    id: string,
+    body: CollectionItemAdd,
+    reason: string,
+  ): Promise<AdminCollectionDetail> {
     await this.assertOn();
     await this.collectionRow(id);
     try {
       await this.db.db.transaction(async (tx) => {
-        const [pos] = rows(await tx.execute(sql`SELECT coalesce(max(position) + 1, 0)::int AS p FROM collection_items WHERE collection_id = ${id}`));
+        const [pos] = rows(
+          await tx.execute(
+            sql`SELECT coalesce(max(position) + 1, 0)::int AS p FROM collection_items WHERE collection_id = ${id}`,
+          ),
+        );
         const [r] = rows(
           await tx.execute(sql`
             INSERT INTO collection_items (collection_id, studio_design_id, library_asset_id, position, made_with_ai, pinned,
@@ -508,13 +658,26 @@ export class CollectionsAdminService {
     return r;
   }
 
-  async patchItem(staff: StaffActor, id: string, itemId: string, body: CollectionItemPatch, reason: string): Promise<AdminCollectionDetail> {
+  async patchItem(
+    staff: StaffActor,
+    id: string,
+    itemId: string,
+    body: CollectionItemPatch,
+    reason: string,
+  ): Promise<AdminCollectionDetail> {
     await this.assertOn();
     const before = await this.itemRow(id, itemId);
-    const spec = CollectionsAdminService.mergeSpec((before.spec as Record<string, unknown>) ?? {}, body.spec);
+    const spec = CollectionsAdminService.mergeSpec(
+      (before.spec as Record<string, unknown>) ?? {},
+      body.spec,
+    );
     // A confirmed suggestion: an `ai_read` value moved to `staff` (07 section 8.2).
     const confirmed = Object.entries(body.spec ?? {})
-      .filter(([k, v]) => v?.state === 'staff' && (before.spec as Record<string, { state?: string }>)?.[k]?.state === 'ai_read')
+      .filter(
+        ([k, v]) =>
+          v?.state === 'staff' &&
+          (before.spec as Record<string, { state?: string }>)?.[k]?.state === 'ai_read',
+      )
       .map(([k]) => k);
     try {
       await this.db.db.transaction(async (tx) => {
@@ -523,8 +686,20 @@ export class CollectionsAdminService {
                  spec = ${JSON.stringify(spec)}::jsonb
            WHERE id = ${itemId}`);
         if (body.node_ids) await this.writeNodes(tx, itemId, body.node_ids);
-        await this.write(tx, staff, reason, confirmed.length ? 'collections.item.confirm' : 'collections.item.update', 'collection', id,
-          null, { item_id: itemId, ...(confirmed.length ? { confirmed } : {}), changed: Object.keys(body) });
+        await this.write(
+          tx,
+          staff,
+          reason,
+          confirmed.length ? 'collections.item.confirm' : 'collections.item.update',
+          'collection',
+          id,
+          null,
+          {
+            item_id: itemId,
+            ...(confirmed.length ? { confirmed } : {}),
+            changed: Object.keys(body),
+          },
+        );
       });
     } catch (err) {
       CollectionsAdminService.mapError(err);
@@ -533,33 +708,66 @@ export class CollectionsAdminService {
     return this.detail(id);
   }
 
-  async removeItem(staff: StaffActor, id: string, itemId: string, reason: string): Promise<AdminCollectionDetail> {
+  async removeItem(
+    staff: StaffActor,
+    id: string,
+    itemId: string,
+    reason: string,
+  ): Promise<AdminCollectionDetail> {
     await this.assertOn();
     const before = await this.itemRow(id, itemId);
     const designs = await this.designsOf(id);
     await this.db.db.transaction(async (tx) => {
       await tx.execute(sql`DELETE FROM collection_items WHERE id = ${itemId}`);
-      await this.write(tx, staff, reason, 'collections.item.remove', 'collection', id, {
-        item_id: itemId,
-        studio_design_id: before.studio_design_id ?? null,
-        library_asset_id: before.library_asset_id ?? null,
-      }, null);
+      await this.write(
+        tx,
+        staff,
+        reason,
+        'collections.item.remove',
+        'collection',
+        id,
+        {
+          item_id: itemId,
+          studio_design_id: before.studio_design_id ?? null,
+          library_asset_id: before.library_asset_id ?? null,
+        },
+        null,
+      );
     });
     await this.published(designs);
     return this.detail(id);
   }
 
-  async reorder(staff: StaffActor, id: string, body: ReorderRequest, reason: string): Promise<AdminCollectionDetail> {
+  async reorder(
+    staff: StaffActor,
+    id: string,
+    body: ReorderRequest,
+    reason: string,
+  ): Promise<AdminCollectionDetail> {
     await this.assertOn();
     const current = (await this.detail(id)).items.map((i) => i.id);
     if (body.expected && JSON.stringify(body.expected) !== JSON.stringify(current))
       throw new ApiError('COLLECTION_STALE', { current });
-    if (body.item_ids.length !== current.length || [...body.item_ids].sort().join() !== [...current].sort().join())
-      throw new ApiError('VALIDATION_FAILED', { fields: [{ path: 'item_ids', rule: 'same_items' }] });
+    if (
+      body.item_ids.length !== current.length ||
+      [...body.item_ids].sort().join() !== [...current].sort().join()
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ path: 'item_ids', rule: 'same_items' }],
+      });
     await this.db.db.transaction(async (tx) => {
       for (const [i, itemId] of body.item_ids.entries())
         await tx.execute(sql`UPDATE collection_items SET position = ${i} WHERE id = ${itemId}`);
-      await this.write(tx, staff, reason, 'collections.item.reorder', 'collection', id, { order: current }, { order: body.item_ids });
+      await this.write(
+        tx,
+        staff,
+        reason,
+        'collections.item.reorder',
+        'collection',
+        id,
+        { order: current },
+        { order: body.item_ids },
+      );
     });
     await this.published([]);
     return this.detail(id);
@@ -590,7 +798,8 @@ export class CollectionsAdminService {
           OR EXISTS (SELECT 1 FROM jsonb_each(i.spec) e(k, v) WHERE v ->> 'state' = 'ai_read')
        ORDER BY c.updated_at DESC, i.position
        LIMIT 200`;
-    const usable = (model: unknown) => typeof model === 'string' && (fakeOk || !/^fake/i.test(model));
+    const usable = (model: unknown) =>
+      typeof model === 'string' && (fakeOk || !/^fake/i.test(model));
     return {
       suggestions: tagging.enabled ? 'available' : 'not_set_up',
       data: r.map((x) => ({
@@ -604,7 +813,10 @@ export class CollectionsAdminService {
         ai_read_values: (x.ai_read_values as { key: string; value: string; band?: string }[]) ?? [],
         suggestions:
           tagging.enabled && usable(x.tagger_model)
-            ? (((x.tag_suggestions as { tags?: string[] } | null)?.tags ?? []).map((slug) => ({ slug, confidence: null })))
+            ? ((x.tag_suggestions as { tags?: string[] } | null)?.tags ?? []).map((slug) => ({
+                slug,
+                confidence: null,
+              }))
             : [],
       })),
     };
@@ -612,7 +824,10 @@ export class CollectionsAdminService {
 
   async expiry(): Promise<ExpiryList> {
     await this.assertOn();
-    const days = await this.settings.get(SETTING.collectionsExpiryWarningDays.key, SETTING.collectionsExpiryWarningDays.schema);
+    const days = await this.settings.get(
+      SETTING.collectionsExpiryWarningDays.key,
+      SETTING.collectionsExpiryWarningDays.schema,
+    );
     const r = await this.db.sql<Row[]>`
       SELECT i.id AS item_id, c.id AS collection_id, c.title AS collection_title, d.title,
              least(la.expires_at, l.expires_at) AS expires_at,
@@ -650,7 +865,9 @@ export class CollectionsAdminService {
              (SELECT max(created_at) FROM audit_log al WHERE al.action = 'library.import_start'
                 AND al.after ->> 'source_id' = s.id::text) AS last_import_at
         FROM content_sources s ORDER BY s.name`;
-    const licensed = await this.settings.get(SETTING.licensedContent.key, SETTING.licensedContent.schema).catch(() => ({ enabled: false }));
+    const licensed = await this.settings
+      .get(SETTING.licensedContent.key, SETTING.licensedContent.schema)
+      .catch(() => ({ enabled: false }));
     return {
       sources: r.map((x) => ({
         id: x.id as string,

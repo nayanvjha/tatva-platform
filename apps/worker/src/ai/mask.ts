@@ -47,7 +47,11 @@ export async function decodeMask(bytes: Uint8Array): Promise<RawMask> {
 }
 
 /** Two shapes match when their aspect differs by at most `tolerance` (a share of the base aspect). */
-export function sameShape(a: { width: number; height: number }, b: { width: number; height: number }, tolerance = 0.01): boolean {
+export function sameShape(
+  a: { width: number; height: number },
+  b: { width: number; height: number },
+  tolerance = 0.01,
+): boolean {
   const ra = a.width / a.height;
   const rb = b.width / b.height;
   return Math.abs(ra - rb) / rb <= tolerance;
@@ -57,10 +61,16 @@ export function sameShape(a: { width: number; height: number }, b: { width: numb
  * Scales a mask to the base size with nearest neighbour (so it stays 0/255). Returns the note
  * `mask_scaled` when it had to; throws `MASK_SIZE` when the shapes differ.
  */
-export async function fitMask(mask: RawMask, width: number, height: number): Promise<{ mask: RawMask; notes: string[] }> {
+export async function fitMask(
+  mask: RawMask,
+  width: number,
+  height: number,
+): Promise<{ mask: RawMask; notes: string[] }> {
   if (mask.width === width && mask.height === height) return { mask, notes: [] };
   if (!sameShape(mask, { width, height })) throw new MaskError('MASK_SIZE');
-  const data = await sharp(Buffer.from(mask.data), { raw: { width: mask.width, height: mask.height, channels: 1 } })
+  const data = await sharp(Buffer.from(mask.data), {
+    raw: { width: mask.width, height: mask.height, channels: 1 },
+  })
     .resize(width, height, { kernel: 'nearest', fit: 'fill' })
     .raw()
     .toBuffer();
@@ -86,11 +96,16 @@ export async function portMaskPng(baseRgb: Uint8Array, mask: RawMask): Promise<B
     rgba[i * 4 + 2] = baseRgb[i * 3 + 2]!;
     rgba[i * 4 + 3] = 255 - mask.data[i]!;
   }
-  return sharp(rgba, { raw: { width: mask.width, height: mask.height, channels: 4 } }).png().toBuffer();
+  return sharp(rgba, { raw: { width: mask.width, height: mask.height, channels: 4 } })
+    .png()
+    .toBuffer();
 }
 
 /** Decodes any picture to 3-channel raw at its own size (or at `size`, `fill`). */
-export async function rawRgb(bytes: Uint8Array, size?: { width: number; height: number }): Promise<{ data: Uint8Array; width: number; height: number }> {
+export async function rawRgb(
+  bytes: Uint8Array,
+  size?: { width: number; height: number },
+): Promise<{ data: Uint8Array; width: number; height: number }> {
   let img = sharp(bytes, { failOn: 'error' }).rotate().removeAlpha();
   if (size) img = img.resize(size.width, size.height, { fit: 'fill', kernel: 'lanczos3' });
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });

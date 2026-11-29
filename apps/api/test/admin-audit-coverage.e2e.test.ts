@@ -275,7 +275,12 @@ describe('Track C staff writes are audited with a reason (TC14.4)', () => {
 // than one action, for example a node patch is update, publish, unpublish or retire).
 const G06_STAFF_WRITES: Record<string, string[]> = {
   'POST /api/v1/admin/taxonomy/nodes': ['taxonomy.node.create'],
-  'PATCH /api/v1/admin/taxonomy/nodes/:id': ['taxonomy.node.update', 'taxonomy.node.publish', 'taxonomy.node.unpublish', 'taxonomy.node.retire'],
+  'PATCH /api/v1/admin/taxonomy/nodes/:id': [
+    'taxonomy.node.update',
+    'taxonomy.node.publish',
+    'taxonomy.node.unpublish',
+    'taxonomy.node.retire',
+  ],
   'PUT /api/v1/admin/taxonomy/nodes/:id/spec-fields': ['taxonomy.spec_fields.update'],
   'POST /api/v1/admin/collections': ['collections.create'],
   'PATCH /api/v1/admin/collections/:id': ['collections.update', 'collections.schedule'],
@@ -283,7 +288,10 @@ const G06_STAFF_WRITES: Record<string, string[]> = {
   'POST /api/v1/admin/collections/:id/unpublish': ['collections.unpublish'],
   'POST /api/v1/admin/collections/:id/items': ['collections.item.add'],
   'POST /api/v1/admin/collections/:id/items/reorder': ['collections.item.reorder'],
-  'PATCH /api/v1/admin/collections/:id/items/:itemId': ['collections.item.update', 'collections.item.confirm'],
+  'PATCH /api/v1/admin/collections/:id/items/:itemId': [
+    'collections.item.update',
+    'collections.item.confirm',
+  ],
   'DELETE /api/v1/admin/collections/:id/items/:itemId': ['collections.item.remove'],
 };
 const G06_WRITE = /^(POST|PUT|PATCH|DELETE) \/api\/v1\/admin\/(collections|taxonomy\/nodes)/;
@@ -304,12 +312,21 @@ describe('G-06 Collections staff writes are audited with a reason', () => {
     const src = sources(join(API, 'src')).join('\n');
     expect(actions.filter((a) => !src.includes(`'${a}'`))).toEqual([]);
     const tests = readFileSync(join(API, 'test', 'admin-collections.e2e.test.ts'), 'utf8');
-    for (const a of ['taxonomy.node.create', 'taxonomy.node.retire', 'collections.publish', 'collections.item.confirm', 'collections.item.remove'])
+    for (const a of [
+      'taxonomy.node.create',
+      'taxonomy.node.retire',
+      'collections.publish',
+      'collections.item.confirm',
+      'collections.item.remove',
+    ])
       expect(tests.includes(a), a).toBe(true);
   });
 
   it('takes the staff reason on every write handler', () => {
-    const text = readFileSync(join(API, 'src/modules/collections/collections-admin.controller.ts'), 'utf8');
+    const text = readFileSync(
+      join(API, 'src/modules/collections/collections-admin.controller.ts'),
+      'utf8',
+    );
     const handlers = text.split(/(?=@(?:Get|Post|Put|Patch|Delete)\()/).slice(1);
     const writes = handlers.filter((chunk) => /^@(Post|Put|Patch|Delete)\(/.test(chunk));
     expect(writes.length).toBe(Object.keys(G06_STAFF_WRITES).length);

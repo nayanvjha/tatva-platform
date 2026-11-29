@@ -175,7 +175,10 @@ export class ProjectsController {
   @Get('home-projects/:id/members')
   @Access(MEMBER_READ)
   @RateLimit(L_LIST)
-  people(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ProjectMemberList> {
+  people(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ProjectMemberList> {
     return this.members.list(actor, id);
   }
 

@@ -40,9 +40,7 @@ export function SpatialIndexPanel({ index }: { index: SpatialIndex }) {
           <p className={styles.band}>
             {index.band ? SPATIAL_BAND_LABELS[index.band] : 'Not enough to score yet'}
           </p>
-          <p className={styles.caveat}>
-            Estimated from the plan. Not a professional assessment.
-          </p>
+          <p className={styles.caveat}>Estimated from the plan. Not a professional assessment.</p>
         </div>
       </header>
 

@@ -46,7 +46,13 @@ export interface BackfillResult {
 }
 
 export async function runProjectSpineBackfill(sql: Sql): Promise<BackfillResult> {
-  const out: BackfillResult = { skipped_off: false, plans: 0, designs: 0, boards: 0, projects_created: 0 };
+  const out: BackfillResult = {
+    skipped_off: false,
+    plans: 0,
+    designs: 0,
+    boards: 0,
+    projects_created: 0,
+  };
   if (!(await spineOn(sql))) return { ...out, skipped_off: true };
 
   // Plans: already in a project; link the plan there.

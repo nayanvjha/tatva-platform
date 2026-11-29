@@ -51,7 +51,10 @@ describe('ops', () => {
       { op: 'create', element: { ...el('f', { type: 'frame', w: 100, h: 100 }) } },
       { op: 'create', element: { ...el('a', { parent_id: 'f', z: 1 }) } },
     ]);
-    s = applyOps(s, [{ op: 'update', id: 'a', fields: { x: 5 } }, { op: 'reorder', id: 'a', z: 3 }]);
+    s = applyOps(s, [
+      { op: 'update', id: 'a', fields: { x: 5 } },
+      { op: 'reorder', id: 'a', z: 3 },
+    ]);
     expect(s.get('a')).toMatchObject({ x: 5, z: 3, version: 3 });
     expect(applyOps(s, [{ op: 'delete', id: 'f' }]).size).toBe(0);
   });
@@ -60,8 +63,12 @@ describe('ops', () => {
     const s = sceneFrom([el('g', { type: 'group' }), el('a', { parent_id: 'g' }), el('b')]);
     expect(() => applyOps(s, [{ op: 'update', id: 'x', fields: { x: 1 } }])).toThrow(SceneOpError);
     expect(() => applyOps(s, [{ op: 'create', element: el('a') }])).toThrow(/exists/);
-    expect(() => applyOps(s, [{ op: 'update', id: 'a', fields: { parent_id: 'b' } }])).toThrow(/bad_parent/);
-    expect(() => applyOps(s, [{ op: 'update', id: 'g', fields: { parent_id: 'g' } }])).toThrow(SceneOpError);
+    expect(() => applyOps(s, [{ op: 'update', id: 'a', fields: { parent_id: 'b' } }])).toThrow(
+      /bad_parent/,
+    );
+    expect(() => applyOps(s, [{ op: 'update', id: 'g', fields: { parent_id: 'g' } }])).toThrow(
+      SceneOpError,
+    );
   });
 });
 
@@ -112,9 +119,15 @@ describe('snapping, align and distribute', () => {
     // The nearest line wins: centre 108 to centre 110.
     expect(r.dx).toBe(2);
     expect(r.guides).toContainEqual({ axis: 'x', at: 110 });
-    expect(snap({ x: 125, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 1 }).dx).toBe(-5);
-    expect(snap({ x: 140, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 0.1 }).dx).toBe(-20);
-    expect(snap({ x: 130, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 1 }).dx).toBe(0);
+    expect(
+      snap({ x: 125, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 1 }).dx,
+    ).toBe(-5);
+    expect(
+      snap({ x: 140, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 0.1 }).dx,
+    ).toBe(-20);
+    expect(
+      snap({ x: 130, y: 50, w: 10, h: 10 }, [{ x: 100, y: 0, w: 20, h: 20 }], { zoom: 1 }).dx,
+    ).toBe(0);
     expect(snap({ x: 18, y: 22, w: 5, h: 5 }, [], { grid: 20 })).toMatchObject({ dx: 2, dy: -2 });
   });
 
@@ -140,7 +153,10 @@ describe('snapping, align and distribute', () => {
 describe('undo, redo and clipboard', () => {
   it('undo restores a deleted subtree and a moved element; redo reapplies; the cap holds', () => {
     const before = sceneFrom([el('f', { type: 'frame' }), el('a', { parent_id: 'f' })]);
-    const ops: SceneOp[] = [{ op: 'update', id: 'a', fields: { x: 50 } }, { op: 'delete', id: 'f' }];
+    const ops: SceneOp[] = [
+      { op: 'update', id: 'a', fields: { x: 50 } },
+      { op: 'delete', id: 'f' },
+    ];
     const inv = inverseOps(before, ops);
     const after = applyOps(before, ops);
     const restored = applyOps(after, inv);
@@ -163,7 +179,10 @@ describe('undo, redo and clipboard', () => {
   });
 
   it('copies a group with its children and pastes with new ids, offset and remapped parents', () => {
-    const s = sceneFrom([el('g', { type: 'group', x: 10, y: 10 }), el('a', { parent_id: 'g', x: 1 })]);
+    const s = sceneFrom([
+      el('g', { type: 'group', x: 10, y: 10 }),
+      el('a', { parent_id: 'g', x: 1 }),
+    ]);
     const data = copyToClipboard(s, ['g']);
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);
     let n = 0;
@@ -177,10 +196,17 @@ describe('undo, redo and clipboard', () => {
 
 describe('field merge', () => {
   it('different fields merge; the same field or a deleted element conflicts', () => {
-    const changed = new Map([['a', new Set(['x'])], ['b', new Set(['*'])]]);
+    const changed = new Map([
+      ['a', new Set(['x'])],
+      ['b', new Set(['*'])],
+    ]);
     expect(conflicts([{ op: 'update', id: 'a', fields: { y: 1 } }], changed)).toEqual([]);
-    expect(conflicts([{ op: 'update', id: 'a', fields: { x: 1 } }], changed)).toEqual([{ id: 'a', field: 'x' }]);
-    expect(conflicts([{ op: 'update', id: 'b', fields: { y: 1 } }], changed)).toEqual([{ id: 'b', field: 'y' }]);
+    expect(conflicts([{ op: 'update', id: 'a', fields: { x: 1 } }], changed)).toEqual([
+      { id: 'a', field: 'x' },
+    ]);
+    expect(conflicts([{ op: 'update', id: 'b', fields: { y: 1 } }], changed)).toEqual([
+      { id: 'b', field: 'y' },
+    ]);
   });
 });
 
@@ -192,7 +218,19 @@ describe('A4 board mapping', () => {
       [
         { id: 'p1', kind: 'item', x: 10, y: 10, w: 100, h: 80, item_id: 'i1', crop: { t: 0.1 } },
         { id: 'p2', kind: 'item', x: 200, y: 10, w: 100, h: 80, item_id: 'i2' },
-        { id: 'p3', kind: 'label', x: 10, y: 300, w: 200, h: 40, text: 'Kitchen', font: 'display', size: 'l', colour: 'ink', align: 'centre' },
+        {
+          id: 'p3',
+          kind: 'label',
+          x: 10,
+          y: 300,
+          w: 200,
+          h: 40,
+          text: 'Kitchen',
+          font: 'display',
+          size: 'l',
+          colour: 'ink',
+          align: 'centre',
+        },
         { id: 'p4', kind: 'item', x: 0, y: 0, w: 1, h: 1, item_id: 'gone' },
       ],
       new Map([

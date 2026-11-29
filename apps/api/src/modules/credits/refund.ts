@@ -22,10 +22,18 @@ export async function refundRunAfterTakedown(
       LEFT JOIN ai_run_outputs o2 ON o2.run_id = r.id
       LEFT JOIN files f2 ON f2.id = o2.file_id
      WHERE o.id = ${outputId}
-     GROUP BY r.id`)) as unknown as { id: string; user_id: string; capability: string; charged: number; visible: number }[];
+     GROUP BY r.id`)) as unknown as {
+    id: string;
+    user_id: string;
+    capability: string;
+    charged: number;
+    visible: number;
+  }[];
   const run = runs[0];
   if (!run || run.charged <= 0 || run.visible > 0) return null;
-  await tx.execute(sql`INSERT INTO credit_accounts (user_id) VALUES (${run.user_id}) ON CONFLICT (user_id) DO NOTHING`);
+  await tx.execute(
+    sql`INSERT INTO credit_accounts (user_id) VALUES (${run.user_id}) ON CONFLICT (user_id) DO NOTHING`,
+  );
   const acct = (await tx.execute(
     sql`SELECT balance FROM credit_accounts WHERE user_id = ${run.user_id} FOR UPDATE`,
   )) as unknown as { balance: number }[];
@@ -34,8 +42,12 @@ export async function refundRunAfterTakedown(
     INSERT INTO credit_ledger (user_id, kind, amount, balance_after, capability, ai_run_id, reason, idempotency_key)
     VALUES (${run.user_id}, 'refund', ${run.charged}, ${after}, ${run.capability}::ai_capability, ${run.id},
             'Refunded: the picture was taken down', ${`refund:${run.id}`})
-    ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING id`)) as unknown as { id: string }[];
+    ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING id`)) as unknown as {
+    id: string;
+  }[];
   if (!written.length) return null;
-  await tx.execute(sql`UPDATE credit_accounts SET balance = ${after} WHERE user_id = ${run.user_id}`);
+  await tx.execute(
+    sql`UPDATE credit_accounts SET balance = ${after} WHERE user_id = ${run.user_id}`,
+  );
   return { runId: run.id, userId: run.user_id, amount: run.charged };
 }

@@ -19,11 +19,22 @@ import { memberFetch, type MemberResult } from '@/lib/member-api';
 const enc = encodeURIComponent;
 const key = () => crypto.randomUUID();
 
-export async function uploadMask(blob: Blob, fetcher: typeof fetch = fetch.bind(globalThis)): Promise<MemberResult<{ file_id: string }>> {
+export async function uploadMask(
+  blob: Blob,
+  fetcher: typeof fetch = fetch.bind(globalThis),
+): Promise<MemberResult<{ file_id: string }>> {
   const created = await memberFetch(
     '/files',
     CreateFileResult,
-    { method: 'POST', body: { purpose: 'ai_mask', mime: 'image/png', size_bytes: blob.size, sha256: await sha256Hex(blob) } },
+    {
+      method: 'POST',
+      body: {
+        purpose: 'ai_mask',
+        mime: 'image/png',
+        size_bytes: blob.size,
+        sha256: await sha256Hex(blob),
+      },
+    },
     fetcher,
   );
   if (!created.ok) return created;
@@ -36,7 +47,12 @@ export async function uploadMask(blob: Blob, fetcher: typeof fetch = fetch.bind(
   } catch {
     return { ok: false, status: 0, code: 'UPLOAD_FAILED', details: {} };
   }
-  const done = await memberFetch(`/files/${enc(created.data.file_id)}/complete`, FileStatus, { method: 'POST' }, fetcher);
+  const done = await memberFetch(
+    `/files/${enc(created.data.file_id)}/complete`,
+    FileStatus,
+    { method: 'POST' },
+    fetcher,
+  );
   if (!done.ok) return done;
   return { ok: true, status: 200, data: { file_id: created.data.file_id } };
 }
@@ -64,15 +80,22 @@ export async function startEdit(
 }
 
 export const readEdit = (projectId: string, editId: string) =>
-  memberFetch(`/workspace/projects/${enc(projectId)}/masked-edits/${enc(editId)}`, WorkspaceEditView);
+  memberFetch(
+    `/workspace/projects/${enc(projectId)}/masked-edits/${enc(editId)}`,
+    WorkspaceEditView,
+  );
 
-export const readImageRun = (runId: string) => memberFetch(`/ai/images/runs/${enc(runId)}`, AiImageRun);
+export const readImageRun = (runId: string) =>
+  memberFetch(`/ai/images/runs/${enc(runId)}`, AiImageRun);
 
 const spend = (path: string, body: unknown) =>
   memberFetch(path, AiImageRun, { method: 'POST', body, headers: { 'Idempotency-Key': key() } });
 
 export const startVariations = (projectId: string, versionId: string, count: number) =>
   spend(`/workspace/projects/${enc(projectId)}/variations`, { version_id: versionId, count });
-export const startOutpaint = (outputId: string, body: OutpaintBody) => spend(`/ai/images/${enc(outputId)}/outpaint`, body);
-export const startEnhance = (outputId: string, body: EnhanceBody) => spend(`/ai/images/${enc(outputId)}/enhance`, body);
-export const startUpscale = (outputId: string, body: UpscaleBody) => spend(`/ai/images/${enc(outputId)}/upscale`, body);
+export const startOutpaint = (outputId: string, body: OutpaintBody) =>
+  spend(`/ai/images/${enc(outputId)}/outpaint`, body);
+export const startEnhance = (outputId: string, body: EnhanceBody) =>
+  spend(`/ai/images/${enc(outputId)}/enhance`, body);
+export const startUpscale = (outputId: string, body: UpscaleBody) =>
+  spend(`/ai/images/${enc(outputId)}/upscale`, body);

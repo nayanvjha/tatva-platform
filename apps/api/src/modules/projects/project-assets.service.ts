@@ -32,8 +32,18 @@ import { projectAccess, viewableProjects } from './project-access';
 import { snapshotRights } from './project-rights';
 
 /** Kinds whose asset is a picture (may be the cover); the private ones are drawn through the signed read. */
-const PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set(['file', 'studio_design', 'library_asset', 'redesign_version', 'ai_output']);
-const PRIVATE_PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set(['file', 'redesign_version', 'ai_output']);
+const PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set([
+  'file',
+  'studio_design',
+  'library_asset',
+  'redesign_version',
+  'ai_output',
+]);
+const PRIVATE_PICTURE_KINDS: ReadonlySet<ProjectAssetKind> = new Set([
+  'file',
+  'redesign_version',
+  'ai_output',
+]);
 /** The signed picture link lives two minutes (the page asks again on the next load). */
 export const PROJECT_IMAGE_TTL_S = 120;
 
@@ -42,7 +52,8 @@ const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)
 
 /** The list cursor: the last row's `created_at` and id. Unsigned: it only pages rows the caller may view. */
 const Cursor = z.object({ c: z.iso.datetime(), id: z.uuid() }).strict();
-const encode = (c: string, id: string) => Buffer.from(JSON.stringify({ c, id })).toString('base64url');
+const encode = (c: string, id: string) =>
+  Buffer.from(JSON.stringify({ c, id })).toString('base64url');
 function decode(token: string): z.infer<typeof Cursor> {
   try {
     return Cursor.parse(JSON.parse(Buffer.from(token, 'base64url').toString('utf8')));
@@ -210,7 +221,11 @@ export class ProjectAssetsService {
     };
   }
 
-  async list(actor: UserActor, projectId: string, q: ProjectAssetListQuery): Promise<ProjectAssetList> {
+  async list(
+    actor: UserActor,
+    projectId: string,
+    q: ProjectAssetListQuery,
+  ): Promise<ProjectAssetList> {
     await this.assertOn();
     const head = await projectAccess(this.db, actor.userId, projectId, 'view');
     return this.page(this.db, sql`a.project_id = ${projectId}`, q, head.role);
@@ -269,7 +284,9 @@ export class ProjectAssetsService {
   }
 
   private async readOne(runner: Runner, assetId: string): Promise<ProjectAsset> {
-    const [row] = (await runner.execute(sql`${SELECT_ASSETS} WHERE a.id = ${assetId}`)) as unknown as AssetRow[];
+    const [row] = (await runner.execute(
+      sql`${SELECT_ASSETS} WHERE a.id = ${assetId}`,
+    )) as unknown as AssetRow[];
     if (!row) throw new ApiError('PROJECT_NOT_FOUND');
     return this.toAsset(row);
   }
@@ -302,7 +319,10 @@ export class ProjectAssetsService {
         };
       }
       case 'studio_design':
-        return this.designTarget(tx, body.studio_design_id, body.title, { origin: 'studio', linked_by: 'member' });
+        return this.designTarget(tx, body.studio_design_id, body.title, {
+          origin: 'studio',
+          linked_by: 'member',
+        });
       case 'library_asset': {
         const la = await one<{ id: string; studio_design_id: string | null; title: string }>(sql`
           SELECT la.id, la.studio_design_id, la.title FROM library_assets la
@@ -325,7 +345,14 @@ export class ProjectAssetsService {
         };
       }
       case 'redesign_version': {
-        const v = await one<{ id: string; title: string; made_with_ai: boolean; number: number; model_id: string | null; run_id: string | null }>(sql`
+        const v = await one<{
+          id: string;
+          title: string;
+          made_with_ai: boolean;
+          number: number;
+          model_id: string | null;
+          run_id: string | null;
+        }>(sql`
           SELECT rv.id, dp.title, rv.made_with_ai, rv.number, r.model_id, rv.run_id
             FROM redesign_versions rv
             JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
@@ -372,7 +399,8 @@ export class ProjectAssetsService {
            WHERE p.id = ${body.plan_id} AND p.deleted_at IS NULL AND p.current_version >= 1
              AND (p.owner_user_id = ${me}
                   OR EXISTS (SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`);
-        if (body.plan_version && body.plan_version > p.current_version) throw new ApiError('ASSET_KIND_MISMATCH');
+        if (body.plan_version && body.plan_version > p.current_version)
+          throw new ApiError('ASSET_KIND_MISMATCH');
         return {
           kind: 'plan_version',
           column: sql`plan_id`,
@@ -470,7 +498,9 @@ export class ProjectAssetsService {
       ON CONFLICT DO NOTHING
       RETURNING id`)) as unknown as { id: string }[];
     if (inserted[0]) {
-      await tx.execute(sql`UPDATE home_projects SET last_activity_at = now(), updated_at = updated_at WHERE id = ${projectId}`);
+      await tx.execute(
+        sql`UPDATE home_projects SET last_activity_at = now(), updated_at = updated_at WHERE id = ${projectId}`,
+      );
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'project_asset.add',
@@ -478,11 +508,16 @@ export class ProjectAssetsService {
         entityId: projectId,
         after: { asset_id: inserted[0].id, kind: t.kind, source: t.source },
       });
-      await this.events.write(tx, { userId: actor.userId, role: actor.activeRole }, 'project_asset_added', {
-        project_id: projectId,
-        kind: t.kind,
-        source: t.source,
-      });
+      await this.events.write(
+        tx,
+        { userId: actor.userId, role: actor.activeRole },
+        'project_asset_added',
+        {
+          project_id: projectId,
+          kind: t.kind,
+          source: t.source,
+        },
+      );
       return { id: inserted[0].id, already_present: false };
     }
     const [existing] = (await tx.execute(sql`
@@ -506,7 +541,12 @@ export class ProjectAssetsService {
       if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
       return this.idempotency.run(
         tx,
-        { userId: actor.userId, scope: 'POST /home-projects/:id/assets', key, body: { projectId, body } },
+        {
+          userId: actor.userId,
+          scope: 'POST /home-projects/:id/assets',
+          key,
+          body: { projectId, body },
+        },
         async () => {
           const t = await this.target(tx, actor.userId, body);
           const r = await this.insertAsset(tx, actor, projectId, t);
@@ -535,7 +575,12 @@ export class ProjectAssetsService {
       if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
       const result = await this.idempotency.run(
         tx,
-        { userId: actor.userId, scope: 'POST /collections/items/:id/save-to-project', key, body: { itemId, projectId } },
+        {
+          userId: actor.userId,
+          scope: 'POST /collections/items/:id/save-to-project',
+          key,
+          body: { itemId, projectId },
+        },
         async () => {
           const [item] = (await tx.execute(sql`
             SELECT design_id, made_with_ai FROM collection_items_visible WHERE item_id = ${itemId}`)) as unknown as {
@@ -565,9 +610,18 @@ export class ProjectAssetsService {
   }
 
   /** A signed link, or PROJECT_NOT_FOUND for any refusal (the file's own reasons are not revealed). */
-  private async sign(readerUserId: string | null, fileId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+  private async sign(
+    readerUserId: string | null,
+    fileId: string,
+    variant: ProjectImageQuery['variant'],
+  ): Promise<string> {
     try {
-      return await this.files.signedUrlForReader(readerUserId, fileId, variant, PROJECT_IMAGE_TTL_S);
+      return await this.files.signedUrlForReader(
+        readerUserId,
+        fileId,
+        variant,
+        PROJECT_IMAGE_TTL_S,
+      );
     } catch (err) {
       if (err instanceof ApiError) throw new ApiError('PROJECT_NOT_FOUND');
       throw err;
@@ -579,17 +633,27 @@ export class ProjectAssetsService {
    * signed link, for someone on the project (checked on every read). Anything else, including an
    * asset of another project, a removed asset or a file that may not be served, is 404.
    */
-  async assetImage(actor: UserActor, projectId: string, assetId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+  async assetImage(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    variant: ProjectImageQuery['variant'],
+  ): Promise<string> {
     await this.assertOn();
     await projectAccess(this.db, actor.userId, projectId, 'view');
     const [row] = (await this.db.execute(sql`
       ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
-    if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind)) throw new ApiError('PROJECT_NOT_FOUND');
+    if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind))
+      throw new ApiError('PROJECT_NOT_FOUND');
     return this.sign(actor.userId, row.shown_file_id, variant);
   }
 
   /** The project's cover, read the same way: only while a live picture of the project shows it. */
-  async coverImage(actor: UserActor, projectId: string, variant: ProjectImageQuery['variant']): Promise<string> {
+  async coverImage(
+    actor: UserActor,
+    projectId: string,
+    variant: ProjectImageQuery['variant'],
+  ): Promise<string> {
     await this.assertOn();
     await projectAccess(this.db, actor.userId, projectId, 'view');
     const [row] = (await this.db.execute(sql`
@@ -607,7 +671,11 @@ export class ProjectAssetsService {
    * project may see (an AI image still being checked or held is refused), else
    * ASSET_KIND_MISMATCH. One audit row.
    */
-  async setCover(actor: UserActor, projectId: string, assetId: string): Promise<ProjectCoverResult> {
+  async setCover(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+  ): Promise<ProjectCoverResult> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
       const head = await projectAccess(tx, actor.userId, projectId, 'edit', { lock: true });
@@ -615,7 +683,8 @@ export class ProjectAssetsService {
       const [row] = (await tx.execute(sql`
         ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
       if (!row) throw new ApiError('PROJECT_NOT_FOUND');
-      if (!PICTURE_KINDS.has(row.kind) || !row.available || !row.shown_file_id) throw new ApiError('ASSET_KIND_MISMATCH');
+      if (!PICTURE_KINDS.has(row.kind) || !row.available || !row.shown_file_id)
+        throw new ApiError('ASSET_KIND_MISMATCH');
       const fileId = row.shown_file_id;
       try {
         await this.files.signedUrlForReader(null, fileId, 'thumb', PROJECT_IMAGE_TTL_S);
@@ -623,7 +692,9 @@ export class ProjectAssetsService {
         if (err instanceof ApiError) throw new ApiError('ASSET_KIND_MISMATCH');
         throw err;
       }
-      await tx.execute(sql`UPDATE home_projects SET cover_file_id = ${fileId}, updated_at = updated_at WHERE id = ${projectId}`);
+      await tx.execute(
+        sql`UPDATE home_projects SET cover_file_id = ${fileId}, updated_at = updated_at WHERE id = ${projectId}`,
+      );
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'project.cover_set',
@@ -635,7 +706,12 @@ export class ProjectAssetsService {
     });
   }
 
-  async update(actor: UserActor, projectId: string, assetId: string, body: ProjectAssetPatch): Promise<ProjectAsset> {
+  async update(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    body: ProjectAssetPatch,
+  ): Promise<ProjectAsset> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
       const head = await projectAccess(tx, actor.userId, projectId, 'edit', { lock: true });

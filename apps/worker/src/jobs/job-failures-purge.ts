@@ -13,8 +13,13 @@ const Retention = z.object({ retention_days: z.number().int().min(1).max(3650) }
 
 const BATCH = 5000;
 
-export async function runJobFailuresPurge(sql: Sql, now: Date = new Date()): Promise<{ deleted: number; days: number }> {
-  const [row] = await sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'ops.job_failures'`;
+export async function runJobFailuresPurge(
+  sql: Sql,
+  now: Date = new Date(),
+): Promise<{ deleted: number; days: number }> {
+  const [row] = await sql<
+    { value: unknown }[]
+  >`SELECT value FROM settings WHERE key = 'ops.job_failures'`;
   const parsed = Retention.safeParse(row?.value);
   // A missing or broken setting keeps everything: deleting on a guess is worse than keeping rows.
   if (!parsed.success) return { deleted: 0, days: 0 };

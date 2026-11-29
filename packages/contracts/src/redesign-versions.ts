@@ -51,7 +51,12 @@ export const RedesignVersion = z
      * edit instruction or the description), whitespace collapsed and cut to about 80 characters.
      * Absent or null when nothing was written (an original, a copy, an empty description).
      */
-    instruction_summary: z.string().min(1).max(VERSION_SUMMARY_MAX + 1).nullable().optional(),
+    instruction_summary: z
+      .string()
+      .min(1)
+      .max(VERSION_SUMMARY_MAX + 1)
+      .nullable()
+      .optional(),
     /** G-12 gap (workspace payload only): the model of the run that made an AI version. */
     model: z
       .object({ provider: z.string().max(80).nullable(), model_id: z.string().max(160) })

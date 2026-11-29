@@ -42,74 +42,81 @@ export default async function ProfessionalsPage({
   const next = res.kind === 'ok' ? res.data.next_cursor : null;
   return (
     <>
-    {features.editorial && !cursor ? (
-      // G-04 task 4 (05_WEBSITE 4.11): the landing block for professionals, above the list.
-      <section className={site.section} aria-labelledby="for-pros" data-testid="pros-landing">
-        <h2 id="for-pros" className="t-title-1">
-          {P.forPros}
-        </h2>
-        <p className={site.muted}>{P.forProsBody}</p>
-        <ul className={site.choices}>
-          {P.tools.filter((t) => !t.needsPlan || features.plan).map((t) => (
-            <li key={t.title} className={site.step}>
-              <h3 className="t-title-3">{t.title}</h3>
-              <p className={site.muted}>{t.body}</p>
-            </li>
-          ))}
-        </ul>
-        <h3 className="t-title-3">{P.verifiedTitle}</h3>
-        <p className={site.muted}>{P.verifiedBody}</p>
-        {features.signIn ? (
-          <SiteCta page="professionals" cta="create_pro_profile" href="/welcome" className={site.textLink}>
-            {P.create}
-          </SiteCta>
+      {features.editorial && !cursor ? (
+        // G-04 task 4 (05_WEBSITE 4.11): the landing block for professionals, above the list.
+        <section className={site.section} aria-labelledby="for-pros" data-testid="pros-landing">
+          <h2 id="for-pros" className="t-title-1">
+            {P.forPros}
+          </h2>
+          <p className={site.muted}>{P.forProsBody}</p>
+          <ul className={site.choices}>
+            {P.tools
+              .filter((t) => !t.needsPlan || features.plan)
+              .map((t) => (
+                <li key={t.title} className={site.step}>
+                  <h3 className="t-title-3">{t.title}</h3>
+                  <p className={site.muted}>{t.body}</p>
+                </li>
+              ))}
+          </ul>
+          <h3 className="t-title-3">{P.verifiedTitle}</h3>
+          <p className={site.muted}>{P.verifiedBody}</p>
+          {features.signIn ? (
+            <SiteCta
+              page="professionals"
+              cta="create_pro_profile"
+              href="/welcome"
+              className={site.textLink}
+            >
+              {P.create}
+            </SiteCta>
+          ) : null}
+        </section>
+      ) : null}
+      <section className={styles.page} aria-labelledby="pros-title">
+        <h1 id="pros-title" className="t-title-1">
+          Verified professionals in Gurugram
+        </h1>
+        <p className={styles.lede}>
+          Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
+        </p>
+        {list.length === 0 ? (
+          <EmptyState icon="people" title="No professionals listed yet">
+            Profiles appear here once a professional has passed Tatva&apos;s checks.
+          </EmptyState>
+        ) : (
+          <ul className={styles.grid} data-testid="professionals-list">
+            {list.map((p, i) => (
+              <li key={p.id}>
+                <Link href={profilePath(p.slug)} className={styles.card}>
+                  {p.cover ? (
+                    <SiteImage
+                      fileId={p.cover.file_id}
+                      alt={p.cover.alt}
+                      ratio="landscape"
+                      sizes={SIZES.third}
+                      priority={i === 0 && !cursor}
+                    />
+                  ) : (
+                    <span className={styles.noCover} aria-hidden="true" />
+                  )}
+                  <span className="t-title-3">{p.display_name}</span>
+                  <span className={styles.meta}>
+                    {p.primary_category.name}
+                    {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
+                    {p.is_sample ? ' · Sample' : ''}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {next ? (
+          <Link className={styles.more} href={`/professionals?cursor=${encodeURIComponent(next)}`}>
+            More professionals
+          </Link>
         ) : null}
       </section>
-    ) : null}
-    <section className={styles.page} aria-labelledby="pros-title">
-      <h1 id="pros-title" className="t-title-1">
-        Verified professionals in Gurugram
-      </h1>
-      <p className={styles.lede}>
-        Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
-      </p>
-      {list.length === 0 ? (
-        <EmptyState icon="people" title="No professionals listed yet">
-          Profiles appear here once a professional has passed Tatva&apos;s checks.
-        </EmptyState>
-      ) : (
-        <ul className={styles.grid} data-testid="professionals-list">
-          {list.map((p, i) => (
-            <li key={p.id}>
-              <Link href={profilePath(p.slug)} className={styles.card}>
-                {p.cover ? (
-                  <SiteImage
-                    fileId={p.cover.file_id}
-                    alt={p.cover.alt}
-                    ratio="landscape"
-                    sizes={SIZES.third}
-                    priority={i === 0 && !cursor}
-                  />
-                ) : (
-                  <span className={styles.noCover} aria-hidden="true" />
-                )}
-                <span className="t-title-3">{p.display_name}</span>
-                <span className={styles.meta}>
-                  {p.primary_category.name}
-                  {p.localities[0] ? ` · ${p.localities[0].name}` : ''}
-                  {p.is_sample ? ' · Sample' : ''}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {next ? (
-        <Link className={styles.more} href={`/professionals?cursor=${encodeURIComponent(next)}`}>
-          More professionals
-        </Link>
-      ) : null}
-    </section>
     </>
   );
 }

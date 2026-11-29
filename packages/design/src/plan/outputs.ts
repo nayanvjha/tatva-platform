@@ -1,4 +1,10 @@
-import { type MeasurementState, PLAN_PRECISION_SENTENCE, type PlanScene, type PlanWall, type WallKind } from '@tatva/contracts';
+import {
+  type MeasurementState,
+  PLAN_PRECISION_SENTENCE,
+  type PlanScene,
+  type PlanWall,
+  type WallKind,
+} from '@tatva/contracts';
 import type { Point } from '../geometry';
 import { weakestState } from '../validate';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt } from './analyse';

@@ -27,17 +27,14 @@ export interface PlanScale {
   reference: ScaleReference;
 }
 
-const pixelDistance = (a: PixelPoint, b: PixelPoint): number =>
-  Math.hypot(b.x - a.x, b.y - a.y);
+const pixelDistance = (a: PixelPoint, b: PixelPoint): number => Math.hypot(b.x - a.x, b.y - a.y);
 
 /** The smallest reference line (pixels) and real length (mm) that give a usable scale. */
 export const MIN_REFERENCE_PIXELS = 10;
 export const MIN_REFERENCE_MM = 100;
 export const MAX_REFERENCE_MM = 200_000;
 
-export type ScaleError =
-  | 'reference_too_short_pixels'
-  | 'reference_length_out_of_range';
+export type ScaleError = 'reference_too_short_pixels' | 'reference_length_out_of_range';
 
 /** Build a scale from a reference, or an error naming why it cannot be used. */
 export function planScaleFromReference(

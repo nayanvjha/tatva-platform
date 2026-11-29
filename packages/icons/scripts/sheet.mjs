@@ -9,7 +9,9 @@ import { outputs } from './build.mjs';
 import { parseSvg } from './svg-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, '../../docs/design-system/g02-icon-review-sheet.html'));
+const OUT = path.resolve(
+  process.argv[2] ?? path.join(ROOT, '../../docs/design-system/g02-icon-review-sheet.html'),
+);
 const IVORY = '#F9F6EE'; // chalk-1, page ground
 const INK = '#1E1D1A';
 const FOREST = '#1A3830';
@@ -19,7 +21,12 @@ const stroke = (px) => (px <= 17 ? 1.25 : px >= 30 ? 2 : 1.5);
 function svg(text, px, scale) {
   const { elements } = parseSvg(text);
   const inner = elements
-    .map(({ tag, attrs }) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`)
+    .map(
+      ({ tag, attrs }) =>
+        `<${tag} ${Object.entries(attrs)
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(' ')}/>`,
+    )
     .join('');
   const w = ((stroke(px) * 24) / px).toFixed(3);
   return `<svg viewBox="0 0 24 24" width="${px * scale}" height="${px * scale}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4">${inner}</svg>`;
@@ -36,7 +43,9 @@ for (const [name, d] of drawn) {
       .map((k) => `<td class="iv">${svg(text, 16, k)}</td>`)
       .concat([1, 2, 3].map((k) => `<td class="fo">${svg(text, 20, k)}</td>`))
       .join('');
-    rows.push(`<tr><th>${name}${variant === 'filled' ? ' (filled)' : ''}<small>${e.category}; replaces ${[...e.replacesLucide, ...(e.alsoFromLucide ?? [])].join(', ') || 'nothing (new)'}</small></th>${cells}</tr>`);
+    rows.push(
+      `<tr><th>${name}${variant === 'filled' ? ' (filled)' : ''}<small>${e.category}; replaces ${[...e.replacesLucide, ...(e.alsoFromLucide ?? [])].join(', ') || 'nothing (new)'}</small></th>${cells}</tr>`,
+    );
   }
 }
 const html = `<!doctype html>

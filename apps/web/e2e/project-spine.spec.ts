@@ -23,7 +23,15 @@ test.beforeEach(async ({ context, page }) => {
     await route.fulfill({ response: r });
   });
   await context.addCookies([
-    { name: '__Host-tatva_member', value: 'e2e-spine', domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' },
+    {
+      name: '__Host-tatva_member',
+      value: 'e2e-spine',
+      domain: 'localhost',
+      path: '/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
   ]);
 });
 
@@ -34,21 +42,31 @@ const PAGES = [
 ];
 
 for (const p of PAGES) {
-  test(`${p.name}: renders, passes axe, and is captured at three widths`, async ({ page }, info) => {
+  test(`${p.name}: renders, passes axe, and is captured at three widths`, async ({
+    page,
+  }, info) => {
     test.skip(info.project.name !== 'desktop', 'one capture run');
     await page.goto(`http://localhost:3000${p.path}`);
     await expect(page.getByRole('heading', { level: 1, name: p.heading })).toBeVisible();
     await page.addScriptTag({ path: AXE });
     const serious = await page.evaluate(async () => {
-      const w = window as unknown as { axe: { run: (c: Element, o: object) => Promise<{ violations: { id: string; impact: string }[] }> } };
+      const w = window as unknown as {
+        axe: {
+          run: (c: Element, o: object) => Promise<{ violations: { id: string; impact: string }[] }>;
+        };
+      };
       const r = await w.axe.run(document.body, { resultTypes: ['violations'] });
-      return r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id);
+      return r.violations
+        .filter((x) => x.impact === 'serious' || x.impact === 'critical')
+        .map((x) => x.id);
     });
     expect(serious).toEqual([]);
     for (const width of [375, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(150);
-      const scroll = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const scroll = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
       expect(scroll, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
       if (SHOTS) {
         mkdirSync(SHOTS, { recursive: true });
@@ -58,7 +76,9 @@ for (const p of PAGES) {
   });
 }
 
-test('the project shows kinds, people with roles and steps; no placeholder actions', async ({ page }, info) => {
+test('the project shows kinds, people with roles and steps; no placeholder actions', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop', 'one run');
   await page.goto(`http://localhost:3000/projects/${PID}`);
   await expect(page.getByRole('button', { name: 'Plans (1)' })).toBeVisible();

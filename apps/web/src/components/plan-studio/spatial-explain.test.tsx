@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { SPATIAL_EXPLAIN_CAVEAT, type SpatialExplainResult, type SpatialFinding } from '@tatva/contracts';
+import {
+  SPATIAL_EXPLAIN_CAVEAT,
+  type SpatialExplainResult,
+  type SpatialFinding,
+} from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,7 +33,8 @@ const finding: SpatialFinding = {
 };
 const result = (reader: 'rules' | 'model'): SpatialExplainResult => ({
   finding,
-  explanation: reader === 'model' ? 'Not many rooms catch the sun yet.' : 'Light and solar: room to improve.',
+  explanation:
+    reader === 'model' ? 'Not many rooms catch the sun yet.' : 'Light and solar: room to improve.',
   reader,
   fallbackReason: reader === 'model' ? null : 'ai_off',
   caveat: SPATIAL_EXPLAIN_CAVEAT,
@@ -51,7 +56,9 @@ function render(node: React.ReactElement) {
   return host;
 }
 async function clickExplain(el: HTMLElement) {
-  const btn = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Explain in plain words');
+  const btn = [...el.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Explain in plain words',
+  );
   await act(async () => {
     btn!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await Promise.resolve();
@@ -66,7 +73,10 @@ describe('Explain in plain words (SI-008)', () => {
 
   it('shows a model wording labelled as Tatva AI, with the numbers credited to Tatva and the caveat', async () => {
     const el = render(
-      <SpatialFindingsPanel findings={[finding]} onExplain={() => Promise.resolve(result('model'))} />,
+      <SpatialFindingsPanel
+        findings={[finding]}
+        onExplain={() => Promise.resolve(result('model'))}
+      />,
     );
     await clickExplain(el);
     const box = el.querySelector('[data-testid="si-explanation"]');
@@ -77,7 +87,10 @@ describe('Explain in plain words (SI-008)', () => {
 
   it("labels the engine's own template as Tatva's", async () => {
     const el = render(
-      <SpatialFindingsPanel findings={[finding]} onExplain={() => Promise.resolve(result('rules'))} />,
+      <SpatialFindingsPanel
+        findings={[finding]}
+        onExplain={() => Promise.resolve(result('rules'))}
+      />,
     );
     await clickExplain(el);
     expect(el.querySelector('[data-testid="si-explanation"]')?.textContent).toContain(
@@ -86,7 +99,9 @@ describe('Explain in plain words (SI-008)', () => {
   });
 
   it('says so quietly when the server could not be reached', async () => {
-    const el = render(<SpatialFindingsPanel findings={[finding]} onExplain={() => Promise.resolve(null)} />);
+    const el = render(
+      <SpatialFindingsPanel findings={[finding]} onExplain={() => Promise.resolve(null)} />,
+    );
     await clickExplain(el);
     expect(el.textContent).toContain('Could not explain this just now');
   });

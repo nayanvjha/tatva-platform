@@ -23,7 +23,8 @@ vi.mock('@/lib/admin-session', () => ({
 
 const { navFor, COLLECTIONS_GROUP } = await import('@/components/admin/nav');
 const views = await import('@/components/admin/collections/pages');
-const { BuilderItems, moveTo, dropIndex, specPatch } = await import('@/components/admin/collections/CollectionActions');
+const { BuilderItems, moveTo, dropIndex, specPatch } =
+  await import('@/components/admin/collections/CollectionActions');
 const { default: CollectionsPage } = await import('./(app)/collections/page');
 const { default: TaggingPage } = await import('./(app)/collections/tagging/page');
 const { default: IngestionPage } = await import('./(app)/collections/ingestion/page');
@@ -103,12 +104,17 @@ describe('Collections screens in each state', () => {
   });
 
   it('builder: status line, publish control for Ops, none for Support', () => {
-    const detail = { collection: collection({ status: 'scheduled', published_at: T }), items: [item(1), item(2)] };
+    const detail = {
+      collection: collection({ status: 'scheduled', published_at: T }),
+      items: [item(1), item(2)],
+    };
     const ops = renderToStaticMarkup(<views.CollectionBuilderView detail={detail} canEdit />);
     expect(ops).toContain('Scheduled · 2 live items of 3');
     expect(ops).toContain('Publish');
     expect(ops).toContain('Move up');
-    const sup = renderToStaticMarkup(<views.CollectionBuilderView detail={detail} canEdit={false} />);
+    const sup = renderToStaticMarkup(
+      <views.CollectionBuilderView detail={detail} canEdit={false} />,
+    );
     expect(sup).not.toContain('Publish');
     expect(sup).not.toContain('Move up');
   });
@@ -134,7 +140,20 @@ describe('Collections screens in each state', () => {
       ...o,
     });
     const html = renderToStaticMarkup(
-      <views.TaxonomyView nodes={[node({}), node({ id: '00000000-0000-4000-8000-0000000000a2', slug: 'old', title: 'Old', status: 'retired' })]} minLive={12} canEdit failed={false} />,
+      <views.TaxonomyView
+        nodes={[
+          node({}),
+          node({
+            id: '00000000-0000-4000-8000-0000000000a2',
+            slug: 'old',
+            title: 'Old',
+            status: 'retired',
+          }),
+        ]}
+        minLive={12}
+        canEdit
+        failed={false}
+      />,
     );
     expect(html).toContain('Make live');
     // Only the draft row has a replacement choice (and its Retire button).
@@ -170,7 +189,9 @@ describe('Collections screens in each state', () => {
   });
 
   it('ingestion: says no licensed provider is on file and has no Start import', async () => {
-    adminGet.mockReturnValueOnce(ok({ sources: [], provider: 'fixture_only', imports_allowed: false }));
+    adminGet.mockReturnValueOnce(
+      ok({ sources: [], provider: 'fixture_only', imports_allowed: false }),
+    );
     const html = renderToStaticMarkup(await IngestionPage());
     expect(html).toContain('No licensed provider is on file.');
     expect(html).toContain('No sources registered.');
@@ -183,8 +204,22 @@ describe('Collections screens in each state', () => {
         list={{
           warning_days: 30,
           data: [
-            { item_id: '00000000-0000-4000-8000-000000000001', collection_id: '00000000-0000-4000-8000-0000000000c1', collection_title: 'K', title: 'Ends soon', expires_at: T, state: 'expiring' },
-            { item_id: '00000000-0000-4000-8000-000000000002', collection_id: '00000000-0000-4000-8000-0000000000c1', collection_title: 'K', title: 'Gone', expires_at: null, state: 'hidden' },
+            {
+              item_id: '00000000-0000-4000-8000-000000000001',
+              collection_id: '00000000-0000-4000-8000-0000000000c1',
+              collection_title: 'K',
+              title: 'Ends soon',
+              expires_at: T,
+              state: 'expiring',
+            },
+            {
+              item_id: '00000000-0000-4000-8000-000000000002',
+              collection_id: '00000000-0000-4000-8000-0000000000c1',
+              collection_title: 'K',
+              title: 'Gone',
+              expires_at: null,
+              state: 'hidden',
+            },
           ],
         }}
       />,
@@ -210,10 +245,16 @@ describe('reorder without dragging (WCAG 2.5.7)', () => {
   });
 
   it('Move down and a typed position change the order, and Save order appears', () => {
-    act(() => root.render(<BuilderItems collectionId="c" items={[item(1), item(2), item(3)]} canEdit />));
-    const order = () => [...host.querySelectorAll('[data-item]')].map((li) => li.getAttribute('data-item')!.slice(-1));
+    act(() =>
+      root.render(<BuilderItems collectionId="c" items={[item(1), item(2), item(3)]} canEdit />),
+    );
+    const order = () =>
+      [...host.querySelectorAll('[data-item]')].map((li) =>
+        li.getAttribute('data-item')!.slice(-1),
+      );
     expect(order()).toEqual(['1', '2', '3']);
-    const saves = () => [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Save order').length;
+    const saves = () =>
+      [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Save order').length;
     const before = saves();
     const down = host.querySelector<HTMLButtonElement>('button[aria-label="Move Design 1 down"]')!;
     act(() => down.click());
@@ -245,13 +286,14 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
     act(() => root.unmount());
     host.remove();
   });
-  const order = () => [...host.querySelectorAll('[data-item]')].map((li) => li.getAttribute('data-item')!.slice(-1));
+  const order = () =>
+    [...host.querySelectorAll('[data-item]')].map((li) => li.getAttribute('data-item')!.slice(-1));
   const key = (el: Element, k: string) =>
     act(() => {
       el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     });
 
-  it('moves by index and finds the drop row from the rows\' middles', () => {
+  it("moves by index and finds the drop row from the rows' middles", () => {
     expect(moveTo(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moveTo(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b']);
     expect(moveTo(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c']);
@@ -262,7 +304,9 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
   });
 
   it('the keyboard drag: Space picks up, arrows move, Space drops; Escape puts it back', () => {
-    act(() => root.render(<BuilderItems collectionId="c" items={[item(1), item(2), item(3)]} canEdit />));
+    act(() =>
+      root.render(<BuilderItems collectionId="c" items={[item(1), item(2), item(3)]} canEdit />),
+    );
     const handle = () => host.querySelectorAll<HTMLButtonElement>('[data-testid="drag-handle"]');
     expect(handle()).toHaveLength(3);
     key(handle()[0]!, ' ');
@@ -274,7 +318,9 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
     expect(order()).toEqual(['2', '3', '1']);
     key(handle()[2]!, ' ');
     expect(host.querySelector('[role="status"]')!.textContent).toContain('dropped at number 3');
-    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Save order')).toBe(true);
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Save order')).toBe(
+      true,
+    );
     key(handle()[0]!, ' ');
     key(handle()[0]!, 'ArrowDown');
     expect(order()).toEqual(['3', '2', '1']);
@@ -283,9 +329,13 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
   });
 
   it('Support sees no drag handle and no details form', () => {
-    act(() => root.render(<BuilderItems collectionId="c" items={[item(1), item(2)]} canEdit={false} />));
+    act(() =>
+      root.render(<BuilderItems collectionId="c" items={[item(1), item(2)]} canEdit={false} />),
+    );
     expect(host.querySelectorAll('[data-testid="drag-handle"]')).toHaveLength(0);
-    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Edit details')).toBe(false);
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Edit details')).toBe(
+      false,
+    );
   });
 
   it('the details form sends only changed values as staff values, null to clear, and nodes when changed', () => {
@@ -304,7 +354,12 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
     };
     expect(specPatch(it0, ['n1'], same)).toEqual({});
     expect(
-      specPatch(it0, ['n1', 'n2'], { ...same, layout: { value: '', band: '' }, room_size: { value: '12 x 10 ft', band: 'large' }, sink: { value: ' Single bowl ', band: '' } }),
+      specPatch(it0, ['n1', 'n2'], {
+        ...same,
+        layout: { value: '', band: '' },
+        room_size: { value: '12 x 10 ft', band: 'large' },
+        sink: { value: ' Single bowl ', band: '' },
+      }),
     ).toEqual({
       node_ids: ['n1', 'n2'],
       spec: {
@@ -315,15 +370,25 @@ describe('drag to reorder and item details (G-06 gaps)', () => {
     });
   });
 
-  it('Edit details opens the form with the item\'s current values and their state', () => {
+  it("Edit details opens the form with the item's current values and their state", () => {
     const it1 = { ...item(1), spec: { countertop: { value: 'Quartz', state: 'stated' as const } } };
     act(() => root.render(<BuilderItems collectionId="c" items={[it1]} canEdit nodes={[]} />));
-    const open = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Edit details')!;
+    const open = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Edit details',
+    )!;
     act(() => open.click());
     const form = host.querySelector('[data-testid="spec-form"]')!;
-    expect(form.querySelector<HTMLInputElement>('input#spec-00000000-0000-4000-8000-000000000001-countertop')!.value).toBe('Quartz');
+    expect(
+      form.querySelector<HTMLInputElement>(
+        'input#spec-00000000-0000-4000-8000-000000000001-countertop',
+      )!.value,
+    ).toBe('Quartz');
     expect(form.textContent).toContain('Stated by the source');
     // The shared Button marks disabled with aria-disabled (06 section 12.7), not the attribute.
-    expect([...form.querySelectorAll('button')].find((b) => b.textContent === 'Save details')!.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      [...form.querySelectorAll('button')]
+        .find((b) => b.textContent === 'Save details')!
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 });

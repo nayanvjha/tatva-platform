@@ -176,7 +176,10 @@ export function assembleSpatialIndex(
         ? 'Room shapes (aspect and fill) and how room sizes sit against the brief.'
         : 'Not yet assessed: the plan has no brief.',
     },
-    pending('furniture_storage', 'Furniture and storage balance is assessed once furniture is placed (a later phase).'),
+    pending(
+      'furniture_storage',
+      'Furniture and storage balance is assessed once furniture is placed (a later phase).',
+    ),
     pending('privacy_acoustic', 'Privacy and acoustic zoning is a later phase (SI-007).'),
     ventilationPillar(scene, options.assessVentilation ?? false),
     sattva(lightVal, geom),
@@ -198,7 +201,9 @@ export function assembleSpatialIndex(
   const assessed = pillars.filter((p) => p.value !== null);
   const wsum = assessed.reduce((s, p) => s + (weights[p.key] ?? 0), 0);
   const overall100 =
-    wsum > 0 ? assessed.reduce((s, p) => s + (p.value as number) * (weights[p.key] ?? 0), 0) / wsum : null;
+    wsum > 0
+      ? assessed.reduce((s, p) => s + (p.value as number) * (weights[p.key] ?? 0), 0) / wsum
+      : null;
   const overall = overall100 === null ? null : r1(overall100 / 10);
 
   const outPillars: SpatialPillar[] = pillars.map((p) => ({
@@ -262,10 +267,17 @@ function safeVastu(scene: PlanScene) {
 
 /** SI-007: the ventilation pillar from the geometric cross-ventilation estimate, or pending. */
 function ventilationPillar(scene: PlanScene, assess: boolean): PillarInput {
-  if (!assess) return pending('ventilation_comfort', 'Cross-ventilation is assessed in the environmental step (SI-007).');
+  if (!assess)
+    return pending(
+      'ventilation_comfort',
+      'Cross-ventilation is assessed in the environmental step (SI-007).',
+    );
   const score = planVentilationScore(scene);
   if (score === null)
-    return pending('ventilation_comfort', 'Not assessed: no exterior walls to read cross-ventilation.');
+    return pending(
+      'ventilation_comfort',
+      'Not assessed: no exterior walls to read cross-ventilation.',
+    );
   return {
     key: 'ventilation_comfort',
     value: score,
@@ -289,7 +301,10 @@ function pending(key: SpatialPillarKey, reason: string): PillarInput {
 
 /** Sattva: an evidenced composite of the available light, circulation and proportions pillars.
  * Judged, low confidence. Pending when none of those is assessed. */
-function sattva(lightVal: number | null, geom: Record<ScoreComponentKey, number> | null): PillarInput {
+function sattva(
+  lightVal: number | null,
+  geom: Record<ScoreComponentKey, number> | null,
+): PillarInput {
   const parts = [lightVal, geom?.circulation ?? null, geom?.compactness ?? null].filter(
     (v): v is number => v !== null,
   );

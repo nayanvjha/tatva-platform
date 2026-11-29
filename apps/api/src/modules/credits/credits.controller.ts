@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Header, Headers, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Headers,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import {
   AiCapability,
   type CreditBalance,
@@ -10,7 +21,12 @@ import {
 } from '@tatva/contracts';
 import { rolesFor } from '@tatva/core';
 import { Access, WebSession } from '../../common/access/access.decorator';
-import { CurrentStaff, CurrentUser, type StaffActor, type UserActor } from '../../common/access/current-user.decorator';
+import {
+  CurrentStaff,
+  CurrentUser,
+  type StaffActor,
+  type UserActor,
+} from '../../common/access/current-user.decorator';
 import { MEMBER_READ } from '../../common/access/policies';
 import { ApiError } from '../../common/errors/api-error';
 import { AccessReason, ActionReason } from '../../common/http/action-reason';
@@ -42,7 +58,10 @@ export class MeCreditsController {
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
   @Header('Cache-Control', 'no-store')
-  ledger(@CurrentUser() actor: UserActor, @Query(new ZodPipe(CreditLedgerQuery)) q: CreditLedgerQuery): Promise<CreditLedgerPage> {
+  ledger(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(CreditLedgerQuery)) q: CreditLedgerQuery,
+  ): Promise<CreditLedgerPage> {
     return this.credits.ledger(actor.userId, q.cursor, q.limit);
   }
 }
@@ -73,7 +92,11 @@ export class AdminCreditsController {
   @Get(':id')
   @staff('GET', '/admin/credits/{id}')
   @Header('Cache-Control', 'no-store')
-  person(@CurrentStaff() actor: StaffActor, @Param('id', uuid) id: string, @AccessReason() reason: string) {
+  person(
+    @CurrentStaff() actor: StaffActor,
+    @Param('id', uuid) id: string,
+    @AccessReason() reason: string,
+  ) {
     return this.credits.staffView(actor, id, reason);
   }
 

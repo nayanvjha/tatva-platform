@@ -8,7 +8,10 @@ import { z } from './zod';
  */
 const id = z.uuid();
 const isoInstant = z.iso.datetime({ offset: false });
-const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80);
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .max(80);
 
 export const TaxonomyKind = z.enum([
   'rooms',
@@ -45,7 +48,9 @@ export type TaxonomyNode = z.infer<typeof TaxonomyNode>;
 export const TaxonomyNodeTree = z
   .object({
     data: z.array(TaxonomyNode),
-    retired: z.array(z.object({ path: z.string(), replacement_path: z.string().nullable() }).strict()),
+    retired: z.array(
+      z.object({ path: z.string(), replacement_path: z.string().nullable() }).strict(),
+    ),
   })
   .strict();
 export type TaxonomyNodeTree = z.infer<typeof TaxonomyNodeTree>;
@@ -61,7 +66,11 @@ export const COLLECTION_PAGE = { default: 24, max: 48 } as const;
 /** `GET /collections`: live collections, newest first, optionally under one node path. */
 export const CollectionListQuery = z
   .object({
-    node: z.string().regex(/^[a-z]+\/[a-z0-9-]+(\/[a-z0-9-]+)?$/).max(140).optional(),
+    node: z
+      .string()
+      .regex(/^[a-z]+\/[a-z0-9-]+(\/[a-z0-9-]+)?$/)
+      .max(140)
+      .optional(),
     kind: CollectionKind.optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),
@@ -251,7 +260,12 @@ export type CollectionsHome = z.infer<typeof CollectionsHome>;
 
 /** `POST /collections/items/{id}/views`: a random id the browser made for this visit (never an IP). */
 export const DesignViewRequest = z
-  .object({ session_id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional() })
+  .object({
+    session_id: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,64}$/)
+      .optional(),
+  })
   .strict();
 export type DesignViewRequest = z.infer<typeof DesignViewRequest>;
 
@@ -278,7 +292,10 @@ export const TrendingSetting = z
   })
   .strict();
 /** Partial: a stored value that names only some sections stays valid when a section is added. */
-export const HomeMinimumsSetting = z.partialRecord(HomeSectionKey, z.number().int().min(1).max(100));
+export const HomeMinimumsSetting = z.partialRecord(
+  HomeSectionKey,
+  z.number().int().min(1).max(100),
+);
 
 /** A slug from a title for the design address (lower case, hyphens, at most 60 characters). */
 export function designSlug(title: string): string {

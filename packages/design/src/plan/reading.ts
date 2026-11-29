@@ -115,7 +115,13 @@ function joinTwo(a: ReadSeg, b: ReadSeg, tol: number): ReadSeg | null {
   if (tb0 > ta1 + tol || tb1 < ta0 - tol) return null;
   const lo = Math.min(...ts);
   const hi = Math.max(...ts);
-  return { x1: a.x1 + ux * lo, y1: a.y1 + uy * lo, x2: a.x1 + ux * hi, y2: a.y1 + uy * hi, ...(a.layer ? { layer: a.layer } : {}) };
+  return {
+    x1: a.x1 + ux * lo,
+    y1: a.y1 + uy * lo,
+    x2: a.x1 + ux * hi,
+    y2: a.y1 + uy * hi,
+    ...(a.layer ? { layer: a.layer } : {}),
+  };
 }
 
 /**
@@ -174,7 +180,11 @@ export function pairWalls(segs: readonly ReadSeg[], o: PairOptions): ReadWall[] 
  * Wall pieces on one line with the same thickness, broken only where the drawing cut them for a door
  * or window, become one wall (Plan Studio cuts walls at openings when it writes DXF, D-DS-217).
  */
-export function joinWallPieces(walls: readonly ReadWall[], maxGap: number, tol: number): ReadWall[] {
+export function joinWallPieces(
+  walls: readonly ReadWall[],
+  maxGap: number,
+  tol: number,
+): ReadWall[] {
   const out: ReadWall[] = [];
   const used = new Set<number>();
   for (let i = 0; i < walls.length; i++) {
@@ -196,7 +206,12 @@ export function joinWallPieces(walls: readonly ReadWall[], maxGap: number, tol: 
         if (!s) continue;
         used.add(j);
         grew = true;
-        cur = { a: { x: s.x1, y: s.y1 }, b: { x: s.x2, y: s.y2 }, thickness: cur.thickness, confidence: Math.min(cur.confidence, w.confidence) };
+        cur = {
+          a: { x: s.x1, y: s.y1 },
+          b: { x: s.x2, y: s.y2 },
+          thickness: cur.thickness,
+          confidence: Math.min(cur.confidence, w.confidence),
+        };
       }
     }
     out.push(cur);
@@ -235,7 +250,8 @@ export function joinWallPiecesWithGaps(
       .sort((a, b) => a.lo - b.lo);
     let reach = spans[0]?.hi ?? 0;
     for (const sp of spans.slice(1)) {
-      if (sp.lo > reach + tol) gaps.push({ wall: wi, offset: (reach + sp.lo) / 2, width: sp.lo - reach });
+      if (sp.lo > reach + tol)
+        gaps.push({ wall: wi, offset: (reach + sp.lo) / 2, width: sp.lo - reach });
       reach = Math.max(reach, sp.hi);
     }
   });
@@ -273,7 +289,10 @@ export interface BandCutoffs {
 /** Starting cut-offs, estimates set at build; staff calibrate them in `plans.input` (seed 083). */
 export const DEFAULT_BAND_CUTOFFS: BandCutoffs = { high: 0.8, low: 0.5 };
 
-export function confidenceBand(confidence: number | null | undefined, cut: BandCutoffs = DEFAULT_BAND_CUTOFFS): ConfidenceBand {
+export function confidenceBand(
+  confidence: number | null | undefined,
+  cut: BandCutoffs = DEFAULT_BAND_CUTOFFS,
+): ConfidenceBand {
   if (confidence === null || confidence === undefined) return 'high';
   if (confidence >= cut.high) return 'high';
   if (confidence < cut.low) return 'low';
@@ -287,7 +306,8 @@ export const BAND_WORDS: Record<ConfidenceBand, string> = {
 };
 
 /** The precision label every uploaded plan carries (G-21 task 10). */
-export const UPLOAD_PRECISION_LABEL = 'Read from your drawing. Check every wall against the real home.';
+export const UPLOAD_PRECISION_LABEL =
+  'Read from your drawing. Check every wall against the real home.';
 
 /** Room-name hints: short words on the drawing that name a room type, never a size. */
 const ROOM_WORDS: [RegExp, RoomType][] = [

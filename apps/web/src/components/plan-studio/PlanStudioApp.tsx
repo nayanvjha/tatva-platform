@@ -358,7 +358,10 @@ export default function PlanStudioApp({
   // BF-021: the conversation offers "Upload a plan I have" while the plot is not known.
   const uploadModal = (
     <Modal open={start === 'upload'} onClose={() => setStart(null)} title="Upload a floor plan">
-      <UploadStart planInput={spatial.input === true} onDone={(scene, image, note) => open(scene, image, note)} />
+      <UploadStart
+        planInput={spatial.input === true}
+        onDone={(scene, image, note) => open(scene, image, note)}
+      />
     </Modal>
   );
 
@@ -823,7 +826,11 @@ function UploadStart({
               ))}
             </select>
           </label>
-          <button type="button" className={styles.btnPrimary} onClick={() => void load(pdf.file, pdf.page)}>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            onClick={() => void load(pdf.file, pdf.page)}
+          >
             Use this page
           </button>
         </div>

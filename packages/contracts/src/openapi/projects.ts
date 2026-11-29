@@ -53,13 +53,18 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     summary: 'The member’s own projects, the ones they are on, and open invitations (G-10)',
     tags,
     security,
-    responses: { 200: ok('Projects', registry.register('SpineProjectList', SpineProjectList)), 404: missing, 429: limited },
+    responses: {
+      200: ok('Projects', registry.register('SpineProjectList', SpineProjectList)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',
     path: '/me/library',
     operationId: 'getMyLibrary',
-    summary: 'Every asset across the projects the member can view, by kind, source and Made with Tatva AI (G-10)',
+    summary:
+      'Every asset across the projects the member can view, by kind, source and Made with Tatva AI (G-10)',
     tags,
     security,
     request: { query: LibraryQuery },
@@ -79,7 +84,8 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     method: 'post',
     path: '/home-projects/{id}/assets',
     operationId: 'createProjectAsset',
-    summary: 'Link a thing the caller can read into the project (edit); idempotent; provenance is server-written (G-10)',
+    summary:
+      'Link a thing the caller can read into the project (edit); idempotent; provenance is server-written (G-10)',
     tags,
     security,
     request: { params: project, body: json(ProjectAssetCreate) },
@@ -101,7 +107,12 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     tags,
     security,
     request: { params: projectAsset, body: json(ProjectAssetPatch) },
-    responses: { 200: ok('Asset', asset), 404: missing, 409: error('PROJECT_ARCHIVED'), 429: limited },
+    responses: {
+      200: ok('Asset', asset),
+      404: missing,
+      409: error('PROJECT_ARCHIVED'),
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'delete',
@@ -111,17 +122,26 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     tags,
     security,
     request: { params: projectAsset },
-    responses: { 204: { description: 'Removed' }, 404: missing, 409: error('PROJECT_ARCHIVED'), 429: limited },
+    responses: {
+      204: { description: 'Removed' },
+      404: missing,
+      409: error('PROJECT_ARCHIVED'),
+      429: limited,
+    },
   });
   const signed = {
     description: 'A short signed picture link (two minutes); never cached',
-    headers: { ...requestIdHeader, Location: { schema: { type: 'string' as const }, description: 'Signed picture address' } },
+    headers: {
+      ...requestIdHeader,
+      Location: { schema: { type: 'string' as const }, description: 'Signed picture address' },
+    },
   };
   registry.registerPath({
     method: 'get',
     path: '/home-projects/{id}/assets/{assetId}/image',
     operationId: 'readProjectAssetImage',
-    summary: 'The picture of an upload, room version or Tatva AI image, for someone on the project (view) (G-10)',
+    summary:
+      'The picture of an upload, room version or Tatva AI image, for someone on the project (view) (G-10)',
     tags,
     security,
     request: { params: projectAsset, query: ProjectImageQuery },
@@ -157,11 +177,16 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     method: 'get',
     path: '/home-projects/{id}/members',
     operationId: 'listProjectMembers',
-    summary: 'People on the project (view); only the owner sees pending numbers’ last four digits (G-10)',
+    summary:
+      'People on the project (view); only the owner sees pending numbers’ last four digits (G-10)',
     tags,
     security,
     request: { params: project },
-    responses: { 200: ok('Members', registry.register('ProjectMemberList', ProjectMemberList)), 404: missing, 429: limited },
+    responses: {
+      200: ok('Members', registry.register('ProjectMemberList', ProjectMemberList)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'post',

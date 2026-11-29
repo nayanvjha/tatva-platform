@@ -53,7 +53,11 @@ class Params {
 }
 
 /** The SQL condition "item v matches one of these node slugs of this family". */
-function nodeMatch(p: Params, kind: 'styles' | 'colours' | 'materials' | null, slugs: string[]): string {
+function nodeMatch(
+  p: Params,
+  kind: 'styles' | 'colours' | 'materials' | null,
+  slugs: string[],
+): string {
   const list = p.add(slugs);
   const kindSql = kind ? `n.kind = ${p.add(kind)}` : 'TRUE';
   const nodes = `SELECT n.id, n.tag_id, n.style_id FROM taxonomy_nodes n

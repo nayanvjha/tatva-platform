@@ -38,7 +38,11 @@ export function SceneToggle({ scene }: { scene: ScenePair }) {
           />
         </div>
         {evening ? (
-          <div className={styles.sceneLayer} data-visible={mood === 'evening'} aria-hidden={mood !== 'evening'}>
+          <div
+            className={styles.sceneLayer}
+            data-visible={mood === 'evening'}
+            aria-hidden={mood !== 'evening'}
+          >
             <SiteImage fileId={evening.fileId} alt={evening.alt} ratio="wide" sizes={SIZES.full} />
           </div>
         ) : null}

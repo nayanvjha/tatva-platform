@@ -350,7 +350,9 @@ export class PlansService {
       const owned = (await this.db.execute(sql`
         SELECT 1 AS ok FROM files
          WHERE id = ${body.file_id} AND owner_user_id = ${actor.userId}
-           AND purpose::text = 'plan_input' AND deleted_at IS NULL`)) as unknown as { ok: number }[];
+           AND purpose::text = 'plan_input' AND deleted_at IS NULL`)) as unknown as {
+        ok: number;
+      }[];
       if (!owned[0]) throw new ApiError('NOT_FOUND');
     }
     const state = JSON.stringify(body.state);

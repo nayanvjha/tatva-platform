@@ -29,18 +29,27 @@ test.describe('console Collections (G-06)', () => {
         await page.goto(`${ADMIN}${path}`);
         await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
         if (width >= 768) {
-          const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          const over = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          );
           expect(over, path).toBeLessThanOrEqual(0);
         }
         if (SHOTS) {
           mkdirSync(SHOTS, { recursive: true });
-          const name = path === '/collections' ? 'list' : path.split('/').pop()!.startsWith('0000') ? 'builder' : path.split('/').pop()!;
+          const name =
+            path === '/collections'
+              ? 'list'
+              : path.split('/').pop()!.startsWith('0000')
+                ? 'builder'
+                : path.split('/').pop()!;
           await page.screenshot({ path: `${SHOTS}/${name}-${width}.png`, fullPage: true });
         }
       }
       await page.goto(`${ADMIN}/collections/tagging`);
       await expect(page.getByText('Suggestions not set up yet.')).toBeVisible();
       await page.goto(`${ADMIN}/collections/ingestion`);
-      await expect(page.getByTestId('provider-state')).toContainText('No licensed provider is on file.');
+      await expect(page.getByTestId('provider-state')).toContainText(
+        'No licensed provider is on file.',
+      );
     });
 });

@@ -4,7 +4,14 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pollStep } from '@/lib/use-job-status';
-import { initialMask, keyAction, maskCoverage, maskReducer, rasterise, type MaskAction } from './mask-tool';
+import {
+  initialMask,
+  keyAction,
+  maskCoverage,
+  maskReducer,
+  rasterise,
+  type MaskAction,
+} from './mask-tool';
 import { nextPollDelay, POLL_MAX_FAILURES, POLL_STALL_MS } from './workspace-model';
 
 /** G-12: the Studio mask tool, the shared job-status rules and the tools' flag gating. */
@@ -50,9 +57,17 @@ describe('mask tool state', () => {
   });
 
   it('box and lasso fill; a zero-size box or a two-point lasso is not kept; Escape clears in two steps', () => {
-    const box = run([{ type: 'tool', tool: 'box' }, { type: 'down', at: { x: 0.2, y: 0.2 } }, { type: 'move', at: { x: 0.6, y: 0.6 } }, { type: 'up' }]);
+    const box = run([
+      { type: 'tool', tool: 'box' },
+      { type: 'down', at: { x: 0.2, y: 0.2 } },
+      { type: 'move', at: { x: 0.6, y: 0.6 } },
+      { type: 'up' },
+    ]);
     expect(maskCoverage(rasterise(box.strokes, 50, 50))).toBe('ok');
-    expect(run([{ type: 'tool', tool: 'box' }, { type: 'down', at: { x: 0.2, y: 0.2 } }, { type: 'up' }]).strokes).toHaveLength(0);
+    expect(
+      run([{ type: 'tool', tool: 'box' }, { type: 'down', at: { x: 0.2, y: 0.2 } }, { type: 'up' }])
+        .strokes,
+    ).toHaveLength(0);
     const lasso = run([
       { type: 'tool', tool: 'lasso' },
       { type: 'down', at: { x: 0.1, y: 0.1 } },
@@ -89,15 +104,27 @@ describe('mask tool state', () => {
 });
 
 describe('job status (TD-11): the workspace poller rules', () => {
-  const o = { terminal: (d: { s: string }) => d.s === 'done', signature: (d: { s: string }) => d.s };
-  const fresh: { delay: number | null; failures: number; signature: string | null; since: number } = { delay: null, failures: 0, signature: null, since: 0 };
+  const o = {
+    terminal: (d: { s: string }) => d.s === 'done',
+    signature: (d: { s: string }) => d.s,
+  };
+  const fresh: { delay: number | null; failures: number; signature: string | null; since: number } =
+    { delay: null, failures: 0, signature: null, since: 0 };
 
   it('starts at 2 s and doubles to the ceiling; terminal stops', () => {
     const a = pollStep(fresh, { s: 'running' }, o, 0);
     expect(a.delay).toBe(nextPollDelay(null));
-    const b = pollStep({ ...fresh, delay: a.delay, signature: a.signature, since: a.since }, { s: 'running' }, o, 1000);
+    const b = pollStep(
+      { ...fresh, delay: a.delay, signature: a.signature, since: a.since },
+      { s: 'running' },
+      o,
+      1000,
+    );
     expect(b.delay).toBe(nextPollDelay(a.delay));
-    expect(pollStep(fresh, { s: 'done' }, o, 0).next).toEqual({ kind: 'done', data: { s: 'done' } });
+    expect(pollStep(fresh, { s: 'done' }, o, 0).next).toEqual({
+      kind: 'done',
+      data: { s: 'done' },
+    });
   });
 
   it('stops after the failure limit and stalls when nothing changes for 10 minutes', () => {
@@ -105,17 +132,28 @@ describe('job status (TD-11): the workspace poller rules', () => {
     let kind = '';
     for (let i = 0; i < POLL_MAX_FAILURES; i++) {
       const last = pollStep(st, null, o, 0);
-      st = { delay: last.delay, failures: last.failures, signature: last.signature, since: last.since };
+      st = {
+        delay: last.delay,
+        failures: last.failures,
+        signature: last.signature,
+        since: last.since,
+      };
       kind = last.next.kind;
     }
     expect(kind).toBe('failed');
-    const stalled = pollStep({ ...fresh, signature: 'running', since: 0 }, { s: 'running' }, o, POLL_STALL_MS);
+    const stalled = pollStep(
+      { ...fresh, signature: 'running', since: 0 },
+      { s: 'running' },
+      o,
+      POLL_STALL_MS,
+    );
     expect(stalled.next.kind).toBe('stalled');
   });
 });
 
-const features = (on: string[]): AppFeatures =>
-  ({ flags: Object.fromEntries(on.map((id) => [id, { state: 'on', missing: [] }])) });
+const features = (on: string[]): AppFeatures => ({
+  flags: Object.fromEntries(on.map((id) => [id, { state: 'on', missing: [] }])),
+});
 const version = (o: Partial<RedesignVersion> = {}): RedesignVersion => ({
   id: '00000000-0000-4000-8000-0000000000a1',
   project_id: '00000000-0000-4000-8000-0000000000b1',
@@ -146,24 +184,46 @@ describe('Studio tools', () => {
   });
   const render = (on: string[], v = version()) =>
     act(() => {
-      root.render(<StudioTools features={features(on)} projectId={v.project_id} version={v} image={{ src: '/x.png', alt: 'Bedroom' }} onChanged={() => undefined} />);
+      root.render(
+        <StudioTools
+          features={features(on)}
+          projectId={v.project_id}
+          version={v}
+          image={{ src: '/x.png', alt: 'Bedroom' }}
+          onChanged={() => undefined}
+        />,
+      );
     });
 
   it('shows nothing without the Studio flag, and only the tools whose flags are on', () => {
     render(['image_edit', 'image_upscale']);
     expect(host.innerHTML).toBe('');
     render(['studio_workspace_v2', 'image_upscale']);
-    expect([...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool'))).toEqual(['upscale']);
+    expect(
+      [...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool')),
+    ).toEqual(['upscale']);
     expect(host.textContent).not.toContain('Change one part');
-    render(['studio_workspace_v2', 'image_edit', 'image_generate', 'image_outpaint', 'image_enhance', 'image_upscale']);
-    expect([...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool'))).toEqual(['variations', 'extend', 'enhance', 'upscale']);
+    render([
+      'studio_workspace_v2',
+      'image_edit',
+      'image_generate',
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
+    ]);
+    expect(
+      [...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool')),
+    ).toEqual(['variations', 'extend', 'enhance', 'upscale']);
     expect(host.textContent).toContain('Change one part');
     expect(host.textContent).not.toMatch(/Send to Canvas|Animate/);
     expect(toolOn(features(['studio_workspace_v2']), 'image_edit')).toBe(false);
   });
 
   it('variations are not offered on the original photo; the mask layer opens with its tools', () => {
-    render(['studio_workspace_v2', 'image_edit', 'image_generate'], version({ kind: 'original', made_with_ai: false }));
+    render(
+      ['studio_workspace_v2', 'image_edit', 'image_generate'],
+      version({ kind: 'original', made_with_ai: false }),
+    );
     expect(host.querySelector('[data-tool="variations"]')).toBeNull();
     act(() => (host.querySelector('[aria-pressed]') as HTMLButtonElement).click());
     expect(host.querySelector('[data-testid="mask-layer"]')).not.toBeNull();

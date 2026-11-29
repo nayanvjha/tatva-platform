@@ -39,7 +39,9 @@ beforeAll(async () => {
   h = await createHarness({ valkeyDb: 12 });
   gateway = h.app.get(AiGatewayService);
   ho = await memberFactory(h, '9879')('Kavya Iyer', 'homeowner');
-  const [n] = await h.db.sql<{ id: string }[]>`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
+  const [n] = await h.db.sql<
+    { id: string }[]
+  >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
   aiNoticeId = n!.id;
   await setting('features.ai', { enabled: true });
   await request(server())
@@ -98,7 +100,11 @@ describe('active-run rule (D-ARD-06)', () => {
 
   it('a fourth active capability over the cap of 3 is refused as max_active', async () => {
     for (const capability of ['room_analysis', 'room_redesign', 'design_brief'] as const) {
-      await gateway.createRun(actor(ho.userId), { capability, inputFileIds: [], params: { capability } });
+      await gateway.createRun(actor(ho.userId), {
+        capability,
+        inputFileIds: [],
+        params: { capability },
+      });
     }
     await expect(
       gateway.createRun(actor(ho.userId), {
@@ -106,7 +112,10 @@ describe('active-run rule (D-ARD-06)', () => {
         inputFileIds: [],
         params: { m: 1 },
       }),
-    ).rejects.toMatchObject({ code: 'AI_RUN_IN_PROGRESS', details: { reason: 'max_active', limit: 3 } });
+    ).rejects.toMatchObject({
+      code: 'AI_RUN_IN_PROGRESS',
+      details: { reason: 'max_active', limit: 3 },
+    });
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM ai_runs WHERE user_id = ${ho.userId} AND status = 'queued'`;
     expect(n!.n).toBe(3);

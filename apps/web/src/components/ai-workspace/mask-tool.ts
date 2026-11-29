@@ -31,7 +31,13 @@ export const SIZE_MIN = 0.01;
 export const SIZE_MAX = 0.2;
 export const SIZE_STEP = 0.01;
 
-export const initialMask = (): MaskState => ({ tool: 'brush', size: 0.05, strokes: [], redo: [], drawing: null });
+export const initialMask = (): MaskState => ({
+  tool: 'brush',
+  size: 0.05,
+  strokes: [],
+  redo: [],
+  drawing: null,
+});
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const pt = (p: Pt): Pt => ({ x: clamp01(p.x), y: clamp01(p.y) });
@@ -52,7 +58,10 @@ export function maskReducer(s: MaskState, a: MaskAction): MaskState {
     case 'tool':
       return { ...s, tool: a.tool, drawing: null };
     case 'size':
-      return { ...s, size: Math.round(Math.min(SIZE_MAX, Math.max(SIZE_MIN, s.size + a.delta)) * 100) / 100 };
+      return {
+        ...s,
+        size: Math.round(Math.min(SIZE_MAX, Math.max(SIZE_MIN, s.size + a.delta)) * 100) / 100,
+      };
     case 'down': {
       const at = pt(a.at);
       const drawing: Stroke =
@@ -73,7 +82,11 @@ export function maskReducer(s: MaskState, a: MaskAction): MaskState {
       if (!s.drawing) return s;
       const d = s.drawing;
       const empty =
-        d.tool === 'box' ? d.from.x === d.to.x || d.from.y === d.to.y : d.tool === 'lasso' ? d.points.length < 3 : d.points.length === 0;
+        d.tool === 'box'
+          ? d.from.x === d.to.x || d.from.y === d.to.y
+          : d.tool === 'lasso'
+            ? d.points.length < 3
+            : d.points.length === 0;
       if (empty) return { ...s, drawing: null };
       return { ...s, strokes: [...s.strokes, d], redo: [], drawing: null };
     }
@@ -95,7 +108,12 @@ export function maskReducer(s: MaskState, a: MaskAction): MaskState {
 }
 
 /** The action for a key press, or null. */
-export function keyAction(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }): MaskAction | null {
+export function keyAction(e: {
+  key: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+}): MaskAction | null {
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
   if (mod && k === 'z') return { type: e.shiftKey ? 'redo' : 'undo' };
@@ -132,7 +150,8 @@ export function rasterise(strokes: readonly Stroke[], w: number, h: number): Uin
     const x1 = Math.min(w - 1, Math.ceil(cx + r));
     const y0 = Math.max(0, Math.floor(cy - r));
     const y1 = Math.min(h - 1, Math.ceil(cy + r));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) out[y * w + x] = v;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) out[y * w + x] = v;
   };
   for (const s of strokes) {
     if (s.tool === 'box') {
@@ -143,15 +162,20 @@ export function rasterise(strokes: readonly Stroke[], w: number, h: number): Uin
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) out[y * w + x] = 255;
     } else if (s.tool === 'lasso') {
       const poly = s.points.map((p) => ({ x: p.x * w, y: p.y * h }));
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inPolygon(x + 0.5, y + 0.5, poly)) out[y * w + x] = 255;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) if (inPolygon(x + 0.5, y + 0.5, poly)) out[y * w + x] = 255;
     } else {
       const v = s.tool === 'brush' ? 255 : 0;
       const r = Math.max(0.5, (s.size * w) / 2);
       for (let i = 0; i < s.points.length; i++) {
         const p = s.points[i]!;
         const q = s.points[i - 1] ?? p;
-        const steps = Math.max(1, Math.ceil(Math.hypot((p.x - q.x) * w, (p.y - q.y) * h) / Math.max(1, r / 2)));
-        for (let k = 0; k <= steps; k++) disc((q.x + ((p.x - q.x) * k) / steps) * w, (q.y + ((p.y - q.y) * k) / steps) * h, r, v);
+        const steps = Math.max(
+          1,
+          Math.ceil(Math.hypot((p.x - q.x) * w, (p.y - q.y) * h) / Math.max(1, r / 2)),
+        );
+        for (let k = 0; k <= steps; k++)
+          disc((q.x + ((p.x - q.x) * k) / steps) * w, (q.y + ((p.y - q.y) * k) / steps) * h, r, v);
       }
     }
   }

@@ -263,7 +263,9 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
     show(<BriefDocument id={RUN} />);
     await flush();
     expect(screen.getByTestId('ai-brief-document')).toBeTruthy();
-    expect(screen.getByText('Made with Tatva AI from your answers. Review before sending.')).toBeTruthy();
+    expect(
+      screen.getByText('Made with Tatva AI from your answers. Review before sending.'),
+    ).toBeTruthy();
     expect(screen.getByText('Test answer')).toBeTruthy();
     for (const title of [
       'Summary',

@@ -52,11 +52,17 @@ export const CanvasVersion = z
 export type CanvasVersion = z.infer<typeof CanvasVersion>;
 export const CanvasVersionList = z.object({ data: z.array(CanvasVersion) }).strict();
 export type CanvasVersionList = z.infer<typeof CanvasVersionList>;
-export const CanvasVersionCreate = z.object({ label: z.string().trim().min(1).max(80).optional() }).strict();
+export const CanvasVersionCreate = z
+  .object({ label: z.string().trim().min(1).max(80).optional() })
+  .strict();
 export type CanvasVersionCreate = z.infer<typeof CanvasVersionCreate>;
 /** A restore applies the snapshot as a new op batch (new document version) and saves a new version row. */
 export const CanvasVersionRestored = z
-  .object({ version: z.number().int().min(1), saved: CanvasVersion, elements: z.array(CanvasElement) })
+  .object({
+    version: z.number().int().min(1),
+    saved: CanvasVersion,
+    elements: z.array(CanvasElement),
+  })
   .strict();
 export type CanvasVersionRestored = z.infer<typeof CanvasVersionRestored>;
 
@@ -101,7 +107,9 @@ export const CanvasThread = z
   })
   .strict();
 export type CanvasThread = z.infer<typeof CanvasThread>;
-export const CanvasThreadList = z.object({ data: z.array(CanvasThread), unread_count: z.number().int().min(0) }).strict();
+export const CanvasThreadList = z
+  .object({ data: z.array(CanvasThread), unread_count: z.number().int().min(0) })
+  .strict();
 export type CanvasThreadList = z.infer<typeof CanvasThreadList>;
 
 const body = z.string().trim().min(1).max(2000);
@@ -145,7 +153,14 @@ export const CanvasExportCreate = z
   })
   .strict();
 export type CanvasExportCreate = z.infer<typeof CanvasExportCreate>;
-export const CanvasExportStatus = z.enum(['queued', 'preparing', 'rendering', 'ready', 'failed', 'cancelled']);
+export const CanvasExportStatus = z.enum([
+  'queued',
+  'preparing',
+  'rendering',
+  'ready',
+  'failed',
+  'cancelled',
+]);
 export type CanvasExportStatus = z.infer<typeof CanvasExportStatus>;
 export const CanvasExport = z
   .object({
@@ -185,7 +200,9 @@ export const CanvasShare = z
   .strict();
 export type CanvasShare = z.infer<typeof CanvasShare>;
 /** The token is shown once, at creation; only its hash is stored. */
-export const CanvasShareCreated = CanvasShare.extend({ token: z.string().min(32).max(64) }).strict();
+export const CanvasShareCreated = CanvasShare.extend({
+  token: z.string().min(32).max(64),
+}).strict();
 export type CanvasShareCreated = z.infer<typeof CanvasShareCreated>;
 export const CanvasShareList = z.object({ data: z.array(CanvasShare) }).strict();
 export type CanvasShareList = z.infer<typeof CanvasShareList>;

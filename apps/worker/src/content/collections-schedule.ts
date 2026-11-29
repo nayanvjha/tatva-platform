@@ -19,12 +19,17 @@ export interface CollectionsScheduleResult {
 }
 
 async function minLive(sql: Sql): Promise<number> {
-  const [r] = await sql<{ value: unknown }[]>`SELECT value FROM settings WHERE key = 'collections.min_live_items'`;
+  const [r] = await sql<
+    { value: unknown }[]
+  >`SELECT value FROM settings WHERE key = 'collections.min_live_items'`;
   const n = Number(r?.value);
   return Number.isInteger(n) && n > 0 ? n : 12;
 }
 
-export async function runCollectionsSchedule(sql: Sql, now = new Date()): Promise<CollectionsScheduleResult> {
+export async function runCollectionsSchedule(
+  sql: Sql,
+  now = new Date(),
+): Promise<CollectionsScheduleResult> {
   const at = now.toISOString();
   const min = await minLive(sql);
   const result: CollectionsScheduleResult = { published: 0, unpublished: 0, thin: 0 };
@@ -38,8 +43,7 @@ export async function runCollectionsSchedule(sql: Sql, now = new Date()): Promis
     await sql.begin(async (tx) => {
       const due = await pick(tx as unknown as Sql);
       for (const { id } of due) {
-        if (to === 'live')
-          await tx`UPDATE collections SET status = 'live' WHERE id = ${id}`;
+        if (to === 'live') await tx`UPDATE collections SET status = 'live' WHERE id = ${id}`;
         else
           await tx`UPDATE collections SET status = 'unpublished', unpublished_at = coalesce(unpublished_at, ${at}::timestamptz) WHERE id = ${id}`;
         await tx`

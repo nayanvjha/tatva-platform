@@ -41,31 +41,80 @@ export function pollStep<T>(
   answer: T | null,
   o: Pick<JobStatusOptions<T>, 'terminal' | 'signature'>,
   now: number,
-): { next: JobPoll<T>; delay: number | null; failures: number; signature: string | null; since: number } {
+): {
+  next: JobPoll<T>;
+  delay: number | null;
+  failures: number;
+  signature: string | null;
+  since: number;
+} {
   if (answer === null) {
     const failures = state.failures + 1;
-    if (failures >= POLL_MAX_FAILURES) return { next: { kind: 'failed' }, delay: null, failures, signature: state.signature, since: state.since };
-    return { next: { kind: 'polling', data: null }, delay: nextPollDelay(state.delay), failures, signature: state.signature, since: state.since };
+    if (failures >= POLL_MAX_FAILURES)
+      return {
+        next: { kind: 'failed' },
+        delay: null,
+        failures,
+        signature: state.signature,
+        since: state.since,
+      };
+    return {
+      next: { kind: 'polling', data: null },
+      delay: nextPollDelay(state.delay),
+      failures,
+      signature: state.signature,
+      since: state.since,
+    };
   }
-  if (o.terminal(answer)) return { next: { kind: 'done', data: answer }, delay: null, failures: 0, signature: null, since: now };
+  if (o.terminal(answer))
+    return {
+      next: { kind: 'done', data: answer },
+      delay: null,
+      failures: 0,
+      signature: null,
+      since: now,
+    };
   const sig = o.signature ? o.signature(answer) : JSON.stringify(answer);
   const since = sig === state.signature ? state.since : now;
-  if (now - since >= POLL_STALL_MS) return { next: { kind: 'stalled', data: answer }, delay: null, failures: 0, signature: sig, since };
-  return { next: { kind: 'polling', data: answer }, delay: nextPollDelay(state.delay), failures: 0, signature: sig, since };
+  if (now - since >= POLL_STALL_MS)
+    return {
+      next: { kind: 'stalled', data: answer },
+      delay: null,
+      failures: 0,
+      signature: sig,
+      since,
+    };
+  return {
+    next: { kind: 'polling', data: answer },
+    delay: nextPollDelay(state.delay),
+    failures: 0,
+    signature: sig,
+    since,
+  };
 }
 
-export function useJobStatus<T>(o: JobStatusOptions<T>): { poll: JobPoll<T>; start: () => void; stop: () => void } {
+export function useJobStatus<T>(o: JobStatusOptions<T>): {
+  poll: JobPoll<T>;
+  start: () => void;
+  stop: () => void;
+} {
   const [poll, setPoll] = useState<JobPoll<T>>({ kind: 'idle' });
   const opts = useRef(o);
   useEffect(() => {
     opts.current = o;
   });
   const handle = useRef<unknown>(null);
-  const state = useRef({ delay: null as number | null, failures: 0, signature: null as string | null, since: 0 });
+  const state = useRef({
+    delay: null as number | null,
+    failures: 0,
+    signature: null as string | null,
+    since: 0,
+  });
   const tickRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const stop = useCallback(() => {
-    const cancel = opts.current.cancel ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+    const cancel =
+      opts.current.cancel ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
     if (handle.current !== null) cancel(handle.current);
     handle.current = null;
   }, []);
@@ -75,7 +124,12 @@ export function useJobStatus<T>(o: JobStatusOptions<T>): { poll: JobPoll<T>; sta
       const o2 = opts.current;
       const now = (o2.now ?? Date.now)();
       const step = pollStep(state.current, await o2.read(), o2, now);
-      state.current = { delay: step.delay, failures: step.failures, signature: step.signature, since: step.since };
+      state.current = {
+        delay: step.delay,
+        failures: step.failures,
+        signature: step.signature,
+        since: step.since,
+      };
       setPoll(step.next);
       if (step.delay !== null) {
         const schedule = o2.schedule ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
@@ -86,7 +140,12 @@ export function useJobStatus<T>(o: JobStatusOptions<T>): { poll: JobPoll<T>; sta
 
   const start = useCallback(() => {
     stop();
-    state.current = { delay: null, failures: 0, signature: null, since: (opts.current.now ?? Date.now)() };
+    state.current = {
+      delay: null,
+      failures: 0,
+      signature: null,
+      since: (opts.current.now ?? Date.now)(),
+    };
     setPoll({ kind: 'polling', data: null });
     void tickRef.current();
   }, [stop]);

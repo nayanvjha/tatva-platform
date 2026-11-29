@@ -10,7 +10,13 @@ import styles from './member-shell.module.css';
 const byKey = (k: string) => MEMBER_ITEMS.find((i) => i.key === k)!;
 
 /** G-03 task 7: the signed-in web frame (the kit AppShell pattern): header, rail, content, bar. */
-export function MemberShell({ features, children }: { features: SiteFeatures; children: ReactNode }) {
+export function MemberShell({
+  features,
+  children,
+}: {
+  features: SiteFeatures;
+  children: ReactNode;
+}) {
   const bar = [
     byKey('home'),
     byKey('projects'),

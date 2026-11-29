@@ -3,7 +3,9 @@ import { summariseInstruction, withMeta } from './version-meta';
 
 describe('summariseInstruction (G-12 history line)', () => {
   it('keeps short words, collapsing whitespace', () => {
-    expect(summariseInstruction('  Warm   and calm,\n more plants ')).toBe('Warm and calm, more plants');
+    expect(summariseInstruction('  Warm   and calm,\n more plants ')).toBe(
+      'Warm and calm, more plants',
+    );
   });
 
   it('is null for nothing written', () => {

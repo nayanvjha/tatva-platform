@@ -30,7 +30,8 @@ const holdS = Number(process.env.SHARE_LINKS_LIVE_HOLD_S ?? '900');
 let h: Harness;
 const server = () => h.app.getHttpServer();
 const flag = (key: string) =>
-  h.db.sql`INSERT INTO settings (key, value, description) VALUES (${key}, '{"enabled":true}'::jsonb, 'g03 live')
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, '{"enabled":true}'::jsonb, 'g03 live')
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 
 function plan(): PlanScene {
