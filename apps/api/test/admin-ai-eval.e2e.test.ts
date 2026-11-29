@@ -118,7 +118,9 @@ describe('admin eval review', () => {
     await request(server())
       .get('/api/v1/admin/ai/eval-runs')
       .set(bearer(memberToken))
-      .expect((res) => expect([401, 403, 404]).toContain(res.status));
+      // W0.07 (AC-07): was [401, 403, 404]; a member token is not a staff session, so the staff
+      // realm answers 401 exactly.
+      .expect(401);
     await get(support, '').expect(403);
     const res = await get(ops, '').expect(200);
     const list = AdminEvalRunList.parse(res.body);

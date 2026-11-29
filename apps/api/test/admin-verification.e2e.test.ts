@@ -1076,6 +1076,8 @@ describe('Role rows for every staff route (SEC-03, D-P7-39)', () => {
           .set('X-Access-Reason', enc(REASON))
           .set('X-Action-Reason', enc('Role row check reason'));
         const res = await (r.body ? req.send(r.body) : req);
+        // Two statuses on purpose (W0.07, AC-07): this sweep checks only that the role is let in
+        // across many routes with different success answers, so it names the two refusals.
         expect({ who, route: r.path, ok: ![401, 403].includes(res.status) }).toEqual({
           who,
           route: r.path,

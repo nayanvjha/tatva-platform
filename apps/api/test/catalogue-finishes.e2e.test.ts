@@ -267,6 +267,7 @@ describe('maps and licences (DS-033 task 4)', () => {
 
   it('members never reach the staff finish routes', async () => {
     const res = await request(server()).get(BASE).set(bearer(memberToken));
-    expect([401, 403]).toContain(res.status);
+    // W0.07 (AC-07): was [401, 403]; a member token is not a staff session, so 401 exactly.
+    expect(res.status).toBe(401);
   });
 });

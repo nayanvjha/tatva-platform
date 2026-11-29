@@ -207,7 +207,9 @@ describe('POST /conversations (ENQUIRY-002, 003, E2E-20)', () => {
 
   it('answers ROLE_REQUIRED to a professional and 401 signed out', async () => {
     const asPro = await k.start(pro.token, k.enquiryBody(pro.proId));
-    expect([401, 403]).toContain(asPro.status);
+    // W0.07 (AC-07): was [401, 403]; a signed-in professional is refused by role, 403 exactly.
+    expect(asPro.status).toBe(403);
+    expect(errorOf(asPro.body).code).toBe('ROLE_REQUIRED');
     await request(k.server()).post(CONV).send(k.enquiryBody(pro.proId)).expect(401);
   });
 });

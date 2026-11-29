@@ -64,8 +64,12 @@ describe('catalogue import access (DS-032)', () => {
     const member = await request(server())
       .post(`${BASE}/import`)
       .set(bearer(memberToken))
+      .set('Origin', ADMIN_ORIGIN)
       .send({ kind: 'products', csv, dry_run: true });
-    expect([401, 403]).toContain(member.status);
+    // W0.07 (AC-07): was [401, 403], which also passed on the CSRF refusal (403 CSRF_REJECTED, no
+    // Origin header) without reaching the staff check. With the console's Origin a member token is
+    // not a staff session, so the answer is 401 exactly.
+    expect(member.status).toBe(401);
     const refused = await post({ kind: 'products', csv, dry_run: true }, support).expect(403);
     expect(errorOf(refused.body).code).toBe('STAFF_ROLE_REQUIRED');
     const missing = await post({ kind: 'products', csv, dry_run: true }, ops, null).expect(400);

@@ -185,6 +185,7 @@ describe('the product journey (G-27, API form)', () => {
       { otp_code: code },
       randomUUID(),
     );
-    if (![200, 201, 202].includes(res.status)) throw new Error(JSON.stringify(res.body));
+    // W0.07 (AC-07): was any of [200, 201, 202]; POST /me/deletion-request is @HttpCode(201).
+    if (res.status !== 201) throw new Error(JSON.stringify(res.body));
   });
 });
