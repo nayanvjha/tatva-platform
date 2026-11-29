@@ -162,7 +162,19 @@ export interface PlaceOptions {
    * Shortfalls stay warnings (D-BF-0901); this only changes which valid spot is chosen first.
    */
   preferClearance?: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanFurniture;
+  /**
+   * IE-M1d (opt-in, off unless set, and only with `preferClearance`): when no wall spot leaves
+   * enough walking space, try spots away from the walls (a dining table in the middle of the
+   * room), nearest the middle first, on a `FREE_STANDING_STEP_MM` grid in all four turns. The
+   * first such spot with no shortfall wins; otherwise the wall result stands.
+   */
+  freeStanding?: boolean;
 }
+
+/** IE-M1d: grid step of the free-standing search. */
+export const FREE_STANDING_STEP_MM = 100;
+/** IE-M1d: most free-standing spots checked for walking space, so one search stays bounded. */
+export const FREE_STANDING_MAX_CHECKS = 400;
 
 /** IE-M1c: true when the piece, added to the plan, has no walking-space shortfall of its own. */
 function clearAround(plan: PlanScene, piece: PlanFurniture, an: PlanAnalysis): boolean {
@@ -264,8 +276,53 @@ export function placeFurniture(
     }
   }
   if (best) return { ok: true, x_mm: best.x_mm, y_mm: best.y_mm, rotation_deg: best.rotation_deg };
+  if (opts.freeStanding && opts.preferClearance && !opts.near) {
+    const free = freeStandingSpot(item, floor, g, others, sweeps, (spot) =>
+      clearAround(plan, opts.preferClearance!(spot), an),
+    );
+    if (free) return { ok: true, ...free };
+  }
   if (firstValid) return { ok: true, ...firstValid };
   return { ok: false, reason: 'no_space', message: noSpaceMessage(room.name, item), details };
+}
+
+/**
+ * IE-M1d: the first spot away from the walls with no walking-space shortfall, nearest the middle
+ * of the room's box first (then by turn), or null. Same hard checks as the wall search.
+ */
+function freeStandingSpot(
+  item: Pick<GenericFurnitureItem, 'width_mm' | 'depth_mm'>,
+  floor: readonly Point[],
+  g: Parameters<typeof insideRoom>[1],
+  others: readonly ReturnType<typeof furnitureFootprint>[],
+  sweeps: readonly ReturnType<typeof furnitureFootprint>[],
+  clear: (spot: { x_mm: number; y_mm: number; rotation_deg: number }) => boolean,
+): { x_mm: number; y_mm: number; rotation_deg: number } | null {
+  const b = bounds(floor);
+  const mid = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+  const spots: { x_mm: number; y_mm: number; rotation_deg: number; d: number }[] = [];
+  const step = FREE_STANDING_STEP_MM;
+  for (let x = Math.ceil(b.minX / step) * step; x <= b.maxX; x += step)
+    for (let y = Math.ceil(b.minY / step) * step; y <= b.maxY; y += step)
+      for (const rotation_deg of RIGHT_ANGLES)
+        spots.push({ x_mm: x, y_mm: y, rotation_deg, d: Math.hypot(x - mid.x, y - mid.y) });
+  spots.sort(
+    (p, q) => p.d - q.d || p.rotation_deg - q.rotation_deg || p.x_mm - q.x_mm || p.y_mm - q.y_mm,
+  );
+  let checks = 0;
+  for (const s of spots) {
+    const spot = { x_mm: s.x_mm, y_mm: s.y_mm, rotation_deg: s.rotation_deg };
+    const poly = furnitureFootprint({
+      ...spot,
+      size: { width_mm: item.width_mm, depth_mm: item.depth_mm },
+    });
+    if (!insideRoom(poly, g)) continue;
+    if (others.some((o) => overlaps(poly, o))) continue;
+    if (sweeps.some((sw) => overlaps(poly, sw))) continue;
+    if (clear(spot)) return spot;
+    if (++checks >= FREE_STANDING_MAX_CHECKS) return null;
+  }
+  return null;
 }
 
 /** True when the piece stands fully inside one room's floor. */

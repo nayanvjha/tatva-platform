@@ -26,6 +26,22 @@ export type FurnishStyle = 'minimal' | 'standard';
 /** One slot: the first key that fits is placed. */
 type Slot = readonly PlanGenericFurnitureKey[];
 
+/**
+ * IE-M1e (opt-in through `FurnishOptions.sanitary`): the bathroom set, shower first (it needs the
+ * biggest clear wall), then the WC, then a vanity or, failing that, a wall basin. Keys come from
+ * `SANITARY_FURNITURE`, not the closed tool key list.
+ */
+export const BATHROOM_SET: Record<FurnishStyle, readonly (readonly string[])[]> = {
+  standard: [['shower'], ['wc'], ['vanity', 'basin']],
+  minimal: [['wc'], ['basin']],
+};
+
+/** IE-M1d: the pieces that may stand away from the walls (tables people walk around). */
+export const FREE_STANDING_CATEGORIES: ReadonlySet<string> = new Set([
+  'dining_set',
+  'coffee_table',
+]);
+
 const BEDROOM: Record<FurnishStyle, readonly Slot[]> = {
   standard: [['bed_double', 'bed_single'], ['wardrobe_2door', 'wardrobe_sliding'], ['side_table']],
   minimal: [
@@ -115,6 +131,13 @@ export interface FurnishOptions {
   catalogue?: readonly CatalogueFurnitureEntry[];
   /** IE-M1c (opt-in, default off): prefer spots with no walking-space shortfall (see `PlaceOptions.preferClearance`). */
   preferClearance?: boolean;
+  /**
+   * IE-M1d (opt-in, default off, needs `preferClearance`): dining and coffee tables may stand away
+   * from the walls when no wall spot leaves enough walking space (`PlaceOptions.freeStanding`).
+   */
+  freeStanding?: boolean;
+  /** IE-M1e (opt-in, default off): bathrooms get `BATHROOM_SET` instead of "no basic set". */
+  sanitary?: boolean;
 }
 
 /** Exact words for a slot that got a generic piece although real products were chosen. */
@@ -164,7 +187,10 @@ export function furnishRoom(
     generic_instead: [],
   };
   if (!room) return { ...empty, no_set: 'Choose a room first.' };
-  const set = FURNISH_SETS[room.type]?.[style];
+  const set: readonly (readonly string[])[] | undefined =
+    options.sanitary && room.type === 'bathroom'
+      ? BATHROOM_SET[style]
+      : FURNISH_SETS[room.type]?.[style];
   if (!set?.length) return { ...empty, no_set: NO_SET_MESSAGE.replace('{room}', room.name) };
   const have = categoriesIn(scene, roomId);
   let cur = scene;
@@ -191,7 +217,10 @@ export function furnishRoom(
           roomId,
           undefined,
           options.preferClearance
-            ? { preferClearance: (spot) => cataloguePiece(e, '__candidate', room.level_id, spot) }
+            ? {
+                preferClearance: (spot) => cataloguePiece(e, '__candidate', room.level_id, spot),
+                freeStanding: !!options.freeStanding && FREE_STANDING_CATEGORIES.has(e.category),
+              }
             : {},
         );
         if (!at.ok) {
@@ -236,7 +265,10 @@ export function furnishRoom(
         roomId,
         undefined,
         options.preferClearance
-          ? { preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot) }
+          ? {
+              preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot),
+              freeStanding: !!options.freeStanding && FREE_STANDING_CATEGORIES.has(item.category),
+            }
           : {},
       );
       if (!at.ok) {

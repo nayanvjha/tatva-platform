@@ -4,7 +4,7 @@ import { applyPlanCommand, applyPlanCommands } from '../commands';
 import { pointInPolygon } from '../../geometry';
 import { doorSweeps, furnitureFindings } from '../furniture/clearance';
 import { type FurnitureCommand, genericPiece, placeFurniture } from '../furniture/commands';
-import { furnishRoom } from '../furniture/furnish';
+import { FREE_STANDING_CATEGORIES, furnishRoom } from '../furniture/furnish';
 import { genericFurniture, type GenericFurnitureItem } from '../furniture/generic';
 import { placeDoorBetween } from '../language';
 import { createBlankPlan } from '../model';
@@ -274,6 +274,8 @@ export interface BenchRoomResult {
   }[];
   extra_generic: { key: string; placed: boolean; message: string | null }[];
   findings_after_furnish: Record<string, number>;
+  /** The pieces that still have a walking-space warning (PL-FURN-04), by label. */
+  clearance_pieces: string[];
   product: {
     label: string;
     width_mm: number;
@@ -312,6 +314,10 @@ function asGeneric(p: TestProduct): GenericFurnitureItem {
 /** Engine options compared by the benchmark: `preferClearance` is IE-M1c (opt-in). */
 export interface BenchArm {
   preferClearance?: boolean;
+  /** IE-M1d (opt-in): dining and coffee tables may stand away from the walls. Needs `preferClearance`. */
+  freeStanding?: boolean;
+  /** IE-M1e (opt-in): bathrooms get the bathroom set. */
+  sanitary?: boolean;
 }
 
 export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoomResult {
@@ -320,6 +326,8 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
   for (const r of plan.rooms) {
     const res = furnishRoom(plan, r.id, 'standard', undefined, {
       preferClearance: arm.preferClearance,
+      freeStanding: arm.freeStanding,
+      sanitary: arm.sanitary,
     });
     plan = applyPlanCommands(plan, res.commands);
     furnish.push({
@@ -343,7 +351,10 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
       room.id,
       undefined,
       arm.preferClearance
-        ? { preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot) }
+        ? {
+            preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot),
+            freeStanding: !!arm.freeStanding && FREE_STANDING_CATEGORIES.has(item.category),
+          }
         : {},
     );
     if (!at.ok) {
@@ -399,6 +410,10 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
     furnish,
     extra_generic: extra,
     findings_after_furnish: countByRule(findings),
+    clearance_pieces: findings
+      .filter((f) => f.rule_id === 'PL-FURN-04')
+      .flatMap((f) => f.element_ids)
+      .map((id) => plan.furniture.find((x) => x.id === id)?.item.label ?? id),
     product: {
       label: spec.product.label,
       width_mm: spec.product.width_mm,

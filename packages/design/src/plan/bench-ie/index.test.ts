@@ -62,6 +62,21 @@ describe('IE-M1 bench-ie-v0', () => {
     expect(warn(arm)).toBeLessThanOrEqual(warn(base));
   });
 
+  it('IE-M1d/e: free-standing tables and the bathroom set never lose a piece or add hard findings', () => {
+    const c = runBenchIe(BENCH_IE_ROOMS, { preferClearance: true });
+    const full = runBenchIe(BENCH_IE_ROOMS, {
+      preferClearance: true,
+      freeStanding: true,
+      sanitary: true,
+    });
+    expect(full.summary.pieces_placed).toBeGreaterThanOrEqual(c.summary.pieces_placed);
+    for (const k of Object.keys(full.summary.findings_after_furnish_total))
+      expect(k.startsWith('PL-FURN-04'), k).toBe(true);
+    const warn = (r: typeof c) => r.summary.findings_after_furnish_total['PL-FURN-04 warning'] ?? 0;
+    expect(warn(full)).toBeLessThanOrEqual(warn(c));
+    expect(full.summary.rooms_without_a_set).toEqual([]);
+  });
+
   it('writes the reports when asked (IE_BENCH_OUT)', async () => {
     const out = process.env.IE_BENCH_OUT;
     if (!out) return;
@@ -70,6 +85,14 @@ describe('IE-M1 bench-ie-v0', () => {
     writeFileSync(
       out.replace(/\.json$/, '-prefer-clearance.json'),
       JSON.stringify(runBenchIe(BENCH_IE_ROOMS, { preferClearance: true }), null, 2),
+    );
+    writeFileSync(
+      out.replace(/\.json$/, '-full-engine.json'),
+      JSON.stringify(
+        runBenchIe(BENCH_IE_ROOMS, { preferClearance: true, freeStanding: true, sanitary: true }),
+        null,
+        2,
+      ),
     );
   });
 });
