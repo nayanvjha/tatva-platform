@@ -1855,6 +1855,9 @@ export const M43_APPROVAL_TABLES = ['approvals'] as const;
 /** Scenario 2 W0.06 (0094): one record per design asset (models, materials, environments, plan references). */
 export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
 
+/** Scenario 2 W1.02 (0096): the Tatva AI release scorecard, append-only. */
+export const M51_SCORECARD_TABLES = ['scorecard_runs', 'scorecard_ratings'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1917,6 +1920,7 @@ export const ALL_TABLES = [
   'job_failures',
   ...M43_APPROVAL_TABLES,
   ...M50_DESIGN_ASSET_TABLES,
+  ...M51_SCORECARD_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4414,4 +4418,41 @@ export const designAssets = pgTable('design_assets', {
   createdByUser: uuid('created_by_user').references(() => users.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.02 (0096): one scored run of a release against the benchmark home. Append-only. */
+export const scorecardRuns = pgTable('scorecard_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  release: text('release').notNull(),
+  setVersion: text('set_version').notNull(),
+  adapter: text('adapter').notNull(),
+  capabilities: text('capabilities').array().notNull(),
+  categoryScores: jsonb('category_scores').notNull().default({}),
+  cases: jsonb('cases').notNull().default([]),
+  weightedTotal: numeric('weighted_total', { precision: 4, scale: 2 }),
+  safetyFailures: text('safety_failures').array().notNull().default([]),
+  raterStaffIds: uuid('rater_staff_ids').array().notNull().default([]),
+  decision: text('decision').notNull().default('pending'),
+  evalRunIds: uuid('eval_run_ids').array().notNull().default([]),
+  supersedesId: uuid('supersedes_id').references((): AnyPgColumn => scorecardRuns.id, {
+    onDelete: 'restrict',
+  }),
+  createdByStaffId: uuid('created_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.02 (0096): one rater's scores for a scorecard run. Append-only. */
+export const scorecardRatings = pgTable('scorecard_ratings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id')
+    .notNull()
+    .references(() => scorecardRuns.id, { onDelete: 'restrict' }),
+  raterStaffId: uuid('rater_staff_id')
+    .notNull()
+    .references(() => staff.id, { onDelete: 'restrict' }),
+  scores: jsonb('scores').notNull(),
+  safetyFailures: text('safety_failures').array().notNull().default([]),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

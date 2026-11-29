@@ -50,6 +50,7 @@ export * from './generate-home';
 export * from './parking-fit';
 export * from './site-rules';
 export * from './benchmark';
+export * from './benchmark-home';
 export * from './wet';
 export * from './kitchen';
 export * from './ventilation';

@@ -222,6 +222,7 @@ describe('Tatva AI runs list (MB-8 T18)', () => {
       'Reports',
       'Tatva AI runs',
       'Tatva AI eval',
+      'Tatva AI scorecard',
       'Tatva AI metrics',
       'Tatva AI settings',
       'Tatva AI prompts',
