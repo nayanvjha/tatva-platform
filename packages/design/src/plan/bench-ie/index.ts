@@ -6,6 +6,8 @@ import { doorSweeps, furnitureFindings } from '../furniture/clearance';
 import { type FurnitureCommand, genericPiece, placeFurniture } from '../furniture/commands';
 import { FREE_STANDING_CATEGORIES, furnishRoom } from '../furniture/furnish';
 import { genericFurniture, type GenericFurnitureItem } from '../furniture/generic';
+import { regressionCases } from '../benchmark/regression';
+import { generateHome } from '../generate-home';
 import { placeDoorBetween } from '../language';
 import { createBlankPlan } from '../model';
 
@@ -49,6 +51,8 @@ export interface BenchRoomSpec {
   product: TestProduct;
   /** Set only where arithmetic settles it. */
   expect_product_fits?: false;
+  /** A whole generated plan instead of `rooms` and doors (the D-RM-05 home). */
+  scene?: () => PlanScene;
 }
 
 const testProduct = (
@@ -183,8 +187,37 @@ export function sweepInsideRoom(plan: PlanScene, doorId: string, roomId: string)
   return pointInPolygon(c, room.polygon);
 }
 
+/**
+ * Q-IE-05, D-RM-05 recorded "as proposed" (29 Nov 2026, decided on the founder's delegation): the
+ * benchmark home is a 30 x 40 ft plot with a 2BHK. Its plan is not drawn by hand: it is the first
+ * option Tatva's own home generator makes for the plan regression case `medium-30x40-north`
+ * (2BHK, 2 baths, road north), so no room size is invented here. It is kept beside the ten brief
+ * rooms, not in place of ie-09, so every earlier result stays comparable.
+ */
+export const BENCH_IE_HOME_CASE = 'medium-30x40-north' as const;
+
+export function benchHomeScene(): PlanScene {
+  const c = regressionCases().find((x) => x.id === BENCH_IE_HOME_CASE);
+  if (!c) throw new Error(`bench-ie: regression case ${BENCH_IE_HOME_CASE} is missing`);
+  const r = generateHome(c.brief, c.site, { strict: true });
+  if (!r.ok || r.options.length === 0)
+    throw new Error(`bench-ie: ${BENCH_IE_HOME_CASE} no longer generates a home`);
+  return r.options[0]!.scene;
+}
+
+export const BENCH_IE_HOME: BenchRoomSpec = {
+  id: 'ie-09-drm05-home',
+  room_class:
+    'Indian apartment layout: the D-RM-05 benchmark home (30 x 40 ft plot, 2BHK, generated)',
+  rooms: [],
+  scene: benchHomeScene,
+  product_room: 'Master bedroom',
+  product: testProduct('queen bed', 'bed', 1_620, 2_100, 900),
+};
+
 /** Builds the plan for a spec: rooms, doors between rooms, doors on outside walls. Deterministic. */
 export function buildBenchPlan(spec: BenchRoomSpec): PlanScene {
+  if (spec.scene) return spec.scene();
   let plan = createBlankPlan(spec.room_class);
   for (const r of spec.rooms)
     plan = applyPlanCommand(plan, {
