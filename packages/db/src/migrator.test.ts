@@ -133,6 +133,8 @@ describe('migrations', () => {
       '0085',
       '0086',
       '0087',
+      '0088',
+      '0089',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

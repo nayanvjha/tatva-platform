@@ -225,6 +225,8 @@ describe('Tatva AI runs list (MB-8 T18)', () => {
       'Tatva AI metrics',
       'Tatva AI settings',
       'Tatva AI prompts',
+      'Tatva AI rulebook',
+      'Tatva AI knowledge',
     ]);
     expect(navFor('super_admin')[0]!.items.map((i) => i.href)).toContain('/ai/runs');
     expect(navFor('support').flatMap((g) => g.items.map((i) => i.label))).not.toContain(

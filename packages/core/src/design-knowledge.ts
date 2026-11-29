@@ -24,12 +24,24 @@ export interface RoledColour extends PaletteColour {
   label: string;
 }
 
-const ROLE_LABEL: Record<PaletteRole, string> = {
+/** The short canvas label of each palette role (also the knowledge engine's palette rows). */
+export const PALETTE_ROLE_LABEL: Readonly<Record<PaletteRole, string>> = {
   main: 'Walls, about 60%',
   secondary: 'Fabrics, about 30%',
   accent: 'Accent, about 10%',
   anchor: 'Frames and legs',
   support: 'Wood and trims',
+};
+
+/**
+ * How `paletteRoles` picks each role, in words (AI3-04 knowledge rows; keep equal to the code).
+ */
+export const PALETTE_ROLE_JOB: Readonly<Record<PaletteRole, string>> = {
+  main: 'The lightest calm colour covers the walls.',
+  secondary: 'The next calm colour goes on the large soft surfaces: curtains, upholstery and rugs.',
+  accent: 'The most colourful one is the small accent; when none stands out, the darkest one is.',
+  anchor: 'A very dark colour that is not the accent anchors frames and legs.',
+  support: 'Any colour left supports wood and trims.',
 };
 
 /** Chroma of a Lab colour (how colourful it is). */
@@ -82,7 +94,7 @@ export function paletteRoles(colours: readonly PaletteColour[]): RoledColour[] {
   }
   return colours.map((c, i) => {
     const role = roles.get(i)!;
-    return { ...c, role, label: ROLE_LABEL[role] };
+    return { ...c, role, label: PALETTE_ROLE_LABEL[role] };
   });
 }
 

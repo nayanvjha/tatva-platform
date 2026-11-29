@@ -1830,6 +1830,11 @@ export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as
 /** G-13 (0077): Creative Canvas documents and elements. */
 export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
 /** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
+/** AI3-03 (0088): the Tatva AI rulebook and its stored test cases. */
+export const M43_AI_RULEBOOK_TABLES = ['ai_rules', 'ai_rule_tests'] as const;
+/** AI3-04 (0089): the Tatva knowledge engine. */
+export const M44_KNOWLEDGE_TABLES = ['knowledge_items'] as const;
+
 export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_versions',
   'canvas_threads',
@@ -1892,6 +1897,8 @@ export const ALL_TABLES = [
   ...M40_PROJECT_SPINE_TABLES,
   ...M41_CANVAS_TABLES,
   ...M42_CANVAS_COLLAB_TABLES,
+  ...M43_AI_RULEBOOK_TABLES,
+  ...M44_KNOWLEDGE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4167,4 +4174,129 @@ export const jobFailures = pgTable('job_failures', {
   }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   handledAt: tstz('handled_at'),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0088 Tatva AI rulebook (AI3-03)
+// ---------------------------------------------------------------------------------------------
+
+export const aiRuleDomain = pgEnum('ai_rule_domain', [
+  'architecture',
+  'interior',
+  'exterior',
+  'furniture',
+  'wall',
+  'ceiling',
+  'lighting',
+  'decor',
+  'materials',
+  'spatial',
+  'engineering',
+  'manufacturing',
+]);
+export const aiRuleKind = pgEnum('ai_rule_kind', ['instruction', 'constraint', 'check']);
+export const aiRuleBasis = pgEnum('ai_rule_basis', [
+  'measured',
+  'standard',
+  'drawing',
+  'expert',
+  'assumption',
+]);
+export const aiRuleConfidence = pgEnum('ai_rule_confidence', ['low', 'medium', 'high']);
+export const aiRuleStatus = pgEnum('ai_rule_status', [
+  'draft',
+  'tested',
+  'approved',
+  'active',
+  'retired',
+]);
+export const aiRuleSourceKind = pgEnum('ai_rule_source_kind', ['seed', 'staff', 'ai']);
+
+/** AI3-03 (0088): one rule version; one active version per id. */
+export const aiRules = pgTable(
+  'ai_rules',
+  {
+    id: text('id').notNull(),
+    version: integer('version').notNull(),
+    domain: aiRuleDomain('domain').notNull(),
+    kind: aiRuleKind('kind').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    intendedBehaviour: text('intended_behaviour').notNull().default(''),
+    value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+    appliesTo: jsonb('applies_to').$type<Record<string, unknown>>().notNull().default({}),
+    source: text('source').notNull(),
+    basis: aiRuleBasis('basis').notNull(),
+    confidence: aiRuleConfidence('confidence').notNull(),
+    status: aiRuleStatus('status').notNull().default('draft'),
+    sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+    createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
+    approvedBy: uuid('approved_by').references(() => staff.id, { onDelete: 'restrict' }),
+    approvedAt: tstz('approved_at'),
+    approverNote: text('approver_note'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.version] })],
+);
+
+/** AI3-03 (0088): a stored case for one rule version and its last result. */
+export const aiRuleTests = pgTable('ai_rule_tests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ruleId: text('rule_id').notNull(),
+  version: integer('version').notNull(),
+  case: jsonb('case').$type<Record<string, unknown>>().notNull(),
+  expected: jsonb('expected').$type<Record<string, unknown>>().notNull(),
+  lastResult: text('last_result'),
+  lastRunAt: tstz('last_run_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0089 Tatva knowledge engine (AI3-04)
+// ---------------------------------------------------------------------------------------------
+
+export const knowledgeKind = pgEnum('knowledge_kind', [
+  'material',
+  'palette',
+  'style',
+  'lighting',
+  'ceiling',
+  'wall',
+  'furniture_size',
+  'principle',
+]);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * AI3-04 (0089): one knowledge item version; one active version per (kind, key, region). `tsv` is
+ * a generated column (read only). pgvector is not added until a retrieval eval shows full-text misses.
+ */
+export const knowledgeItems = pgTable('knowledge_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: knowledgeKind('kind').notNull(),
+  key: text('key').notNull(),
+  region: text('region'),
+  version: integer('version').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+  basis: aiRuleBasis('basis').notNull(),
+  sourceId: text('source_id'),
+  tags: text('tags').array().notNull().default([]),
+  roomTypes: text('room_types').array().notNull().default([]),
+  styles: text('styles').array().notNull().default([]),
+  materials: text('materials').array().notNull().default([]),
+  budgetBand: text('budget_band'),
+  status: aiRuleStatus('status').notNull().default('draft'),
+  sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+  createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
+  reviewedBy: uuid('reviewed_by').references(() => staff.id, { onDelete: 'restrict' }),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  tsv: tsvector('tsv').generatedAlwaysAs(
+    sql`setweight(to_tsvector('english'::regconfig, title), 'A') || setweight(to_tsvector('english'::regconfig, body), 'B') || setweight(to_tsvector('english'::regconfig, knowledge_tags_text(tags)), 'C')`,
+  ),
 });

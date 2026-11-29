@@ -1,6 +1,7 @@
 export * from './geometry';
 export * from './units';
 export * from './rules';
+export * from './rulebook';
 export * from './scene';
 export * from './outline';
 export * from './library';

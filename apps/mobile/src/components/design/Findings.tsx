@@ -8,6 +8,7 @@ import { BottomSheet } from '@/components/Overlays';
 import { TextField } from '@/components/TextField';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
+import { liveDesignRules } from '@/lib/design-rules';
 import { BASIS_LABEL, DS, READINESS_LABEL, STATE_LABEL } from './copy';
 
 /** Whether a finding's rule may be changed for a project (D-TB-61): Tatva assumptions only. */
@@ -15,7 +16,10 @@ export function canOverride(f: ValidationFinding): boolean {
   return f.basis === 'assumption' && OVERRIDABLE_RULE_IDS.includes(f.rule_id);
 }
 
-/** The value the rule asks now: the project's override if any, else the rule table's. */
+/**
+ * The value the rule asks now: the project's override if any, else the live rule table's (AI3-03:
+ * the active rulebook value the validator also uses, compiled defaults until fetched).
+ */
 export function currentRuleValue(
   ruleId: string,
   overrides: readonly RuleOverride[],
@@ -23,7 +27,7 @@ export function currentRuleValue(
   const o = overrides.find((x) => x.rule_id === ruleId)?.values.value_mm;
   if (o !== undefined) return o;
   const key = ruleKeyFor(ruleId);
-  return key ? DEFAULT_RULES[key].value_mm : null;
+  return key ? liveDesignRules()[key].value_mm : null;
 }
 
 const ruleTitle = (ruleId: string) => {

@@ -29,8 +29,8 @@ export const GEMINI_ADAPTER = 'gemini';
 /**
  * The image model a route uses unless `ai.routes` names another (D-ARD-09). ARD 03B verified it on
  * the official image guide, read 23 Nov 2026 (https://aistudio.google.com/docs/image-generation):
- * "Recommended for all new projects to use Nano Banana 2.1." No `GEMINI_API_KEY` exists on staging,
- * so the model list call was not run. `gemini-2.5-flash-image` is deprecated and shuts down on
+ * "Recommended for all new projects to use Nano Banana 2.1." (When this was written no
+ * `GEMINI_API_KEY` was on staging; real runs on staging followed from 25 Nov, LIVE-01.) `gemini-2.5-flash-image` is deprecated and shuts down on
  * 15 Mar 2027 (pricing page, same date), so it is no longer the default.
  */
 export const GEMINI_DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-2.1';

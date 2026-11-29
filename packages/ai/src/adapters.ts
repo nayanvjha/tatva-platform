@@ -49,6 +49,8 @@ export function adapterAllowedFor(name: string, capability: AiCapability): boole
 /** Provider keys from the environment (Railway variables). Only presence is ever reported. */
 export interface AiKeys {
   ANTHROPIC_API_KEY?: string | undefined;
+  /** AI3-01: capabilities on native structured output (comma list or `all`; default none). */
+  ANTHROPIC_NATIVE_SCHEMA?: string | undefined;
   /** Wall Studio: Gemini image edits (room_redesign, plan_render). */
   GEMINI_API_KEY?: string | undefined;
   /** ARD 03B: OpenAI GPT Image edits (`openai-image`: room_edit, image fallback). */
@@ -76,7 +78,7 @@ export function assertFakeAllowed(appEnv: FlagEnv): void {
 /** The adapters this environment may run. */
 export function aiAdapters(appEnv: FlagEnv, keys: AiKeys = {}): AiProvider[] {
   const real: AiProvider[] = [
-    ...(keys.ANTHROPIC_API_KEY ? [new AnthropicAdapter(keys.ANTHROPIC_API_KEY)] : []),
+    ...(keys.ANTHROPIC_API_KEY ? [new AnthropicAdapter(keys.ANTHROPIC_API_KEY, fetch, { nativeSchema: keys.ANTHROPIC_NATIVE_SCHEMA })] : []),
     ...(keys.GEMINI_API_KEY ? [new GeminiAdapter(keys.GEMINI_API_KEY)] : []),
     ...(keys.OPENAI_API_KEY ? [new OpenAiImageAdapter(keys.OPENAI_API_KEY)] : []),
     ...(keys.FAL_KEY ? [new FalAdapter(keys.FAL_KEY)] : []),

@@ -129,6 +129,24 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'ARD-13',
         roles: ['ops'],
       },
+      {
+        // AI3-03: the Tatva AI rulebook; Ops drafts and tests, Super admin approves and activates.
+        href: '/ai/rules',
+        label: 'Tatva AI rulebook',
+        icon: 'document',
+        screen: 'ADM-21',
+        phase: 'AI3-03',
+        roles: ['ops'],
+      },
+      {
+        // AI3-04: the knowledge Tatva AI workflows look up; Ops drafts and edits, Super admin activates.
+        href: '/ai/knowledge',
+        label: 'Tatva AI knowledge',
+        icon: 'document',
+        screen: 'ADM-21',
+        phase: 'AI3-04',
+        roles: ['ops'],
+      },
     ],
   },
   {
