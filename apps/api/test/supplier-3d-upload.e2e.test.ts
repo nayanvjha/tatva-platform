@@ -170,12 +170,19 @@ describe('supplier 3D upload', () => {
   });
 
   it('refuses a supplier not linked to the product with 403 and attaches no file (AC-06)', async () => {
+    const count = async () =>
+      (
+        await h.db.sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM files WHERE purpose::text = 'design_asset'`
+      )[0]!.n;
+    const before = await count();
     const res = await open(memberB, createBody(permissionB)).expect(403);
     expect(errorOf(res.body).code).toBe('FORBIDDEN');
     await webGet(h, memberB, `/api/v1/supplier/products/${productId}/assets`).expect(403);
-    const files = await h.db.sql`
-      SELECT 1 FROM files WHERE owner_user_id = ${memberB.userId} AND purpose::text = 'design_asset'`;
-    expect(files).toHaveLength(0);
+    expect(await count()).toBe(before);
+    expect(
+      await h.db.sql`SELECT 1 FROM design_assets WHERE created_by_user = ${memberB.userId}`,
+    ).toHaveLength(0);
   });
 
   it("refuses another supplier's permission and a slot without a validator", async () => {

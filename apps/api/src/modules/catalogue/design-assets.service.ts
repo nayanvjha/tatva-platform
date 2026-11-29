@@ -455,7 +455,9 @@ export class DesignAssetsService {
          AND s.status = 'active' AND ${permissionCurrent('cp')}`)) as unknown as { id: string }[];
     if (!perm) throw new ApiError('RIGHTS_REQUIRED');
     if (await this.slotTaken(variantId, body.slot)) throw new ApiError('SLOT_TAKEN');
-    const upload = await this.files.createDesignAssetFile(member.userId, 'model', body);
+    // The file is held by the library holder, as staff uploads: the asset belongs to the supplier
+    // (owner_kind, owner_id), so erasing the member who uploaded it never removes the model.
+    const upload = await this.files.createDesignAssetFile(LIBRARY_HOLDER_USER_ID, 'model', body);
     let id: string;
     try {
       const [row] = (await this.db.execute(sql`
@@ -482,7 +484,7 @@ export class DesignAssetsService {
   ): Promise<SupplierVariantAsset> {
     await this.supplierProduct(member.supplierId, productId);
     const asset = await this.liveSlotAsset(member.supplierId, variantId, slot);
-    const file = await this.uploadedFile(asset.file_id, member.userId);
+    const file = await this.uploadedFile(asset.file_id, LIBRARY_HOLDER_USER_ID);
     if (asset.validation === 'pending') await this.queueCheck(asset.id, file.id, true);
     return this.supplierAsset(member.supplierId, asset.id);
   }

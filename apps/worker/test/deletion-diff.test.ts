@@ -425,6 +425,17 @@ async function seedEverything(): Promise<void> {
     VALUES ('diff-supplier', 'Diff Supplier', '{}'::jsonb, now(), ${erased}) RETURNING id`;
   await sql`INSERT INTO catalogue_supplier_members (supplier_id, phone, user_id, status, linked_at)
             VALUES (${sup!.id}, '+919800000041', ${erased}, 'active', now())`;
+  // Scenario 2 W0.06 (0094): a 3D model they uploaded for the supplier stays with the supplier
+  // and no longer names them.
+  const [daFile] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES ('7a7e11b0-0000-4000-8000-000000000001', 'design_asset', 'incoming/' || gen_random_uuid(),
+            'model/gltf-binary', 100)
+    RETURNING id`;
+  await sql`INSERT INTO design_assets (kind, status, title, file_id, owner_kind, owner_id, validation,
+                                       created_by_user)
+            VALUES ('model', 'awaiting_permission', 'Diff model', ${daFile!.id}, 'supplier', ${sup!.id},
+                    'pending', ${erased})`;
   const [enq] = await sql<{ id: string }[]>`
     INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at, consent_version)
     VALUES (${sup!.id}, 'Diff bed', ${erased}, now(), 'ec017-1') RETURNING id`;

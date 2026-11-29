@@ -392,6 +392,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE execution_approvals SET withdrawn_by = NULL WHERE withdrawn_by = ${userId}`;
+  // Scenario 2 W0.06 (0094): a design asset a supplier member uploaded belongs to the supplier; it
+  // stays (its rights record is the supplier's) and no longer names the person.
+  await tx`UPDATE design_assets SET created_by_user = NULL WHERE created_by_user = ${userId}`;
   // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
   // plan and no longer names them (their own plans' captures cascade with the plans below).
   await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
