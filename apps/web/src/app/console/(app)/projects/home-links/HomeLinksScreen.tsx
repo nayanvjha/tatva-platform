@@ -45,6 +45,23 @@ type Phase =
   | { at: 'ready'; jobs: AdminJobHomeLink[] }
   | { at: 'failed' };
 
+type Loaded =
+  { at: 'ready'; jobs: AdminJobHomeLink[]; integrity: SpineIntegrity } | { at: 'failed' };
+
+/** The audited list read and the integrity counts; null when the session ended. */
+async function readWaiting(why: string): Promise<Loaded | null> {
+  try {
+    const [list, counts] = await Promise.all([
+      adminRead('/projects/home-links', AdminJobHomeLinkList, { accessReason: why }),
+      adminRead('/projects/integrity', SpineIntegrity),
+    ]);
+    return { at: 'ready', jobs: list.data, integrity: counts };
+  } catch (err) {
+    if (isSignedOut(err)) return null;
+    return { at: 'failed' };
+  }
+}
+
 /**
  * W0.03 console (ADM-W003-1): the jobs the backfill could not file under a home project, with the
  * homeowner's projects to choose from (candidates first) and a Link action that needs a reason. The
@@ -62,23 +79,27 @@ export function HomeLinksScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async (why: string) => {
-    setPhase({ at: 'loading' });
-    try {
-      const [list, counts] = await Promise.all([
-        adminRead('/projects/home-links', AdminJobHomeLinkList, { accessReason: why }),
-        adminRead('/projects/integrity', SpineIntegrity),
-      ]);
-      setIntegrity(counts);
-      setPhase({ at: 'ready', jobs: list.data });
-    } catch (err) {
-      if (isSignedOut(err)) return;
-      setPhase({ at: 'failed' });
-    }
+  const apply = useCallback((next: Loaded | null) => {
+    if (!next) return;
+    if (next.at === 'ready') setIntegrity(next.integrity);
+    setPhase(next.at === 'ready' ? { at: 'ready', jobs: next.jobs } : next);
   }, []);
+  const load = useCallback(
+    async (why: string) => {
+      setPhase({ at: 'loading' });
+      apply(await readWaiting(why));
+    },
+    [apply],
+  );
 
+  // A reason given in the last 30 minutes is reused: read once, on arrival.
   useEffect(() => {
-    if (reason) void load(reason);
+    if (!reason) return;
+    let live = true;
+    void readWaiting(reason).then((next) => live && apply(next));
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

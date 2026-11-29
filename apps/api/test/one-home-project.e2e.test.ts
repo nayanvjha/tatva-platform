@@ -176,6 +176,31 @@ describe('one membership opens plan, canvas, brief and steps (AC-01, AC-02, AC-0
       document: { role: string };
     };
     expect(doc.document.role).toBe('editor');
+    const [v] = await h.db.sql<{ version: number }[]>`
+      SELECT version FROM canvas_documents WHERE id = ${canvasId}`;
+    await as(pro.token)
+      .post(`/canvas/documents/${canvasId}/ops`, {
+        base_version: v!.version,
+        ops: [
+          {
+            op: 'create',
+            element: {
+              id: randomUUID(),
+              type: 'shape',
+              parent_id: null,
+              z: 1,
+              x: 0,
+              y: 0,
+              w: 10,
+              h: 10,
+              rotation: 0,
+              props: { shape: 'rectangle', fill: 'sage' },
+              locked: false,
+            },
+          },
+        ],
+      })
+      .expect(200);
   });
 
   it('AC-07: every member reads the brief and requirements; the brief edit stays the owner’s', async () => {
@@ -370,8 +395,10 @@ describe('jobs hang from the home project (AC-04, GET /home-projects/:id/jobs)',
 
 describe('staff: jobs waiting for a home project, the link and the integrity counts', () => {
   const staff = (method: 'get' | 'post', path: string) => {
-    const r = request(server())
-      [method](`${API}/admin${path}`)
+    const agent = request(server());
+    const r = (
+      method === 'get' ? agent.get(`${API}/admin${path}`) : agent.post(`${API}/admin${path}`)
+    )
       .set('Origin', ADMIN_ORIGIN)
       .set('Cookie', staffCookie);
     return method === 'get'

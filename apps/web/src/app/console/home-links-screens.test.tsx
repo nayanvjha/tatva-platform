@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as AdminClient from '@/lib/admin-client';
 
 /**
  * W0.03 console (ADM-W003-1): the jobs waiting for a home project, with the integrity counts, the
@@ -13,7 +14,7 @@ const adminSend =
     (m: string, path: string, body: unknown, schema: unknown, reason?: string) => Promise<unknown>
   >();
 vi.mock('@/lib/admin-client', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/admin-client')>('@/lib/admin-client');
+  const actual = await vi.importActual<typeof AdminClient>('@/lib/admin-client');
   return {
     ...actual,
     adminRead: (p: string, s: unknown, o?: unknown) => adminRead(p, s, o),

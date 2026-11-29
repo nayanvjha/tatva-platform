@@ -16,10 +16,12 @@ import styles from './canvas.module.css';
  */
 export function CanvasList() {
   const router = useRouter();
-  const [current, setCurrent] = useState<string | null>(null);
-  useEffect(() => {
-    setCurrent(new URLSearchParams(window.location.search).get('project'));
-  }, []);
+  // Read once on the client; it only picks the default project after the list loads.
+  const [current] = useState<string | null>(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('project'),
+  );
   const { projects, chosen, setChosen } = useCanvasProjects(current);
   const [docs, setDocs] = useState<CanvasDocument[] | null>(null);
   const [failed, setFailed] = useState(false);

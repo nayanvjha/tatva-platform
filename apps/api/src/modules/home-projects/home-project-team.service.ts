@@ -133,7 +133,7 @@ export class HomeProjectTeamService {
       if (seen) {
         if (plan) seen.plans.push(plan);
         // The widest role and the furthest status, so the list never hides what they can do.
-        if (seen.role !== 'owner' && RANK[r.role] > RANK[seen.role as PersonRole])
+        if (seen.role !== 'owner' && RANK[r.role] > RANK[seen.role])
           seen.role = r.role;
         if (r.status === 'active') seen.status = 'active';
         continue;
