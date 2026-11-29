@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  DESIGN_ASSET_LIMITS,
+  DESIGN_ASSET_MIME,
   MAX_UPLOAD_BYTES,
   NEVER_SERVED_PURPOSES,
   SERVER_ONLY_PURPOSES,
   UPLOAD_MIME,
   type CreateFile,
   type CreateFileResult,
+  type DesignAssetKind,
   type FileStatus,
   type FileVariantQuery,
   type RightsRecord,
@@ -239,6 +242,25 @@ export class FilesService {
       { ...body, purpose: 'library_asset' },
       { sourceKind, rights },
     );
+  }
+
+  /**
+   * Scenario 2 W0.06: a design asset file (a GLB model or a texture picture). Opened only by the
+   * design assets routes, never by `POST /files` (`design_asset` is server-only). Private; the type
+   * must suit the asset kind and the size stays within the files table's own cap.
+   */
+  async createDesignAssetFile(
+    ownerUserId: string,
+    kind: DesignAssetKind,
+    body: Pick<CreateFile, 'mime' | 'size_bytes' | 'sha256'>,
+  ): Promise<CreateFileResult> {
+    if (body.size_bytes > DESIGN_ASSET_LIMITS.max_bytes) {
+      throw new ApiError('FILE_TOO_LARGE', { max_bytes: DESIGN_ASSET_LIMITS.max_bytes });
+    }
+    if (!DESIGN_ASSET_MIME[kind].includes(body.mime)) {
+      throw new ApiError('FILE_TYPE_NOT_ALLOWED', { allowed: [...DESIGN_ASSET_MIME[kind]] });
+    }
+    return this.record(ownerUserId, { ...body, purpose: 'design_asset' });
   }
 
   /** Upload complete for a library file (the holder owns it; staff call through the library). */

@@ -638,6 +638,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'canvas_asset',
   // 0079 (G-15): canvas exports (PNG, JPG, PDF), server-only.
   'canvas_export',
+  // 0094 (Scenario 2 W0.06): a design asset file (3D model, texture, plan reference), server-only.
+  'design_asset',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1839,6 +1841,9 @@ export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_shares',
 ] as const;
 
+/** Scenario 2 W0.06 (0094): one record per design asset (models, materials, environments, plan references). */
+export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1897,6 +1902,7 @@ export const ALL_TABLES = [
   'credit_ledger',
   'credit_prices',
   'job_failures',
+  ...M50_DESIGN_ASSET_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2170,6 +2176,8 @@ export const contentLicences = pgTable('content_licences', {
   allowedEdit: boolean('allowed_edit').notNull(),
   allowedAiFeatures: boolean('allowed_ai_features').notNull().default(false),
   allowedAiTraining: boolean('allowed_ai_training').notNull().default(false),
+  /** 0094 (W0.06): a right no licence recorded before; false until a licence says so. */
+  allowedRedistribution: boolean('allowed_redistribution').notNull().default(false),
   attributionRequired: boolean('attribution_required').notNull(),
   attributionText: text('attribution_text'),
   attributionUrl: text('attribution_url'),
@@ -3103,6 +3111,8 @@ export const catalogueSourcePermissions = pgTable('catalogue_source_permissions'
   allowAiTraining: boolean('allow_ai_training').notNull().default(false),
   /** EC-005 (0060): the server may fetch the supplier's feed and photos from `fetch_base_url`. */
   allowServerFetch: boolean('allow_server_fetch').notNull().default(false),
+  /** 0094 (W0.06): redistribution, false until a permission says so. */
+  allowRedistribution: boolean('allow_redistribution').notNull().default(false),
   attributionText: text('attribution_text'),
   expiresOn: date('expires_on'),
   removalTerms: text('removal_terms'),
@@ -4172,4 +4182,47 @@ export const jobFailures = pgTable('job_failures', {
   }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   handledAt: tstz('handled_at'),
+});
+
+/**
+ * Scenario 2 W0.06 (0094, AD-S2-07): one design asset (a model, material, environment or plan
+ * reference) under a licence or a catalogue permission. Past `awaiting_permission` a right is
+ * required (CHECK); approved and published need that right to allow display (trigger). Rights are
+ * read through `asset_rights_v`, never from these columns alone.
+ */
+export const designAssets = pgTable('design_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  status: libraryAssetStatus('status').notNull().default('awaiting_permission'),
+  title: text('title').notNull(),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'restrict' }),
+  originalFileId: uuid('original_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  sourceId: uuid('source_id').references(() => contentSources.id, { onDelete: 'restrict' }),
+  licenceId: uuid('licence_id').references(() => contentLicences.id, { onDelete: 'restrict' }),
+  permissionId: uuid('permission_id').references(() => catalogueSourcePermissions.id, {
+    onDelete: 'restrict',
+  }),
+  ownerKind: text('owner_kind').notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  variantId: uuid('variant_id').references(() => catalogueVariants.id, { onDelete: 'restrict' }),
+  variantSlot: text('variant_slot'),
+  attributionText: text('attribution_text'),
+  validation: text('validation').notNull().default('not_required'),
+  validationReasons: jsonb('validation_reasons'),
+  polygonCount: integer('polygon_count'),
+  textureCount: smallint('texture_count'),
+  maxTexturePx: integer('max_texture_px'),
+  bboxWidthMm: integer('bbox_width_mm'),
+  bboxDepthMm: integer('bbox_depth_mm'),
+  bboxHeightMm: integer('bbox_height_mm'),
+  upAxis: text('up_axis'),
+  validatedAt: tstz('validated_at'),
+  publishedAt: tstz('published_at'),
+  removedAt: tstz('removed_at'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdByUser: uuid('created_by_user').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

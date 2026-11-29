@@ -14,6 +14,17 @@ export interface ProcessFileData {
  * `original` variant, or clears them when the crop was removed. A job whose `version` no longer
  * matches the image's current crop does nothing.
  */
+/**
+ * Scenario 2 W0.06: checks a design asset's GLB (size, triangles, textures, up axis, bounding box in
+ * mm) and, for a supplier slot, fills `catalogue_variant_assets` on a pass. GLB files are parsed
+ * only in the worker, never in the API process.
+ */
+export const DESIGN_ASSET_VALIDATE_JOB = 'design-asset-validate';
+export interface DesignAssetValidateData {
+  assetId: string;
+}
+export const designAssetValidateJobId = (assetId: string) => `dav-${assetId}`;
+
 export const CROP_RENDER_JOB = 'crop-render';
 export interface CropRenderData {
   imageId: string;

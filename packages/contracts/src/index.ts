@@ -76,6 +76,7 @@ export * from './catalogue';
 export * from './catalogue-supply';
 export * from './catalogue-ingest';
 export * from './catalogue-browse';
+export * from './design-assets';
 export * from './supplier-portal';
 export * from './sharing';
 export * from './ai-eval';
