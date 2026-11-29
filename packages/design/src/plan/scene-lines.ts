@@ -201,7 +201,19 @@ export function sceneLineImage(
     // A photo shows each room's inside faces, not the centre lines.
     for (const r of rooms) {
       const ring = r.inner_polygon.length >= 3 ? r.inner_polygon : (r.polygon ?? []);
-      if (ring.length >= 3) box('wall', r.room.id, ring, 0, wallH);
+      for (let i = 0; i < ring.length && ring.length >= 3; i++) {
+        const prev = ring[(i + ring.length - 1) % ring.length]!;
+        const a = ring[i]!;
+        const b = ring[(i + 1) % ring.length]!;
+        seg('wall', r.room.id, at(a.x, a.y, 0), at(b.x, b.y, 0));
+        seg('wall', r.room.id, at(a.x, a.y, wallH), at(b.x, b.y, wallH));
+        // A corner line only where the face turns: a partition meeting the wall from the other
+        // side leaves a point on a straight face, which a photo cannot show.
+        const turn = (a.x - prev.x) * (b.y - a.y) - (a.y - prev.y) * (b.x - a.x);
+        const span = Math.hypot(a.x - prev.x, a.y - prev.y) * Math.hypot(b.x - a.x, b.y - a.y);
+        if (span > 0 && Math.abs(turn) > 1e-6 * span)
+          seg('wall', r.room.id, at(a.x, a.y, 0), at(a.x, a.y, wallH));
+      }
     }
   } else {
     const ordered = [...an.walls.values()].sort((a, b) => (a.wall.id < b.wall.id ? -1 : 1));
@@ -232,7 +244,8 @@ export function sceneLineImage(
     const p1 = { x: c.x + d.x * hw, y: c.y + d.y * hw };
     const s = o.opening.sill_mm;
     const top = s + o.opening.height_mm;
-    seg('opening', o.opening.id, at(p0.x, p0.y, s), at(p1.x, p1.y, s));
+    // A door's sill is the floor itself: no line there in a photo.
+    if (!(visible && s === 0)) seg('opening', o.opening.id, at(p0.x, p0.y, s), at(p1.x, p1.y, s));
     seg('opening', o.opening.id, at(p0.x, p0.y, top), at(p1.x, p1.y, top));
     seg('opening', o.opening.id, at(p0.x, p0.y, s), at(p0.x, p0.y, top));
     seg('opening', o.opening.id, at(p1.x, p1.y, s), at(p1.x, p1.y, top));

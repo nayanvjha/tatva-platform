@@ -157,5 +157,24 @@ describe('IE-M5 step 1: a line drawing of a plan from a saved camera', () => {
       expect(sceneLineImage(plan, cam, opts)).toEqual(vis);
       for (const l of vis.lines) expect([l.x1, l.y1, l.x2, l.y2].every(Number.isFinite)).toBe(true);
     });
+
+    it('draws no corner line where a partition meets a straight face from the other side', () => {
+      const spec = BENCH_IE_ROOMS.find((r) => r.id === 'ie-09-indian-2bhk')!;
+      const plan = buildBenchPlan(spec);
+      const living = plan.rooms.find((r) => r.name === 'Living')!.id;
+      // Stand in the Living room and look south at the bedroom wall (y = 4,200). The bedroom and
+      // bathroom partitions meet it from the far side at x = 3,600 and 5,400.
+      const cam: PlanCamera = { ...walk(0), eye: { x_mm: 4_500, y_mm: 600, z_mm: 1_500 } };
+      const img = sceneLineImage(plan, cam, opts);
+      const f = 300 / Math.tan((70 * Math.PI) / 360);
+      const half = plan.walls[0]!.thickness_mm / 2;
+      const depth = 4_200 - half - 600;
+      const xs = [3_600, 5_400].map((x) => 400 + (f * (x - 4_500)) / depth);
+      const verticals = img.lines.filter(
+        (l) => l.element_id === living && l.kind === 'wall' && Math.abs(l.x1 - l.x2) < 0.2,
+      );
+      for (const x of xs) expect(verticals.some((l) => Math.abs(l.x1 - x) < 1)).toBe(false);
+      expect(img.lines.some((l) => l.element_id === living)).toBe(true);
+    });
   });
 });

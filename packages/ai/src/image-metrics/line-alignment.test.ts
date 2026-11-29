@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lineAlignment, rasteriseLines, type ReferenceLine } from './line-alignment';
-import type { GreyRaster } from './raster';
+import { rgbToGrey, type GreyRaster } from './raster';
+import { drawSyntheticRoom, SYNTHETIC_SCENES, type Box } from './synthetic';
 
 /** IE-M5 step 3: a picture's walls and openings against the plan's line drawing. */
 
@@ -102,5 +103,34 @@ describe('IE-M5 step 3: line alignment', () => {
   it('is deterministic', () => {
     const pic = rasteriseLines(shift(LINES, 2), W, H);
     expect(lineAlignment(LINES, pic, OPTS)).toEqual(lineAlignment(LINES, pic, OPTS));
+  });
+
+  it('on shaded synthetic rooms, keeps a correct window and catches a moved one', () => {
+    const rect = (kind: string, b: Box): ReferenceLine[] => [
+      { kind, x1: b.x0, y1: b.y0, x2: b.x1, y2: b.y0 },
+      { kind, x1: b.x1, y1: b.y0, x2: b.x1, y2: b.y1 },
+      { kind, x1: b.x1, y1: b.y1, x2: b.x0, y2: b.y1 },
+      { kind, x1: b.x0, y1: b.y1, x2: b.x0, y2: b.y0 },
+    ];
+    for (const scene of SYNTHETIC_SCENES) {
+      const room = drawSyntheticRoom(scene, 3, { width: W, height: H });
+      const b = room.parts.back_wall;
+      const ref = [
+        ...rect('wall', b),
+        { kind: 'wall', x1: 0, y1: 0, x2: b.x0, y2: b.y0 },
+        { kind: 'wall', x1: W - 1, y1: 0, x2: b.x1, y2: b.y0 },
+        { kind: 'wall', x1: 0, y1: H - 1, x2: b.x0, y2: b.y1 },
+        { kind: 'wall', x1: W - 1, y1: H - 1, x2: b.x1, y2: b.y1 },
+        ...rect('opening', room.parts.window),
+      ];
+      const ok = lineAlignment(ref, rgbToGrey(room.raster), OPTS).kinds;
+      const movedRoom = drawSyntheticRoom(scene, 3, { width: W, height: H, windowShiftPx: 20 });
+      const moved = lineAlignment(ref, rgbToGrey(movedRoom.raster), OPTS).kinds;
+      expect(ok.wall!.recall).toBeGreaterThan(0.95);
+      expect(ok.opening!.recall).toBeGreaterThan(0.95);
+      expect(ok.wall!.recall - ok.wall!.shifted_recall).toBeGreaterThan(0.6);
+      expect(moved.wall!.recall).toBeGreaterThan(0.95);
+      expect(moved.opening!.recall).toBeLessThan(0.5);
+    }
   });
 });
