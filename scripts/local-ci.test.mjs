@@ -4,7 +4,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { STEPS, lockHolder, parseArgs, planSteps, stalePathLines } from './local-ci.mjs';
+import {
+  CANVAS_SPECS,
+  STEPS,
+  lockHolder,
+  parseArgs,
+  planSteps,
+  playwrightSummary,
+  stalePathLines,
+} from './local-ci.mjs';
 
 const runIds = (opts) =>
   planSteps(opts)
@@ -27,7 +35,19 @@ describe('local CI runner', () => {
   it('adds the optional stages only when asked', () => {
     assert.ok(runIds(parseArgs(['--ai-eval'])).includes('ai-eval'));
     assert.ok(runIds(parseArgs(['--web-e2e'])).includes('web-e2e'));
-    assert.deepEqual(runIds(parseArgs(['--full'])).slice(-3), ['ai-eval', 'web-e2e', 'images']);
+    assert.deepEqual(runIds(parseArgs(['--full'])).slice(-5), [
+      'ai-eval',
+      'web-e2e',
+      'canvas-e2e',
+      'real-api-e2e',
+      'images',
+    ]);
+    // W0.07: the canvas and real-API stages come with --web-e2e and not without it.
+    assert.deepEqual(
+      runIds(parseArgs(['--web-e2e'])).filter((id) => id.endsWith('-e2e')),
+      ['web-e2e', 'canvas-e2e', 'real-api-e2e'],
+    );
+    assert.ok(!runIds(parseArgs([])).includes('real-api-e2e'));
     const skipped = planSteps(parseArgs([])).find((s) => s.id === 'web-e2e');
     assert.equal(skipped.run, false);
     assert.match(skipped.reason, /--web-e2e/);
@@ -69,5 +89,46 @@ describe('local CI runner', () => {
       lockHolder(lock, () => true),
       null,
     );
+  });
+  it('runs the four canvas specs with CANVAS_E2E=on and the real-API flows with their stack', () => {
+    const canvas = STEPS.find((st) => st.id === 'canvas-e2e');
+    assert.equal(canvas.env.CANVAS_E2E, 'on');
+    for (const spec of CANVAS_SPECS) assert.ok(canvas.cmd.includes(spec), spec);
+    assert.equal(CANVAS_SPECS.length, 4);
+    const real = STEPS.find((st) => st.id === 'real-api-e2e');
+    assert.equal(real.env.REAL_API_E2E, 'on');
+    assert.equal(real.services, true);
+    assert.match(real.cmd, /--project=real-api /);
+  });
+  it('counts skipped Playwright tests apart from passes, with their reason', () => {
+    const t = (status, projectName, annotations = []) => ({ status, projectName, annotations });
+    const s = playwrightSummary({
+      suites: [
+        {
+          file: 'canvas.spec.ts',
+          specs: [
+            { title: 'draws', file: 'canvas.spec.ts', tests: [t('expected', 'desktop')] },
+            {
+              title: 'perf',
+              file: 'canvas.spec.ts',
+              tests: [t('skipped', 'mobile', [{ type: 'skip', description: 'one run' }])],
+            },
+          ],
+          suites: [
+            {
+              file: 'canvas.spec.ts',
+              specs: [
+                { title: 'share', file: 'canvas.spec.ts', tests: [t('unexpected', 'desktop')] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    assert.equal(s.ran, 2);
+    assert.equal(s.passed, 1);
+    assert.equal(s.failed, 1);
+    assert.deepEqual(s.skipped, [{ title: 'canvas.spec.ts > perf [mobile]', reason: 'one run' }]);
+    assert.deepEqual(s.files['canvas.spec.ts'], { ran: 2, skipped: 1 });
   });
 });

@@ -140,7 +140,8 @@ describe('AI images under review stay with their owner (D-ARD-20)', () => {
   it('GET /files/:id serves the owner an image being checked, never a held one', async () => {
     const checking = await project('pending');
     const res = await api('get', `/files/${checking.made}`, ho.token);
-    expect([200, 302]).toContain(res.status);
+    // W0.07 (AC-07): was [200, 302]; GET /files/:id always answers a 302 to a signed link.
+    expect(res.status).toBe(302);
     for (const status of ['flagged', 'removed']) {
       const held = await project(status);
       expect((await api('get', `/files/${held.made}`, ho.token)).status).toBe(404);

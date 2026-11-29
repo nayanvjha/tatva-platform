@@ -589,7 +589,8 @@ describe('plan-2 (DS-006)', () => {
       },
     });
     const res = await create(scene);
-    expect([200, 201]).toContain(res.status);
+    // W0.07 (AC-07): was [200, 201]; creating a plan answers 201.
+    expect(res.status).toBe(201);
     const plan = PlanDetail.parse(res.body);
     expect(plan.scene.rooms).toHaveLength(1);
     expect(plan.findings.some((f) => f.rule_id === 'PL-GEO-01')).toBe(false);

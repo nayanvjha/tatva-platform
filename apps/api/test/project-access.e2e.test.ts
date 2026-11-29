@@ -299,7 +299,9 @@ describe('access matrix', () => {
   it('a deleted account loses access', async () => {
     await h.db.sql`UPDATE users SET deleted_at = now() WHERE id = ${gone.userId}`;
     const r = await as(gone.token).get(`/home-projects/${projectId}/assets`);
-    expect([401, 404]).toContain(r.status);
+    // W0.07 (AC-07): was [401, 404]; the session still authenticates, and project access treats a
+    // deleted account as not a member, so the project answers 404.
+    expect(r.status).toBe(404);
     await h.db.sql`UPDATE users SET deleted_at = NULL WHERE id = ${gone.userId}`;
   });
 });

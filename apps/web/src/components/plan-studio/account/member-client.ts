@@ -63,6 +63,9 @@ export async function giveConsent(fetcher?: Fetcher): Promise<MemberResult<unkno
     ConsentResult,
     {
       method: 'POST',
+      // W0.07: the API refuses a consent without a key (400 IDEMPOTENCY_KEY_REQUIRED); the stub did
+      // not, so a new number could not finish web sign-in. The real-API sign-in flow found it.
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: {
         action: 'given',
         consents: notices.data.data.map((n) => ({ notice_id: n.id, purposes: n.purposes })),

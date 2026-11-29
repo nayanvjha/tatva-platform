@@ -21,6 +21,14 @@ import {
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The canvas UI specs (G-13 to G-16), run by the canvas-e2e step. */
+export const CANVAS_SPECS = [
+  'e2e/canvas.spec.ts',
+  'e2e/canvas-collab.spec.ts',
+  'e2e/canvas-interior.spec.ts',
+  'e2e/canvas-realtime.spec.ts',
+];
+
 /** The ci.yml jobs, in order. `group` decides which flag turns a step on. */
 export const STEPS = [
   {
@@ -72,6 +80,26 @@ export const STEPS = [
     cmd: 'pnpm --filter @tatva/web e2e && PLAN_STUDIO_E2E=on PLAN_BEGINNER_E2E=on pnpm --filter @tatva/web exec playwright test --project=plan-beginner-desktop --project=plan-beginner-tablet --project=plan-beginner-phone',
     env: { CI: 'true' },
   },
+  // W0.07: the four canvas specs, which skip unless CANVAS_E2E=on (the stub's in-memory canvas and
+  // the realtime service on 4101). Needs @tatva/realtime built beside the web build.
+  {
+    id: 'canvas-e2e',
+    group: 'web-e2e',
+    name: 'canvas UI (Playwright, CANVAS_E2E=on)',
+    cmd: `pnpm turbo run build --filter=@tatva/realtime --ui=stream --no-daemon && pnpm --filter @tatva/web exec playwright test ${CANVAS_SPECS.join(' ')} --project=desktop --reporter=list,json`,
+    env: { CI: 'true', CANVAS_E2E: 'on' },
+    playwright: true,
+  },
+  // W0.07: the five flows against the real API, worker and a temporary database (REAL_API_E2E=on).
+  {
+    id: 'real-api-e2e',
+    group: 'web-e2e',
+    name: 'real API flows (Playwright, REAL_API_E2E=on)',
+    cmd: 'pnpm turbo run build --filter=@tatva/api --filter=@tatva/worker --ui=stream --no-daemon && pnpm --filter @tatva/web exec playwright test --project=real-api --project=real-api-phone --workers=1 --reporter=list,json',
+    env: { CI: 'true', REAL_API_E2E: 'on' },
+    services: true,
+    playwright: true,
+  },
   { id: 'images', group: 'images', name: 'images.yml', cmd: null },
 ];
 
@@ -117,6 +145,39 @@ export function planSteps(opts) {
       return { ...s, run: false, reason: 'optional stage; pass --images (needs Docker)' };
     return { ...s, run: true, reason: null };
   });
+}
+
+/**
+ * W0.07: what a Playwright JSON report says: counts, and every test that did not run with its
+ * reason (the `test.skip` description), so a skipped spec is never counted as a pass.
+ */
+export function playwrightSummary(report) {
+  const out = { ran: 0, passed: 0, failed: 0, flaky: 0, skipped: [], files: {} };
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const t of spec.tests ?? []) {
+        const file = spec.file ?? suite.file ?? '';
+        const f = (out.files[file] ??= { ran: 0, skipped: 0 });
+        if (t.status === 'skipped') {
+          const why = (t.annotations ?? []).find((a) => a.type === 'skip')?.description;
+          out.skipped.push({
+            title: `${file} > ${spec.title} [${t.projectName}]`,
+            reason: why ?? 'no reason given',
+          });
+          f.skipped++;
+          continue;
+        }
+        out.ran++;
+        f.ran++;
+        if (t.status === 'expected') out.passed++;
+        else if (t.status === 'flaky') out.flaky++;
+        else out.failed++;
+      }
+    }
+    for (const child of suite.suites ?? []) walk(child);
+  };
+  for (const suite of report.suites ?? []) walk(suite);
+  return out;
 }
 
 /** Lines in a Postgres conf that still point at the old Crucial drive (moved 28 Nov 2026). */
@@ -299,7 +360,10 @@ async function main() {
   const total = steps.filter((s) => s.run).length;
   let n = 0;
   for (const s of steps) {
-    const logPath = join(dir, `${String(STEPS.indexOf(s) + 1).padStart(2, '0')}-${s.id}.log`);
+    const logPath = join(
+      dir,
+      `${String(STEPS.findIndex((x) => x.id === s.id) + 1).padStart(2, '0')}-${s.id}.log`,
+    );
     if (!s.run) {
       results.push({
         id: s.id,
@@ -332,9 +396,13 @@ async function main() {
     console.log(`local-ci: step ${n} of ${total}: ${s.name} ...`);
     writeFileSync(logPath, `$ ${s.cmd}\n`);
     const t0 = Date.now();
+    const pwJson = join(dir, `${s.id}-playwright.json`);
+    const pwEnv = s.playwright
+      ? { PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson, REAL_API_LOG_DIR: join(dir, s.id) }
+      : {};
     const r = await runStep(s.cmd, {
       cwd: root,
-      env: { ...env, ...(s.env ?? {}) },
+      env: { ...env, ...(s.env ?? {}), ...pwEnv },
       logPath,
       quietMs: 15 * 60_000,
     });
@@ -345,7 +413,11 @@ async function main() {
       : r.code === 0
         ? null
         : `exit ${r.code ?? r.signal}`;
-    results.push({ id: s.id, name: s.name, status, reason, seconds: secs, log: logPath });
+    const tests =
+      s.playwright && existsSync(pwJson)
+        ? playwrightSummary(JSON.parse(readFileSync(pwJson, 'utf8')))
+        : undefined;
+    results.push({ id: s.id, name: s.name, status, reason, seconds: secs, log: logPath, tests });
     console.log(`local-ci: ${status} ${s.name} (${secs} s)${reason ? ` ${reason}` : ''}`);
   }
   meta.finished = new Date().toISOString();
@@ -367,6 +439,23 @@ async function main() {
       (r) =>
         `| ${r.name} | ${r.status} | ${r.seconds != null ? `${r.seconds} s` : ''} | ${r.reason ?? ''}${r.log ? ` ${r.log}` : ''} |`,
     ),
+    ...results
+      .filter((r) => r.tests)
+      .flatMap((r) => [
+        '',
+        `## ${r.name}: ${r.tests.ran} run (${r.tests.passed} passed, ${r.tests.failed} failed, ${r.tests.flaky} flaky), ${r.tests.skipped.length} skipped`,
+        '',
+        ...Object.entries(r.tests.files).map(
+          ([file, c]) => `- ${file}: ${c.ran} run, ${c.skipped} skipped`,
+        ),
+        ...(r.tests.skipped.length
+          ? [
+              '',
+              'Skipped, with the reason:',
+              ...r.tests.skipped.map((t) => `- ${t.title}: ${t.reason}`),
+            ]
+          : []),
+      ]),
   ].join('\n');
   writeFileSync(join(dir, 'summary.md'), md + '\n');
   console.log(`\n${md}\n\nlocal-ci: report in ${dir}`);
