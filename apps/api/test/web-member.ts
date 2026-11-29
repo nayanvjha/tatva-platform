@@ -91,6 +91,7 @@ export async function webConsent(h: Harness, m: WebMember): Promise<void> {
       action: 'given',
       consents: notices.data.map((n) => ({ notice_id: n.id, purposes: n.purposes })),
     });
+  // Two answers on purpose (W0.07, AC-07): a helper; 201 records consent, 200 when it is current.
   if (res.status !== 201 && res.status !== 200)
     throw new Error(`consent failed ${res.status}: ${JSON.stringify(res.body)}`);
 }

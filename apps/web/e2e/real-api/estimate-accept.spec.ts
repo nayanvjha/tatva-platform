@@ -7,7 +7,7 @@ import { PHONES, bearerMember } from './helpers';
  * W0.07 flow 3, estimate accept (D-PR1-12): a verified professional sends a priced estimate in the
  * homeowner's conversation and the homeowner accepts the total they were shown. Both sign in as
  * the phone app does (bearer sessions): the project record and conversation routes take no web
- * cookie and the web has no estimate screen yet (register 5), so this flow drives the real API
+ * cookie and the web has no estimate screen yet, so this flow drives the real API
  * without a browser page. Checked in project_estimates and projects, and read again by the professional.
  * AC-08 (one approvals row and one audit_log row per acceptance) waits on W0.04's approval record.
  */

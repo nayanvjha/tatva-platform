@@ -360,7 +360,10 @@ async function main() {
   const total = steps.filter((s) => s.run).length;
   let n = 0;
   for (const s of steps) {
-    const logPath = join(dir, `${String(STEPS.indexOf(s) + 1).padStart(2, '0')}-${s.id}.log`);
+    const logPath = join(
+      dir,
+      `${String(STEPS.findIndex((x) => x.id === s.id) + 1).padStart(2, '0')}-${s.id}.log`,
+    );
     if (!s.run) {
       results.push({
         id: s.id,
