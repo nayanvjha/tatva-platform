@@ -55,6 +55,7 @@ import {
 import { AddFurnitureEntry, FurniturePanel } from './FurniturePanels';
 import { SitePanel } from './SitePanel';
 import { useCatalogueFinishes } from './real-products';
+import { RoomDadoField, WallFaceFinishFields } from './FinishFields';
 import { CeilingHeightField } from './CeilingHeightField';
 import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
@@ -277,6 +278,7 @@ export function Inspector({
             onCommit={(mm) => run({ type: 'update_room', id: room.id, ceiling_height_mm: mm })}
           />
         ) : null}
+        <RoomDadoField key={`dado-${room.id}`} room={room} finishes={finishes} run={run} />
         {g.polygon ? (
           <table className={styles.table}>
             <tbody>
@@ -378,6 +380,7 @@ export function Inspector({
           }
         />
         <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
+        <WallFaceFinishFields plan={plan} wallId={w.id} finishes={finishes} run={run} />
         <AngleField
           deg={wallAngleDeg(g)}
           onCommit={(v) => run({ type: 'set_wall_angle', id: w.id, degrees: v, keep: 'a' })}

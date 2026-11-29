@@ -6,6 +6,7 @@ import {
   Header,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -18,6 +19,7 @@ import {
   CreateSpatialSnapshot,
   GeneratePlanRequest,
   PlanBoqQuery,
+  FinishScheduleQuery,
   PlanReportQuery,
   type PlanValidationReport,
   PlanAssistantTurnRequest,
@@ -30,6 +32,8 @@ import {
   type PlanBriefReadResult,
   SavePlan,
   type PlanBoq,
+  type PlanMaterialBoq,
+  type FinishSchedule,
   type PlanExport,
   type GeneratePlanResult,
   type PlanDetail,
@@ -59,6 +63,7 @@ import { PlanExportsService } from './plan-exports.service';
 import { PlansService } from './plans.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
+const versionInt = new ParseIntPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const READ = {
   realm: 'app',
   auth: 'session',
@@ -203,8 +208,23 @@ export class PlansController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Query(new ZodPipe(PlanBoqQuery)) query: PlanBoqQuery,
-  ): Promise<PlanBoq> {
-    return (await this.plans.boq(actor, id, query)).boq;
+  ): Promise<PlanBoq | PlanMaterialBoq> {
+    return (await this.plans.boqGrouped(actor, id, query)).boq;
+  }
+
+  /**
+   * Scenario 2 W2.08: the finish schedule of a stored version, every surface with its finish and
+   * area (quantities only). 403 for a member without access to the plan; 404 for a missing version.
+   */
+  @Get(':id/versions/:version/finish-schedule')
+  @Access(READ)
+  finishSchedule(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('version', versionInt) version: number,
+    @Query(new ZodPipe(FinishScheduleQuery)) query: FinishScheduleQuery,
+  ): Promise<FinishSchedule> {
+    return this.plans.finishSchedule(actor, id, version, query);
   }
 
   /**

@@ -8,8 +8,10 @@ import {
   type PlanScene,
   QUOTATION_UNIT_LABEL,
 } from '@tatva/contracts';
-import { planBoq } from '@tatva/design';
+import { finishSchedule, materialBoq, planBoq } from '@tatva/design';
 import { Fragment, useId, useMemo, useState } from 'react';
+import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
+import { FinishScheduleTable, MaterialBoqTable } from './FinishViews';
 import { STATE_LABEL, type Units } from './format';
 import styles from './studio.module.css';
 
@@ -127,8 +129,35 @@ function LinesTable(props: {
   );
 }
 
-export function BoqView({ doc, units }: { doc: PlanScene; units: Units }) {
+type Group = 'room' | 'material' | 'finishes';
+const GROUP_TABS: { key: Group; label: string }[] = [
+  { key: 'room', label: 'By room' },
+  { key: 'material', label: 'By material' },
+  { key: 'finishes', label: 'Finish schedule' },
+];
+
+export function BoqView({
+  doc,
+  units,
+  onSelectThing,
+}: {
+  doc: PlanScene;
+  units: Units;
+  /** Scenario 2 W2.08: a finish schedule row selects its room or wall on the plan. */
+  onSelectThing?: (item: { kind: 'room' | 'wall'; id: string }) => void;
+}) {
   const [unit, setUnit] = useState<BoqUnitPreference>(units);
+  const [group, setGroup] = useState<Group>('room');
+  const grouped = useMemo(() => {
+    if (group === 'room') return null;
+    const generated_at = new Date().toISOString();
+    return group === 'material'
+      ? ({ kind: 'material', boq: materialBoq(doc, { generated_at, units: unit }) } as const)
+      : ({
+          kind: 'finishes',
+          schedule: finishSchedule(doc, { generated_at, units: unit }),
+        } as const);
+  }, [doc, unit, group]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const name = useId();
   const { boq, alt } = useMemo(() => {
@@ -171,25 +200,51 @@ export function BoqView({ doc, units }: { doc: PlanScene; units: Units }) {
           </label>
         ))}
       </fieldset>
-      {measured.length === 0 && boq.home_lines.length === 0 ? (
+      <Tabs
+        label="Group the quantities"
+        tabs={GROUP_TABS}
+        value={group}
+        onChange={setGroup}
+        idPrefix={`${name}-group`}
+      />
+      {grouped ? (
+        <div
+          role="tabpanel"
+          id={tabPanelId(`${name}-group`, group)}
+          aria-labelledby={tabId(`${name}-group`, group)}
+        >
+          {grouped.kind === 'material' ? (
+            <MaterialBoqTable boq={grouped.boq} />
+          ) : (
+            <FinishScheduleTable
+              schedule={grouped.schedule}
+              units={unit}
+              onSelect={onSelectThing}
+            />
+          )}
+        </div>
+      ) : null}
+      {group !== 'room' ? null : measured.length === 0 && boq.home_lines.length === 0 ? (
         <p className={styles.muted}>{boq.notes[0]}</p>
       ) : null}
-      {measured.map((r, i) => (
-        <section key={r.room_id} aria-label={r.room_name} className={styles.boqRoom}>
-          {r.level_name && r.level_name !== measured[i - 1]?.level_name ? (
-            <h3 className={styles.h3}>{r.level_name}</h3>
-          ) : null}
-          <h4 className={styles.boqRoomName}>{r.room_name}</h4>
-          <LinesTable
-            caption={`Bill of quantities for ${r.room_name}`}
-            lines={r.lines}
-            alt={alt}
-            open={open}
-            onToggle={toggle}
-          />
-        </section>
-      ))}
-      {notClosed.length ? (
+      {group !== 'room'
+        ? null
+        : measured.map((r, i) => (
+            <section key={r.room_id} aria-label={r.room_name} className={styles.boqRoom}>
+              {r.level_name && r.level_name !== measured[i - 1]?.level_name ? (
+                <h3 className={styles.h3}>{r.level_name}</h3>
+              ) : null}
+              <h4 className={styles.boqRoomName}>{r.room_name}</h4>
+              <LinesTable
+                caption={`Bill of quantities for ${r.room_name}`}
+                lines={r.lines}
+                alt={alt}
+                open={open}
+                onToggle={toggle}
+              />
+            </section>
+          ))}
+      {group === 'room' && notClosed.length ? (
         <section aria-label="Rooms not closed" className={styles.boqRoom}>
           <h4 className={styles.boqRoomName}>Rooms not closed</h4>
           <ul className={styles.list}>
@@ -201,7 +256,7 @@ export function BoqView({ doc, units }: { doc: PlanScene; units: Units }) {
           </ul>
         </section>
       ) : null}
-      {failed.length ? (
+      {group === 'room' && failed.length ? (
         <section aria-label="Could not measure" className={styles.boqRoom}>
           <h4 className={styles.boqRoomName}>Could not measure</h4>
           <ul className={styles.list}>
@@ -213,7 +268,7 @@ export function BoqView({ doc, units }: { doc: PlanScene; units: Units }) {
           </ul>
         </section>
       ) : null}
-      {boq.home_lines.length ? (
+      {group === 'room' && boq.home_lines.length ? (
         <section aria-label="Whole home" className={styles.boqRoom}>
           <h4 className={styles.boqRoomName}>Whole home</h4>
           <LinesTable

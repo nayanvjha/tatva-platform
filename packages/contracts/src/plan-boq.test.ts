@@ -7,7 +7,11 @@ import {
   BoqLine,
   BoqRoom,
   BoqSourceCounts,
+  FINISH_NONE_LABEL,
+  FinishScheduleSurface,
+  MaterialBoqLine,
   PlanBoq,
+  PlanRoom,
   PlanBoqQuery,
   PlanSource,
 } from './index';
@@ -108,5 +112,106 @@ describe('DS-056 bill of quantities contract (0.66.0)', () => {
     expect(PlanBoqQuery.safeParse({ version: '0' }).success).toBe(false);
     expect(PlanBoqQuery.safeParse({ units: 'cubits' }).success).toBe(false);
     expect(PlanBoqQuery.safeParse({ currency: 'INR' }).success).toBe(false);
+  });
+});
+
+describe('W2.08 finish schedule and material BOQ contracts', () => {
+  const counts = {
+    user: 1,
+    ai_estimate: 0,
+    extracted: 0,
+    calibrated: 0,
+    sensor: 0,
+    site_verified: 0,
+  };
+  const oldLine = {
+    id: 'r1:flooring',
+    category: 'flooring',
+    item: 'Floor finish area',
+    quantity: 12,
+    unit: 'sq_m',
+    formula: 'Inside the wall faces',
+    depends_on_state: 'estimated',
+    source_counts: counts,
+    caution: false,
+  };
+
+  it('still parses an old BOQ line without finish_id or surface_ref', () => {
+    expect(BoqLine.safeParse(oldLine).success).toBe(true);
+    expect(
+      BoqLine.safeParse({ ...oldLine, finish_id: 'marble-white', surface_ref: 'room:r1:floor' })
+        .success,
+    ).toBe(true);
+    expect(BoqLine.safeParse({ ...oldLine, finish_id: null }).success).toBe(true);
+  });
+
+  it('refuses any money key on a line, a material line or a schedule surface (strict)', () => {
+    for (const key of ['rate', 'amount', 'price', 'currency', 'wastage'])
+      expect(BoqLine.safeParse({ ...oldLine, [key]: 1 }).success).toBe(false);
+    const material = {
+      id: 'flooring:marble-white',
+      category: 'flooring',
+      finish_id: 'marble-white',
+      finish_label: 'White marble',
+      quantity: 12,
+      unit: 'sq_m',
+      raw_mm: 12_000_000,
+      caution: false,
+      rooms: [],
+    };
+    expect(MaterialBoqLine.safeParse(material).success).toBe(true);
+    expect(MaterialBoqLine.safeParse({ ...material, rate: 100 }).success).toBe(false);
+    const surface = {
+      surface_ref: 'room:r1:floor',
+      surface: 'floor',
+      band: 'full',
+      wall_id: null,
+      finish_id: null,
+      finish_label: FINISH_NONE_LABEL,
+      finish_from: 'none',
+      length_mm: null,
+      height_mm: null,
+      gross_mm2: 1,
+      openings_mm2: 0,
+      net_mm2: 1,
+      area: 0,
+      unit: 'sq_m',
+      skirting_mm: null,
+      skirting: null,
+      skirting_unit: null,
+      formula: 'Inside the wall faces',
+    };
+    expect(FinishScheduleSurface.safeParse(surface).success).toBe(true);
+    expect(FinishScheduleSurface.safeParse({ ...surface, amount: 5 }).success).toBe(false);
+  });
+
+  it('takes group room or material, and refuses anything else (AC-06)', () => {
+    expect(PlanBoqQuery.parse({ group: 'material' })).toEqual({ group: 'material' });
+    expect(PlanBoqQuery.safeParse({ group: 'colour' }).success).toBe(false);
+  });
+
+  it('keeps old rooms valid and checks face finishes and the dado shape', () => {
+    const room = {
+      id: 'r1',
+      level_id: 'l1',
+      name: 'Living',
+      type: 'living',
+      anchor: { x_mm: 0, y_mm: 0 },
+      finishes: null,
+    };
+    expect(PlanRoom.safeParse(room).success).toBe(true);
+    expect(
+      PlanRoom.safeParse({
+        ...room,
+        face_finishes: { 'w1:0': 'paint-olive' },
+        dado: { height_mm: 1_200, finish: 'paint-ivory' },
+      }).success,
+    ).toBe(true);
+    expect(PlanRoom.safeParse({ ...room, face_finishes: { wall: 'paint-olive' } }).success).toBe(
+      false,
+    );
+    expect(
+      PlanRoom.safeParse({ ...room, dado: { height_mm: 0, finish: 'paint-ivory' } }).success,
+    ).toBe(false);
   });
 });

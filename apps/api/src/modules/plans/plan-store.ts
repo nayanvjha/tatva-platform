@@ -8,6 +8,7 @@ import {
 import {
   currentStatus,
   normalisePlanProvenance,
+  roomFinishProblems,
   statusLadder,
   upgradePlan,
   trustCatalogueSizes,
@@ -16,6 +17,7 @@ import {
   type VerifiedSize,
 } from '@tatva/design';
 import { sql } from 'drizzle-orm';
+import { ApiError } from '../../common/errors/api-error';
 import type { Runner } from '../conversations/conversation-views';
 
 /**
@@ -53,6 +55,15 @@ export function preparePlan(
   const withReviews = { ...trusted, reviews: keptReviews };
   const clean = normalisePlanProvenance(withReviews, version, siteVerifiedIds);
   const parsed = PlanScene.parse(clean);
+  // Scenario 2 W2.08: the server checks face finishes and the dado itself (a wall finish on each
+  // face, a dado above 0 and below the room's clear height); a client's claim is never trusted.
+  for (const room of parsed.rooms) {
+    if (!room.face_finishes && !room.dado) continue;
+    const bad = roomFinishProblems(parsed, room).find(
+      (p) => p.field.startsWith('face_finishes.') || p.field.startsWith('dado.'),
+    );
+    if (bad) throw new ApiError('VALIDATION_FAILED', { field: `rooms.${room.id}.${bad.field}` });
+  }
   // BF-141 / DS-053: stored findings include the extended checks (circulation, accessibility).
   const findings = validatePlan(parsed, undefined, { extended: true });
   const ladder = statusLadder(parsed, findings, version);
