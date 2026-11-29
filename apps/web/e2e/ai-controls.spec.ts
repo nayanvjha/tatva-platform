@@ -184,7 +184,7 @@ test.describe('AI controls (ARD 13)', () => {
     await expect(dialog.getByRole('row', { name: /Kill switch.*Off.*On/ })).toBeVisible();
     await dialog.getByLabel('Reason (required)').fill('Incident drill');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('Only a super admin can change AI settings.')).toBeVisible();
+    await expect(dialog.getByText('Only a super admin can change Tatva AI settings.')).toBeVisible();
   });
 
   test('prompts: text is readable and Make active sends prompt_activation with a reason', async ({
