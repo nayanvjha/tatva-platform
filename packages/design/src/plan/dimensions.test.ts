@@ -16,13 +16,18 @@ import {
   NOTE_LIMIT_MESSAGE,
   DIMENSION_LIMIT_MESSAGE,
   offsetFor,
+  outerExtents,
+  outerExtentsOf,
   type PlanCommand,
   PlanCommandError,
   roomSizeLines,
   runPlan,
   startPlanHistory,
+  stateOfSource,
+  storedDimensionLines,
   undoPlan,
 } from './index';
+import { loop, planFrom } from './fixtures/angled-plans';
 
 /** One 4 by 3 m room with its corner at the origin. */
 const box = () =>
@@ -370,5 +375,130 @@ describe('selecting notes and dimensions (DS-029)', () => {
     expect(h.present.annotations).toEqual([]);
     expect(h.present.dimensions).toEqual([]);
     expect(pruneSelection(h.present, set).items).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// W1.04: the overall size over the outer wall faces, and stored dimensions on every output.
+
+const thick = (p: PlanScene, mm: number, only?: string[]): PlanScene => ({
+  ...p,
+  walls: p.walls.map((w) => (!only || only.includes(w.id) ? { ...w, thickness_mm: mm } : w)),
+});
+
+describe('outer extents (W1.04)', () => {
+  it('measures a 9000 by 6000 centre-line rectangle with 230 mm walls as 9230 by 6230 (AC-01)', () => {
+    const p = thick(
+      planFrom(
+        loop([
+          [0, 0],
+          [9_000, 0],
+          [9_000, 6_000],
+          [0, 6_000],
+        ]),
+      ),
+      230,
+    );
+    const e = outerExtents(p)!;
+    expect(e).toMatchObject({ minX: -115, minY: -115, maxX: 9_115, maxY: 6_115 });
+    expect([e.width_mm, e.depth_mm]).toEqual([9_230, 6_230]);
+  });
+
+  it('measures an L shape over its outer faces', () => {
+    const p = thick(
+      planFrom(
+        loop([
+          [0, 0],
+          [6_000, 0],
+          [6_000, 3_000],
+          [3_000, 3_000],
+          [3_000, 6_000],
+          [0, 6_000],
+        ]),
+      ),
+      230,
+    );
+    const e = outerExtents(p)!;
+    expect([e.width_mm, e.depth_mm]).toEqual([6_230, 6_230]);
+  });
+
+  it('measures a square turned 45 degrees to its outer mitred corners', () => {
+    const c = 10_000;
+    const h = Math.round((4_000 * Math.SQRT2) / 2);
+    const p = thick(
+      planFrom(
+        loop([
+          [c, c - h],
+          [c + h, c],
+          [c, c + h],
+          [c - h, c],
+        ]),
+      ),
+      200,
+    );
+    const e = outerExtents(p)!;
+    // Each outer corner sits half the thickness times root two beyond the centre-line corner.
+    const want = 2 * h + 2 * Math.round(100 * Math.SQRT2);
+    expect(Math.abs(e.width_mm - want)).toBeLessThanOrEqual(1);
+    expect(Math.abs(e.depth_mm - want)).toBeLessThanOrEqual(1);
+  });
+
+  it('uses each wall its own thickness (mixed thickness)', () => {
+    const base = planFrom(
+      loop([
+        [0, 0],
+        [9_000, 0],
+        [9_000, 6_000],
+        [0, 6_000],
+      ]),
+    );
+    const left = base.walls.find((w) => {
+      const a = base.nodes.find((n) => n.id === w.a)!;
+      const b = base.nodes.find((n) => n.id === w.b)!;
+      return a.x_mm === 0 && b.x_mm === 0;
+    })!.id;
+    const p = thick(thick(base, 230), 300, [left]);
+    const e = outerExtents(p)!;
+    expect(e.minX).toBe(-150);
+    expect([e.width_mm, e.depth_mm]).toEqual([9_265, 6_230]);
+  });
+
+  it('is null for a level with no walls, and agrees with the analysis it is given', () => {
+    expect(outerExtents(createBlankPlan('Empty'))).toBeNull();
+    const p = box();
+    const an = analysePlan(p);
+    expect(outerExtentsOf(an)).toEqual(outerExtents(p, null, an));
+  });
+});
+
+describe('stored dimension lines on every output (W1.04)', () => {
+  it('reads the number from the geometry and marks it " est." unless both ends are measured corners', () => {
+    const p = withTopDimension();
+    const an = analysePlan(p);
+    const [line] = storedDimensionLines(p, p, an, p.levels[0]!.id);
+    expect(line!.shown_mm).toBe(4_000);
+    const estimated = p.walls.some((w) => stateOfSource(w.length.source) === 'estimated');
+    expect(line!.estimated).toBe(estimated);
+    // Free point ends are never a measurement.
+    const q = applyPlanCommand(p, {
+      type: 'add_dimension',
+      a: { type: 'point', x_mm: 0, y_mm: 5_000 },
+      b: { type: 'point', x_mm: 2_450, y_mm: 5_000 },
+      offset_mm: 300,
+    });
+    const lines = storedDimensionLines(q, q, analysePlan(q), q.levels[0]!.id);
+    const free = lines.find((l) => l.shown_mm === 2_450)!;
+    expect(free.estimated).toBe(true);
+    expect(free.attached).toEqual({ a: false, b: false });
+  });
+
+  it('skips a dimension whose anchor node is gone (AC-05)', () => {
+    const p = withTopDimension();
+    const d = p.dimensions[0]!;
+    const broken: PlanScene = {
+      ...p,
+      dimensions: [{ ...d, a: { type: 'node', node_id: 'gone' } }],
+    };
+    expect(storedDimensionLines(broken, broken, analysePlan(broken), p.levels[0]!.id)).toEqual([]);
   });
 });

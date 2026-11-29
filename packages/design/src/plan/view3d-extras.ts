@@ -208,10 +208,7 @@ export interface RunningDimLine extends RunningDim {
 }
 
 /** The lines `runningDimensions` describes, placed (the 2D canvas and the DXF export draw these). */
-export function runningDimensionLines(
-  an: PlanAnalysis,
-  offsetMm = 600,
-): RunningDimLine[] {
+export function runningDimensionLines(an: PlanAnalysis, offsetMm = 600): RunningDimLine[] {
   return runningDimensions(an, offsetMm).map((d) => {
     const L = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) || 1;
     const n = { x: -(d.b.y - d.a.y) / L, y: (d.b.x - d.a.x) / L };
