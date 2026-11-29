@@ -47,7 +47,7 @@ test.describe('AI runs (MB-8 T18)', () => {
 
     // Opening the reason dialog and cancelling it reads nothing.
     await output.getByRole('button', { name: 'Show output' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Why are you opening this AI output?' });
+    const dialog = page.getByRole('dialog', { name: 'Why are you opening this Tatva AI output?' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
@@ -109,9 +109,9 @@ test.describe('AI runs (MB-8 T18)', () => {
     await page.goto(`${ADMIN}/ai/runs?run=${RUN}`);
     const output = page.getByRole('region', { name: 'AI output' });
     await output.getByRole('button', { name: 'Show output' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Why are you opening this AI output?' });
+    const dialog = page.getByRole('dialog', { name: 'Why are you opening this Tatva AI output?' });
     await dialog.getByRole('button', { name: 'Show output' }).click();
-    await expect(output.getByRole('img', { name: 'AI output image 1' })).toBeVisible();
+    await expect(output.getByRole('img', { name: 'Tatva AI output image 1' })).toBeVisible();
     await expect(output.getByText('Warm minimal')).toBeVisible();
     expect(reason).toBe(encodeURIComponent('Report review'));
     await output.getByRole('button', { name: 'Hide output' }).click();
@@ -122,7 +122,7 @@ test.describe('AI runs (MB-8 T18)', () => {
     await signInStaff(context, 'support');
     await page.goto(`${ADMIN}/ai/runs`);
     await expect(
-      page.getByRole('heading', { level: 1, name: "You don't have access to AI runs" }),
+      page.getByRole('heading', { level: 1, name: "You don't have access to Tatva AI runs" }),
     ).toBeVisible();
   });
 });

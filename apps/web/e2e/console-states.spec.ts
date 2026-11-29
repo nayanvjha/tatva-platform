@@ -101,7 +101,8 @@ test.describe('Console-wide states', () => {
     context,
   }) => {
     await signInStaff(context, 'ops');
-    for (const path of ['/audit', '/data-requests', '/settings', '/staff']) {
+    // G-25 built /audit (super admin only); the rest are still outside the MVP.
+    for (const path of ['/data-requests', '/settings', '/staff']) {
       await page.goto(`${ADMIN}${path}`);
       await expect(page.getByText("This page isn't available.")).toBeVisible();
       await expect(page.getByText('Error code NOT_BUILT')).toHaveCount(0);
