@@ -12,16 +12,23 @@ import {
 } from './outline';
 import { furnitureBlocks } from './dxf/furniture';
 import { standardLayers } from './dxf/layers';
-import { dimension, dxfDocument, type DxfWriter } from './dxf/writer';
+import {
+  DEFAULT_DXF_VERSION,
+  dimension,
+  dxfDocument,
+  type DxfVersion,
+  type DxfWriter,
+} from './dxf/writer';
 import { RULES_VERSION } from './rules';
 import { ENGINE } from './validate';
 
 /**
- * Plan drawing export (TB-10, D-TB-90): ASCII DXF R12 (AC1009) written here in TypeScript, so no
+ * Plan drawing export (TB-10, D-TB-90): ASCII DXF, R2000 (AC1015, `$INSUNITS` 4) by default or
+ * R12 (AC1009) with `version: 'R12'` (W1.05), written here in TypeScript, so no
  * new runtime (the ezdxf named in 27/15 is Python, and the worker is Node). Millimetres. Only LINE
  * and TEXT entities, on seven layers, so the file opens in free viewers such as LibreCAD and QCAD.
  * DS-062: written through the shared writer in `./dxf/writer.ts` with the layer standard in
- * `./dxf/layers.ts`; the bytes are frozen by `./dxf/room-golden.test.ts`. The option
+ * `./dxf/layers.ts`; the R12 bytes are frozen by `./dxf/room-golden.test.ts`. The option
  * `{ furniture: 'blocks' }` writes furniture as BLOCK and INSERT entities instead of lines.
  * Every size in the file comes from the scene; a size whose measurement is estimated is written
  * with " est.". The output is a pure function of the scene: no timestamps, no handles, no random
@@ -142,9 +149,12 @@ export interface SceneToDxfOptions {
   /** `lines` (the default, TB-10's bytes): each object's footprint as four lines. `blocks`: one
    * BLOCK per kind and footprint and one INSERT per object (DS-062, D-DS-215). */
   furniture?: 'lines' | 'blocks';
+  /** W1.05: `R2000` (the default: `$INSUNITS` millimetres) or `R12`, TB-10's bytes. */
+  version?: DxfVersion;
 }
 
-/** The plan as an R12 DXF drawing in millimetres (D-TB-90). v1 scenes are upgraded first. */
+/** The plan as a DXF drawing in millimetres (D-TB-90): R2000 with `$INSUNITS` 4 by default,
+ * R12 (TB-10's bytes) when asked (W1.05). v1 scenes are upgraded first. */
 export function sceneToDxf(input: DesignSceneAny, options: SceneToDxfOptions = {}): string {
   const scene = upgradeScene(input);
   const { room } = scene;
@@ -171,10 +181,11 @@ export function sceneToDxf(input: DesignSceneAny, options: SceneToDxfOptions = {
         )
       : null;
 
-  // HEADER: the version only, plus the drawing extents. R12 has no units variable ($INSUNITS
-  // arrived in R2000), so the units are stated in a NOTES text instead. TABLES: line types
+  // HEADER: the version, plus the drawing extents; R2000 also states millimetres ($INSUNITS 4).
+  // R12 has no units variable, so the units are also stated in a NOTES text. TABLES: line types
   // (continuous, and dashed for beams overhead), then the seven room layers.
   return dxfDocument({
+    version: options.version ?? DEFAULT_DXF_VERSION,
     extents: {
       min: { x: -OUTER_DIM_OFFSET_MM - 500, y: -OUTER_DIM_OFFSET_MM - 1_000 },
       max: { x: W + OUTER_DIM_OFFSET_MM + 500, y: D + OUTER_DIM_OFFSET_MM + 500 },

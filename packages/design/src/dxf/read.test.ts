@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analysePlan,
   applyPlanCommand,
   applyPlanReading,
   createBlankPlan,
   DEFAULT_BRIEF,
+  dimensionGeom,
   generatePlans,
+  planBounds,
   planDxf,
+  wallBands,
 } from '../plan/index';
+import { toDxfPoint } from '../plan/dxf';
+import { angledHundredPlan } from '../plan/fixtures/angled-plans';
 import { confidenceBand, roomTypeHint } from '../plan/reading';
 import { DxfReadError, parseDxf, readDxfPlan } from './read';
 
@@ -278,5 +284,95 @@ describe('applyPlanReading: a DXF becomes an editable plan', () => {
       return Math.max(...xs) - Math.min(...xs);
     };
     expect(Math.abs(span(out.plan) - span(src))).toBeLessThanOrEqual(250);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// W1.05: R2000 files with $INSUNITS 4 read back at true size.
+
+/** The 2BHK the W1.02 benchmark home stands in for until that fixture exists. */
+function benchmarkStandIn() {
+  const res = generatePlans({
+    ...DEFAULT_BRIEF,
+    bedrooms: 2,
+    bathrooms: 2,
+    plot_width_mm: 9_000,
+    plot_depth_mm: 12_000,
+    extras: ['pooja'],
+  });
+  if (!res.ok) throw new Error('no plan');
+  return res.variants[0]!.scene;
+}
+
+describe('readDxfPlan: R2000 round trip in millimetres (W1.05)', () => {
+  const plans = [
+    ['the benchmark stand-in (2BHK)', benchmarkStandIn()],
+    ['the angled plan', angledHundredPlan()],
+  ] as const;
+  for (const [name, plan] of plans) {
+    it(`${name}: AC1015 with $INSUNITS 4, read as 1 mm per unit with no units warning (AC-01, AC-02)`, () => {
+      const text = planDxf(plan);
+      expect(text).toContain('\n9\n$ACADVER\n1\nAC1015\n');
+      expect(text).toContain('\n9\n$INSUNITS\n70\n4\n');
+      expect(text).toContain('\n9\n$MEASUREMENT\n70\n1\n');
+      expect(parseDxf(text).insunits).toBe(4);
+      const r = readDxfPlan(text);
+      expect(r.mm_per_unit).toBe(1);
+      expect(r.warnings.some((w) => /units/i.test(w))).toBe(false);
+      expect(r.walls.length).toBeGreaterThan(0);
+    });
+
+    it(`${name}: every wall face line and wall length in the file is the plan's, in mm (AC-02)`, () => {
+      const text = planDxf(plan);
+      const segs = parseDxf(text).segments.filter((s) => s.layer === 'WALLS');
+      const P = toDxfPoint(planBounds(plan));
+      const an = analysePlan(plan);
+      const pieces = wallBands(plan, an).flatMap((b) => b.pieces);
+      let edges = 0;
+      for (const piece of pieces)
+        piece.forEach((a, i) => {
+          const [p, q] = [P(a), P(piece[(i + 1) % piece.length]!)];
+          edges++;
+          const hit = segs.find(
+            (s) =>
+              (Math.hypot(s.x1 - p.x, s.y1 - p.y) < 0.001 &&
+                Math.hypot(s.x2 - q.x, s.y2 - q.y) < 0.001) ||
+              (Math.hypot(s.x1 - q.x, s.y1 - q.y) < 0.001 &&
+                Math.hypot(s.x2 - p.x, s.y2 - p.y) < 0.001),
+          );
+          expect(hit, `edge ${i} of a wall piece`).toBeDefined();
+          // Not scaled: the line is exactly as long as the plan's face edge.
+          const got = Math.hypot(hit!.x2 - hit!.x1, hit!.y2 - hit!.y1);
+          expect(Math.abs(got - Math.hypot(q.x - p.x, q.y - p.y))).toBeLessThan(1);
+        });
+      expect(edges).toBeGreaterThan(0);
+      // The exterior wall dimensions read each wall's own length to the millimetre.
+      const dims = parseDxf(text).texts.map((t) => t.text);
+      const outline = new Set(an.outlines.flatMap((o) => o.ring_walls));
+      for (const g of an.walls.values())
+        if (g.wall.kind === 'exterior' || outline.has(g.wall.id))
+          expect(dims).toContainEqual(
+            expect.stringMatching(new RegExp(`^${Math.round(g.length_mm)}( est\\.)?$`)),
+          );
+    });
+  }
+
+  it('reads a stored 2450 mm dimension back as 2450 (AC-05)', () => {
+    const plan = applyPlanCommand(benchmarkStandIn(), {
+      type: 'add_dimension',
+      a: { type: 'point', x_mm: 1_000, y_mm: 1_000 },
+      b: { type: 'point', x_mm: 3_450, y_mm: 1_000 },
+      offset_mm: 400,
+    });
+    const text = planDxf(plan);
+    const dims = parseDxf(text).texts.map((t) => t.text);
+    expect(dims).toContain('2450 est.');
+    // The number in the file is the one dimensionGeom works out (W1.04).
+    const d = plan.dimensions[plan.dimensions.length - 1]!;
+    expect(Math.round(dimensionGeom(plan, d)!.value_mm)).toBe(2_450);
+  });
+
+  it('gives byte-identical files for the same plan (AC-04)', () => {
+    expect(planDxf(benchmarkStandIn())).toBe(planDxf(benchmarkStandIn()));
   });
 });

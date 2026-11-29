@@ -30,7 +30,7 @@ describe('plan DXF running dimensions (G-23)', () => {
     const plan = groundBox('Villa');
     const [file] = planDxfByLevel(plan, { runningDims: true });
     const d = parse(file!.dxf);
-    expect(Object.keys(d.tables.layer.layers)).toEqual([...PLAN_DXF_LAYERS, 'DIMENSIONS']);
+    expect(Object.keys(d.tables.layer.layers)).toEqual(['0', ...PLAN_DXF_LAYERS, 'DIMENSIONS']);
     const an = analysePlan(plan);
     const want = runningDimensionLines(an);
     const texts = d.entities
