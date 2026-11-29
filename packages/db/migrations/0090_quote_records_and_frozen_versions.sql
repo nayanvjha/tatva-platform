@@ -17,20 +17,27 @@
 -- plan_quotes.conversation_id stays CASCADE: J-10 deletes a conversation only when both sides are
 -- erased, and by then the homeowner's plans are gone or going with the same erasure.
 --
--- Rollback (Part 2): a forward migration that runs
---   ALTER TABLE plan_quotes DROP CONSTRAINT plan_quotes_professional_id_fkey,
+-- Rollback (Part 2), tried on a scratch database on 29 Nov 2026: a forward migration that runs
+--   ALTER TABLE plan_quotes
+--     DROP CONSTRAINT plan_quotes_professional_id_fkey,
 --     ADD CONSTRAINT plan_quotes_professional_id_fkey FOREIGN KEY (professional_id)
---       REFERENCES professionals(id) ON DELETE CASCADE;
---   (the same for plan_quotes_linked_by_user_id_fkey and plan_quote_acceptances_by_user_id_fkey,
---   REFERENCES users(id) ON DELETE CASCADE), and restores the always-raise body of
---   plan_quote_acceptances_append_only() from 0056 with REVOKE UPDATE (by_name_snapshot) ON
---   plan_quote_acceptances FROM tatva_worker. The two snapshot columns can stay.
+--       REFERENCES professionals(id) ON DELETE CASCADE,
+--     DROP CONSTRAINT plan_quotes_linked_by_user_id_fkey,
+--     ADD CONSTRAINT plan_quotes_linked_by_user_id_fkey FOREIGN KEY (linked_by_user_id)
+--       REFERENCES users(id) ON DELETE CASCADE;
+--   ALTER TABLE plan_quote_acceptances
+--     DROP CONSTRAINT plan_quote_acceptances_by_user_id_fkey,
+--     ADD CONSTRAINT plan_quote_acceptances_by_user_id_fkey FOREIGN KEY (by_user_id)
+--       REFERENCES users(id) ON DELETE CASCADE;
+--   CREATE OR REPLACE FUNCTION plan_quote_acceptances_append_only() (the always-raise body of 0056);
+--   REVOKE UPDATE (by_name_snapshot) ON plan_quote_acceptances FROM tatva_worker;
+--   The two snapshot columns can stay.
 --
 -- PART 3 (FD-04). A saved plan version is history: a change always makes a new version. UPDATE is
 -- refused for every role; DELETE only when the parent plan row is already gone (the cascade from
 -- deleting a plan or erasing its owner), as project_estimates_frozen does (0041).
 --
--- Rollback (Part 3): a forward migration that runs
+-- Rollback (Part 3), tried on a scratch database on 29 Nov 2026: a forward migration that runs
 --   DROP TRIGGER home_plan_versions_frozen_trg ON home_plan_versions;
 --   DROP FUNCTION home_plan_versions_frozen();
 --   GRANT UPDATE ON home_plan_versions TO tatva_app;
