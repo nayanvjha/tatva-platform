@@ -61,7 +61,14 @@ export interface PlanSheetsSpec {
   paper: SheetPaper;
   /** Level ids to draw; null or absent: every level. Drawn lowest first. */
   levelIds?: readonly string[] | null;
-  schedules: { doors: boolean; windows: boolean; furniture: boolean; materials: boolean };
+  schedules: {
+    doors: boolean;
+    windows: boolean;
+    furniture: boolean;
+    materials: boolean;
+    /** Scenario 2 W2.08: the finish schedule with areas (off when absent). */
+    finishes?: boolean;
+  };
   /** Optional precomputed analyses per level (computed here when absent). */
   analyses?: ReadonlyMap<string, PlanAnalysis>;
 }
