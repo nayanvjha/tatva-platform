@@ -133,10 +133,7 @@ test.describe.serial('share link', () => {
 
   test("FD-02 (register 2) share link refuses a hidden element's file", async () => {
     const file = await fetch(fileRoute(s.token, s.hidden), { redirect: 'manual' });
-    // Open until W0.02 (PR #16) lands its fix: today the route signs any file on the document and
-    // answers 302. Only that known answer counts as the expected failure; when the fix lands the
-    // test passes, Playwright reports the unexpected pass, and this mark must come off.
-    test.fail(file.status === 302, 'FD-02 is fixed by W0.02 (PR #16), not yet merged');
+    // Fixed by W0.02: the share route serves only files on visible elements.
     expect(file.status).toBe(404);
   });
 });
