@@ -51,10 +51,25 @@ describe('IE-M1 bench-ie-v0', () => {
     }
   });
 
-  it('writes the report when asked (IE_BENCH_OUT)', async () => {
+  it('IE-M1c: preferring clearance never places fewer pieces and never adds overlaps', () => {
+    const base = runBenchIe();
+    const arm = runBenchIe(BENCH_IE_ROOMS, { preferClearance: true });
+    expect(arm.summary.pieces_placed).toBeGreaterThanOrEqual(base.summary.pieces_placed);
+    for (const k of Object.keys(arm.summary.findings_after_furnish_total))
+      expect(k.startsWith('PL-FURN-04'), k).toBe(true);
+    const warn = (r: typeof base) =>
+      r.summary.findings_after_furnish_total['PL-FURN-04 warning'] ?? 0;
+    expect(warn(arm)).toBeLessThanOrEqual(warn(base));
+  });
+
+  it('writes the reports when asked (IE_BENCH_OUT)', async () => {
     const out = process.env.IE_BENCH_OUT;
     if (!out) return;
     const { writeFileSync } = await import('node:fs');
     writeFileSync(out, JSON.stringify(runBenchIe(), null, 2));
+    writeFileSync(
+      out.replace(/\.json$/, '-prefer-clearance.json'),
+      JSON.stringify(runBenchIe(BENCH_IE_ROOMS, { preferClearance: true }), null, 2),
+    );
   });
 });

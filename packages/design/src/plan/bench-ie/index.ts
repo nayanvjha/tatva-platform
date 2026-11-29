@@ -309,11 +309,18 @@ function asGeneric(p: TestProduct): GenericFurnitureItem {
 }
 
 /** Runs one fixture through the engine. Pure and deterministic. */
-export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
+/** Engine options compared by the benchmark: `preferClearance` is IE-M1c (opt-in). */
+export interface BenchArm {
+  preferClearance?: boolean;
+}
+
+export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoomResult {
   let plan = buildBenchPlan(spec);
   const furnish: BenchRoomResult['furnish'] = [];
   for (const r of plan.rooms) {
-    const res = furnishRoom(plan, r.id, 'standard');
+    const res = furnishRoom(plan, r.id, 'standard', undefined, {
+      preferClearance: arm.preferClearance,
+    });
     plan = applyPlanCommands(plan, res.commands);
     furnish.push({
       room: r.name,
@@ -330,7 +337,15 @@ export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
       extra.push({ key: x.key, placed: false, message: 'not in the generic library' });
       continue;
     }
-    const at = placeFurniture(plan, item, room.id);
+    const at = placeFurniture(
+      plan,
+      item,
+      room.id,
+      undefined,
+      arm.preferClearance
+        ? { preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot) }
+        : {},
+    );
     if (!at.ok) {
       extra.push({ key: x.key, placed: false, message: at.message });
       continue;
@@ -351,7 +366,15 @@ export function runBenchRoom(spec: BenchRoomSpec): BenchRoomResult {
   const empty = buildBenchPlan(spec);
   const room = empty.rooms.find((r) => r.name === spec.product_room)!;
   const item = asGeneric(spec.product);
-  const at = placeFurniture(empty, item, room.id);
+  const at = placeFurniture(
+    empty,
+    item,
+    room.id,
+    undefined,
+    arm.preferClearance
+      ? { preferClearance: (spot) => genericPiece(item, 'bench_product', room.level_id, spot) }
+      : {},
+  );
   let findingsOnProduct: string[] = [];
   if (at.ok) {
     const piece: PlanFurniture = {
@@ -393,6 +416,7 @@ export interface BenchIeReport {
   set: typeof BENCH_IE_SET;
   label: typeof BENCH_IE_LABEL;
   engine_note: string;
+  arm: BenchArm;
   rooms: BenchRoomResult[];
   summary: {
     fixtures: number;
@@ -409,8 +433,11 @@ export interface BenchIeReport {
 }
 
 /** Runs every fixture. The same input gives the same report (asserted in the tests). */
-export function runBenchIe(specs: readonly BenchRoomSpec[] = BENCH_IE_ROOMS): BenchIeReport {
-  const rooms = specs.map(runBenchRoom);
+export function runBenchIe(
+  specs: readonly BenchRoomSpec[] = BENCH_IE_ROOMS,
+  arm: BenchArm = {},
+): BenchIeReport {
+  const rooms = specs.map((s) => runBenchRoom(s, arm));
   const total: Record<string, number> = {};
   for (const r of rooms)
     for (const [k, v] of Object.entries(r.findings_after_furnish)) total[k] = (total[k] ?? 0) + v;
@@ -432,6 +459,7 @@ export function runBenchIe(specs: readonly BenchRoomSpec[] = BENCH_IE_ROOMS): Be
   return {
     set: BENCH_IE_SET,
     label: BENCH_IE_LABEL,
+    arm,
     engine_note:
       'furnishRoom (standard sets), placeFurniture, furnitureFindings (PL-FURN-01..04) on main; clearance values are unverified assumptions (rules.ts)',
     rooms,
