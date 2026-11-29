@@ -195,6 +195,23 @@ describe('0094 design assets', () => {
     expect(await rights(f)).toMatchObject({ display: true, current: false });
   });
 
+  it('never blocks an unrelated update of a published row whose right has since lapsed', async () => {
+    const p = await permission();
+    const f = await file();
+    const [a] = await asset({ fileId: f, status: 'published', permissionId: p, kind: 'model' });
+    await temp.sql`UPDATE catalogue_source_permissions
+                      SET revoked_at = now(), revoked_reason = 'TEST FIXTURE lapsed' WHERE id = ${p}`;
+    await expect(
+      temp.sql`UPDATE design_assets SET title = 'TEST FIXTURE renamed', created_by_user = NULL
+                WHERE id = ${a!.id}`,
+    ).resolves.toBeDefined();
+    // A move into published (or a new right) is still judged.
+    await temp.sql`UPDATE design_assets SET status = 'under_review' WHERE id = ${a!.id}`;
+    await expect(
+      temp.sql`UPDATE design_assets SET status = 'published' WHERE id = ${a!.id}`,
+    ).rejects.toThrow(/RIGHTS_REQUIRED/);
+  });
+
   it('allows one live upload per variant slot', async () => {
     const [idx] = await temp.sql<{ def: string }[]>`
       SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'design_assets_slot_uq'`;

@@ -159,6 +159,13 @@ BEGIN
   IF NEW.status NOT IN ('approved', 'published') THEN
     RETURN NEW;
   END IF;
+  -- Judged when a row enters approved or published or its right changes, never on an unrelated
+  -- update (an erasure clearing created_by_user) of a row whose right has since lapsed.
+  IF TG_OP = 'UPDATE' AND NEW.status = OLD.status
+     AND NEW.licence_id IS NOT DISTINCT FROM OLD.licence_id
+     AND NEW.permission_id IS NOT DISTINCT FROM OLD.permission_id THEN
+    RETURN NEW;
+  END IF;
   IF NEW.licence_id IS NOT NULL THEN
     SELECT l.allowed_display AND NOT l.hotlink_only AND l.starts_at <= now()
            AND (l.expires_at IS NULL OR l.expires_at > now())
