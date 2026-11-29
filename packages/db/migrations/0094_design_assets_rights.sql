@@ -258,7 +258,7 @@ GRANT SELECT, INSERT, UPDATE ON design_assets TO tatva_admin;
 GRANT SELECT ON design_assets TO tatva_worker;
 GRANT UPDATE (status, validation, validation_reasons, polygon_count, texture_count, max_texture_px,
               bbox_width_mm, bbox_depth_mm, bbox_height_mm, up_axis, validated_at, published_at,
-              updated_at)
+              updated_at, created_by_user)
   ON design_assets TO tatva_worker;
 GRANT SELECT, INSERT ON catalogue_variant_assets TO tatva_worker;
 GRANT SELECT ON asset_rights_v TO tatva_app, tatva_ai, tatva_admin, tatva_worker;
