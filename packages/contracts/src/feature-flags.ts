@@ -988,7 +988,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('plan_export_ifc')],
     requires: ['plan_generation'],
-    note: 'G-23 (D-G-08 decided under 8.1): IFC4 written in the browser from the plan (planIfc in @tatva/design, no runtime dependency): storeys, walls with openings and hosted doors and windows, spaces with net floor area, floor slabs, furniture boxes, Pset_TatvaProvenance, the precision sentence in the header. Read back with web-ifc 0.0.79 in the worker tests. Off in production.',
+    note: 'G-23 (D-G-08 decided under 8.1): IFC4 written in the browser from the plan (planIfc in @tatva/design, no runtime dependency): storeys, walls with openings and hosted doors and windows (W1.06: walls are the joined outlines the drawings use, with path connections at corners), stairs as IfcStair, spaces with net floor area, floor slabs, furniture boxes, Pset_TatvaProvenance, the precision sentence in the header. Read back with web-ifc 0.0.79 in the worker tests. Off in production.',
   },
   {
     id: 'plan_export_boq_xlsx',

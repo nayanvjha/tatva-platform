@@ -1,8 +1,11 @@
-import { PLAN_PRECISION_SENTENCE, type PlanScene } from '@tatva/contracts';
-import { analysePlan } from './analyse';
+import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStairKind } from '@tatva/contracts';
+import type { Point } from '../geometry';
+import { analysePlan, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
+import { type WallFace, wallFaces } from './faces';
 import { furnitureBoxes } from './furniture/boxes';
 import { focusLevel, levelsByElevation } from './levels';
 import { levelWallHeight } from './model';
+import { stairSolids, stairsStartingOn } from './stairs';
 
 /**
  * G-23 task 2 (D-G-08, decided under 8.1): IFC4 from the plan, written as STEP text in TypeScript with
@@ -10,8 +13,16 @@ import { levelWallHeight } from './model';
  * to leave the device). `web-ifc` (MPL-2.0) reads the result back in the worker's tests; it is not
  * shipped. Entities:
  * - IfcProject, IfcSite, IfcBuilding, one IfcBuildingStorey per floor at its elevation.
- * - IfcWall per wall (a box along its centre line, the floor's clear height), with an
+ * - IfcWall per wall, the floor's clear height. W1.06: its body is the joined wall outline the 2D
+ *   drawings use (`wallFaces`, DS-014), one extruded solid per wall piece in the wall's own frame,
+ *   so footprints meet cleanly at L, T, X and star joins with no overlap and no gap. A piece whose
+ *   join could not be resolved keeps the square-ended band (PL-GEO-06) and the wall's
+ *   Pset_TatvaProvenance says `Join` = `fallback` (else `resolved`). Each wall has an
  *   IfcOpeningElement per door and window and the hosted IfcDoor or IfcWindow filling it.
+ * - IfcRelConnectsPathElements for each pair of walls meeting at a corner (ATSTART, ATEND or
+ *   ATPATH), metadata only: the geometry is already joined.
+ * - IfcStair per straight, dog-leg, L or U stair from its treads and landings (`stairSolids`), in
+ *   the storey of its lower level; spiral stairs are not exported.
  * - IfcSpace per closed room (name, type as long name, net floor area in a quantity set).
  * - IfcSlab per room floor (150 mm, a drawing convention).
  * - IfcFurnishingElement boxes for furniture.
@@ -68,6 +79,82 @@ export interface PlanIfcOptions {
   generated_at: string;
   /** "Not confirmed" goes into the header when the plan has not passed the confirm gate. */
   confirmed?: boolean;
+}
+
+/** IFC4 stair types for the plan's stair kinds (spiral stairs are not exported). */
+const STAIR_TYPE: Record<PlanStairKind, string> = {
+  straight: 'STRAIGHT_RUN_STAIR',
+  dog_leg: 'HALF_TURN_STAIR',
+  l_turn: 'QUARTER_TURN_STAIR',
+  u_turn: 'HALF_TURN_STAIR',
+  spiral: 'SPIRAL_STAIR',
+};
+
+/** Faces grouped by wall, pieces in order along the wall. */
+function facesByWall(faces: readonly WallFace[]): Map<string, WallFace[]> {
+  const out = new Map<string, WallFace[]>();
+  for (const f of faces) out.set(f.wall_id, [...(out.get(f.wall_id) ?? []), f]);
+  for (const list of out.values()) list.sort((a, b) => a.t0 - b.t0);
+  return out;
+}
+
+/**
+ * W1.06: a plan point in the wall's IFC frame. The wall is placed at node a with its x axis along
+ * a to b and the plan's y mirrored, so a point is (distance along the wall from a, distance across
+ * the wall in the mirrored frame).
+ */
+export function ifcWallFrame(w: Pick<WallGeom, 'a' | 'dir'>): (p: Point) => Point {
+  return (p) => {
+    const dx = p.x - w.a.x;
+    const dy = p.y - w.a.y;
+    return { x: dx * w.dir.x + dy * w.dir.y, y: dx * w.dir.y - dy * w.dir.x };
+  };
+}
+
+export type IfcConnectionType = 'ATSTART' | 'ATEND' | 'ATPATH';
+
+/** W1.06: a pair of walls meeting at one vertex, and where on each wall they meet. */
+export interface WallConnection {
+  vertex: string;
+  a: { wall_id: string; type: IfcConnectionType };
+  b: { wall_id: string; type: IfcConnectionType };
+}
+
+/** Every pair of different walls that meet at a vertex, in a stable order (by vertex, then wall
+ * ids), from the analysis pieces. A wall's end at the vertex is ATSTART (node a), ATEND (node b)
+ * or ATPATH (the vertex lies along it, a T). */
+export function wallConnections(an: PlanAnalysis): WallConnection[] {
+  const at = new Map<string, Map<string, IfcConnectionType>>();
+  const note = (key: string, wallId: string) => {
+    const g = an.walls.get(wallId);
+    const p = an.vertexPoints.get(key);
+    if (!g || !p) return;
+    const near = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y) < 1;
+    const type: IfcConnectionType = near(g.a)
+      ? 'ATSTART'
+      : near(pointAt(g, g.length_mm))
+        ? 'ATEND'
+        : 'ATPATH';
+    const walls = at.get(key) ?? new Map<string, IfcConnectionType>();
+    walls.set(wallId, type);
+    at.set(key, walls);
+  };
+  for (const e of an.pieces) {
+    note(e.u, e.wall_id);
+    note(e.v, e.wall_id);
+  }
+  const out: WallConnection[] = [];
+  for (const key of [...at.keys()].sort()) {
+    const walls = [...at.get(key)!.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+    for (let i = 0; i < walls.length; i++)
+      for (let j = i + 1; j < walls.length; j++)
+        out.push({
+          vertex: key,
+          a: { wall_id: walls[i]![0], type: walls[i]![1] },
+          b: { wall_id: walls[j]![0], type: walls[j]![1] },
+        });
+  }
+  return out;
 }
 
 export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
@@ -139,12 +226,35 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
       `IFCPRODUCTDEFINITIONSHAPE($,$,(${add(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solid}))`)}))`,
     );
   };
-  const provenance = (key: string, elem: string, source: string, confidence: number | null) => {
+  /** W1.06: several outlines, each extruded from its own base, as one body (wall pieces, stair
+   * treads and landings). */
+  const prisms = (
+    parts: readonly { poly: { x: number; y: number }[]; h: number; z0: number }[],
+  ) => {
+    const solids = parts.map(({ poly, h, z0 }) => {
+      const pts = [...poly, poly[0]!].map((p) => pt2(p.x, p.y));
+      const curve = add(`IFCPOLYLINE((${pts.join(',')}))`);
+      const prof = add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${curve})`);
+      const solidPlace = add(`IFCAXIS2PLACEMENT3D(${pt3(0, 0, z0)},$,$)`);
+      return add(`IFCEXTRUDEDAREASOLID(${prof},${solidPlace},${zAxis},${real(Math.max(1, h))})`);
+    });
+    return add(
+      `IFCPRODUCTDEFINITIONSHAPE($,$,(${add(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solids.join(',')}))`)}))`,
+    );
+  };
+  const provenance = (
+    key: string,
+    elem: string,
+    source: string,
+    confidence: number | null,
+    join?: 'resolved' | 'fallback',
+  ) => {
     const props = [
       add(`IFCPROPERTYSINGLEVALUE('Source',$,IFCLABEL(${stepString(source)}),$)`),
       ...(confidence === null
         ? []
         : [add(`IFCPROPERTYSINGLEVALUE('Confidence',$,IFCREAL(${real(confidence)}),$)`)]),
+      ...(join ? [add(`IFCPROPERTYSINGLEVALUE('Join',$,IFCLABEL('${join}'),$)`)] : []),
     ];
     const pset = add(
       `IFCPROPERTYSET('${ifcGuid(`pset:${key}`)}',$,'Pset_TatvaProvenance',$,(${props.join(',')}))`,
@@ -165,20 +275,29 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
     storeys.push(storey);
     const contained: string[] = [];
 
+    // W1.06: the joined wall outlines of this level, the same build the drawings use (cached).
+    const faces = facesByWall(wallFaces(lp, an).faces);
+    const wallIds = new Map<string, string>();
     for (const w of an.walls.values()) {
       if (w.length_mm <= 0) continue;
       // Plan y grows down the sheet; IFC y grows up, so y is mirrored and the wall runs a to b.
       const wPlace = place(sPlace, w.a.x, -w.a.y, 0, w.dir.x, -w.dir.y);
-      const shape = box(w.length_mm / 2, 0, w.length_mm, w.wall.thickness_mm, H);
+      const pieces = faces.get(w.wall.id) ?? [];
+      const shape = pieces.length
+        ? prisms(pieces.map((f) => ({ poly: f.polygon.map(ifcWallFrame(w)), h: H, z0: 0 })))
+        : box(w.length_mm / 2, 0, w.length_mm, w.wall.thickness_mm, H);
+      const join = pieces.some((f) => f.fallback) ? 'fallback' : 'resolved';
       const wall = add(
         `IFCWALL('${ifcGuid(`wall:${level.id}:${w.wall.id}`)}',$,${stepString(`Wall ${w.wall.id}`)},$,$,${wPlace},${shape},$,${w.wall.kind === 'exterior' ? '.SOLIDWALL.' : '.PARTITIONING.'})`,
       );
       contained.push(wall);
+      wallIds.set(w.wall.id, wall);
       provenance(
         `wall:${level.id}:${w.wall.id}`,
         wall,
         w.wall.length.source,
         w.wall.length.confidence,
+        join,
       );
       for (const og of an.openings.filter((x) => x.wall?.wall.id === w.wall.id)) {
         const op = og.opening;
@@ -202,6 +321,35 @@ export function planIfc(scene: PlanScene, o: PlanIfcOptions): string {
         contained.push(fill);
         provenance(`op:${key}`, fill, op.provenance.source, op.provenance.confidence);
       }
+    }
+
+    // W1.06: which walls meet at which corner, as IFC path connections.
+    for (const c of wallConnections(an)) {
+      const [a, b] = [wallIds.get(c.a.wall_id), wallIds.get(c.b.wall_id)];
+      if (!a || !b) continue;
+      add(
+        `IFCRELCONNECTSPATHELEMENTS('${ifcGuid(`connect:${level.id}:${c.vertex}:${c.a.wall_id}:${c.b.wall_id}`)}',$,$,$,$,${a},${b},(),(),.${c.b.type}.,.${c.a.type}.)`,
+      );
+    }
+
+    // W1.06: stairs going up from this level, from their treads and landings (spiral skipped).
+    for (const st of [...stairsStartingOn(scene, level.id)].sort((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    )) {
+      const parts = stairSolids(st, scene.levels);
+      if (!parts.length) continue;
+      const shape = prisms(
+        parts.map((p) => ({
+          poly: p.polygon.map((q) => ({ x: q.x, y: -q.y })),
+          h: p.z1 - p.z0,
+          z0: p.z0,
+        })),
+      );
+      contained.push(
+        add(
+          `IFCSTAIR('${ifcGuid(`stair:${level.id}:${st.id}`)}',$,${stepString(`Stair ${st.id}`)},$,$,${place(sPlace)},${shape},$,.${STAIR_TYPE[st.kind]}.)`,
+        ),
+      );
     }
 
     const spaces: string[] = [];
