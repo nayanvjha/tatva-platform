@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { analysePlan } from './analyse';
-import { blank, rect } from './fixtures/wet-plans';
+import { blank, opening, rect } from './fixtures/wet-plans';
 import { KITCHEN_FIGURES } from './india';
 import { kitchenLayoutCandidates } from './kitchen';
-import { KITCHEN_MODULE_FIGURES, kitchenModuleGrid } from './kitchen-modules';
+import { KITCHEN_MODULE_FIGURES, kitchenModuleGrid, kitchenWallModules } from './kitchen-modules';
 
 const candidates = (w: number, h: number) => {
   const p = rect(blank(), 0, 0, w, h, 'Kitchen', 'kitchen');
@@ -91,5 +91,53 @@ describe('IE-M1g kitchen module grid', () => {
     expect(kitchenModuleGrid(c)).toEqual(kitchenModuleGrid(c));
     const no = candidates(1_900, 2_200).find((x) => !x.fits)!;
     expect(kitchenModuleGrid(no).reason).toMatch(/does not fit/);
+  });
+});
+
+describe('IE-M1g wall cabinets', () => {
+  const withWindow = (w: number, h: number, wx: number) => {
+    let p = rect(blank(), 0, 0, w, h, 'Kitchen', 'kitchen');
+    // A window high enough to keep the counter under it, on the top wall (y = 0).
+    p = opening(p, wx, 0, 'window', 1_200, 1_050);
+    const an = analysePlan(p);
+    return { an, all: kitchenLayoutCandidates(p, an, p.rooms[0]!.id).candidates };
+  };
+
+  it('fills every wall run exactly, leaves the window clear, puts the chimney over the hob', () => {
+    const { an, all } = withWindow(4_800, 4_800, 1_200);
+    let windows = 0;
+    for (const c of all.filter((x) => x.fits)) {
+      const base = kitchenModuleGrid(c);
+      if (base.reason) continue;
+      const wall = kitchenWallModules(c, base, an);
+      expect(wall.reason).toBeNull();
+      for (const r of wall.runs) expect(r.modules_mm, `${c.kind} run ${r.run}`).toBe(r.length_mm);
+      for (const m of wall.modules.filter((x) => x.kind === 'wall_unit'))
+        for (const g of wall.modules.filter((x) => x.kind === 'window_gap' && x.run === m.run))
+          expect(
+            m.start_mm + m.width_mm <= g.start_mm || m.start_mm >= g.start_mm + g.width_mm,
+            `${c.kind}: a wall unit over the window`,
+          ).toBe(true);
+      windows += wall.modules.filter((x) => x.kind === 'window_gap').length;
+      const hob = base.modules.find((m) => m.kind === 'hob_base')!;
+      const chimney = wall.modules.find((m) => m.kind === 'chimney');
+      if (chimney)
+        expect([chimney.run, chimney.start_mm, chimney.width_mm]).toEqual([
+          hob.run,
+          hob.start_mm,
+          hob.width_mm,
+        ]);
+      // An island run gets no wall cabinets.
+      for (const r of wall.runs) expect(c.runs[r.run]!.wall_id).not.toBeNull();
+    }
+    expect(windows).toBeGreaterThan(0);
+  });
+
+  it('refuses when the base grid was refused', () => {
+    const { an, all } = withWindow(1_900, 2_200, 900);
+    const l = all.find((c) => c.kind === 'l_shape')!;
+    const base = kitchenModuleGrid(l);
+    if (!base.reason) return;
+    expect(kitchenWallModules(l, base, an).reason).toBe(base.reason);
   });
 });

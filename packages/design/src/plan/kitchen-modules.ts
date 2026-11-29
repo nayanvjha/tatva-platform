@@ -1,4 +1,5 @@
 import { pointInPolygon, type Point } from '../geometry';
+import type { PlanAnalysis } from './analyse';
 import type { FigureBasis } from './india/sources';
 import { KITCHEN_FIGURES } from './india';
 import type { CounterRun, KitchenCandidate, WorkPoint } from './kitchen';
@@ -192,4 +193,95 @@ export function kitchenModuleGrid(candidate: KitchenCandidate): KitchenModuleGri
     });
   }
   return { modules, runs, filler_mm: filler, moved, reason: null };
+}
+
+// Wall cabinets
+
+export type KitchenWallModuleKind = 'wall_unit' | 'chimney' | 'window_gap' | 'filler';
+
+export interface KitchenWallModule {
+  kind: KitchenWallModuleKind;
+  run: number;
+  start_mm: number;
+  width_mm: number;
+}
+
+export interface KitchenWallGrid {
+  modules: KitchenWallModule[];
+  /** Per wall run: its length and the sum of its wall module widths (always equal). */
+  runs: { run: number; length_mm: number; modules_mm: number }[];
+  reason: string | null;
+}
+
+/**
+ * IE-M1g: wall cabinets over the base grid's wall runs (an island has none). Each window on the
+ * run's wall leaves a gap the width of the window, the space over the hob is the chimney (the hob
+ * module's width), and the rest is filled from the same width series, with one filler per gap.
+ * Widths add up to each run exactly. Needs a grid made from the same candidate.
+ */
+export function kitchenWallModules(
+  candidate: KitchenCandidate,
+  grid: KitchenModuleGrid,
+  analysis: PlanAnalysis,
+): KitchenWallGrid {
+  if (grid.reason) return { modules: [], runs: [], reason: grid.reason };
+  const modules: KitchenWallModule[] = [];
+  const runs: KitchenWallGrid['runs'] = [];
+  for (let i = 0; i < candidate.runs.length; i++) {
+    const run = candidate.runs[i]!;
+    if (run.wall_id === null) continue;
+    const a = axisOf(run);
+    if (!a) continue;
+    const len = Math.round(a.len);
+    const fixed: KitchenWallModule[] = [];
+    for (const o of analysis.openings) {
+      if (o.opening.kind !== 'window' || o.opening.wall_id !== run.wall_id || !o.centre) continue;
+      const t = (o.centre.x - a.o.x) * a.dir.x + (o.centre.y - a.o.y) * a.dir.y;
+      const s = Math.max(0, Math.round(t - o.opening.width_mm / 2));
+      const e = Math.min(len, Math.round(t + o.opening.width_mm / 2));
+      if (e > s) fixed.push({ kind: 'window_gap', run: i, start_mm: s, width_mm: e - s });
+    }
+    const hob = grid.modules.find((m) => m.run === i && m.kind === 'hob_base');
+    if (hob)
+      fixed.push({ kind: 'chimney', run: i, start_mm: hob.start_mm, width_mm: hob.width_mm });
+    fixed.sort((x, y) => x.start_mm - y.start_mm);
+    // A window and the chimney cannot share the wall space: the window wins, and the chimney is
+    // dropped with the reason (a hood under a window is a design choice for the person).
+    const kept: KitchenWallModule[] = [];
+    for (const f of fixed) {
+      const prev = kept.at(-1);
+      if (prev && f.start_mm < prev.start_mm + prev.width_mm) {
+        if (f.kind === 'window_gap' && prev.kind === 'window_gap') {
+          prev.width_mm =
+            Math.max(prev.start_mm + prev.width_mm, f.start_mm + f.width_mm) - prev.start_mm;
+          continue;
+        }
+        if (prev.kind === 'chimney') kept.pop();
+        else continue;
+      }
+      kept.push(f);
+    }
+    const out: KitchenWallModule[] = [];
+    let t = 0;
+    const fillWall = (to: number) => {
+      const tmp: KitchenModule[] = [];
+      fill(i, t, to, tmp);
+      for (const m of tmp)
+        out.push({
+          kind: m.kind === 'filler' ? 'filler' : 'wall_unit',
+          run: i,
+          start_mm: m.start_mm,
+          width_mm: m.width_mm,
+        });
+    };
+    for (const f of kept) {
+      fillWall(f.start_mm);
+      out.push(f);
+      t = f.start_mm + f.width_mm;
+    }
+    fillWall(len);
+    modules.push(...out);
+    runs.push({ run: i, length_mm: len, modules_mm: out.reduce((s, m) => s + m.width_mm, 0) });
+  }
+  return { modules, runs, reason: null };
 }
