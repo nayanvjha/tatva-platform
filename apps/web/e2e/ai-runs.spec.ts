@@ -111,7 +111,7 @@ test.describe('AI runs (MB-8 T18)', () => {
     await output.getByRole('button', { name: 'Show output' }).click();
     const dialog = page.getByRole('dialog', { name: 'Why are you opening this Tatva AI output?' });
     await dialog.getByRole('button', { name: 'Show output' }).click();
-    await expect(output.getByRole('img', { name: 'AI output image 1' })).toBeVisible();
+    await expect(output.getByRole('img', { name: 'Tatva AI output image 1' })).toBeVisible();
     await expect(output.getByText('Warm minimal')).toBeVisible();
     expect(reason).toBe(encodeURIComponent('Report review'));
     await output.getByRole('button', { name: 'Hide output' }).click();

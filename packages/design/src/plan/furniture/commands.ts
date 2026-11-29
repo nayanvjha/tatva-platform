@@ -7,6 +7,7 @@ import {
   furnitureBlocksFloor,
   doorSweeps,
   furnitureFootprint,
+  furnitureProblems,
   insideRoom,
   roomAt,
 } from './clearance';
@@ -154,6 +155,24 @@ export interface PlaceOptions {
   against?: Point;
   near?: Point;
   ignore?: string;
+  /**
+   * IE-M1c (opt-in, off unless set): build the piece that would stand at a candidate spot, so the
+   * search can prefer the first spot with no walking-space shortfall (PL-FURN-04) on that piece.
+   * When no such spot exists, the first spot that passes the hard checks is returned as before.
+   * Shortfalls stay warnings (D-BF-0901); this only changes which valid spot is chosen first.
+   */
+  preferClearance?: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanFurniture;
+}
+
+/** IE-M1c: true when the piece, added to the plan, has no walking-space shortfall of its own. */
+function clearAround(plan: PlanScene, piece: PlanFurniture, an: PlanAnalysis): boolean {
+  const withPiece = {
+    ...plan,
+    furniture: [...plan.furniture.filter((f) => f.id !== piece.id), piece],
+  };
+  return !furnitureProblems(withPiece, piece.level_id, an).some(
+    (p) => p.kind === 'clearance' && p.element_ids.includes(piece.id),
+  );
 }
 
 /**
@@ -199,6 +218,7 @@ export function placeFurniture(
   const sweeps = doorSweeps(an).map((s) => s.poly);
   const ccw = signedArea(floor) > 0;
   let best: { x_mm: number; y_mm: number; rotation_deg: number; dist: number } | null = null;
+  let firstValid: { x_mm: number; y_mm: number; rotation_deg: number } | null = null;
   const edges = floor
     .map((p, i) => {
       const q = floor[(i + 1) % floor.length]!;
@@ -233,12 +253,18 @@ export function placeFurniture(
       if (others.some((o) => overlaps(poly, o))) continue;
       if (sweeps.some((s) => overlaps(poly, s))) continue;
       const spot = { x_mm: Math.round(c.x_mm), y_mm: Math.round(c.y_mm), rotation_deg: rot };
+      if (opts.preferClearance && !opts.near) {
+        if (clearAround(plan, opts.preferClearance(spot), an)) return { ok: true, ...spot };
+        firstValid ??= spot;
+        continue;
+      }
       if (!opts.near) return { ok: true, ...spot };
       const dist = Math.hypot(spot.x_mm - opts.near.x, spot.y_mm - opts.near.y);
       if (!best || dist < best.dist - 1e-6) best = { ...spot, dist };
     }
   }
   if (best) return { ok: true, x_mm: best.x_mm, y_mm: best.y_mm, rotation_deg: best.rotation_deg };
+  if (firstValid) return { ok: true, ...firstValid };
   return { ok: false, reason: 'no_space', message: noSpaceMessage(room.name, item), details };
 }
 

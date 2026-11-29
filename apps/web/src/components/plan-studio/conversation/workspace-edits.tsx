@@ -213,6 +213,9 @@ export function buildPreview(
         // furnish lists every piece it could not fit (the reason of one piece is the reason).
         blocked = step.detail;
         if (call.name === 'furnish_room') pieces.push(...(step.pieces ?? []));
+        // IE-M1b: a real product that does not fit lists the verified products of the same kind
+        // that do (after its "Could not fit" line, which the reason above already says).
+        else if (call.name === 'place_furniture') pieces.push(...(step.pieces ?? []).slice(1));
         break;
       }
       return say(step.detail);

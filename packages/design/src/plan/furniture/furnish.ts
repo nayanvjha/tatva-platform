@@ -4,9 +4,9 @@ import { applyPlanCommands } from '../commands';
 import { type SimpleUnits, simpleUnits } from '../display-units';
 import { nextPlanId } from '../model';
 import { furnitureFootprint, roomAt } from './clearance';
-import { type FurnitureCommand, placeFurniture } from './commands';
+import { type FurnitureCommand, genericPiece, placeFurniture } from './commands';
 import { notEnoughSpace } from './explain-space';
-import { type CatalogueFurnitureEntry, catalogueItem } from './catalogue';
+import { type CatalogueFurnitureEntry, catalogueItem, cataloguePiece } from './catalogue';
 import { genericFurniture, type GenericFurnitureItem } from './generic';
 
 /**
@@ -113,6 +113,8 @@ export interface FurnishOptions {
    * catalogue always give the same pieces. Absent: generic pieces only.
    */
   catalogue?: readonly CatalogueFurnitureEntry[];
+  /** IE-M1c (opt-in, default off): prefer spots with no walking-space shortfall (see `PlaceOptions.preferClearance`). */
+  preferClearance?: boolean;
 }
 
 /** Exact words for a slot that got a generic piece although real products were chosen. */
@@ -183,7 +185,15 @@ export function furnishRoom(
       const word = first.label.toLowerCase();
       const products = real.filter((e) => e.category === first.category);
       for (const e of products) {
-        const at = placeFurniture(cur, catalogueItem(e), roomId);
+        const at = placeFurniture(
+          cur,
+          catalogueItem(e),
+          roomId,
+          undefined,
+          options.preferClearance
+            ? { preferClearance: (spot) => cataloguePiece(e, '__candidate', room.level_id, spot) }
+            : {},
+        );
         if (!at.ok) {
           if (at.reason === 'no_room') return { ...empty, no_set: at.message };
           continue;
@@ -220,7 +230,15 @@ export function furnishRoom(
       });
     }
     for (const item of items) {
-      const at = placeFurniture(cur, item, roomId);
+      const at = placeFurniture(
+        cur,
+        item,
+        roomId,
+        undefined,
+        options.preferClearance
+          ? { preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot) }
+          : {},
+      );
       if (!at.ok) {
         if (at.reason === 'no_room') {
           return { ...empty, no_set: at.message };
