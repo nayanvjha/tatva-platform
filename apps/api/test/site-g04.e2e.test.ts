@@ -10,7 +10,14 @@ import {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
-import { cookiesFrom, setCookieList, setWebSignin, webGet, webSignIn, webWrite } from './web-member';
+import {
+  cookiesFrom,
+  setCookieList,
+  setWebSignin,
+  webGet,
+  webSignIn,
+  webWrite,
+} from './web-member';
 
 /**
  * G-04 website: `GET /app/limits` (the pricing page's honest limit), the `pages` and `guides`
@@ -37,7 +44,9 @@ describe('GET /app/limits', () => {
   it('reads the stored ai.limits counts and periods without a session, and nothing else', async () => {
     const res = await request(server()).get('/api/v1/app/limits').expect(200);
     const body = AppLimits.parse(res.body);
-    const [row] = await h.db.sql<{ value: Record<string, { count: number; period_days: number }> }[]>`
+    const [row] = await h.db.sql<
+      { value: Record<string, { count: number; period_days: number }> }[]
+    >`
       SELECT value FROM settings WHERE key = 'ai.limits'`;
     const stored = row!.value.room_redesign;
     expect(body.ai_designs).toEqual(
@@ -79,7 +88,9 @@ describe('GET /seo/sitemap/{pages,guides}', () => {
 describe('web onboarding with the cookie (/welcome)', () => {
   it('name, role and area save with the cookie; the role add rotates the session into cookies', async () => {
     const m = await webSignIn(h, phone());
-    const named = await webWrite(h, m, 'patch', '/api/v1/me').send({ name: 'Asha Verma' }).expect(200);
+    const named = await webWrite(h, m, 'patch', '/api/v1/me')
+      .send({ name: 'Asha Verma' })
+      .expect(200);
     expect(Me.parse(named.body).onboarding.name_done).toBe(true);
 
     const added = await webWrite(h, m, 'patch', '/api/v1/me/roles')

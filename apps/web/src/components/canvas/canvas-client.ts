@@ -45,7 +45,11 @@ export const sendOps = (id: string, baseVersion: number, ops: CanvasOp[]) =>
   });
 /** G-14 gap: one key per placement, so a retried request places the item once. */
 export const importInto = (id: string, body: CanvasImport, key: string = crypto.randomUUID()) =>
-  memberFetch(`/canvas/documents/${enc(id)}/import`, CanvasOpResult, { method: 'POST', body, headers: { 'idempotency-key': key } });
+  memberFetch(`/canvas/documents/${enc(id)}/import`, CanvasOpResult, {
+    method: 'POST',
+    body,
+    headers: { 'idempotency-key': key },
+  });
 
 /** G-14: one tab of the import panel. */
 export const importCandidates = (id: string, tab: CanvasImportTab) =>

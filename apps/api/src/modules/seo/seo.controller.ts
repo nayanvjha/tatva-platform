@@ -80,7 +80,10 @@ export class SeoController {
           FROM collection_items_visible v JOIN studio_designs d ON d.id = v.design_id
          ORDER BY v.design_id, v.added_at
          LIMIT 50000`;
-      return rows.map((r) => ({ path: `/designs/${r.item_id}/${designSlug(r.title)}`, lastmod: iso(r.at) }));
+      return rows.map((r) => ({
+        path: `/designs/${r.item_id}/${designSlug(r.title)}`,
+        lastmod: iso(r.at),
+      }));
     }
     const [min] = await this.db.sql<{ n: number }[]>`
       SELECT coalesce((SELECT (value #>> '{}')::int FROM settings WHERE key = 'collections.min_live_items'), 12) AS n`;
@@ -105,13 +108,15 @@ export class SeoController {
        ORDER BY c.slug`;
     const entries: SitemapEntry[] = [];
     const all = [...nodes.map((n) => n.at), ...named.map((c) => c.at)];
-    if (all.length) entries.push({ path: '/collections', lastmod: iso(all.reduce((a, b) => (a > b ? a : b))) });
+    if (all.length)
+      entries.push({ path: '/collections', lastmod: iso(all.reduce((a, b) => (a > b ? a : b))) });
     const families = new Map<string, string>();
     for (const n of nodes) {
       const prev = families.get(n.family);
       if (!prev || n.at > prev) families.set(n.family, n.at);
     }
-    for (const [f, at] of [...families].sort()) entries.push({ path: `/collections/${f}`, lastmod: iso(at) });
+    for (const [f, at] of [...families].sort())
+      entries.push({ path: `/collections/${f}`, lastmod: iso(at) });
     for (const n of nodes) entries.push({ path: `/collections/${n.path}`, lastmod: iso(n.at) });
     for (const c of named) entries.push({ path: `/collections/c/${c.slug}`, lastmod: iso(c.at) });
     return entries;

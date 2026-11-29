@@ -29,9 +29,19 @@ export function SiteCompare({ demo, page }: { demo: SiteDemo; page: SitePageKey 
   return (
     <figure className={styles.compare} data-testid="site-compare">
       <div className={styles.compareFrame}>
-        <SiteImage fileId={demo.inputFileId} alt={demo.inputAlt} ratio="landscape" sizes={SIZES.full} />
+        <SiteImage
+          fileId={demo.inputFileId}
+          alt={demo.inputAlt}
+          ratio="landscape"
+          sizes={SIZES.full}
+        />
         <div className={styles.compareAfter} style={{ clipPath: `inset(0 0 0 ${pos}%)` }}>
-          <SiteImage fileId={demo.outputFileId} alt={demo.alt} ratio="landscape" sizes={SIZES.full} />
+          <SiteImage
+            fileId={demo.outputFileId}
+            alt={demo.alt}
+            ratio="landscape"
+            sizes={SIZES.full}
+          />
         </div>
         <span className={styles.compareDivider} style={{ left: `${pos}%` }} aria-hidden="true" />
       </div>

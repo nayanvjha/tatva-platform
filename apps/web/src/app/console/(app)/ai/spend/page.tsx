@@ -10,7 +10,8 @@ import { CAPABILITY_LABEL } from '@/lib/ai-model';
 export const metadata: Metadata = { title: 'Tatva AI spend' };
 export const dynamic = 'force-dynamic';
 
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const rupees = (paise: number) =>
+  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 /**
  * G-25: AI spend this month by capability (`GET /admin/ai/spend`): runs, done, failed, estimated
@@ -21,10 +22,29 @@ const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { 
 export default async function AiSpendPage() {
   const me = await requireStaff();
   if (me.role === 'support')
-    return <PageState eyebrow="Tatva AI and media" title="This page is for Ops" action={{ href: '/', label: 'Back to Today' }} code="STAFF_ROLE_REQUIRED">Tatva AI spend is an Ops view.</PageState>;
+    return (
+      <PageState
+        eyebrow="Tatva AI and media"
+        title="This page is for Ops"
+        action={{ href: '/', label: 'Back to Today' }}
+        code="STAFF_ROLE_REQUIRED"
+      >
+        Tatva AI spend is an Ops view.
+      </PageState>
+    );
   const res = await adminGet('/ai/spend', AdminAiSpend);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
-  if (!res.ok) return <PageState eyebrow="Tatva AI and media" title="Tatva AI spend could not be loaded" action={{ href: '/ai/spend', label: 'Try again' }} code="LOAD_FAILED">Try again in a minute.</PageState>;
+  if (!res.ok)
+    return (
+      <PageState
+        eyebrow="Tatva AI and media"
+        title="Tatva AI spend could not be loaded"
+        action={{ href: '/ai/spend', label: 'Try again' }}
+        code="LOAD_FAILED"
+      >
+        Try again in a minute.
+      </PageState>
+    );
   const s = res.data;
   return (
     <>
@@ -35,7 +55,9 @@ export default async function AiSpendPage() {
       />
       <p data-testid="spend-total">
         {`Estimated so far: ${rupees(s.spent_paise)}. Held by runs still going: ${rupees(s.reserved_paise)}. `}
-        {s.envelope_paise === null ? 'No monthly envelope is set.' : `Monthly envelope: ${rupees(s.envelope_paise)}.`}
+        {s.envelope_paise === null
+          ? 'No monthly envelope is set.'
+          : `Monthly envelope: ${rupees(s.envelope_paise)}.`}
       </p>
       <table className={styles.table}>
         <caption className={styles.srOnly}>Tatva AI runs and spend by capability</caption>

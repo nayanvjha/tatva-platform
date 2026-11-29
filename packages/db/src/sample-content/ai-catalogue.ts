@@ -38,7 +38,8 @@ import { contentType, encodePhoto, VARIANTS, type GuardOptions } from './index';
  */
 
 export const AI_SOURCE_NAME = 'Tatva AI studio';
-export const AI_ATTRIBUTION = 'Made with Tatva AI. A generated design idea, not a photo of a real home.';
+export const AI_ATTRIBUTION =
+  'Made with Tatva AI. A generated design idea, not a photo of a real home.';
 const AGREEMENT = 'Tatva-generated images: Gemini API, Tatva text briefs only, 28 Nov 2026';
 const CHECKLIST: LibraryChecklist = {
   people_shown: false,
@@ -47,7 +48,13 @@ const CHECKLIST: LibraryChecklist = {
   interior: true,
   not_ai_stock: false,
 };
-const PATH: readonly LibraryStatusName[] = ['uploaded', 'metadata_pending', 'under_review', 'approved', 'published'];
+const PATH: readonly LibraryStatusName[] = [
+  'uploaded',
+  'metadata_pending',
+  'under_review',
+  'approved',
+  'published',
+];
 const REASON = (step: string) => `Tatva AI catalogue import (D-AIC-01): ${step}`;
 
 export class AiCatalogueRefused extends Error {
@@ -110,7 +117,10 @@ interface FactsRow {
 }
 
 /** The graph facts, read as the API and worker read them (asset already locked). */
-async function factsOf(tx: TransactionSql, assetId: string): Promise<{ status: LibraryStatusName; facts: LibraryFacts }> {
+async function factsOf(
+  tx: TransactionSql,
+  assetId: string,
+): Promise<{ status: LibraryStatusName; facts: LibraryFacts }> {
   const [r] = await tx<FactsRow[]>`
     SELECT a.status::text AS status, a.source_id, a.licence_id, a.content_kind, a.title,
            (a.quality ? 'duplicate_of') AS duplicate,
@@ -132,7 +142,10 @@ async function factsOf(tx: TransactionSql, assetId: string): Promise<{ status: L
       LEFT JOIN studio_categories c ON c.id = a.category_id
      WHERE a.id = ${assetId}`;
   const row = r!;
-  const need = row.content_kind === 'editorial' ? (row.min_edge?.editorial ?? 1600) : (row.min_edge?.feed ?? 1200);
+  const need =
+    row.content_kind === 'editorial'
+      ? (row.min_edge?.editorial ?? 1600)
+      : (row.min_edge?.feed ?? 1200);
   const long = row.width !== null && row.height !== null ? Math.max(row.width, row.height) : null;
   const ai = row.content_kind === 'ai_concept';
   return {
@@ -160,8 +173,10 @@ async function factsOf(tx: TransactionSql, assetId: string): Promise<{ status: L
               removed: Boolean(row.f_deleted) || row.moderation_status === 'removed',
               too_small: long === null || long < need,
               rights_snapshot:
-                row.rights !== null && (row.rights as Record<string, unknown>).licence_record_id === row.licence_id,
-              rights_missing: rightsCompleteness(row.file_source_kind ?? 'licensed', row.rights).missing,
+                row.rights !== null &&
+                (row.rights as Record<string, unknown>).licence_record_id === row.licence_id,
+              rights_missing: rightsCompleteness(row.file_source_kind ?? 'licensed', row.rights)
+                .missing,
               external: row.file_source_kind === 'licensed',
             },
       title: row.title !== null,
@@ -191,17 +206,29 @@ async function trail(
     VALUES ('system', ${action}, 'library_asset', ${assetId},
             ${JSON.stringify({ status: from })}::jsonb, ${JSON.stringify({ status: to })}::jsonb, ${reason})`;
   if (from === null) return;
-  const props = SERVER_EVENT_PROPS.library_asset_transitioned.parse({ asset_id: assetId, from_status: from, to_status: to });
+  const props = SERVER_EVENT_PROPS.library_asset_transitioned.parse({
+    asset_id: assetId,
+    from_status: from,
+    to_status: to,
+  });
   await tx`
     INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, entity_id, props, occurred_at, forward_state)
     VALUES (gen_random_uuid(), 'library_asset_transitioned', ${EVENT_SCHEMA_VERSION.library_asset_transitioned}, 'server',
             'system', ${assetId}, ${JSON.stringify(props)}::jsonb, now(), 'never')`;
 }
 
-async function step(tx: TransactionSql, assetId: string, key: string, to: LibraryStatusName): Promise<void> {
+async function step(
+  tx: TransactionSql,
+  assetId: string,
+  key: string,
+  to: LibraryStatusName,
+): Promise<void> {
   const { status: from, facts } = await factsOf(tx, assetId);
   const verdict = libraryTransition(from, to, facts, 'system');
-  if (!verdict.ok) throw new AiCatalogueRefused(`${key}: the graph refused ${from} to ${to}: ${verdict.missing.join(', ')}`);
+  if (!verdict.ok)
+    throw new AiCatalogueRefused(
+      `${key}: the graph refused ${from} to ${to}: ${verdict.missing.join(', ')}`,
+    );
   if (to === 'approved') {
     await tx`
       UPDATE files SET moderation_status = 'approved',
@@ -211,11 +238,25 @@ async function step(tx: TransactionSql, assetId: string, key: string, to: Librar
   }
   if (to === 'published') {
     const [a] = await tx<
-      { file_id: string; category_id: string; title: string; summary: string | null; studio_design_id: string | null; licence_id: string; agreement_ref: string | null }[]
+      {
+        file_id: string;
+        category_id: string;
+        title: string;
+        summary: string | null;
+        studio_design_id: string | null;
+        licence_id: string;
+        agreement_ref: string | null;
+      }[]
     >`
       SELECT a.file_id, a.category_id, a.title, a.summary, a.studio_design_id, a.licence_id, s.agreement_ref
         FROM library_assets a JOIN content_sources s ON s.id = a.source_id WHERE a.id = ${assetId}`;
-    const attribution = { creator: 'Tatva Environment', licence_id: a!.licence_id, source_ref: key, consent_ref: a!.agreement_ref, label: 'ai_concept' };
+    const attribution = {
+      creator: 'Tatva Environment',
+      licence_id: a!.licence_id,
+      source_ref: key,
+      consent_ref: a!.agreement_ref,
+      label: 'ai_concept',
+    };
     let designId = a!.studio_design_id;
     if (designId === null) {
       const [d] = await tx<{ id: string }[]>`
@@ -235,7 +276,9 @@ async function step(tx: TransactionSql, assetId: string, key: string, to: Librar
 }
 
 /** The source and licence, made once and found again by name and attribution text. */
-async function sourceAndLicence(tx: TransactionSql): Promise<{ sourceId: string; licenceId: string; created: Date; reviewDue: Date }> {
+async function sourceAndLicence(
+  tx: TransactionSql,
+): Promise<{ sourceId: string; licenceId: string; created: Date; reviewDue: Date }> {
   const [src] = await tx<{ id: string }[]>`
     SELECT id FROM content_sources WHERE channel = 'tatva_editorial' AND name = ${AI_SOURCE_NAME} ORDER BY created_at LIMIT 1`;
   const sourceId =
@@ -263,7 +306,12 @@ async function sourceAndLicence(tx: TransactionSql): Promise<{ sourceId: string;
                 ${AI_ATTRIBUTION}, now() + interval '365 days')
         RETURNING id, created_at, review_due_at`
     )[0]!;
-  return { sourceId, licenceId: licence.id, created: licence.created_at, reviewDue: licence.review_due_at };
+  return {
+    sourceId,
+    licenceId: licence.id,
+    created: licence.created_at,
+    reviewDue: licence.review_due_at,
+  };
 }
 
 export async function runAiCatalogue(
@@ -273,20 +321,32 @@ export async function runAiCatalogue(
   opts: GuardOptions & { env?: Env } = {},
 ): Promise<AiCatalogueResult> {
   assertAiCatalogueEnvironment(opts.env ?? process.env, opts);
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { items: AiCatalogueItem[] };
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as {
+    items: AiCatalogueItem[];
+  };
   const result: AiCatalogueResult = { published: 0, skipped: 0, collections: 0, items: [] };
 
   for (const item of manifest.items) {
-    const [existing] = await sql<{ id: string; status: LibraryStatusName; studio_design_id: string | null }[]>`
+    const [existing] = await sql<
+      { id: string; status: LibraryStatusName; studio_design_id: string | null }[]
+    >`
       SELECT a.id, a.status::text AS status, a.studio_design_id FROM library_assets a
         JOIN content_sources s ON s.id = a.source_id
        WHERE a.provider_asset_id = ${item.key} AND s.name = ${AI_SOURCE_NAME}`;
     if (existing?.status === 'published') {
       result.skipped++;
-      result.items.push({ key: item.key, assetId: existing.id, designId: existing.studio_design_id });
+      result.items.push({
+        key: item.key,
+        assetId: existing.id,
+        designId: existing.studio_design_id,
+      });
       continue;
     }
-    let file: { id: string; photo: Awaited<ReturnType<typeof encodePhoto>>; variants: Record<string, string> } | null = null;
+    let file: {
+      id: string;
+      photo: Awaited<ReturnType<typeof encodePhoto>>;
+      variants: Record<string, string>;
+    } | null = null;
     if (!existing) {
       const photo = await encodePhoto(readFileSync(join(dir, item.file)));
       const id = randomUUID();
@@ -326,14 +386,35 @@ export async function runAiCatalogue(
                   'image/jpeg', ${f.photo.rungs.original.bytes.length}, ${f.photo.width}, ${f.photo.height}, ${f.photo.sha256},
                   ${JSON.stringify(f.variants)}::jsonb, ${JSON.stringify(sizesOf(f.photo.rungs))}::jsonb, 'clean', 'pending',
                   true, now(), 'tatva_owned', ${JSON.stringify(rights)}::jsonb)`;
-        const [category] = await tx<{ id: string }[]>`SELECT id FROM studio_categories WHERE slug = ${item.category}::citext`;
-        if (!category) throw new AiCatalogueRefused(`${item.key}: no Studio category ${item.category}`);
-        const create = libraryTransition(null, 'licensed', {
-          source: true,
-          licence: { hotlink_only: false, allowed_display: true, allowed_commercial: true, started: true, expired: false, evidence: true, attribution_text: true },
-          file: null, title: false, category: null, content_kind_refused: false, licensed_content: false,
-        }, 'system');
-        if (!create.ok) throw new AiCatalogueRefused(`${item.key}: create refused: ${create.missing.join(', ')}`);
+        const [category] = await tx<
+          { id: string }[]
+        >`SELECT id FROM studio_categories WHERE slug = ${item.category}::citext`;
+        if (!category)
+          throw new AiCatalogueRefused(`${item.key}: no Studio category ${item.category}`);
+        const create = libraryTransition(
+          null,
+          'licensed',
+          {
+            source: true,
+            licence: {
+              hotlink_only: false,
+              allowed_display: true,
+              allowed_commercial: true,
+              started: true,
+              expired: false,
+              evidence: true,
+              attribution_text: true,
+            },
+            file: null,
+            title: false,
+            category: null,
+            content_kind_refused: false,
+            licensed_content: false,
+          },
+          'system',
+        );
+        if (!create.ok)
+          throw new AiCatalogueRefused(`${item.key}: create refused: ${create.missing.join(', ')}`);
         const [a] = await tx<{ id: string }[]>`
           INSERT INTO library_assets (status, source_id, licence_id, file_id, provider_asset_id, title, summary, room_type,
                                       category_id, content_kind, quality)
@@ -342,13 +423,27 @@ export async function runAiCatalogue(
                   ${JSON.stringify({ width: f.photo.width, height: f.photo.height, generator: 'gemini-nano-banana-2.1' })}::jsonb)
           RETURNING id`;
         assetId = a!.id;
-        await trail(tx, assetId, null, 'licensed', REASON('create in licensed'), 'library.asset_create');
+        await trail(
+          tx,
+          assetId,
+          null,
+          'licensed',
+          REASON('create in licensed'),
+          'library.asset_create',
+        );
       }
-      const [now] = await tx<{ status: LibraryStatusName }[]>`SELECT status::text AS status FROM library_assets WHERE id = ${assetId}`;
+      const [now] = await tx<
+        { status: LibraryStatusName }[]
+      >`SELECT status::text AS status FROM library_assets WHERE id = ${assetId}`;
       const at = PATH.indexOf(now!.status);
-      if (at === -1 && now!.status !== 'licensed') throw new AiCatalogueRefused(`${item.key}: asset is ${now!.status}; the import only walks forward`);
+      if (at === -1 && now!.status !== 'licensed')
+        throw new AiCatalogueRefused(
+          `${item.key}: asset is ${now!.status}; the import only walks forward`,
+        );
       for (const to of PATH.slice(at + 1)) await step(tx, assetId, item.key, to);
-      const [fin] = await tx<{ studio_design_id: string | null }[]>`SELECT studio_design_id FROM library_assets WHERE id = ${assetId}`;
+      const [fin] = await tx<
+        { studio_design_id: string | null }[]
+      >`SELECT studio_design_id FROM library_assets WHERE id = ${assetId}`;
       return { assetId, designId: fin!.studio_design_id };
     });
     result.published++;
@@ -369,7 +464,9 @@ export async function runAiCatalogue(
   for (const [slug, g] of bySlug) {
     await sql.begin(async (tx) => {
       const [node] = g.meta.node_slug
-        ? await tx<{ id: string }[]>`SELECT id FROM taxonomy_nodes WHERE slug = ${g.meta.node_slug} ORDER BY created_at LIMIT 1`
+        ? await tx<
+            { id: string }[]
+          >`SELECT id FROM taxonomy_nodes WHERE slug = ${g.meta.node_slug} ORDER BY created_at LIMIT 1`
         : [];
       const [col] = await tx<{ id: string }[]>`
         INSERT INTO collections (slug, title, dek, kind, primary_node_id, status, published_at, created_by_staff_id)

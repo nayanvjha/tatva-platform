@@ -923,7 +923,17 @@ export class FakeAdapter implements AiProvider {
       model_id: req.model_id,
       prompt_version: req.prompt_version,
       instruction: `${req.instruction}${req.negative ? ` not:${req.negative}` : ''}`,
-      images: [{ file_id: '00000000-0000-4000-8000-000000000000', url: 'fake:', mime: 'image/png', width: 1024, height: 768, sha256: '0'.repeat(64), role: 'room' }],
+      images: [
+        {
+          file_id: '00000000-0000-4000-8000-000000000000',
+          url: 'fake:',
+          mime: 'image/png',
+          width: 1024,
+          height: 768,
+          sha256: '0'.repeat(64),
+          role: 'room',
+        },
+      ],
       concepts: req.concepts,
       ...(req.seed === undefined ? {} : { seed: req.seed }),
       output: { aspect: req.output?.aspect ?? '4:3', long_edge: req.output?.long_edge ?? 1024 },
@@ -944,7 +954,8 @@ export class FakeAdapter implements AiProvider {
 
   estimate(
     _op: AiOperation,
-    _req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
+    _req:
+      StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest | UpscaleRequest,
   ): CostEstimate {
     return { paise: 0, basis: 'fake adapter: no provider price' };
   }

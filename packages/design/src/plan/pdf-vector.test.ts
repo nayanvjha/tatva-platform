@@ -3,9 +3,36 @@ import { detectSketchWalls, detectWalls } from './detect';
 import { readPdfVector, segmentsFromPdfOperators, type PdfOps } from './pdf-vector';
 
 /** G-21: walls from a PDF page's drawn lines (pdf.js 5 operator list shape). */
-const OPS: PdfOps = { save: 10, restore: 11, transform: 12, constructPath: 91, stroke: 20, closeStroke: 21, fill: 22, eoFill: 23, fillStroke: 24, eoFillStroke: 25, closeFillStroke: 26, closeEOFillStroke: 27 };
+const OPS: PdfOps = {
+  save: 10,
+  restore: 11,
+  transform: 12,
+  constructPath: 91,
+  stroke: 20,
+  closeStroke: 21,
+  fill: 22,
+  eoFill: 23,
+  fillStroke: 24,
+  eoFillStroke: 25,
+  closeFillStroke: 26,
+  closeEOFillStroke: 27,
+};
 /** A filled rectangle (a solid wall) as pdf.js 5 path data: move, line, line, line, close. */
-const rect = (x: number, y: number, w: number, h: number) => [0, x, y, 1, x + w, y, 1, x + w, y + h, 1, x, y + h, 4];
+const rect = (x: number, y: number, w: number, h: number) => [
+  0,
+  x,
+  y,
+  1,
+  x + w,
+  y,
+  1,
+  x + w,
+  y + h,
+  1,
+  x,
+  y + h,
+  4,
+];
 
 describe('segmentsFromPdfOperators', () => {
   it('walks paths with the transform stack, keeps straight pieces and skips curves', () => {
@@ -25,9 +52,20 @@ describe('segmentsFromPdfOperators', () => {
   });
 
   it('ignores paths that are only clips (not painted) and stops at the cap', () => {
-    const clip = segmentsFromPdfOperators([OPS.constructPath], [[99, [rect(0, 0, 10, 10)], null]], OPS, [1, 0, 0, 1, 0, 0]);
+    const clip = segmentsFromPdfOperators(
+      [OPS.constructPath],
+      [[99, [rect(0, 0, 10, 10)], null]],
+      OPS,
+      [1, 0, 0, 1, 0, 0],
+    );
     expect(clip).toHaveLength(0);
-    const capped = segmentsFromPdfOperators([OPS.constructPath], [[OPS.fill, [rect(0, 0, 10, 10)], null]], OPS, [1, 0, 0, 1, 0, 0], 2);
+    const capped = segmentsFromPdfOperators(
+      [OPS.constructPath],
+      [[OPS.fill, [rect(0, 0, 10, 10)], null]],
+      OPS,
+      [1, 0, 0, 1, 0, 0],
+      2,
+    );
     expect(capped).toHaveLength(2);
   });
 });
@@ -35,12 +73,25 @@ describe('segmentsFromPdfOperators', () => {
 describe('readPdfVector', () => {
   it('reads a room drawn as four solid walls with a door gap, as "Check this" without a scale', () => {
     // A 1000 x 800 page; walls 8 units thick; the bottom wall is cut for a 60-unit door.
-    const paths = [rect(100, 100, 600, 8), rect(100, 100, 8, 400), rect(692, 100, 8, 400), rect(100, 492, 250, 8), rect(410, 492, 290, 8)];
-    const segs = segmentsFromPdfOperators(paths.map(() => OPS.constructPath), paths.map((p) => [OPS.fill, [p], null]), OPS, [1, 0, 0, 1, 0, 0]);
+    const paths = [
+      rect(100, 100, 600, 8),
+      rect(100, 100, 8, 400),
+      rect(692, 100, 8, 400),
+      rect(100, 492, 250, 8),
+      rect(410, 492, 290, 8),
+    ];
+    const segs = segmentsFromPdfOperators(
+      paths.map(() => OPS.constructPath),
+      paths.map((p) => [OPS.fill, [p], null]),
+      OPS,
+      [1, 0, 0, 1, 0, 0],
+    );
     const r = readPdfVector(segs, { width: 1000, height: 800 });
     expect(r.mm_per_unit).toBeNull();
     expect(r.walls).toHaveLength(4);
-    expect(r.walls.every((w) => Math.abs(w.thickness - 8) < 0.01 && w.confidence <= 0.79)).toBe(true);
+    expect(r.walls.every((w) => Math.abs(w.thickness - 8) < 0.01 && w.confidence <= 0.79)).toBe(
+      true,
+    );
     expect(r.openings).toEqual([expect.objectContaining({ width: 60 })]);
   });
 

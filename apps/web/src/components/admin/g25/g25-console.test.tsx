@@ -20,7 +20,15 @@ afterEach(() => {
   host.remove();
   vi.unstubAllGlobals();
 });
-const prices = [{ capability: 'room_redesign' as const, credits: 2, provisional: true, basis: 'Provisional: estimate', updated_at: '2026-11-26T00:00:00.000Z' }];
+const prices = [
+  {
+    capability: 'room_redesign' as const,
+    credits: 2,
+    provisional: true,
+    basis: 'Provisional: estimate',
+    updated_at: '2026-11-26T00:00:00.000Z',
+  },
+];
 
 describe('G-25 console', () => {
   it('lists Tatva AI spend and queues for ops, credits for ops, and the audit log for super admins only', () => {

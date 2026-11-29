@@ -10,7 +10,13 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/admin/PageHeader';
 import styles from '@/components/admin/console.module.css';
 import { DataTable, loadFailed, type Column } from '@/components/ui/DataTable';
-import { BuilderItems, CollectionControls, ConfirmSpec, CreateCollection, NodeActions } from './CollectionActions';
+import {
+  BuilderItems,
+  CollectionControls,
+  ConfirmSpec,
+  CreateCollection,
+  NodeActions,
+} from './CollectionActions';
 
 /**
  * G-06 console Collections screens (07 section 14). Server-drawn lists on the console kit; the
@@ -25,7 +31,13 @@ const STATUS: Record<AdminCollection['status'], string> = {
   unpublished: 'Unpublished',
 };
 const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '';
+  iso
+    ? new Date(iso).toLocaleString('en-IN', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Kolkata',
+      })
+    : '';
 
 export function CollectionsListView({
   rows,
@@ -39,16 +51,32 @@ export function CollectionsListView({
   failed: boolean;
 }) {
   const columns: Column<AdminCollection>[] = [
-    { key: 'title', label: 'Title', wrap: true, render: (c) => <Link href={`/collections/${c.id}`}>{c.title}</Link> },
+    {
+      key: 'title',
+      label: 'Title',
+      wrap: true,
+      render: (c) => <Link href={`/collections/${c.id}`}>{c.title}</Link>,
+    },
     { key: 'kind', label: 'Kind', wide: true, render: (c) => c.kind },
     { key: 'status', label: 'Status', render: (c) => STATUS[c.status] },
-    { key: 'items', label: 'Live items', align: 'end', render: (c) => `${c.visible_count} of ${c.item_count}` },
+    {
+      key: 'items',
+      label: 'Live items',
+      align: 'end',
+      render: (c) => `${c.visible_count} of ${c.item_count}`,
+    },
     { key: 'published', label: 'Published', wide: true, render: (c) => when(c.published_at) },
   ];
   return (
     <>
-      <PageHeader eyebrow={EYEBROW} title="Collections" actions={canEdit ? <CreateCollection /> : undefined} />
-      <p className={styles.roleLine}>A collection is published only with at least {minLive} live items.</p>
+      <PageHeader
+        eyebrow={EYEBROW}
+        title="Collections"
+        actions={canEdit ? <CreateCollection /> : undefined}
+      />
+      <p className={styles.roleLine}>
+        A collection is published only with at least {minLive} live items.
+      </p>
       <DataTable
         caption="Collections"
         columns={columns}
@@ -56,7 +84,11 @@ export function CollectionsListView({
         rowKey={(c) => c.id}
         state={failed ? 'error' : 'ready'}
         resultCount={null}
-        empty={{ kind: 'cleared', title: 'No collections yet.', line: canEdit ? 'Create the first one.' : undefined }}
+        empty={{
+          kind: 'cleared',
+          title: 'No collections yet.',
+          line: canEdit ? 'Create the first one.' : undefined,
+        }}
         error={loadFailed("We couldn't load this list.", '/collections')}
       />
     </>
@@ -78,7 +110,9 @@ export function CollectionBuilderView({
       <PageHeader eyebrow={EYEBROW} title={c.title} />
       <p className={styles.roleLine} data-testid="collection-status">
         {STATUS[c.status]} · {c.visible_count} live items of {c.item_count}
-        {c.published_at ? ` · ${c.status === 'scheduled' ? 'publishes' : 'published'} ${when(c.published_at)}` : ''}
+        {c.published_at
+          ? ` · ${c.status === 'scheduled' ? 'publishes' : 'published'} ${when(c.published_at)}`
+          : ''}
       </p>
       {canEdit ? <CollectionControls collection={c} /> : null}
       {detail.items.length === 0 ? (
@@ -89,20 +123,56 @@ export function CollectionBuilderView({
   );
 }
 
-export function TaxonomyView({ nodes, minLive, canEdit, failed }: { nodes: AdminTaxonomyNode[]; minLive: number; canEdit: boolean; failed: boolean }) {
+export function TaxonomyView({
+  nodes,
+  minLive,
+  canEdit,
+  failed,
+}: {
+  nodes: AdminTaxonomyNode[];
+  minLive: number;
+  canEdit: boolean;
+  failed: boolean;
+}) {
   const live = nodes.filter((n) => n.status === 'live');
   const columns: Column<AdminTaxonomyNode>[] = [
-    { key: 'path', label: 'Node', wrap: true, render: (n) => (n.parent_id ? ` ${n.title}` : n.title) },
+    {
+      key: 'path',
+      label: 'Node',
+      wrap: true,
+      render: (n) => (n.parent_id ? ` ${n.title}` : n.title),
+    },
     { key: 'address', label: 'Address', wide: true, render: (n) => n.path },
-    { key: 'status', label: 'Status', render: (n) => ({ draft: 'Draft', live: 'Live', retired: 'Retired' })[n.status] },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (n) => ({ draft: 'Draft', live: 'Live', retired: 'Retired' })[n.status],
+    },
     { key: 'live', label: 'Live items', align: 'end', render: (n) => n.live_items },
-    { key: 'fields', label: 'Spec fields', align: 'end', wide: true, render: (n) => n.spec_field_count },
-    ...(canEdit ? [{ key: 'act', label: 'Actions', render: (n: AdminTaxonomyNode) => <NodeActions node={n} live={live} /> }] : []),
+    {
+      key: 'fields',
+      label: 'Spec fields',
+      align: 'end',
+      wide: true,
+      render: (n) => n.spec_field_count,
+    },
+    ...(canEdit
+      ? [
+          {
+            key: 'act',
+            label: 'Actions',
+            render: (n: AdminTaxonomyNode) => <NodeActions node={n} live={live} />,
+          },
+        ]
+      : []),
   ];
   return (
     <>
       <PageHeader eyebrow={EYEBROW} title="Taxonomy" />
-      <p className={styles.roleLine}>A node goes live only with at least {minLive} live items. A retired node points its address to its replacement.</p>
+      <p className={styles.roleLine}>
+        A node goes live only with at least {minLive} live items. A retired node points its address
+        to its replacement.
+      </p>
       <DataTable
         caption="Taxonomy nodes"
         columns={columns}
@@ -126,12 +196,15 @@ export function TaggingView({ queue, canEdit }: { queue: TaggingQueue; canEdit: 
           Suggestions not set up yet. Tag items by hand in the collection.
         </p>
       ) : null}
-      {queue.data.length === 0 ? <p>Nothing waiting. Every item has its nodes and no unchecked values.</p> : null}
+      {queue.data.length === 0 ? (
+        <p>Nothing waiting. Every item has its nodes and no unchecked values.</p>
+      ) : null}
       <ul className={styles.stack}>
         {queue.data.map((x) => (
           <li key={x.item_id} className={styles.block}>
             <p>
-              <Link href={`/collections/${x.collection_id}`}>{x.title ?? 'Untitled design'}</Link> in {x.collection_title}
+              <Link href={`/collections/${x.collection_id}`}>{x.title ?? 'Untitled design'}</Link>{' '}
+              in {x.collection_title}
               {x.node_ids.length === 0 ? ' · No nodes yet' : ''}
             </p>
             {x.suggestions.length ? (
@@ -142,7 +215,14 @@ export function TaggingView({ queue, canEdit }: { queue: TaggingQueue; canEdit: 
                 <span>
                   Suggestion for {v.key}: {v.value}
                 </span>
-                {canEdit ? <ConfirmSpec collectionId={x.collection_id} itemId={x.item_id} keyName={v.key} value={v} /> : null}
+                {canEdit ? (
+                  <ConfirmSpec
+                    collectionId={x.collection_id}
+                    itemId={x.item_id}
+                    keyName={v.key}
+                    value={v}
+                  />
+                ) : null}
               </p>
             ))}
           </li>
@@ -154,15 +234,28 @@ export function TaggingView({ queue, canEdit }: { queue: TaggingQueue; canEdit: 
 
 export function ExpiryView({ list }: { list: ExpiryList }) {
   const columns: Column<ExpiryList['data'][number]>[] = [
-    { key: 'title', label: 'Design', wrap: true, render: (r) => <Link href={`/collections/${r.collection_id}`}>{r.title ?? 'Untitled design'}</Link> },
+    {
+      key: 'title',
+      label: 'Design',
+      wrap: true,
+      render: (r) => (
+        <Link href={`/collections/${r.collection_id}`}>{r.title ?? 'Untitled design'}</Link>
+      ),
+    },
     { key: 'collection', label: 'Collection', wide: true, render: (r) => r.collection_title },
-    { key: 'state', label: 'State', render: (r) => (r.state === 'hidden' ? 'Hidden now' : 'Expiring') },
+    {
+      key: 'state',
+      label: 'State',
+      render: (r) => (r.state === 'hidden' ? 'Hidden now' : 'Expiring'),
+    },
     { key: 'expires', label: 'Expires', render: (r) => when(r.expires_at) },
   ];
   return (
     <>
       <PageHeader eyebrow={EYEBROW} title="Expiry" />
-      <p className={styles.roleLine}>Items whose licence ends in the next {list.warning_days} days, and items already hidden.</p>
+      <p className={styles.roleLine}>
+        Items whose licence ends in the next {list.warning_days} days, and items already hidden.
+      </p>
       <DataTable
         caption="Expiring and hidden items"
         columns={columns}
@@ -182,7 +275,12 @@ export function IngestionView({ overview }: { overview: IngestionOverview }) {
     { key: 'name', label: 'Source', wrap: true, render: (s) => s.name },
     { key: 'channel', label: 'Channel', wide: true, render: (s) => s.channel.replace(/_/g, ' ') },
     { key: 'licences', label: 'Licences', align: 'end', render: (s) => s.licences },
-    { key: 'assets', label: 'Published', align: 'end', render: (s) => `${s.assets_published} of ${s.assets_total}` },
+    {
+      key: 'assets',
+      label: 'Published',
+      align: 'end',
+      render: (s) => `${s.assets_published} of ${s.assets_total}`,
+    },
     { key: 'last', label: 'Last import', wide: true, render: (s) => when(s.last_import_at) },
   ];
   return (
@@ -194,8 +292,10 @@ export function IngestionView({ overview }: { overview: IngestionOverview }) {
           : 'A licensed provider is on file.'}
       </p>
       <p>
-        <Link href="/studio/library/sources">Sources and licences</Link> · <Link href="/studio/library">Library</Link> ·{' '}
-        <Link href="/removal-requests">Removal requests</Link> · <Link href="/images">Image review</Link>
+        <Link href="/studio/library/sources">Sources and licences</Link> ·{' '}
+        <Link href="/studio/library">Library</Link> ·{' '}
+        <Link href="/removal-requests">Removal requests</Link> ·{' '}
+        <Link href="/images">Image review</Link>
       </p>
       <DataTable
         caption="Sources"
@@ -204,7 +304,11 @@ export function IngestionView({ overview }: { overview: IngestionOverview }) {
         rowKey={(s) => s.id}
         state="ready"
         resultCount={null}
-        empty={{ kind: 'cleared', title: 'No sources registered.', line: 'Register a source with its licence in the library first.' }}
+        empty={{
+          kind: 'cleared',
+          title: 'No sources registered.',
+          line: 'Register a source with its licence in the library first.',
+        }}
         error={loadFailed("We couldn't load the sources.", '/collections/ingestion')}
       />
     </>

@@ -43,7 +43,10 @@ function sceneSignature(scene: PlanScene): string {
     .sort((a, b) => (a.id < b.id ? -1 : 1))
     .map((o) => `${o.id}:${o.wall_id}:${o.offset_mm}:${o.width_mm}`)
     .join(';');
-  const levels = [...scene.levels].map((l) => l.id).sort().join(';');
+  const levels = [...scene.levels]
+    .map((l) => l.id)
+    .sort()
+    .join(';');
   return `nodes[${nodes}]walls[${walls}]rooms[${rooms}]win[${openings}]lvl[${levels}]north[${JSON.stringify(scene.north ?? null)}]facing[${scene.facing ?? ''}]`;
 }
 

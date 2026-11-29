@@ -30,7 +30,8 @@ export function SpatialPanel({ planId }: { planId: string }) {
     [index, features],
   );
   const recommendations = useMemo(
-    () => (index && featureOn(features, 'spatial_recommendations') ? recommendationsForIndex(index) : []),
+    () =>
+      index && featureOn(features, 'spatial_recommendations') ? recommendationsForIndex(index) : [],
     [index, features],
   );
 
@@ -51,7 +52,9 @@ export function SpatialPanel({ planId }: { planId: string }) {
   return (
     <View style={styles.list} testID="spatial-panel">
       <View style={styles.header}>
-        <Text variant="display">{index.overall === null ? 'Not scored' : index.overall.toFixed(1)}</Text>
+        <Text variant="display">
+          {index.overall === null ? 'Not scored' : index.overall.toFixed(1)}
+        </Text>
         <View style={styles.headerText}>
           <Text variant="title3">
             {index.band ? SPATIAL_BAND_LABELS[index.band] : 'Not enough to score yet'}

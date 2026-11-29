@@ -29,8 +29,7 @@ export interface SearchGroup {
   seeAll: string | null;
 }
 export type SearchOutcome =
-  | { kind: 'empty_query' }
-  | { kind: 'results'; groups: SearchGroup[]; failed: boolean };
+  { kind: 'empty_query' } | { kind: 'results'; groups: SearchGroup[]; failed: boolean };
 
 /** The query from the address: trimmed, one line, at most 100 characters; empty means none. */
 export function queryFrom(raw: string | string[] | undefined): string {

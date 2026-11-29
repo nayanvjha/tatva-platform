@@ -221,10 +221,12 @@ describe('settings draft and requests', () => {
     ).toBe(false);
     // G-12 gap: an optional home project, never with a hand-off.
     expect(
-      CreateWorkspaceProject.safeParse({ source_photo_set_id: uuid, home_project_id: uuid2 }).success,
+      CreateWorkspaceProject.safeParse({ source_photo_set_id: uuid, home_project_id: uuid2 })
+        .success,
     ).toBe(true);
     expect(
-      CreateWorkspaceProject.safeParse({ from_redesign_run_id: uuid, home_project_id: uuid2 }).success,
+      CreateWorkspaceProject.safeParse({ from_redesign_run_id: uuid, home_project_id: uuid2 })
+        .success,
     ).toBe(false);
     expect(
       CreateWorkspaceProject.safeParse({ source_file_id: uuid, home_project_id: 'nope' }).success,

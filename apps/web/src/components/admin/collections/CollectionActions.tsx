@@ -21,7 +21,11 @@ function useReasonWrite() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (fn: (reason: string) => Promise<unknown>, reason: string, done: () => void) => {
+  const run = async (
+    fn: (reason: string) => Promise<unknown>,
+    reason: string,
+    done: () => void,
+  ) => {
     setSubmitting(true);
     setError(null);
     try {
@@ -87,7 +91,14 @@ export function CreateCollection() {
         onClose={() => setOpen(false)}
         onConfirm={(reason) =>
           void w.run(
-            (r) => adminSend('POST', '/collections', { title: title.trim(), slug, kind }, AdminCollection, r),
+            (r) =>
+              adminSend(
+                'POST',
+                '/collections',
+                { title: title.trim(), slug, kind },
+                AdminCollection,
+                r,
+              ),
             reason,
             () => setOpen(false),
           )
@@ -113,10 +124,23 @@ export function CreateCollection() {
   );
 }
 
-type Act = { label: string; loading: string; title: string; body: string; run: (reason: string) => Promise<unknown>; destructive?: boolean };
+type Act = {
+  label: string;
+  loading: string;
+  title: string;
+  body: string;
+  run: (reason: string) => Promise<unknown>;
+  destructive?: boolean;
+};
 
 /** One button that asks why, then writes. */
-function ReasonButton({ act, variant = 'secondary' }: { act: Act; variant?: 'secondary' | 'tertiary' | 'primary' }) {
+function ReasonButton({
+  act,
+  variant = 'secondary',
+}: {
+  act: Act;
+  variant?: 'secondary' | 'tertiary' | 'primary';
+}) {
   const [open, setOpen] = useState(false);
   const w = useReasonWrite();
   return (
@@ -172,7 +196,12 @@ export function CollectionControls({ collection }: { collection: AdminCollection
       {collection.status !== 'live' ? (
         <span className={styles.ctl}>
           <label htmlFor="schedule-at">Publish at</label>
-          <input id="schedule-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          <input
+            id="schedule-at"
+            type="datetime-local"
+            value={at}
+            onChange={(e) => setAt(e.target.value)}
+          />
           {at ? (
             <ReasonButton
               act={{
@@ -184,7 +213,11 @@ export function CollectionControls({ collection }: { collection: AdminCollection
                   adminSend(
                     'PATCH',
                     `/collections/${id}`,
-                    { status: 'scheduled', published_at: new Date(at).toISOString(), expected_updated_at: collection.updated_at },
+                    {
+                      status: 'scheduled',
+                      published_at: new Date(at).toISOString(),
+                      expected_updated_at: collection.updated_at,
+                    },
                     AdminCollection,
                     r,
                   ),
@@ -239,7 +272,11 @@ export function BuilderItems({
   const [order, setOrder] = useState(items.map((i) => i.id));
   const [reasonOpen, setReasonOpen] = useState(false);
   const [designId, setDesignId] = useState('');
-  const [lifted, setLifted] = useState<{ id: string; before: string[]; by: 'pointer' | 'keys' } | null>(null);
+  const [lifted, setLifted] = useState<{
+    id: string;
+    before: string[];
+    by: 'pointer' | 'keys';
+  } | null>(null);
   const [announce, setAnnounce] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const rowEls = useRef(new Map<string, HTMLLIElement>());
@@ -272,7 +309,9 @@ export function BuilderItems({
     const onUp = () => {
       setLifted(null);
       setOrder((o) => {
-        setAnnounce(`${name(pointerId)} is now number ${o.indexOf(pointerId) + 1} of ${o.length}. Save order to keep it.`);
+        setAnnounce(
+          `${name(pointerId)} is now number ${o.indexOf(pointerId) + 1} of ${o.length}. Save order to keep it.`,
+        );
         return o;
       });
     };
@@ -292,10 +331,14 @@ export function BuilderItems({
       e.preventDefault();
       if (lifted?.id === id) {
         setLifted(null);
-        setAnnounce(`${name(id)} dropped at number ${at + 1} of ${order.length}. Save order to keep it.`);
+        setAnnounce(
+          `${name(id)} dropped at number ${at + 1} of ${order.length}. Save order to keep it.`,
+        );
       } else {
         setLifted({ id, before: order, by: 'keys' });
-        setAnnounce(`${name(id)} picked up at number ${at + 1}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`);
+        setAnnounce(
+          `${name(id)} picked up at number ${at + 1}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`,
+        );
       }
     } else if (lifted?.id === id && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
@@ -306,7 +349,9 @@ export function BuilderItems({
       e.preventDefault();
       setOrder(lifted.before);
       setLifted(null);
-      setAnnounce(`Move cancelled. ${name(id)} is back at number ${lifted.before.indexOf(id) + 1}.`);
+      setAnnounce(
+        `Move cancelled. ${name(id)} is back at number ${lifted.before.indexOf(id) + 1}.`,
+      );
     }
   };
 
@@ -344,15 +389,28 @@ export function BuilderItems({
                   </button>
                 ) : null}
                 <span>
-                  {i + 1}. {it.title ?? 'Untitled design'} {it.pinned ? '· Pinned' : ''} {it.visible ? '' : '· Hidden now'}
+                  {i + 1}. {it.title ?? 'Untitled design'} {it.pinned ? '· Pinned' : ''}{' '}
+                  {it.visible ? '' : '· Hidden now'}
                 </span>
               </span>
               {canEdit ? (
                 <span className={styles.rowActions}>
-                  <Button size="sm" variant="tertiary" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move ${title} up`}>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() => move(i, i - 1)}
+                    disabled={i === 0}
+                    aria-label={`Move ${title} up`}
+                  >
                     Move up
                   </Button>
-                  <Button size="sm" variant="tertiary" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={`Move ${title} down`}>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() => move(i, i + 1)}
+                    disabled={i === order.length - 1}
+                    aria-label={`Move ${title} down`}
+                  >
                     Move down
                   </Button>
                   <label className={styles.ctl}>
@@ -382,7 +440,14 @@ export function BuilderItems({
                       loading: 'Saving',
                       title: it.pinned ? 'Unpin this item?' : 'Pin this item to the top?',
                       body: 'Pinned items show first under Recommended.',
-                      run: (r) => adminSend('PATCH', `/collections/${collectionId}/items/${id}`, { pinned: !it.pinned }, AdminCollectionDetail, r),
+                      run: (r) =>
+                        adminSend(
+                          'PATCH',
+                          `/collections/${collectionId}/items/${id}`,
+                          { pinned: !it.pinned },
+                          AdminCollectionDetail,
+                          r,
+                        ),
                     }}
                   />
                   <ReasonButton
@@ -393,13 +458,25 @@ export function BuilderItems({
                       title: 'Remove this item?',
                       body: 'It leaves this collection. The design itself is kept.',
                       destructive: true,
-                      run: (r) => adminSend('DELETE', `/collections/${collectionId}/items/${id}`, {}, AdminCollectionDetail, r),
+                      run: (r) =>
+                        adminSend(
+                          'DELETE',
+                          `/collections/${collectionId}/items/${id}`,
+                          {},
+                          AdminCollectionDetail,
+                          r,
+                        ),
                     }}
                   />
                 </span>
               ) : null}
               {canEdit && editing === id ? (
-                <ItemSpecForm collectionId={collectionId} item={it} nodes={nodes} onDone={() => setEditing(null)} />
+                <ItemSpecForm
+                  collectionId={collectionId}
+                  item={it}
+                  nodes={nodes}
+                  onDone={() => setEditing(null)}
+                />
               ) : null}
             </li>
           );
@@ -428,7 +505,14 @@ export function BuilderItems({
                 loading: 'Adding',
                 title: 'Add this design?',
                 body: 'Tatva checks its licence allows display before adding it.',
-                run: (r) => adminSend('POST', `/collections/${collectionId}/items`, { studio_design_id: designId }, AdminCollectionDetail, r),
+                run: (r) =>
+                  adminSend(
+                    'POST',
+                    `/collections/${collectionId}/items`,
+                    { studio_design_id: designId },
+                    AdminCollectionDetail,
+                    r,
+                  ),
               }}
             />
           ) : null}
@@ -447,7 +531,13 @@ export function BuilderItems({
         onConfirm={(reason) =>
           void w.run(
             (r) =>
-              adminSend('POST', `/collections/${collectionId}/items/reorder`, { item_ids: order, expected: items.map((i) => i.id) }, AdminCollectionDetail, r),
+              adminSend(
+                'POST',
+                `/collections/${collectionId}/items/reorder`,
+                { item_ids: order, expected: items.map((i) => i.id) },
+                AdminCollectionDetail,
+                r,
+              ),
             reason,
             () => {
               setReasonOpen(false);
@@ -473,14 +563,22 @@ export function specPatch(
   item: Pick<AdminCollectionItem, 'node_ids' | 'spec'>,
   nodeIds: string[],
   draft: Draft,
-): { node_ids?: string[]; spec?: Record<string, { value: string; state: 'staff'; band?: 'small' | 'medium' | 'large' } | null> } {
+): {
+  node_ids?: string[];
+  spec?: Record<
+    string,
+    { value: string; state: 'staff'; band?: 'small' | 'medium' | 'large' } | null
+  >;
+} {
   const out: ReturnType<typeof specPatch> = {};
   if ([...nodeIds].sort().join() !== [...item.node_ids].sort().join()) out.node_ids = nodeIds;
   const spec: NonNullable<ReturnType<typeof specPatch>['spec']> = {};
   for (const [key, d] of Object.entries(draft)) {
     const was: SpecValue | undefined = item.spec[key];
     const value = d.value.trim();
-    const band = (BANDS as readonly string[]).includes(d.band) ? (d.band as (typeof BANDS)[number]) : undefined;
+    const band = (BANDS as readonly string[]).includes(d.band)
+      ? (d.band as (typeof BANDS)[number])
+      : undefined;
     if (!value) {
       if (was) spec[key] = null;
       continue;
@@ -518,7 +616,9 @@ export function ItemSpecForm({
   const [fields, setFields] = useState<Record<string, SpecField[]>>({});
   const [loadFailed, setLoadFailed] = useState(false);
   const [draft, setDraft] = useState<Draft>(() =>
-    Object.fromEntries(Object.entries(item.spec).map(([k, v]) => [k, { value: v.value, band: v.band ?? '' }])),
+    Object.fromEntries(
+      Object.entries(item.spec).map(([k, v]) => [k, { value: v.value, band: v.band ?? '' }]),
+    ),
   );
   const [open, setOpen] = useState(false);
   const w = useReasonWrite();
@@ -533,14 +633,19 @@ export function ItemSpecForm({
     }
   }, [nodeIds]);
   const byKey = new Map<string, SpecField>();
-  for (const id of nodeIds) for (const f of fields[id] ?? []) if (!byKey.has(f.key)) byKey.set(f.key, f);
+  for (const id of nodeIds)
+    for (const f of fields[id] ?? []) if (!byKey.has(f.key)) byKey.set(f.key, f);
   for (const k of Object.keys(item.spec))
-    if (!byKey.has(k)) byKey.set(k, { key: k, label: k.replace(/_/g, ' '), type: 'text', options: [] });
+    if (!byKey.has(k))
+      byKey.set(k, { key: k, label: k.replace(/_/g, ' '), type: 'text', options: [] });
   const patch = specPatch(item, nodeIds, draft);
   const dirty = Object.keys(patch).length > 0;
   const kinds = [...new Set(nodes.map((n) => n.kind))];
   const set = (key: string, part: Partial<Draft[string]>) =>
-    setDraft((d) => ({ ...d, [key]: { value: d[key]?.value ?? '', band: d[key]?.band ?? '', ...part } }));
+    setDraft((d) => ({
+      ...d,
+      [key]: { value: d[key]?.value ?? '', band: d[key]?.band ?? '', ...part },
+    }));
   return (
     <div className={builder.spec} id={`spec-${item.id}`} data-testid="spec-form">
       <details>
@@ -556,7 +661,11 @@ export function ItemSpecForm({
                     type="checkbox"
                     checked={nodeIds.includes(n.id)}
                     onChange={(e) =>
-                      setNodeIds((ids) => (e.target.checked ? [...ids, n.id].slice(0, 20) : ids.filter((x) => x !== n.id)))
+                      setNodeIds((ids) =>
+                        e.target.checked
+                          ? [...ids, n.id].slice(0, 20)
+                          : ids.filter((x) => x !== n.id),
+                      )
                     }
                   />
                   {n.parent_id ? `${n.path}` : n.title}
@@ -567,7 +676,9 @@ export function ItemSpecForm({
         ))}
       </details>
       {loadFailed ? <p>Some spec fields could not be loaded. Reload to try again.</p> : null}
-      {byKey.size === 0 ? <p>No spec fields for these nodes yet. Add them on the Taxonomy page.</p> : null}
+      {byKey.size === 0 ? (
+        <p>No spec fields for these nodes yet. Add them on the Taxonomy page.</p>
+      ) : null}
       {[...byKey.values()].map((f) => {
         const current = item.spec[f.key];
         const d = draft[f.key] ?? { value: '', band: '' };
@@ -576,7 +687,11 @@ export function ItemSpecForm({
           <div key={f.key} className={builder.field}>
             <label htmlFor={inputId}>{f.label}</label>
             {f.type === 'enum' && f.options.length ? (
-              <select id={inputId} value={d.value} onChange={(e) => set(f.key, { value: e.target.value })}>
+              <select
+                id={inputId}
+                value={d.value}
+                onChange={(e) => set(f.key, { value: e.target.value })}
+              >
                 <option value="">Not set</option>
                 {[...new Set([...f.options, ...(d.value ? [d.value] : [])])].map((o) => (
                   <option key={o} value={o}>
@@ -594,7 +709,11 @@ export function ItemSpecForm({
               />
             )}
             {f.key === 'room_size' ? (
-              <select aria-label={`${f.label} band`} value={d.band} onChange={(e) => set(f.key, { band: e.target.value })}>
+              <select
+                aria-label={`${f.label} band`}
+                value={d.band}
+                onChange={(e) => set(f.key, { band: e.target.value })}
+              >
                 <option value="">No band</option>
                 {BANDS.map((b) => (
                   <option key={b} value={b}>
@@ -603,7 +722,9 @@ export function ItemSpecForm({
                 ))}
               </select>
             ) : null}
-            <span className={styles.roleLine}>{current ? STATE_WORDS[current.state] : 'Not set'}</span>
+            <span className={styles.roleLine}>
+              {current ? STATE_WORDS[current.state] : 'Not set'}
+            </span>
           </div>
         );
       })}
@@ -627,7 +748,14 @@ export function ItemSpecForm({
         onClose={() => setOpen(false)}
         onConfirm={(reason) =>
           void w.run(
-            (r) => adminSend('PATCH', `/collections/${collectionId}/items/${item.id}`, patch, AdminCollectionDetail, r),
+            (r) =>
+              adminSend(
+                'PATCH',
+                `/collections/${collectionId}/items/${item.id}`,
+                patch,
+                AdminCollectionDetail,
+                r,
+              ),
             reason,
             () => {
               setOpen(false);
@@ -640,7 +768,13 @@ export function ItemSpecForm({
   );
 }
 
-export function NodeActions({ node, live }: { node: AdminTaxonomyNode; live: AdminTaxonomyNode[] }) {
+export function NodeActions({
+  node,
+  live,
+}: {
+  node: AdminTaxonomyNode;
+  live: AdminTaxonomyNode[];
+}) {
   const [replacement, setReplacement] = useState('');
   const others = live.filter((n) => n.id !== node.id && n.kind === node.kind);
   return (
@@ -653,7 +787,14 @@ export function NodeActions({ node, live }: { node: AdminTaxonomyNode; live: Adm
             loading: 'Publishing',
             title: `Make ${node.title} live?`,
             body: 'It needs enough live items first (the thin-page rule).',
-            run: (r) => adminSend('PATCH', `/taxonomy/nodes/${node.id}`, { status: 'live' }, AdminTaxonomyNode, r),
+            run: (r) =>
+              adminSend(
+                'PATCH',
+                `/taxonomy/nodes/${node.id}`,
+                { status: 'live' },
+                AdminTaxonomyNode,
+                r,
+              ),
           }}
         />
       ) : null}
@@ -679,7 +820,13 @@ export function NodeActions({ node, live }: { node: AdminTaxonomyNode; live: Adm
               body: 'Its address answers with the replacement. Items move to the replacement.',
               destructive: true,
               run: (r) =>
-                adminSend('PATCH', `/taxonomy/nodes/${node.id}`, { status: 'retired', ...(replacement ? { replacement_id: replacement } : {}) }, AdminTaxonomyNode, r),
+                adminSend(
+                  'PATCH',
+                  `/taxonomy/nodes/${node.id}`,
+                  { status: 'retired', ...(replacement ? { replacement_id: replacement } : {}) },
+                  AdminTaxonomyNode,
+                  r,
+                ),
             }}
           />
         </>
@@ -689,7 +836,17 @@ export function NodeActions({ node, live }: { node: AdminTaxonomyNode; live: Adm
 }
 
 /** Confirms one AI-read value: it becomes a staff value and may be shown publicly. */
-export function ConfirmSpec({ collectionId, itemId, keyName, value }: { collectionId: string; itemId: string; keyName: string; value: { value: string; band?: string } }) {
+export function ConfirmSpec({
+  collectionId,
+  itemId,
+  keyName,
+  value,
+}: {
+  collectionId: string;
+  itemId: string;
+  keyName: string;
+  value: { value: string; band?: string };
+}) {
   return (
     <ReasonButton
       variant="tertiary"
@@ -702,7 +859,15 @@ export function ConfirmSpec({ collectionId, itemId, keyName, value }: { collecti
           adminSend(
             'PATCH',
             `/collections/${collectionId}/items/${itemId}`,
-            { spec: { [keyName]: { value: value.value, state: 'staff', ...(value.band ? { band: value.band } : {}) } } },
+            {
+              spec: {
+                [keyName]: {
+                  value: value.value,
+                  state: 'staff',
+                  ...(value.band ? { band: value.band } : {}),
+                },
+              },
+            },
             AdminCollectionDetail,
             r,
           ),

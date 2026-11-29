@@ -47,11 +47,19 @@ const setFlag = (key: string, enabled: boolean) =>
 /** A private picture of `who`, processed (display and thumb) unless `opts` says otherwise. */
 async function picture(
   who: Who,
-  opts: { purpose?: string; scan?: string; moderation?: string; variants?: Record<string, string> } = {},
+  opts: {
+    purpose?: string;
+    scan?: string;
+    moderation?: string;
+    variants?: Record<string, string>;
+  } = {},
 ) {
   const f = randomUUID();
   const purpose = opts.purpose ?? 'ai_input';
-  const variants = opts.variants ?? { display: `files/${f}/display.jpg`, thumb: `files/${f}/thumb.jpg` };
+  const variants = opts.variants ?? {
+    display: `files/${f}/display.jpg`,
+    thumb: `files/${f}/thumb.jpg`,
+  };
   await h.db.sql`
     INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
                        moderation_status, exif_stripped, upload_completed_at, source_kind, visibility, variants)
@@ -63,8 +71,15 @@ async function picture(
 
 async function addFile(who: Who, fileId: string, title: string) {
   return ProjectAsset.parse(
-    (await as(who.token).post(`/home-projects/${projectId}/assets`, { kind: 'file', file_id: fileId, title }, randomUUID()).expect(201))
-      .body,
+    (
+      await as(who.token)
+        .post(
+          `/home-projects/${projectId}/assets`,
+          { kind: 'file', file_id: fileId, title },
+          randomUUID(),
+        )
+        .expect(201)
+    ).body,
   );
 }
 
@@ -88,7 +103,11 @@ function expectGone(r: request.Response) {
 
 async function join(who: Who, role: string, seq: number) {
   ProjectMember.parse(
-    (await as(owner.token).post(`/home-projects/${projectId}/members`, { phone: phoneOf(seq), role }).expect(201)).body,
+    (
+      await as(owner.token)
+        .post(`/home-projects/${projectId}/members`, { phone: phoneOf(seq), role })
+        .expect(201)
+    ).body,
   );
   const mine = SpineProjectList.parse((await as(who.token).get('/me/projects').expect(200)).body);
   const row = mine.data.find((p) => p.id === projectId)!;
@@ -96,7 +115,9 @@ async function join(who: Who, role: string, seq: number) {
 }
 
 async function memberId(firstName: string) {
-  const list = ProjectMemberList.parse((await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body);
+  const list = ProjectMemberList.parse(
+    (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+  );
   return list.data.find((m) => m.first_name === firstName)!.id;
 }
 
@@ -148,12 +169,24 @@ describe('signed read of a private picture', () => {
   });
 
   it('a file that is not servable is 404 for everyone, the owner included', async () => {
-    const unscanned = await addFile(owner, await picture(owner, { scan: 'pending' }), 'Not scanned yet');
+    const unscanned = await addFile(
+      owner,
+      await picture(owner, { scan: 'pending' }),
+      'Not scanned yet',
+    );
     expectGone(await as(owner.token).get(imagePath(unscanned.id)));
-    const unprocessed = await addFile(owner, await picture(owner, { variants: {} }), 'Still processing');
+    const unprocessed = await addFile(
+      owner,
+      await picture(owner, { variants: {} }),
+      'Still processing',
+    );
     expectGone(await as(editor.token).get(imagePath(unprocessed.id)));
     // An upload moderation holds stays with its owner only.
-    const held = await addFile(owner, await picture(owner, { moderation: 'flagged' }), 'Held upload');
+    const held = await addFile(
+      owner,
+      await picture(owner, { moderation: 'flagged' }),
+      'Held upload',
+    );
     expectSigned(await as(owner.token).get(imagePath(held.id)));
     expectGone(await as(viewer.token).get(imagePath(held.id)));
   });
@@ -185,58 +218,104 @@ describe('make cover', () => {
   it('viewer and stranger get 404; the editor sets it, audited; the list shows it', async () => {
     photo = await addFile(owner, await picture(owner), 'Balcony');
     expectGone(await as(viewer.token).post(`/home-projects/${projectId}/assets/${photo.id}/cover`));
-    expectGone(await as(stranger.token).post(`/home-projects/${projectId}/assets/${photo.id}/cover`));
-    expectGone(await as(stranger.token).post(`/home-projects/${otherProjectId}/assets/${photo.id}/cover`));
-    const set = ProjectCoverResult.parse(
-      (await as(editor.token).post(`/home-projects/${projectId}/assets/${photo.id}/cover`).expect(200)).body,
+    expectGone(
+      await as(stranger.token).post(`/home-projects/${projectId}/assets/${photo.id}/cover`),
     );
-    expect(set).toEqual({ project_id: projectId, cover_file_id: photo.file_id, cover_asset_id: photo.id });
+    expectGone(
+      await as(stranger.token).post(`/home-projects/${otherProjectId}/assets/${photo.id}/cover`),
+    );
+    const set = ProjectCoverResult.parse(
+      (
+        await as(editor.token)
+          .post(`/home-projects/${projectId}/assets/${photo.id}/cover`)
+          .expect(200)
+      ).body,
+    );
+    expect(set).toEqual({
+      project_id: projectId,
+      cover_file_id: photo.file_id,
+      cover_asset_id: photo.id,
+    });
     const audit = await h.db.sql<{ actor_id: string; after: Record<string, unknown> }[]>`
       SELECT actor_id, after FROM audit_log WHERE entity_id = ${projectId} AND action = 'project.cover_set'`;
     expect(audit).toHaveLength(1);
     expect(audit[0]!.actor_id).toBe(editor.userId);
     expect(audit[0]!.after).toMatchObject({ asset_id: photo.id });
     for (const who of [owner, viewer]) {
-      const list = SpineProjectList.parse((await as(who.token).get('/me/projects').expect(200)).body);
+      const list = SpineProjectList.parse(
+        (await as(who.token).get('/me/projects').expect(200)).body,
+      );
       expect(list.data.find((p) => p.id === projectId)!.cover_file_id).toBe(photo.file_id);
     }
   });
 
   it('the cover is a signed read for members only', async () => {
-    for (const who of [owner, editor, viewer]) expectSigned(await as(who.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`));
-    expectGone(await as(stranger.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`));
-    expectGone(await as(stranger.token).get(`/home-projects/${otherProjectId}/cover/image?variant=thumb`));
+    for (const who of [owner, editor, viewer])
+      expectSigned(
+        await as(who.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`),
+      );
+    expectGone(
+      await as(stranger.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`),
+    );
+    expectGone(
+      await as(stranger.token).get(`/home-projects/${otherProjectId}/cover/image?variant=thumb`),
+    );
   });
 
   it('something that is not a picture is refused with ASSET_KIND_MISMATCH', async () => {
     const [plan] = await h.db.sql<{ id: string }[]>`
       INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
       VALUES (${owner.userId}, ${projectId}, 'Ground floor', 1) RETURNING id`;
-    await h.db.sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+    await h.db
+      .sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
                    VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${owner.userId})`;
     const planAsset = ProjectAsset.parse(
-      (await as(owner.token).post(`/home-projects/${projectId}/assets`, { kind: 'plan_version', plan_id: plan!.id }, randomUUID()).expect(201)).body,
+      (
+        await as(owner.token)
+          .post(
+            `/home-projects/${projectId}/assets`,
+            { kind: 'plan_version', plan_id: plan!.id },
+            randomUUID(),
+          )
+          .expect(201)
+      ).body,
     );
-    const r = await as(owner.token).post(`/home-projects/${projectId}/assets/${planAsset.id}/cover`).expect(422);
+    const r = await as(owner.token)
+      .post(`/home-projects/${projectId}/assets/${planAsset.id}/cover`)
+      .expect(422);
     expect(codeOf(r.body)).toBe('ASSET_KIND_MISMATCH');
     // A picture held by moderation cannot become the cover either.
-    const held = await addFile(owner, await picture(owner, { purpose: 'ai_output', moderation: 'flagged' }), 'Held');
-    expect(codeOf((await as(owner.token).post(`/home-projects/${projectId}/assets/${held.id}/cover`).expect(422)).body)).toBe(
-      'ASSET_KIND_MISMATCH',
+    const held = await addFile(
+      owner,
+      await picture(owner, { purpose: 'ai_output', moderation: 'flagged' }),
+      'Held',
     );
+    expect(
+      codeOf(
+        (
+          await as(owner.token)
+            .post(`/home-projects/${projectId}/assets/${held.id}/cover`)
+            .expect(422)
+        ).body,
+      ),
+    ).toBe('ASSET_KIND_MISMATCH');
   });
 
   it('removing the cover asset clears the cover', async () => {
     await as(owner.token).del(`/home-projects/${projectId}/assets/${photo.id}`).expect(204);
     expectGone(await as(owner.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`));
-    const list = SpineProjectList.parse((await as(owner.token).get('/me/projects').expect(200)).body);
+    const list = SpineProjectList.parse(
+      (await as(owner.token).get('/me/projects').expect(200)).body,
+    );
     expect(list.data.find((p) => p.id === projectId)!.cover_file_id).toBeNull();
   });
 
   it('an archived project refuses a new cover', async () => {
     const next = await addFile(owner, await picture(owner), 'Hall');
     await as(owner.token).post(`/home-projects/${projectId}/archive`).expect(200);
-    const r = await as(editor.token).post(`/home-projects/${projectId}/assets/${next.id}/cover`).expect(409);
+    const r = await as(editor.token)
+      .post(`/home-projects/${projectId}/assets/${next.id}/cover`)
+      .expect(409);
     expect(codeOf(r.body)).toBe('PROJECT_ARCHIVED');
     await as(owner.token).post(`/home-projects/${projectId}/restore`).expect(200);
   });
@@ -247,11 +326,15 @@ describe('losing membership loses the pictures', () => {
     const photo = await addFile(owner, await picture(owner), 'Kitchen photo');
     await as(owner.token).post(`/home-projects/${projectId}/assets/${photo.id}/cover`).expect(200);
     expectSigned(await as(viewer.token).get(imagePath(photo.id)));
-    await as(owner.token).del(`/home-projects/${projectId}/members/${await memberId('Kabir')}`).expect(204);
+    await as(owner.token)
+      .del(`/home-projects/${projectId}/members/${await memberId('Kabir')}`)
+      .expect(204);
     expectGone(await as(viewer.token).get(imagePath(photo.id)));
     expectGone(await as(viewer.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`));
     expectSigned(await as(editor.token).get(imagePath(photo.id)));
-    await as(editor.token).del(`/home-projects/${projectId}/members/${await memberId('Ravi')}`).expect(204);
+    await as(editor.token)
+      .del(`/home-projects/${projectId}/members/${await memberId('Ravi')}`)
+      .expect(204);
     expectGone(await as(editor.token).get(imagePath(photo.id)));
     expectGone(await as(editor.token).get(`/home-projects/${projectId}/cover/image?variant=thumb`));
     // The owner still sees it.

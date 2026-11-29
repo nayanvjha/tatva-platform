@@ -39,16 +39,26 @@ test.describe('editorial website (G-04)', () => {
     test(`every link on the editorial pages resolves at ${width} px`, async ({ page, request }) => {
       await page.setViewportSize({ width, height: 900 });
       const seen = new Set<string>();
-      for (const path of ['/', '/product', '/studio', '/ai', '/pricing', '/search?q=pooja', '/professionals']) {
+      for (const path of [
+        '/',
+        '/product',
+        '/studio',
+        '/ai',
+        '/pricing',
+        '/search?q=pooja',
+        '/professionals',
+      ]) {
         await page.goto(`${PUBLIC}${path}`);
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
         await noSideScroll(page);
         const name = path === '/' ? 'home' : path.slice(1).replace(/[?=]/g, '-');
-        if (['/', '/product', '/studio', '/ai', '/pricing'].includes(path)) await shot(page, `${name}-${width}`);
+        if (['/', '/product', '/studio', '/ai', '/pricing'].includes(path))
+          await shot(page, `${name}-${width}`);
         const hrefs = await page.$$eval('header a, main a, footer a', (as) =>
           as.map((a) => a.getAttribute('href') ?? ''),
         );
-        for (const h of hrefs) if (h.startsWith('/') && !h.startsWith('/#')) seen.add(h.split('#')[0]!);
+        for (const h of hrefs)
+          if (h.startsWith('/') && !h.startsWith('/#')) seen.add(h.split('#')[0]!);
       }
       for (const h of seen) {
         const res = await request.get(`${PUBLIC}${h}`, { maxRedirects: 0 });
@@ -61,9 +71,13 @@ test.describe('editorial website (G-04)', () => {
     });
   }
 
-  test('home: headline, start designing, choices, trust lines and JSON-LD; no empty sections', async ({ page }) => {
+  test('home: headline, start designing, choices, trust lines and JSON-LD; no empty sections', async ({
+    page,
+  }) => {
     await page.goto(`${PUBLIC}/`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to design today?');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'What would you like to design today?',
+    );
     await expect(page.getByTestId('home-choices')).toBeVisible();
     await expect(page.getByText('may be processed outside India')).toBeVisible();
     // No real scene, demo, capture or three professionals on the stub: those sections are absent.
@@ -76,7 +90,9 @@ test.describe('editorial website (G-04)', () => {
     expect(ld).not.toMatch(/AggregateRating|Review|Offer/);
   });
 
-  test('phone: the sticky Start designing bar shows after the hero scrolls away', async ({ page }) => {
+  test('phone: the sticky Start designing bar shows after the hero scrolls away', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.goto(`${PUBLIC}/`);
     await expect(page.getByTestId('sticky-start')).toHaveCount(0);
@@ -87,7 +103,9 @@ test.describe('editorial website (G-04)', () => {
     await expect(page.getByTestId('sticky-start')).toBeHidden();
   });
 
-  test('pricing: free while testing, the limit from the API, no price or checkout', async ({ page }) => {
+  test('pricing: free while testing, the limit from the API, no price or checkout', async ({
+    page,
+  }) => {
     await page.goto(`${PUBLIC}/pricing`);
     await expect(page.getByTestId('pricing-free')).toHaveText('Tatva is free while we test it.');
     await expect(page.getByTestId('pricing-limit')).toHaveText(
@@ -103,14 +121,18 @@ test.describe('editorial website (G-04)', () => {
     await expect(page.locator('[data-step="animate"]')).toContainText('Not set up yet');
     await expect(page.locator('[data-step="discover"]')).toContainText('Ready');
     await page.goto(`${PUBLIC}/studio`);
-    await expect(page.getByText("AI designs aren't switched on for this test version yet.")).toBeVisible();
+    await expect(
+      page.getByText("AI designs aren't switched on for this test version yet."),
+    ).toBeVisible();
     await expect(page.getByTestId('studio-demo-not-set-up')).toBeVisible();
     await page.goto(`${PUBLIC}/ai`);
     await expect(page.getByTestId('outside-india')).toBeVisible();
     await expect(page.locator('[data-flag="ai_redesign"]')).toContainText('Not set up yet');
   });
 
-  test('search: noindex, follow header when indexing is on is a unit test; here the empty state', async ({ page }) => {
+  test('search: noindex, follow header when indexing is on is a unit test; here the empty state', async ({
+    page,
+  }) => {
     await page.goto(`${PUBLIC}/search?q=zzzz`);
     await expect(page.getByTestId('search-empty')).toHaveText('No results for "zzzz"');
     await expect(page.getByRole('link', { name: 'Pooja room' })).toBeVisible();
@@ -122,10 +144,17 @@ test.describe('editorial website (G-04)', () => {
       await page.addScriptTag({ path: AXE });
       const violations = await page.evaluate(async () => {
         const w = window as unknown as {
-          axe: { run: (c: Element, o: object) => Promise<{ violations: { id: string; impact: string }[] }> };
+          axe: {
+            run: (
+              c: Element,
+              o: object,
+            ) => Promise<{ violations: { id: string; impact: string }[] }>;
+          };
         };
         const r = await w.axe.run(document.body, { resultTypes: ['violations'] });
-        return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id);
+        return r.violations
+          .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+          .map((v) => v.id);
       });
       expect(violations).toEqual([]);
     });

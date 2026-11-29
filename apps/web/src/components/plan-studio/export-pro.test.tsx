@@ -10,13 +10,22 @@ import type * as Format from './format';
 const downloads: { name: string; mime: string; data: BlobPart }[] = [];
 vi.mock('./format', async (importOriginal) => {
   const real = await importOriginal<typeof Format>();
-  return { ...real, download: (name: string, mime: string, data: BlobPart) => downloads.push({ name, mime, data }) };
+  return {
+    ...real,
+    download: (name: string, mime: string, data: BlobPart) => downloads.push({ name, mime, data }),
+  };
 });
 const { ExportDialog } = await import('./ExportDialog');
 
 /** G-23: the IFC4 and BOQ spreadsheet cards, behind their switches, with the precision sentence. */
 const plan = applyPlanCommand(createBlankPlan('Our house'), {
-  type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 8_000, h_mm: 6_000, name: 'Living', room_type: 'living',
+  type: 'add_rect_room',
+  x_mm: 0,
+  y_mm: 0,
+  w_mm: 8_000,
+  h_mm: 6_000,
+  name: 'Living',
+  room_type: 'living',
 });
 let host: HTMLDivElement;
 let root: Root;
@@ -39,8 +48,20 @@ afterEach(() => {
   host.remove();
 });
 const render = (pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean }) =>
-  act(() => root.render(<ExportDialog open onClose={() => {}} plan={plan} status="user_edited" has3d={false} {...(pro ? { pro } : {})} />));
-const button = (t: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(t)) ?? null;
+  act(() =>
+    root.render(
+      <ExportDialog
+        open
+        onClose={() => {}}
+        plan={plan}
+        status="user_edited"
+        has3d={false}
+        {...(pro ? { pro } : {})}
+      />,
+    ),
+  );
+const button = (t: string) =>
+  [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(t)) ?? null;
 
 describe('professional exports (G-23)', () => {
   it('are hidden with the switches off', () => {
@@ -58,7 +79,9 @@ describe('professional exports (G-23)', () => {
     const ifc = downloads[0]!.data as string;
     expect(ifc).toContain("FILE_SCHEMA(('IFC4'));");
     expect(ifc).toContain('Not confirmed');
-    expect(downloads[1]!.mime).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(downloads[1]!.mime).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
   });
 
   it('switch on in staging and off in production unless their variable says otherwise', () => {

@@ -199,7 +199,11 @@ export const CanvasElementNotice = z
 export type CanvasElementNotice = z.infer<typeof CanvasElementNotice>;
 
 export const CanvasDocumentFull = z
-  .object({ document: CanvasDocument, elements: z.array(CanvasElement), notices: z.array(CanvasElementNotice).optional() })
+  .object({
+    document: CanvasDocument,
+    elements: z.array(CanvasElement),
+    notices: z.array(CanvasElementNotice).optional(),
+  })
   .strict();
 export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;
 

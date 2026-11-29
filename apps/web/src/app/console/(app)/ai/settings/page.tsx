@@ -36,7 +36,9 @@ export default async function AiSettingsPage() {
       {res.ok ? (
         <>
           <AiSettingsEditor initial={res.data} canWrite={me.role === 'super_admin'} />
-          <ProviderHealth providers={res.data.adapters.filter((a) => a.set_up).map((a) => a.name)} />
+          <ProviderHealth
+            providers={res.data.adapters.filter((a) => a.set_up).map((a) => a.name)}
+          />
         </>
       ) : (
         <PageState

@@ -1,4 +1,8 @@
-import { SPATIAL_BAND_LABELS, SPATIAL_PILLAR_LABELS, type SpatialSnapshotReport } from '@tatva/contracts';
+import {
+  SPATIAL_BAND_LABELS,
+  SPATIAL_PILLAR_LABELS,
+  type SpatialSnapshotReport,
+} from '@tatva/contracts';
 import { type PDFFont, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 
 /**

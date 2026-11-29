@@ -144,7 +144,9 @@ describe('EC-R-10 versions (EC-011)', () => {
     expect(calls('POST', `/rooms/versions/${id(3)}/restore`)[0]![1]!.body).toEqual({
       expected_current_version_id: id(1),
     });
-    expect(screen.getByRole('button', { name: /Version 3, Tatva AI design, Current/ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Version 3, Tatva AI design, Current/ }),
+    ).toBeTruthy();
     await press('Redo');
     expect(calls('POST', `/rooms/versions/${id(1)}/restore`)).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Version 1, Your photo, Current/ })).toBeTruthy();
@@ -162,7 +164,9 @@ describe('EC-R-10 versions (EC-011)', () => {
         'This design changed on another device. Here is the latest; nothing was changed.',
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Version 2, Tatva AI design, Current/ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Version 2, Tatva AI design, Current/ }),
+    ).toBeTruthy();
     const undo = screen.getByRole('button', { name: 'Undo' }).props as {
       accessibilityState?: { disabled?: boolean };
     };

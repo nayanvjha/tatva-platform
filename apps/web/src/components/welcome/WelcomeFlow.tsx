@@ -17,7 +17,8 @@ import styles from '@/components/site/site.module.css';
 import { WELCOME_COPY as C } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
 
-export type WelcomeStep = 'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'pro' | 'done' | 'failed';
+export type WelcomeStep =
+  'loading' | 'signed_out' | 'consent' | 'name' | 'role' | 'area' | 'pro' | 'done' | 'failed';
 
 /** Which step a member is on, from `GET /me` alone (the same order as the phone). */
 export function stepFor(me: Me): WelcomeStep {
@@ -30,7 +31,13 @@ export function stepFor(me: Me): WelcomeStep {
 }
 
 const TOTAL = 4;
-const NUMBER: Partial<Record<WelcomeStep, number>> = { consent: 1, name: 2, role: 3, area: 4, pro: 4 };
+const NUMBER: Partial<Record<WelcomeStep, number>> = {
+  consent: 1,
+  name: 2,
+  role: 3,
+  area: 4,
+  pro: 4,
+};
 
 /**
  * G-04 task 7 (05_WEBSITE 4.14): the web twin of the phone's onboarding, on the existing routes
@@ -61,7 +68,9 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
 
   useEffect(() => {
     if (step === 'consent')
-      void memberFetch('/legal/notices/current', LegalNoticeList).then((r) => r.ok && setNotices(r.data.data));
+      void memberFetch('/legal/notices/current', LegalNoticeList).then(
+        (r) => r.ok && setNotices(r.data.data),
+      );
     if (step === 'area')
       void memberFetch('/locations', LocalityList).then((r) => r.ok && setPlaces(r.data.data));
     if (step === 'done') window.location.assign(doneHref);
@@ -82,7 +91,10 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
       const r = await memberFetch('/me/consents', ConsentResult, {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
-        body: { action: 'given', consents: notices.map((n) => ({ notice_id: n.id, purposes: n.purposes })) },
+        body: {
+          action: 'given',
+          consents: notices.map((n) => ({ notice_id: n.id, purposes: n.purposes })),
+        },
       });
       if (r.ok) advance(r.data.me);
       return r.ok;
@@ -101,7 +113,10 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
   const saveRole = () => {
     if (!role) return setError(C.role.choose);
     return run(async () => {
-      const r = await memberFetch('/me/roles', WebRoleAddResult, { method: 'PATCH', body: { add: role } });
+      const r = await memberFetch('/me/roles', WebRoleAddResult, {
+        method: 'PATCH',
+        body: { add: role },
+      });
       if (r.ok) advance(r.data.user);
       else if (r.code === 'ROLE_ALREADY_HELD') {
         const me = await memberFetch('/me', Me);
@@ -114,9 +129,14 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
 
   const saveArea = (skip: boolean) =>
     run(async () => {
-      const body = skip ? { mark_onboarded: true as const } : { locality_id: place, mark_onboarded: true as const };
+      const body = skip
+        ? { mark_onboarded: true as const }
+        : { locality_id: place, mark_onboarded: true as const };
       if (!skip && !place) return false;
-      const r = await memberFetch('/me/homeowner-profile', HomeownerProfile, { method: 'PATCH', body });
+      const r = await memberFetch('/me/homeowner-profile', HomeownerProfile, {
+        method: 'PATCH',
+        body,
+      });
       if (!r.ok) return false;
       const me = await memberFetch('/me', Me);
       if (me.ok) advance(me.data);
@@ -155,11 +175,16 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
             ))}
           </ul>
           <label>
-            <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} /> I have read
-            the privacy notice and agree to the terms of use.
+            <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />{' '}
+            I have read the privacy notice and agree to the terms of use.
           </label>
           {err}
-          <button type="button" className={primary} onClick={() => void agree()} disabled={busy || !ticked}>
+          <button
+            type="button"
+            className={primary}
+            onClick={() => void agree()}
+            disabled={busy || !ticked}
+          >
             {busy ? C.consent.saving : C.consent.agree}
           </button>
         </>
@@ -195,8 +220,16 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
           {(['homeowner', 'professional'] as const).map((r) => (
             <label key={r} className={styles.choice}>
               <span>
-                <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} />{' '}
-                <span className="t-title-3">{r === 'homeowner' ? C.role.homeowner : C.role.professional}</span>
+                <input
+                  type="radio"
+                  name="role"
+                  value={r}
+                  checked={role === r}
+                  onChange={() => setRole(r)}
+                />{' '}
+                <span className="t-title-3">
+                  {r === 'homeowner' ? C.role.homeowner : C.role.professional}
+                </span>
               </span>
               <span className={styles.choiceBody}>
                 {r === 'homeowner' ? C.role.homeownerBody : C.role.professionalBody}
@@ -214,7 +247,12 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
           <h1 className={styles.headline}>{C.area.title}</h1>
           <p className={styles.lede}>{C.area.lede}</p>
           <label htmlFor="welcome-area">{C.area.label}</label>
-          <select id="welcome-area" className={styles.searchInput} value={place} onChange={(e) => setPlace(e.target.value)}>
+          <select
+            id="welcome-area"
+            className={styles.searchInput}
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+          >
             <option value="">Choose an area</option>
             {places.map((p) => (
               <option key={p.id} value={p.id}>
@@ -224,10 +262,20 @@ export function WelcomeFlow({ doneHref }: { doneHref: string }) {
           </select>
           {err}
           <div className={styles.actions}>
-            <button type="button" className={primary} onClick={() => void saveArea(false)} disabled={busy || !place}>
+            <button
+              type="button"
+              className={primary}
+              onClick={() => void saveArea(false)}
+              disabled={busy || !place}
+            >
               {busy ? C.saving : C.continue}
             </button>
-            <button type="button" className={buttonClass('tertiary', 'lg')} onClick={() => void saveArea(true)} disabled={busy}>
+            <button
+              type="button"
+              className={buttonClass('tertiary', 'lg')}
+              onClick={() => void saveArea(true)}
+              disabled={busy}
+            >
               {C.area.skip}
             </button>
           </div>

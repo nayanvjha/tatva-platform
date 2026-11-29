@@ -56,7 +56,8 @@ async function libraryItem(collection: string) {
 }
 
 const status = async (id: string) =>
-  (await temp.sql<{ status: string }[]>`SELECT status FROM collections WHERE id = ${id}`)[0]!.status;
+  (await temp.sql<{ status: string }[]>`SELECT status FROM collections WHERE id = ${id}`)[0]!
+    .status;
 const audits = async (id: string) =>
   temp.sql<{ action: string; actor_type: string; reason: string }[]>`
     SELECT action, actor_type, reason FROM audit_log WHERE entity_id = ${id} ORDER BY id`;
@@ -68,7 +69,11 @@ describe('J-49 collections schedule', () => {
       VALUES ('monsoon', 'Monsoon homes', 'scheduled', ${plus(10)}, ${plus(60)}, ${staff}) RETURNING id`;
     await libraryItem(c!.id);
     await libraryItem(c!.id);
-    expect(await runCollectionsSchedule(temp.sql, new Date(plus(5)))).toEqual({ published: 0, unpublished: 0, thin: 0 });
+    expect(await runCollectionsSchedule(temp.sql, new Date(plus(5)))).toEqual({
+      published: 0,
+      unpublished: 0,
+      thin: 0,
+    });
     expect(await status(c!.id)).toBe('scheduled');
     expect((await runCollectionsSchedule(temp.sql, new Date(plus(11)))).published).toBe(1);
     expect(await status(c!.id)).toBe('live');
@@ -78,7 +83,11 @@ describe('J-49 collections schedule', () => {
       ['collections.publish', 'system'],
       ['collections.unpublish', 'system'],
     ]);
-    expect(await runCollectionsSchedule(temp.sql, new Date(plus(120)))).toEqual({ published: 0, unpublished: 0, thin: 0 });
+    expect(await runCollectionsSchedule(temp.sql, new Date(plus(120)))).toEqual({
+      published: 0,
+      unpublished: 0,
+      thin: 0,
+    });
   });
 
   it('takes down a live collection that fell below the thin-page rule when a licence expired', async () => {
@@ -105,7 +114,9 @@ describe('J-49 collections schedule', () => {
     await temp.sql`
       UPDATE files SET variants = '{}'::jsonb
        WHERE id IN (SELECT file_id FROM collection_items_visible WHERE collection_id = ${c!.id})`;
-    const [row] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
+    const [row] = await temp.sql<
+      { n: number }[]
+    >`SELECT count(*)::int AS n FROM collection_items_visible WHERE collection_id = ${c!.id}`;
     expect(row!.n).toBe(0);
     expect((await runCollectionsSchedule(temp.sql)).thin).toBe(0);
     expect(await status(c!.id)).toBe('live');

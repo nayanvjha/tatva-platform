@@ -35,7 +35,8 @@ export const HUB = {
   privacy:
     'Your photos and words may be processed outside India by an outside AI service chosen by Tatva.', // WEB, from the consent sheet's "Who processes it"
   reviewConsent: 'Review Tatva AI consent',
-  declinedBanner: 'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
+  declinedBanner:
+    'You chose not to use Tatva AI processing. Everything else on Tatva works as before.',
 } as const;
 
 /** WEB: the sign-in and frame states. */

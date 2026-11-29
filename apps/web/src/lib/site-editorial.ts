@@ -17,7 +17,9 @@ export async function requireEditorial(): Promise<SiteFeatures> {
 export async function flagState(id: string): Promise<'on' | 'off' | 'not_set_up' | null> {
   const flags = await readAppFeatures();
   if (!flags) return null;
-  const st = (flags.flags as Record<string, { state: 'on' | 'off' | 'not_set_up' } | undefined>)[id];
+  const st = (flags.flags as Record<string, { state: 'on' | 'off' | 'not_set_up' } | undefined>)[
+    id
+  ];
   return st?.state ?? 'off';
 }
 

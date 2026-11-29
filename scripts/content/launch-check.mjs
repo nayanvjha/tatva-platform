@@ -45,12 +45,21 @@ export async function runChecks(sql) {
     unlabelled: unlabelled.map((r) => ({ ...r })),
     never_list: never.map((r) => ({ ...r })),
     external_files: external.map((r) => r.id),
-    nodes: nodes.map((r) => ({ path: r.path, status: r.status, live_items: Number(r.live_items), meets_rule: Number(r.live_items) >= Number(min) })),
+    nodes: nodes.map((r) => ({
+      path: r.path,
+      status: r.status,
+      live_items: Number(r.live_items),
+      meets_rule: Number(r.live_items) >= Number(min),
+    })),
   };
 }
 
 export function ok(report) {
-  return report.unlabelled.length === 0 && report.never_list.length === 0 && report.external_files.length === 0;
+  return (
+    report.unlabelled.length === 0 &&
+    report.never_list.length === 0 &&
+    report.external_files.length === 0
+  );
 }
 
 async function main() {
@@ -65,9 +74,16 @@ async function main() {
     await sql`SET default_transaction_read_only = on`;
     const r = await runChecks(sql);
     const live = r.nodes.filter((n) => n.status === 'live');
-    console.log(`Rights check: ${r.unlabelled.length} unlabelled or unlicensed live items, ${r.never_list.length} from never-list sources, ${r.external_files.length} external file addresses.`);
-    console.log(`Nodes: ${r.nodes.length} (live ${live.length}); thin-page rule ${r.min_live_items} live items (a target).`);
-    for (const n of r.nodes) console.log(`  ${n.status.padEnd(7)} ${String(n.live_items).padStart(3)} ${n.meets_rule ? 'meets' : 'below'}  ${n.path}`);
+    console.log(
+      `Rights check: ${r.unlabelled.length} unlabelled or unlicensed live items, ${r.never_list.length} from never-list sources, ${r.external_files.length} external file addresses.`,
+    );
+    console.log(
+      `Nodes: ${r.nodes.length} (live ${live.length}); thin-page rule ${r.min_live_items} live items (a target).`,
+    );
+    for (const n of r.nodes)
+      console.log(
+        `  ${n.status.padEnd(7)} ${String(n.live_items).padStart(3)} ${n.meets_rule ? 'meets' : 'below'}  ${n.path}`,
+      );
     process.exit(ok(r) ? 0 : 1);
   } finally {
     await sql.end({ timeout: 5 });

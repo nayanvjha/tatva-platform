@@ -6,11 +6,23 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { STEPS, lockHolder, parseArgs, planSteps, stalePathLines } from './local-ci.mjs';
 
-const runIds = (opts) => planSteps(opts).filter((s) => s.run).map((s) => s.id);
+const runIds = (opts) =>
+  planSteps(opts)
+    .filter((s) => s.run)
+    .map((s) => s.id);
 
 describe('local CI runner', () => {
   it('mirrors the ci.yml check job in order', () => {
-    assert.deepEqual(runIds(parseArgs([])), ['gitleaks', 'actionlint', 'format', 'build', 'lint', 'test', 'openapi', 'scripts']);
+    assert.deepEqual(runIds(parseArgs([])), [
+      'gitleaks',
+      'actionlint',
+      'format',
+      'build',
+      'lint',
+      'test',
+      'openapi',
+      'scripts',
+    ]);
   });
   it('adds the optional stages only when asked', () => {
     assert.ok(runIds(parseArgs(['--ai-eval'])).includes('ai-eval'));
@@ -35,7 +47,8 @@ describe('local CI runner', () => {
     assert.equal(new Set(STEPS.map((s) => s.id)).size, STEPS.length);
   });
   it('finds a stale Crucial drive path but ignores comments', () => {
-    const conf = "#unix_socket_directories = '/Volumes/Crucial/x'\nport = 5433\nunix_socket_directories = '/Volumes/Crucial/Tatva/tatva-platform/.local/pg16'\n";
+    const conf =
+      "#unix_socket_directories = '/Volumes/Crucial/x'\nport = 5433\nunix_socket_directories = '/Volumes/Crucial/Tatva/tatva-platform/.local/pg16'\n";
     const hits = stalePathLines(conf);
     assert.equal(hits.length, 1);
     assert.equal(hits[0].line, 3);
@@ -47,8 +60,14 @@ describe('local CI runner', () => {
     assert.equal(lockHolder(lock), null);
     writeFileSync(lock, JSON.stringify({ pid: 4242, started: '2026-11-29T00:00:00Z' }));
     assert.equal(lockHolder(lock, () => true).pid, 4242);
-    assert.equal(lockHolder(lock, () => false), null);
+    assert.equal(
+      lockHolder(lock, () => false),
+      null,
+    );
     writeFileSync(lock, 'not json');
-    assert.equal(lockHolder(lock, () => true), null);
+    assert.equal(
+      lockHolder(lock, () => true),
+      null,
+    );
   });
 });

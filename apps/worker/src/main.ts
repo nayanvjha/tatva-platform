@@ -28,7 +28,11 @@ import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
-import { markFailed as markCanvasExportFailed, runCanvasExport, runCanvasExportSweep } from './jobs/canvas-export';
+import {
+  markFailed as markCanvasExportFailed,
+  runCanvasExport,
+  runCanvasExportSweep,
+} from './jobs/canvas-export';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -83,8 +87,14 @@ import { LICENCE_REVIEW_JOB, runLicenceReview } from './content/licence-review';
 import { LIBRARY_EXPIRY_JOB, runLibraryExpirySweep } from './content/library-expiry';
 import { COLLECTIONS_SCHEDULE_JOB, runCollectionsSchedule } from './content/collections-schedule';
 import { COLLECTIONS_TRENDING_JOB, runCollectionsTrending } from './content/collections-trending';
-import { PROJECT_SPINE_BACKFILL_JOB, runProjectSpineBackfill } from './content/project-spine-backfill';
-import { CANVAS_BOARD_MIGRATION_JOB, runCanvasBoardMigration } from './content/canvas-board-migration';
+import {
+  PROJECT_SPINE_BACKFILL_JOB,
+  runProjectSpineBackfill,
+} from './content/project-spine-backfill';
+import {
+  CANVAS_BOARD_MIGRATION_JOB,
+  runCanvasBoardMigration,
+} from './content/canvas-board-migration';
 import { runLibraryImport, type ProviderRegistry } from './content/library-import';
 import { runCatalogueIngest } from './catalogue/ingest';
 import {
@@ -153,15 +163,18 @@ async function main(): Promise<void> {
   const failDeps: FailureDeps = {
     sql: db.sql,
     log,
-    capture: (err, ctx) => Sentry.withScope((scope) => {
-      scope.setTags({ queue: ctx.queue, job: ctx.job, error_class: ctx.error_class });
-      Sentry.captureException(err);
-    }),
+    capture: (err, ctx) =>
+      Sentry.withScope((scope) => {
+        scope.setTags({ queue: ctx.queue, job: ctx.job, error_class: ctx.error_class });
+        Sentry.captureException(err);
+      }),
   };
   // BullMQ workers need maxRetriesPerRequest: null (blocking commands must not time out).
   const connection = new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null });
   // G-26 (TD-12): heartbeat and the internal /healthz listener (only when a port is set).
-  const health = env.WORKER_HEALTH_PORT ? startHealth({ redis: connection, sql: db.sql }, env.WORKER_HEALTH_PORT) : null;
+  const health = env.WORKER_HEALTH_PORT
+    ? startHealth({ redis: connection, sql: db.sql }, env.WORKER_HEALTH_PORT)
+    : null;
 
   const storage = new Storage(env);
   if (env.APP_ENV === 'local' || env.APP_ENV === 'test') await storage.ensureBuckets();
@@ -364,7 +377,16 @@ async function main(): Promise<void> {
       }
       if (job.name === CANVAS_BOARD_MIGRATION_JOB) {
         const result = await runCanvasBoardMigration(db.sql);
-        log.info({ job: job.name, documents: result.documents, elements: result.elements, skipped: result.skipped_placements.length, skipped_off: result.skipped_off }, 'canvas board migration completed');
+        log.info(
+          {
+            job: job.name,
+            documents: result.documents,
+            elements: result.elements,
+            skipped: result.skipped_placements.length,
+            skipped_off: result.skipped_off,
+          },
+          'canvas board migration completed',
+        );
         return result;
       }
       if (job.name === PROJECT_SPINE_BACKFILL_JOB) {
@@ -801,7 +823,11 @@ async function main(): Promise<void> {
       if (job.name !== CANVAS_EXPORT_JOB) throw new Error(`unknown job ${job.name}`);
       const [cfg] = await db.sql<{ max: number }[]>`
         SELECT coalesce((value->>'export_max_pixels')::int, 40000000) AS max FROM settings WHERE key = 'canvas.collab'`;
-      const outcome = await runCanvasExport({ sql: db.sql, storage, log }, job.data.export_id, cfg?.max ?? 40_000_000);
+      const outcome = await runCanvasExport(
+        { sql: db.sql, storage, log },
+        job.data.export_id,
+        cfg?.max ?? 40_000_000,
+      );
       log.info({ job: job.name, exportId: job.data.export_id, outcome }, 'canvas export');
       return { outcome };
     },

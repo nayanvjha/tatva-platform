@@ -22,7 +22,9 @@ export const BADGE_FG = C.white;
 
 export function canvasColour(name: unknown, fallback: keyof typeof CANVAS_COLOURS): string {
   if (name === 'none') return 'transparent';
-  return typeof name === 'string' && name in CANVAS_COLOURS ? CANVAS_COLOURS[name]! : CANVAS_COLOURS[fallback]!;
+  return typeof name === 'string' && name in CANVAS_COLOURS
+    ? CANVAS_COLOURS[name]!
+    : CANVAS_COLOURS[fallback]!;
 }
 
 export const MATCH_WORDS: Record<string, string> = {

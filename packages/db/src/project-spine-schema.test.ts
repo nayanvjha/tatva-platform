@@ -55,7 +55,9 @@ describe('schema parity (0073)', () => {
   it('mirrors every column of home_projects, project_members and project_assets', async () => {
     const tables = [schema.homeProjects, schema.projectMembers, schema.projectAssets] as const;
     for (const table of tables) {
-      const mirrored: string[] = Object.values(getTableColumns(table)).map((c: { name: string }) => c.name);
+      const mirrored: string[] = Object.values(getTableColumns(table)).map(
+        (c: { name: string }) => c.name,
+      );
       expect(mirrored.sort()).toEqual(await columns(getTableName(table)));
     }
     expect(schema.M40_PROJECT_SPINE_TABLES).toEqual(['project_members', 'project_assets']);
@@ -78,7 +80,9 @@ describe('exactly one typed column per kind', () => {
       [project, kind, owner, ...Object.values(cols)],
     );
   };
-  const own = (kind: 'file' | 'board' | 'plan_version' | 'canvas_document' | 'video_job'): Record<string, string> =>
+  const own = (
+    kind: 'file' | 'board' | 'plan_version' | 'canvas_document' | 'video_job',
+  ): Record<string, string> =>
     ({
       file: { file_id: fileId },
       board: { board_id: boardId },
@@ -101,8 +105,11 @@ describe('exactly one typed column per kind', () => {
       const [row] = await insert(kind, own(kind));
       await remove(row!.id as string);
       await expect(insert(kind, {})).rejects.toThrow(/project_assets_typed_ck/);
-      const other: Record<string, string> = kind === 'board' ? { file_id: fileId } : { board_id: boardId };
-      await expect(insert(kind, { ...own(kind), ...other })).rejects.toThrow(/project_assets_typed_ck/);
+      const other: Record<string, string> =
+        kind === 'board' ? { file_id: fileId } : { board_id: boardId };
+      await expect(insert(kind, { ...own(kind), ...other })).rejects.toThrow(
+        /project_assets_typed_ck/,
+      );
     },
   );
 
@@ -122,20 +129,29 @@ describe('exactly one typed column per kind', () => {
 
   it('a file used by an asset cannot be hard-deleted (RESTRICT)', async () => {
     const [row] = await insert('file', { file_id: fileId });
-    await expect(temp.sql`DELETE FROM files WHERE id = ${fileId}`).rejects.toThrow(/project_assets_file_id_fkey/);
+    await expect(temp.sql`DELETE FROM files WHERE id = ${fileId}`).rejects.toThrow(
+      /project_assets_file_id_fkey/,
+    );
     await remove(row!.id as string);
   });
 });
 
 describe('members', () => {
   it('copies the plan member rules: roles, statuses with left, phone hash and last four', async () => {
-    const add = (role: string, status = 'invited', hash: string | null = 'a'.repeat(64), last4: string | null = '1234') =>
+    const add = (
+      role: string,
+      status = 'invited',
+      hash: string | null = 'a'.repeat(64),
+      last4: string | null = '1234',
+    ) =>
       temp.sql`INSERT INTO project_members (project_id, invited_phone_hash, invited_phone_last4, role, status, invited_by)
                VALUES (${project}, ${hash}, ${last4}, ${role}, ${status}, ${owner})`;
     await expect(add('owner')).rejects.toThrow(/project_members_role_ck/);
     await expect(add('viewer', 'gone')).rejects.toThrow(/project_members_status_ck/);
     await expect(add('viewer', 'invited', 'nothex')).rejects.toThrow(/project_members_hash_ck/);
-    await expect(add('viewer', 'invited', 'b'.repeat(64), '12')).rejects.toThrow(/project_members_last4_ck/);
+    await expect(add('viewer', 'invited', 'b'.repeat(64), '12')).rejects.toThrow(
+      /project_members_last4_ck/,
+    );
     await expect(add('viewer', 'invited', null, null)).rejects.toThrow(/project_members_who_ck/);
     await add('viewer', 'left', 'c'.repeat(64));
     await add('editor');

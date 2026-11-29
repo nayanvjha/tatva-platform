@@ -10,7 +10,10 @@ export const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
  * that says so. `unknown` (the API could not be reached) lets the page load and try in the browser.
  * The token travels only in the API path; nothing here logs it.
  */
-export async function shareState(apiPath: string, token: string): Promise<'open' | 'gone' | 'unknown'> {
+export async function shareState(
+  apiPath: string,
+  token: string,
+): Promise<'open' | 'gone' | 'unknown'> {
   if (!SHARE_TOKEN.test(token)) return 'gone';
   const res = await publicRead(`${apiPath}/${encodeURIComponent(token)}`, z.unknown());
   if (res.kind === 'ok') return 'open';

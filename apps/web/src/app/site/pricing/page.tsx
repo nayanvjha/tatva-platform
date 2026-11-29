@@ -22,7 +22,12 @@ export default async function PricingPage() {
   const limit = limits?.ai_designs ?? null;
   return (
     <div className={styles.page}>
-      <SiteSection page="pricing" section="pricing" className={styles.hero} labelledBy="pricing-title">
+      <SiteSection
+        page="pricing"
+        section="pricing"
+        className={styles.hero}
+        labelledBy="pricing-title"
+      >
         <h1 id="pricing-title" className={styles.headline}>
           {C.title}
         </h1>

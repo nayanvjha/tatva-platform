@@ -29,7 +29,10 @@ export interface FindingOptions {
 }
 
 /** Environmental pillars are shown in blue, not as a red/amber defect. */
-const ENVIRONMENTAL: ReadonlySet<SpatialPillarKey> = new Set(['light_solar', 'ventilation_comfort']);
+const ENVIRONMENTAL: ReadonlySet<SpatialPillarKey> = new Set([
+  'light_solar',
+  'ventilation_comfort',
+]);
 /** Geometry pillars whose critical findings usually need a wall moved (structural). */
 const GEOMETRY: ReadonlySet<SpatialPillarKey> = new Set([
   'functional_zoning',
@@ -79,7 +82,10 @@ function worstRoom(index: SpatialIndex, key: SpatialPillarKey) {
   return sorted[0] ?? null;
 }
 
-export function selectFindings(index: SpatialIndex, options: FindingOptions = {}): SpatialFinding[] {
+export function selectFindings(
+  index: SpatialIndex,
+  options: FindingOptions = {},
+): SpatialFinding[] {
   const max = options.max ?? 4;
   const min = options.min ?? 2;
   const includeResolved = options.includeResolved ?? true;

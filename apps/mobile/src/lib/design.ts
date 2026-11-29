@@ -220,5 +220,7 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
  * with or without the app. With no public web origin in this build, the app address is used.
  */
 export function shareLink(token: string): string {
-  return publicUrl(`/shared/design/${encodeURIComponent(token)}`) ?? `tatva://design/shared/${token}`;
+  return (
+    publicUrl(`/shared/design/${encodeURIComponent(token)}`) ?? `tatva://design/shared/${token}`
+  );
 }

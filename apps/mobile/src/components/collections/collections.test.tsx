@@ -92,7 +92,9 @@ beforeEach(() => {
 
 describe('switches and segment', () => {
   it('needs both the app switch and the public data switch, never the Boards flag', () => {
-    expect(lib.collectionsAppOn(features(['design_collections_app', 'design_collections']))).toBe(true);
+    expect(lib.collectionsAppOn(features(['design_collections_app', 'design_collections']))).toBe(
+      true,
+    );
     expect(lib.collectionsAppOn(features(['design_collections_app']))).toBe(false);
     expect(lib.collectionsAppOn(features(['design_collections', 'collections']))).toBe(false);
   });
@@ -100,13 +102,26 @@ describe('switches and segment', () => {
 
 describe('cards and labels (same as the web)', () => {
   it('speaks the title, the credit or "Made with Tatva AI", and the chips; never a price', () => {
-    expect(lib.tileLabel(card())).toBe('Sage L-shaped kitchen, Photo: Tatva Environment, 12 x 10 ft · Estimated, Japandi');
-    expect(lib.tileLabel(card({ made_with_ai: true, credit: null, chips: [] }))).toBe('Sage L-shaped kitchen, Made with Tatva AI');
+    expect(lib.tileLabel(card())).toBe(
+      'Sage L-shaped kitchen, Photo: Tatva Environment, 12 x 10 ft · Estimated, Japandi',
+    );
+    expect(lib.tileLabel(card({ made_with_ai: true, credit: null, chips: [] }))).toBe(
+      'Sage L-shaped kitchen, Made with Tatva AI',
+    );
   });
 
   it('saves a library design or a professional photo; a Tatva AI concept has no save', () => {
-    expect(lib.saveTarget(card())).toMatchObject({ libraryDesignId: '00000000-0000-4000-8000-0000000000d1' });
-    expect(lib.saveTarget(card({ source: 'professional', portfolio_image_id: '00000000-0000-4000-8000-0000000000e1' }))).toMatchObject({
+    expect(lib.saveTarget(card())).toMatchObject({
+      libraryDesignId: '00000000-0000-4000-8000-0000000000d1',
+    });
+    expect(
+      lib.saveTarget(
+        card({
+          source: 'professional',
+          portfolio_image_id: '00000000-0000-4000-8000-0000000000e1',
+        }),
+      ),
+    ).toMatchObject({
       portfolioImageId: '00000000-0000-4000-8000-0000000000e1',
     });
     expect(lib.saveTarget(card({ source: 'ai_concept', made_with_ai: true }))).toBeNull();
@@ -115,10 +130,20 @@ describe('cards and labels (same as the web)', () => {
 
 describe('filters to the query and back', () => {
   it('round-trips, drops unknown values, and removes chips one by one', () => {
-    const f = { style: ['japandi', 'boho'], colour: ['greens'], hide_ai: true as const, sort: 'newest' as const };
+    const f = {
+      style: ['japandi', 'boho'],
+      colour: ['greens'],
+      hide_ai: true as const,
+      sort: 'newest' as const,
+    };
     const q = lib.toQuery(f);
     expect(q).toBe('style=boho&style=japandi&colour=greens&hide_ai=true&sort=newest&limit=24');
-    expect(lib.fromQuery(`${q}&style=Bad%20Value&max_price=9`)).toEqual({ style: ['boho', 'japandi'], colour: ['greens'], hide_ai: true, sort: 'newest' });
+    expect(lib.fromQuery(`${q}&style=Bad%20Value&max_price=9`)).toEqual({
+      style: ['boho', 'japandi'],
+      colour: ['greens'],
+      hide_ai: true,
+      sort: 'newest',
+    });
     expect(lib.filterCount(f)).toBe(4);
     const chips = lib.activeChips(f);
     expect(chips.map((c) => c.label)).toEqual(['japandi', 'boho', 'greens', 'No Tatva AI images']);
@@ -128,7 +153,12 @@ describe('filters to the query and back', () => {
 });
 
 describe('offline first page (24 hours)', () => {
-  const page = { data: [card()], next_cursor: null, facets: { nodes: [], style: [], colour: [], material: [] }, page_count: null };
+  const page = {
+    data: [card()],
+    next_cursor: null,
+    facets: { nodes: [], style: [], colour: [], material: [] },
+    page_count: null,
+  };
 
   it('keeps the first page and shows it offline; later pages are never cached; gone after 24 hours', async () => {
     mockRequest.mockResolvedValueOnce(page);
@@ -149,11 +179,16 @@ describe('offline first page (24 hours)', () => {
 describe('deep links mirror the web', () => {
   it('a design opens at /designs/{id}; the web address carries the slug', () => {
     expect(lib.designHref(card().id)).toBe('/designs/00000000-0000-4000-8000-0000000000a1');
-    expect(lib.webDesignPath(card())).toBe('/designs/00000000-0000-4000-8000-0000000000a1/sage-l-shaped-kitchen');
+    expect(lib.webDesignPath(card())).toBe(
+      '/designs/00000000-0000-4000-8000-0000000000a1/sage-l-shaped-kitchen',
+    );
   });
 
   it('the design route reads the id from /designs/{id} and /designs/{id}/{slug}', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '../../app/designs/[...path].tsx'), 'utf8') as string;
+    const src = require('fs').readFileSync(
+      require('path').join(__dirname, '../../app/designs/[...path].tsx'),
+      'utf8',
+    ) as string;
     expect(src).toContain('Array.isArray(path) ? path[0] : path');
   });
 });
@@ -181,13 +216,17 @@ describe('design detail', () => {
     expect(screen.getByText('Photo: Tatva Environment')).toBeTruthy();
     expect(screen.queryByText('Open in Studio')).toBeNull();
     fireEvent.press(screen.getByText('Save'));
-    expect(mockSaveOpen).toHaveBeenCalledWith(expect.objectContaining({ libraryDesignId: card().design_id }));
+    expect(mockSaveOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ libraryDesignId: card().design_id }),
+    );
     // A signed-out save goes through sign-in and comes back to this design (useSaveToBoard's returnTo).
     expect(mockReturnTo).toBe(`/designs/${card().id}`);
   });
 
   it('a Tatva AI concept says "Made with Tatva AI" and has no Save; an empty spec draws no block', async () => {
-    mockRequest.mockResolvedValue(detail({ item: card({ source: 'ai_concept', made_with_ai: true, credit: null }), spec: [] }));
+    mockRequest.mockResolvedValue(
+      detail({ item: card({ source: 'ai_concept', made_with_ai: true, credit: null }), spec: [] }),
+    );
     wrap(<DesignScreen id={card().id} />);
     await flush();
     expect(screen.getByTestId('made-with-ai')).toBeTruthy();

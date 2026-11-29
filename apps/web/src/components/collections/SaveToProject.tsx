@@ -17,23 +17,31 @@ export function SaveToProject({ itemId, title }: { itemId: string; title: string
   const [state, setState] = useState<'idle' | 'picking' | 'saving' | 'failed'>('idle');
   const [done, setDone] = useState<{ name: string; again: boolean; id: string } | null>(null);
   const signIn = () =>
-    window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    window.location.assign(
+      `/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+    );
 
   const open = async () => {
     setState('picking');
     const r = await memberFetch('/me/projects', SpineProjectList);
     if (r.status === 401) return signIn();
     if (!r.ok) return setState('failed');
-    setProjects(r.data.data.filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor')));
+    setProjects(
+      r.data.data.filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor')),
+    );
   };
 
   const save = async (p: SpineProject) => {
     setState('saving');
-    const r = await memberFetch(`/collections/items/${itemId}/save-to-project`, SaveToProjectResult, {
-      method: 'POST',
-      body: { project_id: p.id },
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-    });
+    const r = await memberFetch(
+      `/collections/items/${itemId}/save-to-project`,
+      SaveToProjectResult,
+      {
+        method: 'POST',
+        body: { project_id: p.id },
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+      },
+    );
     if (r.status === 401) return signIn();
     if (!r.ok) return setState('failed');
     setDone({ name: p.name, again: r.data.already_present, id: p.id });
@@ -50,7 +58,11 @@ export function SaveToProject({ itemId, title }: { itemId: string; title: string
   if (state === 'idle' || state === 'failed')
     return (
       <>
-        <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void open()}>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'md')}
+          onClick={() => void open()}
+        >
           Save to project
         </button>
         {state === 'failed' ? <span role="alert">That did not work. Try again.</span> : null}
@@ -82,7 +94,11 @@ export function SaveToProject({ itemId, title }: { itemId: string; title: string
           </button>
         ))
       )}
-      <button type="button" className={buttonClass('tertiary', 'md')} onClick={() => setState('idle')}>
+      <button
+        type="button"
+        className={buttonClass('tertiary', 'md')}
+        onClick={() => setState('idle')}
+      >
         Cancel
       </button>
     </fieldset>

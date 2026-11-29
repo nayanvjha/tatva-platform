@@ -1135,7 +1135,12 @@ export function Editor({
       'Looking for straight, dark, wall-thick lines in your image. This runs on your device.',
     );
     try {
-      const found = await findWalls(underlayUrl, underlay.width_px, underlay.height_px, planInput && sketch);
+      const found = await findWalls(
+        underlayUrl,
+        underlay.width_px,
+        underlay.height_px,
+        planInput && sketch,
+      );
       setDetected(found);
       setHint(
         found.length
@@ -1616,8 +1621,10 @@ export function Editor({
             ceilings: spatial.ceilings === true,
             cameras: spatial.cameras === true,
             saved: planCameras(doc),
-            onSaveCamera: (c) => setHistory((h) => pushDesign(h, withCamera(h.present.plan, c), h.present.locks)),
-            onDeleteCamera: (n) => setHistory((h) => pushDesign(h, withoutCamera(h.present.plan, n), h.present.locks)),
+            onSaveCamera: (c) =>
+              setHistory((h) => pushDesign(h, withCamera(h.present.plan, c), h.present.locks)),
+            onDeleteCamera: (n) =>
+              setHistory((h) => pushDesign(h, withoutCamera(h.present.plan, n), h.present.locks)),
           }}
           // EC-013 (D-EC-1304): a slow first frame offers the lighter Isometric view (Advanced
           // only: Simple has no Isometric view, so there the note says it without a button).
@@ -1728,32 +1735,32 @@ export function Editor({
             onDrop={(i) => setDetected(detected.filter((_, k) => k !== i))}
           />
         ) : (
-        <div className={styles.preview}>
-          <strong>{`${detected.filter((d) => d.confidence >= minConfidence).length} of ${detected.length} wall lines shown`}</strong>
-          <label className={styles.field}>
-            <span>{`Show lines with confidence of at least ${Math.round(minConfidence * 100)}%`}</span>
-            <input
-              type="range"
-              min={0.3}
-              max={0.95}
-              step={0.05}
-              value={minConfidence}
-              onChange={(e) => setMinConfidence(Number(e.target.value))}
-            />
-          </label>
-          <p className={styles.caption}>
-            Experimental: straight, dark lines about as thick as a wall. Diagonal and curved walls
-            are not found. Check every wall.
-          </p>
-          <div className={styles.row}>
-            <button type="button" className={styles.btnPrimary} onClick={acceptDetected}>
-              Add these walls
-            </button>
-            <button type="button" className={styles.btn} onClick={() => setDetected(null)}>
-              Clear
-            </button>
+          <div className={styles.preview}>
+            <strong>{`${detected.filter((d) => d.confidence >= minConfidence).length} of ${detected.length} wall lines shown`}</strong>
+            <label className={styles.field}>
+              <span>{`Show lines with confidence of at least ${Math.round(minConfidence * 100)}%`}</span>
+              <input
+                type="range"
+                min={0.3}
+                max={0.95}
+                step={0.05}
+                value={minConfidence}
+                onChange={(e) => setMinConfidence(Number(e.target.value))}
+              />
+            </label>
+            <p className={styles.caption}>
+              Experimental: straight, dark lines about as thick as a wall. Diagonal and curved walls
+              are not found. Check every wall.
+            </p>
+            <div className={styles.row}>
+              <button type="button" className={styles.btnPrimary} onClick={acceptDetected}>
+                Add these walls
+              </button>
+              <button type="button" className={styles.btn} onClick={() => setDetected(null)}>
+                Clear
+              </button>
+            </div>
           </div>
-        </div>
         )
       ) : null}
       {toast ? (
@@ -1818,7 +1825,9 @@ export function Editor({
         pro={{
           ifc: spatial.exportIfc === true,
           xlsx: spatial.exportXlsx === true,
-          confirmed: doc.origin.kind !== 'uploaded' || !doc.walls.some((w) => w.length.source === 'extracted'),
+          confirmed:
+            doc.origin.kind !== 'uploaded' ||
+            !doc.walls.some((w) => w.length.source === 'extracted'),
           // G-23: with the "Wall lengths" switch on, the DXF carries the running dimensions too.
           runningDims: spatial.runningDims === true && wallDims,
         }}
@@ -2564,7 +2573,11 @@ export function Editor({
             </button>
             {planInput ? (
               <label className={styles.row}>
-                <input type="checkbox" checked={sketch} onChange={(e) => setSketch(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={sketch}
+                  onChange={(e) => setSketch(e.target.checked)}
+                />
                 <span className={styles.muted}>Hand sketch</span>
               </label>
             ) : null}
@@ -2573,7 +2586,11 @@ export function Editor({
         <span className={styles.divider} />
         {spatial.runningDims ? (
           <label className={styles.row}>
-            <input type="checkbox" checked={wallDims} onChange={(e) => setWallDims(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={wallDims}
+              onChange={(e) => setWallDims(e.target.checked)}
+            />
             <span className={styles.muted}>Wall lengths</span>
           </label>
         ) : null}
@@ -2690,7 +2707,12 @@ function FoundReview({
     .sort((a, b) => a.d.confidence - b.d.confidence)
     .slice(0, 12);
   // The three choices map to the band cut-offs: high only, high and check, or everything.
-  const show = minConfidence >= DEFAULT_BAND_CUTOFFS.high ? 'high' : minConfidence >= DEFAULT_BAND_CUTOFFS.low ? 'check' : 'low';
+  const show =
+    minConfidence >= DEFAULT_BAND_CUTOFFS.high
+      ? 'high'
+      : minConfidence >= DEFAULT_BAND_CUTOFFS.low
+        ? 'check'
+        : 'low';
   return (
     <div className={styles.preview} data-testid="found-review">
       <strong>{`${detected.length} wall lines read`}</strong>
@@ -2704,7 +2726,11 @@ function FoundReview({
           value={show}
           onChange={(e) =>
             onMinConfidence(
-              e.target.value === 'high' ? DEFAULT_BAND_CUTOFFS.high : e.target.value === 'check' ? DEFAULT_BAND_CUTOFFS.low : 0,
+              e.target.value === 'high'
+                ? DEFAULT_BAND_CUTOFFS.high
+                : e.target.value === 'check'
+                  ? DEFAULT_BAND_CUTOFFS.low
+                  : 0,
             )
           }
         >

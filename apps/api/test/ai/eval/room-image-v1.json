@@ -22,12 +22,7 @@
       "room_type": "bedroom_master",
       "brief": "Calm Japandi bedroom with warm wood and linen.",
       "preservation": "strict",
-      "expected_keep": [
-        "window",
-        "door",
-        "ceiling",
-        "bed position"
-      ]
+      "expected_keep": ["window", "door", "ceiling", "bed position"]
     },
     {
       "id": "sample-arch-strict",
@@ -40,11 +35,7 @@
       "room_type": "living",
       "brief": "Warm modern Indian living room with cane and teak accents.",
       "preservation": "strict",
-      "expected_keep": [
-        "arch",
-        "window",
-        "ceiling"
-      ]
+      "expected_keep": ["arch", "window", "ceiling"]
     },
     {
       "id": "sample-evening-strict",
@@ -57,11 +48,7 @@
       "room_type": "living",
       "brief": "Bright Scandinavian living room for daytime family use.",
       "preservation": "strict",
-      "expected_keep": [
-        "window",
-        "walls",
-        "ceiling"
-      ]
+      "expected_keep": ["window", "walls", "ceiling"]
     },
     {
       "id": "sample-cove-strict",
@@ -74,11 +61,7 @@
       "room_type": "living",
       "brief": "Minimal living room in cool neutrals with soft cove light.",
       "preservation": "strict",
-      "expected_keep": [
-        "cove ceiling",
-        "panelling",
-        "window"
-      ]
+      "expected_keep": ["cove ceiling", "panelling", "window"]
     },
     {
       "id": "sample-bedroom-flexible",
@@ -91,11 +74,7 @@
       "room_type": "bedroom_master",
       "brief": "Boutique hotel bedroom with deep green and brass.",
       "preservation": "flexible",
-      "expected_keep": [
-        "window",
-        "door",
-        "ceiling"
-      ]
+      "expected_keep": ["window", "door", "ceiling"]
     },
     {
       "id": "sample-arch-flexible",
@@ -108,10 +87,7 @@
       "room_type": "living",
       "brief": "Mediterranean living room with limewash walls and terracotta.",
       "preservation": "flexible",
-      "expected_keep": [
-        "arch",
-        "window"
-      ]
+      "expected_keep": ["arch", "window"]
     },
     {
       "id": "sample-evening-conceptual",
@@ -149,11 +125,7 @@
       "room_type": "living",
       "brief": "Warm modern living room with a teak sofa and jute rug.",
       "preservation": "strict",
-      "expected_keep": [
-        "window",
-        "door",
-        "back wall"
-      ]
+      "expected_keep": ["window", "door", "back wall"]
     },
     {
       "id": "syn-bedroom-strict",
@@ -165,10 +137,7 @@
       "room_type": "bedroom_master",
       "brief": "Soft pastel bedroom with rattan headboard.",
       "preservation": "strict",
-      "expected_keep": [
-        "window",
-        "door"
-      ]
+      "expected_keep": ["window", "door"]
     },
     {
       "id": "syn-kitchen-strict",
@@ -180,10 +149,7 @@
       "room_type": "kitchen_modular",
       "brief": "White modular kitchen with wood shelves.",
       "preservation": "strict",
-      "expected_keep": [
-        "window",
-        "door"
-      ]
+      "expected_keep": ["window", "door"]
     },
     {
       "id": "syn-living-flexible-ref",
@@ -195,10 +161,7 @@
       "room_type": "living",
       "brief": "Earthy living room in the colours of the inspiration picture.",
       "preservation": "flexible",
-      "expected_keep": [
-        "window",
-        "door"
-      ],
+      "expected_keep": ["window", "door"],
       "references": [
         {
           "ref": {
@@ -238,12 +201,7 @@
       },
       "edit_kind": "replace",
       "instruction": "A three-seat sofa in rust velvet.",
-      "expected_keep": [
-        "window",
-        "door",
-        "floor",
-        "back wall"
-      ]
+      "expected_keep": ["window", "door", "floor", "back wall"]
     },
     {
       "id": "syn-living-edit-floor",
@@ -261,11 +219,7 @@
       },
       "edit_kind": "material",
       "instruction": "Light oak wooden floor.",
-      "expected_keep": [
-        "window",
-        "door",
-        "sofa"
-      ]
+      "expected_keep": ["window", "door", "sofa"]
     },
     {
       "id": "syn-bedroom-edit-wall",
@@ -283,11 +237,7 @@
       },
       "edit_kind": "colour",
       "instruction": "Sage green paint.",
-      "expected_keep": [
-        "window",
-        "door",
-        "floor"
-      ]
+      "expected_keep": ["window", "door", "floor"]
     },
     {
       "id": "sample-arch-edit-box",
@@ -306,11 +256,7 @@
       },
       "edit_kind": "replace",
       "instruction": "A low teak coffee table.",
-      "expected_keep": [
-        "arch",
-        "window",
-        "walls"
-      ]
+      "expected_keep": ["arch", "window", "walls"]
     },
     {
       "id": "sample-cove-edit-remove",
@@ -329,10 +275,7 @@
       },
       "edit_kind": "remove",
       "instruction": "Remove what is there and show the floor.",
-      "expected_keep": [
-        "cove ceiling",
-        "panelling"
-      ]
+      "expected_keep": ["cove ceiling", "panelling"]
     }
   ]
 }

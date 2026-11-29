@@ -10,12 +10,17 @@ import styles from '../studio.module.css';
  * ("Save this view", go to one, remove one). Each part shows only when its switch is on. The view's
  * own camera is read and set through the callbacks; nothing here touches three.js.
  */
-export const PRECISION_3D = 'A model of your plan for ideas, not a photo or a construction drawing.';
+export const PRECISION_3D =
+  'A model of your plan for ideas, not a photo or a construction drawing.';
 
 const K = 1000;
 
 export function toPlanCamera(name: string, levelId: string | null, c: PresetCamera): PlanCamera {
-  const mm = (v: { x: number; y: number; z: number }) => ({ x_mm: Math.round(v.x * K), y_mm: Math.round(v.z * K), z_mm: Math.round(v.y * K) });
+  const mm = (v: { x: number; y: number; z: number }) => ({
+    x_mm: Math.round(v.x * K),
+    y_mm: Math.round(v.z * K),
+    z_mm: Math.round(v.y * K),
+  });
   return {
     name,
     level_id: levelId,
@@ -29,7 +34,11 @@ export function toPlanCamera(name: string, levelId: string | null, c: PresetCame
 }
 
 export function fromPlanCamera(p: PlanCamera): PresetCamera {
-  const v = (q: { x_mm: number; y_mm: number; z_mm: number }) => ({ x: q.x_mm / K, y: q.z_mm / K, z: q.y_mm / K });
+  const v = (q: { x_mm: number; y_mm: number; z_mm: number }) => ({
+    x: q.x_mm / K,
+    y: q.z_mm / K,
+    z: q.y_mm / K,
+  });
   return {
     kind: p.kind,
     target: v(p.target),
@@ -82,7 +91,11 @@ export function View3DTools({
             <span>Ceilings</span>
           </label>
           <label className={styles.field}>
-            <span>{hour === null ? 'Sun: as the light mood' : `Sun at ${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}`}</span>
+            <span>
+              {hour === null
+                ? 'Sun: as the light mood'
+                : `Sun at ${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}`}
+            </span>
             <input
               type="range"
               aria-label="Time of day"
@@ -127,7 +140,13 @@ export function View3DTools({
               setName('');
             }}
           >
-            <input aria-label="View name" placeholder="Name this view" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+            <input
+              aria-label="View name"
+              placeholder="Name this view"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+            />
             <button type="submit" className={styles.btn}>
               Save this view
             </button>
@@ -139,7 +158,12 @@ export function View3DTools({
                   <button type="button" className={styles.btn} onClick={() => onGo(c)}>
                     {c.name}
                   </button>
-                  <button type="button" className={styles.btn} aria-label={`Remove ${c.name}`} onClick={() => onDelete(c.name)}>
+                  <button
+                    type="button"
+                    className={styles.btn}
+                    aria-label={`Remove ${c.name}`}
+                    onClick={() => onDelete(c.name)}
+                  >
                     Remove
                   </button>
                 </li>

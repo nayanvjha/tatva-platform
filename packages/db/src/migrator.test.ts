@@ -4725,16 +4725,22 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
 
 describe('0082 credits (G-24)', () => {
   it('keeps the ledger append-only, signs and staff rows checked, one charge per key, balance never below zero', async () => {
-    const [u] = await temp.sql<{ id: string }[]>`INSERT INTO users (phone) VALUES ('+919000024001') RETURNING id`;
+    const [u] = await temp.sql<
+      { id: string }[]
+    >`INSERT INTO users (phone) VALUES ('+919000024001') RETURNING id`;
     const [staff] = await temp.sql<{ id: string }[]>`
       INSERT INTO staff (email, name, role) VALUES ('g24-admin@example.test', 'Admin', 'super_admin') RETURNING id`;
     const user = u!.id;
     await temp.sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${user}, 5)`;
-    await expect(temp.sql`UPDATE credit_accounts SET balance = -1 WHERE user_id = ${user}`).rejects.toThrow(/credit_accounts_balance_ck/);
+    await expect(
+      temp.sql`UPDATE credit_accounts SET balance = -1 WHERE user_id = ${user}`,
+    ).rejects.toThrow(/credit_accounts_balance_ck/);
     const [row] = await temp.sql<{ id: string }[]>`
       INSERT INTO credit_ledger (user_id, kind, amount, balance_after, staff_id, reason, idempotency_key)
       VALUES (${user}, 'grant', 5, 5, ${staff!.id}, 'Founder test credits', 'grant:1') RETURNING id`;
-    await expect(temp.sql`UPDATE credit_ledger SET amount = 50 WHERE id = ${row!.id}`).rejects.toThrow(/append-only/);
+    await expect(
+      temp.sql`UPDATE credit_ledger SET amount = 50 WHERE id = ${row!.id}`,
+    ).rejects.toThrow(/append-only/);
     // A grant needs staff and a reason; a charge takes away and names its run.
     await expect(
       temp.sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key) VALUES (${user}, 'grant', 5, 10, 'grant:2')`,

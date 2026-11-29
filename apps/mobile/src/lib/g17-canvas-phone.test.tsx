@@ -2,8 +2,28 @@ import { PAGE, scene } from '@tatva/core';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
 import { SceneView } from '@/components/canvas/SceneView';
-import { alignOps, beginSave, change, conflicted, distributeOps, fromServer, redo, retryDelay, saved, saveFailed, undo } from './canvas/doc';
-import { clampZoom, fitRect, hitTest, isHidden, snapAngle, toCanvas, zoomAt } from './canvas/viewport';
+import {
+  alignOps,
+  beginSave,
+  change,
+  conflicted,
+  distributeOps,
+  fromServer,
+  redo,
+  retryDelay,
+  saved,
+  saveFailed,
+  undo,
+} from './canvas/doc';
+import {
+  clampZoom,
+  fitRect,
+  hitTest,
+  isHidden,
+  snapAngle,
+  toCanvas,
+  zoomAt,
+} from './canvas/viewport';
 import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from './editor/gestures';
 
 /**
@@ -12,7 +32,20 @@ import { EDGE_GUARD, HANDLE_TARGET, TAP_SLOP } from './editor/gestures';
  * frame clipping, and a migrated A4 board keeping every item where it was (fixture comparison).
  */
 const el = (id: string, o: Partial<scene.SceneElement> = {}) => ({
-  id, type: 'shape' as const, parent_id: null, z: 1, x: 0, y: 0, w: 100, h: 100, rotation: 0, props: { shape: 'rectangle', fill: 'sage' }, locked: false, version: 1, file_id: null, ...o,
+  id,
+  type: 'shape' as const,
+  parent_id: null,
+  z: 1,
+  x: 0,
+  y: 0,
+  w: 100,
+  h: 100,
+  rotation: 0,
+  props: { shape: 'rectangle', fill: 'sage' },
+  locked: false,
+  version: 1,
+  file_id: null,
+  ...o,
 });
 
 describe('save machine and history', () => {
@@ -44,10 +77,19 @@ describe('save machine and history', () => {
   });
 
   it('aligns left and top, centres, and spreads three or more evenly; locked items stay', () => {
-    const s = fromServer(1, [el('a', { x: 10, y: 50 }), el('b', { x: 40, y: 20 }), el('c', { x: 200, y: 5, locked: true }), el('d', { x: 100 })]);
+    const s = fromServer(1, [
+      el('a', { x: 10, y: 50 }),
+      el('b', { x: 40, y: 20 }),
+      el('c', { x: 200, y: 5, locked: true }),
+      el('d', { x: 100 }),
+    ]);
     expect(alignOps(s, ['a', 'b'], 'left')).toEqual([{ op: 'update', id: 'b', fields: { x: 10 } }]);
-    expect(alignOps(s, ['a', 'b', 'c'], 'top')).toEqual([{ op: 'update', id: 'a', fields: { y: 20 } }]);
-    expect(distributeOps(s, ['a', 'b', 'd'])).toEqual([{ op: 'update', id: 'b', fields: { x: 55 } }]);
+    expect(alignOps(s, ['a', 'b', 'c'], 'top')).toEqual([
+      { op: 'update', id: 'a', fields: { y: 20 } },
+    ]);
+    expect(distributeOps(s, ['a', 'b', 'd'])).toEqual([
+      { op: 'update', id: 'b', fields: { x: 55 } },
+    ]);
   });
 });
 
@@ -65,7 +107,12 @@ describe('viewport and gesture rules', () => {
   });
 
   it('hits the top-most item, and a child of a group selects the group', () => {
-    const sc = scene.sceneFrom([el('back', { z: 1 }), el('front', { z: 2, x: 50 }), el('g', { type: 'group', z: 3, x: 300, props: {} }), el('kid', { parent_id: 'g', x: 0 })]);
+    const sc = scene.sceneFrom([
+      el('back', { z: 1 }),
+      el('front', { z: 2, x: 50 }),
+      el('g', { type: 'group', z: 3, x: 300, props: {} }),
+      el('kid', { parent_id: 'g', x: 0 }),
+    ]);
     expect(hitTest(sc, { x: 60, y: 10 })).toBe('front');
     expect(hitTest(sc, { x: 10, y: 10 })).toBe('back');
     expect(hitTest(sc, { x: 310, y: 10 })).toBe('g');
@@ -73,7 +120,12 @@ describe('viewport and gesture rules', () => {
   });
 
   it('G-17 gap: never hits a hidden layer or anything inside a hidden group', () => {
-    const sc = scene.sceneFrom([el('back', { z: 1 }), el('front', { z: 2, hidden: true }), el('g', { type: 'group', z: 3, x: 300, props: {}, hidden: true }), el('kid', { parent_id: 'g', x: 0 })]);
+    const sc = scene.sceneFrom([
+      el('back', { z: 1 }),
+      el('front', { z: 2, hidden: true }),
+      el('g', { type: 'group', z: 3, x: 300, props: {}, hidden: true }),
+      el('kid', { parent_id: 'g', x: 0 }),
+    ]);
     expect(hitTest(sc, { x: 10, y: 10 })).toBe('back');
     expect(hitTest(sc, { x: 310, y: 10 })).toBeNull();
     expect(isHidden(sc, 'kid')).toBe(true);
@@ -90,10 +142,21 @@ describe('renderer', () => {
       el('bottom', { z: 0 }),
     ]);
     render(<SceneView docId="d" sc={sc} files={new Map()} selected={[]} visible={new Set()} />);
-    const ids = screen.UNSAFE_root.findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('el-') && typeof n.type === 'string').map((n) => n.props.testID as string);
-    expect(ids.filter((i) => ['el-bottom', 'el-frame', 'el-top'].includes(i))).toEqual(['el-bottom', 'el-frame', 'el-top']);
+    const ids = screen.UNSAFE_root.findAll(
+      (n) =>
+        typeof n.props.testID === 'string' &&
+        n.props.testID.startsWith('el-') &&
+        typeof n.type === 'string',
+    ).map((n) => n.props.testID as string);
+    expect(ids.filter((i) => ['el-bottom', 'el-frame', 'el-top'].includes(i))).toEqual([
+      'el-bottom',
+      'el-frame',
+      'el-top',
+    ]);
     const frame = screen.getByTestId('el-frame');
-    expect(frame.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ overflow: 'hidden' })]));
+    expect(frame.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ overflow: 'hidden' })]),
+    );
     expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
     expect(screen.getByLabelText('Image, Made with Tatva AI, in frame Room')).toBeTruthy();
   });
@@ -102,9 +165,44 @@ describe('renderer', () => {
 describe('a migrated A4 board (fixture comparison)', () => {
   it('opens as one A4 frame with every item in the same place and size', () => {
     const placements = [
-      { id: 'p1', kind: 'item' as const, item_id: 'i1', x: 20, y: 30, w: 200, h: 150, crop: null, keep_proportions: true, caption: false },
-      { id: 'p2', kind: 'label' as const, text: 'Our kitchen', font: 'display', size: 'l', colour: 'ink', align: 'left', caption: false, x: 20, y: 400, w: 300, h: 40 },
-      { id: 'p3', kind: 'item' as const, item_id: 'i2', x: 400, y: 100, w: 160, h: 220, crop: null, keep_proportions: true, caption: false },
+      {
+        id: 'p1',
+        kind: 'item' as const,
+        item_id: 'i1',
+        x: 20,
+        y: 30,
+        w: 200,
+        h: 150,
+        crop: null,
+        keep_proportions: true,
+        caption: false,
+      },
+      {
+        id: 'p2',
+        kind: 'label' as const,
+        text: 'Our kitchen',
+        font: 'display',
+        size: 'l',
+        colour: 'ink',
+        align: 'left',
+        caption: false,
+        x: 20,
+        y: 400,
+        w: 300,
+        h: 40,
+      },
+      {
+        id: 'p3',
+        kind: 'item' as const,
+        item_id: 'i2',
+        x: 400,
+        y: 100,
+        w: 160,
+        h: 220,
+        crop: null,
+        keep_proportions: true,
+        caption: false,
+      },
     ];
     let n = 0;
     const { elements, skipped } = scene.boardToElements(
@@ -130,9 +228,16 @@ const mockEditor = jest.fn((_p: { boardId: string }) => null);
 const mockCanvas = jest.fn((_p: { id: string }) => null);
 let mockFlags: Record<string, boolean> = {};
 let mockForBoard: () => Promise<string | null> = () => Promise.resolve(null);
-jest.mock('@/components/editor/BoardEditorScreen', () => ({ BoardEditorScreen: (p: { boardId: string }) => mockEditor(p) }));
-jest.mock('@/components/canvas/CanvasScreen', () => ({ CanvasScreen: (p: { id: string }) => mockCanvas(p) }));
-jest.mock('@/lib/features', () => ({ useFeatures: () => mockFlags, featureOn: (f: Record<string, boolean>, k: string) => !!f[k] }));
+jest.mock('@/components/editor/BoardEditorScreen', () => ({
+  BoardEditorScreen: (p: { boardId: string }) => mockEditor(p),
+}));
+jest.mock('@/components/canvas/CanvasScreen', () => ({
+  CanvasScreen: (p: { id: string }) => mockCanvas(p),
+}));
+jest.mock('@/lib/features', () => ({
+  useFeatures: () => mockFlags,
+  featureOn: (f: Record<string, boolean>, k: string) => !!f[k],
+}));
 jest.mock('@/lib/canvas/api', () => ({ canvasForBoard: () => mockForBoard() }));
 
 describe('board opens the canvas only with the flag on and a canvas made', () => {

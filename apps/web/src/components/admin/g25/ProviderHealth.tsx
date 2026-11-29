@@ -17,7 +17,13 @@ export function ProviderHealth({ providers }: { providers: string[] }) {
   const check = async (name: string) => {
     setBusy(name);
     try {
-      const r = await adminSend('POST', `/ai/providers/${encodeURIComponent(name)}/health`, {}, AdminProviderHealth, reason.trim());
+      const r = await adminSend(
+        'POST',
+        `/ai/providers/${encodeURIComponent(name)}/health`,
+        {},
+        AdminProviderHealth,
+        reason.trim(),
+      );
       setResults((m) => ({ ...m, [name]: r }));
     } catch (e) {
       setResults((m) => ({ ...m, [name]: 'failed' }));
@@ -38,16 +44,28 @@ export function ProviderHealth({ providers }: { providers: string[] }) {
       <h2 id="provider-health" className="t-title-2">
         Provider check
       </h2>
-      <p>Looks one model up with the stored key. No prompt is sent and nothing is charged by the call itself.</p>
+      <p>
+        Looks one model up with the stored key. No prompt is sent and nothing is charged by the call
+        itself.
+      </p>
       <label>
         <span>Why are you checking?</span>
-        <input minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input
+          minLength={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
       <ul>
         {providers.map((name) => (
           <li key={name}>
             <strong>{name}</strong>{' '}
-            <button type="button" disabled={reason.trim().length < 3 || busy !== null} onClick={() => void check(name)}>
+            <button
+              type="button"
+              disabled={reason.trim().length < 3 || busy !== null}
+              onClick={() => void check(name)}
+            >
               Check
             </button>
             <span role="status"> {line(name)}</span>

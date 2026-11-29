@@ -1,6 +1,13 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, type DbHandle } from '@tatva/db';
-import { AI_QUEUE, CANVAS_EXPORT_QUEUE, EXPORT_QUEUE, MAINTENANCE_QUEUE, MEDIA_QUEUE, Storage } from '@tatva/storage';
+import {
+  AI_QUEUE,
+  CANVAS_EXPORT_QUEUE,
+  EXPORT_QUEUE,
+  MAINTENANCE_QUEUE,
+  MEDIA_QUEUE,
+  Storage,
+} from '@tatva/storage';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';

@@ -23,12 +23,17 @@ describe('spatial_explain hook (SI-008)', () => {
 
   it('accepts a plain rewording of the engine text', () => {
     expect(
-      spatialExplainIssues(out('Not many rooms catch direct sun yet, so the light could be better.'), params),
+      spatialExplainIssues(
+        out('Not many rooms catch direct sun yet, so the light could be better.'),
+        params,
+      ),
     ).toEqual([]);
   });
 
   it('refuses a finding id it was not given', () => {
-    expect(spatialExplainIssues(out('Fine.', 'finding-vastu'), params)[0]?.rule).toBe('unknown_finding');
+    expect(spatialExplainIssues(out('Fine.', 'finding-vastu'), params)[0]?.rule).toBe(
+      'unknown_finding',
+    );
   });
 
   it('refuses a number the engine text does not hold', () => {

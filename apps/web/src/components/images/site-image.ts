@@ -13,11 +13,10 @@ export function siteImageSrc(fileId: string, variant: SiteImageVariant = 'displa
   return `/images/${fileId}/${variant}`;
 }
 
-export function siteImageSrcSet(
-  fileId: string,
-  rungs: readonly ('w400' | 'w800')[] = [],
-): string {
-  const variants: SiteImageVariant[] = [...new Set<SiteImageVariant>([...rungs, 'thumb', 'display'])];
+export function siteImageSrcSet(fileId: string, rungs: readonly ('w400' | 'w800')[] = []): string {
+  const variants: SiteImageVariant[] = [
+    ...new Set<SiteImageVariant>([...rungs, 'thumb', 'display']),
+  ];
   return variants
     .sort((a, b) => WIDTH[a] - WIDTH[b])
     .map((v) => `${siteImageSrc(fileId, v)} ${WIDTH[v]}w`)

@@ -179,10 +179,15 @@ describe('ADMIN-020 prohibited capabilities', () => {
 
 describe('G-06 Collections roles', () => {
   it('lets Support read and only Operations and Super admin write', () => {
-    const rows = staffRoutes().filter((r) => /^\/api\/v1\/admin\/(collections|taxonomy\/nodes)/.test(r.path));
+    const rows = staffRoutes().filter((r) =>
+      /^\/api\/v1\/admin\/(collections|taxonomy\/nodes)/.test(r.path),
+    );
     expect(rows.length).toBe(18);
     for (const r of rows) {
-      const roles = r.access?.realm === 'admin' && r.access.auth === 'staff' ? [...r.access.staffRoles].sort() : [];
+      const roles =
+        r.access?.realm === 'admin' && r.access.auth === 'staff'
+          ? [...r.access.staffRoles].sort()
+          : [];
       expect(roles, `${r.method} ${r.path}`).toEqual(
         r.method === 'GET' ? ['ops', 'super_admin', 'support'] : ['ops', 'super_admin'],
       );

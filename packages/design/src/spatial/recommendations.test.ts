@@ -56,7 +56,9 @@ describe('recommendationsForIndex', () => {
   });
 
   it('gives every recommendation an estimated impact and a feasibility', () => {
-    const recs = recommendationsForIndex(index([pillar('light_solar', 3)]), { includeResolved: false });
+    const recs = recommendationsForIndex(index([pillar('light_solar', 3)]), {
+      includeResolved: false,
+    });
     expect(recs.length).toBeGreaterThan(0);
     for (const r of recs) {
       expect(r.estimatedImpact).toBeGreaterThan(0);

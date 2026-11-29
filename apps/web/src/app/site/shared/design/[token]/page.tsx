@@ -35,7 +35,8 @@ export default async function SharedDesignRoute({
   const res = await publicRead(`/design/shared/${encodeURIComponent(token)}`, SharedDesign);
   if (res.kind === 'gone' || (res.kind === 'failed' && res.status >= 400 && res.status < 500))
     notFound();
-  if (res.kind !== 'ok') throw new Error(`shared design ${res.kind === 'failed' ? res.status : ''}`);
+  if (res.kind !== 'ok')
+    throw new Error(`shared design ${res.kind === 'failed' ? res.status : ''}`);
   const d = res.data;
   const room = d.scene.room;
   const estimated = room.width.state !== 'site_verified' || room.depth.state !== 'site_verified';

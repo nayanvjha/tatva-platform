@@ -91,9 +91,7 @@ export function ExportDialog({
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
         ...(pro.runningDims ? { runningDims: true } : {}),
-      }).filter(
-        (f) => !only || f.level_id === only,
-      );
+      }).filter((f) => !only || f.level_id === only);
       for (const f of files) {
         const name = multi ? `${fileBase}-${safeFileName(f.level_name)}` : fileBase;
         download(`${name}.dxf`, 'application/dxf', f.dxf);
@@ -285,7 +283,10 @@ export function ExportDialog({
                 download(
                   `${fileBase}.ifc`,
                   'application/x-step',
-                  planIfc(plan, { generated_at: new Date().toISOString(), confirmed: pro.confirmed }),
+                  planIfc(plan, {
+                    generated_at: new Date().toISOString(),
+                    confirmed: pro.confirmed,
+                  }),
                 );
                 setMsg('IFC4 file downloaded.');
               } catch {

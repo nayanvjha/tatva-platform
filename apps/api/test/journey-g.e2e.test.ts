@@ -35,7 +35,8 @@ const as = (t: string) => ({
   },
 });
 const setFlag = (key: string, enabled: boolean) =>
-  h.db.sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify({ enabled })}::jsonb, 'test')
+  h.db
+    .sql`INSERT INTO settings (key, value, description) VALUES (${key}, ${JSON.stringify({ enabled })}::jsonb, 'test')
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 let item: string;
 let projectId: string;
@@ -43,7 +44,13 @@ let projectId: string;
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 10 });
   owner = await memberFactory(h, '97527')('Journey Member', 'homeowner');
-  for (const f of ['features.plan_studio', 'features.project_spine', 'features.design_collections', 'features.canvas_web', 'features.canvas_export'])
+  for (const f of [
+    'features.plan_studio',
+    'features.project_spine',
+    'features.design_collections',
+    'features.canvas_web',
+    'features.canvas_export',
+  ])
     await setFlag(f, true);
   const [src] = await h.db.sql<{ id: string }[]>`
     INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial G-27') RETURNING id`;
@@ -93,39 +100,91 @@ describe('the product journey (G-27, API form)', () => {
   });
 
   it('2 Save, 3 Open: saved into a project as an asset with collection provenance', async () => {
-    projectId = HomeProjectDetail.parse((await as(owner.token).post('/home-projects', { name: 'Journey flat' }).expect(201)).body).id;
+    projectId = HomeProjectDetail.parse(
+      (await as(owner.token).post('/home-projects', { name: 'Journey flat' }).expect(201)).body,
+    ).id;
     const saved = SaveToProjectResult.parse(
-      (await as(owner.token).post(`/collections/items/${item}/save-to-project`, { project_id: projectId }, randomUUID()).expect(200)).body,
+      (
+        await as(owner.token)
+          .post(
+            `/collections/items/${item}/save-to-project`,
+            { project_id: projectId },
+            randomUUID(),
+          )
+          .expect(200)
+      ).body,
     );
-    const list = ProjectAssetList.parse((await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body);
+    const list = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body,
+    );
     const asset = list.data.find((a) => a.id === saved.asset_id)!;
     expect(asset).toMatchObject({ source_kind: 'collection' });
     expect(asset.provenance).toMatchObject({ origin: 'collection', collection_item_id: item });
   });
 
   it('5 Send to Canvas, 6 Edit board, 8 Export: placed on a project canvas, moved, and an export queued', async () => {
-    const list = ProjectAssetList.parse((await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body);
+    const list = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(200)).body,
+    );
     const assetId = list.data[0]!.id;
-    const created = await as(owner.token).post('/canvas/documents', { title: 'Kitchen board', home_project_id: projectId }, randomUUID());
+    const created = await as(owner.token).post(
+      '/canvas/documents',
+      { title: 'Kitchen board', home_project_id: projectId },
+      randomUUID(),
+    );
     if (created.status !== 201) throw new Error(JSON.stringify(created.body));
     const doc = created.body as { id: string };
-    const placed = CanvasOpResult.parse((await as(owner.token).post(`/canvas/documents/${doc.id}/import`, { source: 'project_asset', asset_id: assetId, x: 40, y: 40 }).expect(201)).body);
-    const full = CanvasDocumentFull.parse((await as(owner.token).get(`/canvas/documents/${doc.id}`).expect(200)).body);
+    const placed = CanvasOpResult.parse(
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc.id}/import`, {
+            source: 'project_asset',
+            asset_id: assetId,
+            x: 40,
+            y: 40,
+          })
+          .expect(201)
+      ).body,
+    );
+    const full = CanvasDocumentFull.parse(
+      (await as(owner.token).get(`/canvas/documents/${doc.id}`).expect(200)).body,
+    );
     const el = full.elements.find((e) => e.type === 'image')!;
     expect(el).toBeTruthy();
     const moved = CanvasOpResult.parse(
-      (await as(owner.token).post(`/canvas/documents/${doc.id}/ops`, { base_version: placed.version, ops: [{ op: 'update', id: el.id, fields: { x: 120 } }] }).expect(200)).body,
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc.id}/ops`, {
+            base_version: placed.version,
+            ops: [{ op: 'update', id: el.id, fields: { x: 120 } }],
+          })
+          .expect(200)
+      ).body,
     );
     expect(moved.version).toBe(placed.version + 1);
-    const exp = CanvasExport.parse((await as(owner.token).post(`/canvas/documents/${doc.id}/exports`, { format: 'pdf', scope: { kind: 'board' } }).expect(202)).body);
+    const exp = CanvasExport.parse(
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc.id}/exports`, { format: 'pdf', scope: { kind: 'board' } })
+          .expect(202)
+      ).body,
+    );
     expect(exp).toMatchObject({ status: 'queued', format: 'pdf' });
   });
 
   it('ends with account deletion requested (J-10 runs in the worker; its own suite proves nothing is left)', async () => {
     // Deletion is a step-up action: a fresh code to the member's phone first.
-    await request(server()).post('/api/v1/auth/otp/request').set(bearer(owner.token)).send({ purpose: 'step_up', step_up_action: 'deletion_request' }).expect(202);
+    await request(server())
+      .post('/api/v1/auth/otp/request')
+      .set(bearer(owner.token))
+      .send({ purpose: 'step_up', step_up_action: 'deletion_request' })
+      .expect(202);
     const code = h.app.get<DevLogSmsSender>(SMS_SENDER).sent.at(-1)!.code;
-    const res = await as(owner.token).post('/me/deletion-request', { otp_code: code }, randomUUID());
+    const res = await as(owner.token).post(
+      '/me/deletion-request',
+      { otp_code: code },
+      randomUUID(),
+    );
     if (![200, 201, 202].includes(res.status)) throw new Error(JSON.stringify(res.body));
   });
 });

@@ -44,7 +44,8 @@ describe('runSpatialSnapshot (SI-006 server)', () => {
   it('renders the Snapshot PDF, stores it privately and marks the export ready', async () => {
     const { sql } = fakeSql((q) => {
       if (q.includes("SET status = 'preparing'")) return [claimed];
-      if (q.includes('FROM home_plans p')) return [{ title: 'Test home', scene, city: 'Bengaluru' }];
+      if (q.includes('FROM home_plans p'))
+        return [{ title: 'Test home', scene, city: 'Bengaluru' }];
       if (q.includes('INSERT INTO files')) return [{ id: 'f1' }];
       if (q.includes("SET status = 'ready'")) return [{ id: 'e1' }];
       return [];
@@ -67,7 +68,9 @@ describe('runSpatialSnapshot (SI-006 server)', () => {
   });
 
   it('fails with plan_gone when the plan or version was deleted', async () => {
-    const { sql, queries } = fakeSql((q) => (q.includes("SET status = 'preparing'") ? [claimed] : []));
+    const { sql, queries } = fakeSql((q) =>
+      q.includes("SET status = 'preparing'") ? [claimed] : [],
+    );
     const { storage, write } = fakeStorage();
     expect(await runSpatialSnapshot({ sql, storage }, 'e1')).toBe('failed');
     expect(write).not.toHaveBeenCalled();

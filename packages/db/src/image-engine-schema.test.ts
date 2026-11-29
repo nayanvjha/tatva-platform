@@ -22,14 +22,28 @@ afterAll(async () => {
 
 describe('0074 and 0075', () => {
   it('adds the five capability values and mirrors every ai_runs column', async () => {
-    const caps = (await temp.sql<{ v: string }[]>`SELECT unnest(enum_range(NULL::ai_capability))::text AS v`).map((r) => r.v);
-    for (const c of ['image_generate', 'image_outpaint', 'image_enhance', 'image_upscale', 'image_to_video']) expect(caps).toContain(c);
+    const caps = (
+      await temp.sql<{ v: string }[]>`SELECT unnest(enum_range(NULL::ai_capability))::text AS v`
+    ).map((r) => r.v);
+    for (const c of [
+      'image_generate',
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
+      'image_to_video',
+    ])
+      expect(caps).toContain(c);
     const cols = (
-      await temp.sql<{ c: string }[]>`SELECT column_name AS c FROM information_schema.columns WHERE table_name = 'ai_runs'`
+      await temp.sql<
+        { c: string }[]
+      >`SELECT column_name AS c FROM information_schema.columns WHERE table_name = 'ai_runs'`
     ).map((r) => r.c);
-    const mirrored: string[] = Object.values(getTableColumns(schema.aiRuns)).map((c: { name: string }) => c.name);
+    const mirrored: string[] = Object.values(getTableColumns(schema.aiRuns)).map(
+      (c: { name: string }) => c.name,
+    );
     expect(mirrored.sort()).toEqual(cols.sort());
-    for (const c of ['project_id', 'negative_prompt', 'mask_file_id', 'credits_charged']) expect(cols).toContain(c);
+    for (const c of ['project_id', 'negative_prompt', 'mask_file_id', 'credits_charged'])
+      expect(cols).toContain(c);
   });
 
   it('checks the negative prompt length and a non-negative credit count; indexes exist', async () => {
@@ -43,27 +57,49 @@ describe('0074 and 0075', () => {
     await expect(run('x'.repeat(1001), 0)).rejects.toThrow(/ai_runs_negative_ck/);
     await expect(run(null, -1)).rejects.toThrow(/ai_runs_credits_ck/);
     await run('clutter', 0);
-    const idx = (await temp.sql<{ i: string }[]>`SELECT indexname AS i FROM pg_indexes WHERE tablename = 'ai_runs'`).map((r) => r.i);
-    for (const i of ['ai_runs_project_idx', 'ai_runs_parent_idx', 'ai_runs_mask_idx']) expect(idx).toContain(i);
+    const idx = (
+      await temp.sql<
+        { i: string }[]
+      >`SELECT indexname AS i FROM pg_indexes WHERE tablename = 'ai_runs'`
+    ).map((r) => r.i);
+    for (const i of ['ai_runs_project_idx', 'ai_runs_parent_idx', 'ai_runs_mask_idx'])
+      expect(idx).toContain(i);
   });
 });
 
 describe('seed 073', () => {
   it('leaves every image capability and flag off, and never routes them to the fake adapter', async () => {
     const rows = Object.fromEntries(
-      (await temp.sql<{ key: string; value: unknown }[]>`SELECT key, value FROM settings WHERE key LIKE 'features.image_%' OR key IN ('ai.capabilities', 'ai.routes', 'ai.edit', 'ai.reaper')`).map(
-        (r) => [r.key, r.value],
-      ),
+      (
+        await temp.sql<
+          { key: string; value: unknown }[]
+        >`SELECT key, value FROM settings WHERE key LIKE 'features.image_%' OR key IN ('ai.capabilities', 'ai.routes', 'ai.edit', 'ai.reaper')`
+      ).map((r) => [r.key, r.value]),
     ) as Record<string, Record<string, unknown>>;
-    for (const f of ['image_edit', 'image_generate', 'image_outpaint', 'image_enhance', 'image_upscale'])
+    for (const f of [
+      'image_edit',
+      'image_generate',
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
+    ])
       expect(rows[`features.${f}`]).toEqual({ enabled: false });
-    for (const c of ['room_edit', 'image_generate', 'image_outpaint', 'image_enhance', 'image_upscale'])
+    for (const c of [
+      'room_edit',
+      'image_generate',
+      'image_outpaint',
+      'image_enhance',
+      'image_upscale',
+    ])
       expect(rows['ai.capabilities']![c]).toBe(false);
     const routes = rows['ai.routes'] as Record<string, { primary: string } | undefined>;
-    for (const c of ['image_outpaint', 'image_enhance', 'image_upscale']) expect(routes[c]?.primary).toBe('openai-image');
+    for (const c of ['image_outpaint', 'image_enhance', 'image_upscale'])
+      expect(routes[c]?.primary).toBe('openai-image');
     expect(routes.image_generate).toBeUndefined();
     expect(rows['ai.edit']).toEqual({ feather_px: 4, aspect_tolerance: 0.02 });
-    expect((rows['ai.reaper'] as { per_capability: Record<string, number> }).per_capability).toMatchObject({ image_upscale: 5 });
+    expect(
+      (rows['ai.reaper'] as { per_capability: Record<string, number> }).per_capability,
+    ).toMatchObject({ image_upscale: 5 });
     const prompts = await temp.sql<{ active: boolean }[]>`
       SELECT active FROM ai_prompts WHERE capability IN ('image_generate', 'image_outpaint', 'image_enhance', 'image_upscale')`;
     expect(prompts.length).toBe(4);

@@ -14,8 +14,20 @@ describe('INR per USD from settings', () => {
     expect(inrPerUsd()).toBe(100);
   });
   it('reaches the adapter estimate', () => {
-    const a = new AnthropicAdapter({ apiKey: 'test', baseUrl: 'https://api.anthropic.com' } as never);
-    const req = { capability: 'design_brief', model_id: 'claude-sonnet-5-5', prompt_version: 'p1', system: 's', user_text: 'x'.repeat(4000), schema: {}, images: [], max_output_tokens: 1000 } as never;
+    const a = new AnthropicAdapter({
+      apiKey: 'test',
+      baseUrl: 'https://api.anthropic.com',
+    } as never);
+    const req = {
+      capability: 'design_brief',
+      model_id: 'claude-sonnet-5-5',
+      prompt_version: 'p1',
+      system: 's',
+      user_text: 'x'.repeat(4000),
+      schema: {},
+      images: [],
+      max_output_tokens: 1000,
+    } as never;
     const at = (rate: number) => {
       setInrPerUsd(rate);
       return a.estimate('generateText', req);

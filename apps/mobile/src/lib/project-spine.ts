@@ -35,12 +35,23 @@ export const spineApi = {
       screenId: 'HP-01',
     }),
   assets: (id: string, q: string) =>
-    api.request(`/home-projects/${enc(id)}/assets?${q}`, { schema: ProjectAssetList, screenId: 'HP-02' }),
+    api.request(`/home-projects/${enc(id)}/assets?${q}`, {
+      schema: ProjectAssetList,
+      screenId: 'HP-02',
+    }),
   members: (id: string) =>
-    api.request(`/home-projects/${enc(id)}/members`, { schema: ProjectMemberList, screenId: 'HP-02' }),
+    api.request(`/home-projects/${enc(id)}/members`, {
+      schema: ProjectMemberList,
+      screenId: 'HP-02',
+    }),
   leave: (id: string, memberId: string) =>
-    api.request(`/home-projects/${enc(id)}/members/${enc(memberId)}`, { method: 'DELETE', schema: NoContent, screenId: 'HP-02' }),
-  library: (q: string) => api.request(`/me/library?${q}`, { schema: ProjectAssetList, screenId: 'HP-03' }),
+    api.request(`/home-projects/${enc(id)}/members/${enc(memberId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'HP-02',
+    }),
+  library: (q: string) =>
+    api.request(`/me/library?${q}`, { schema: ProjectAssetList, screenId: 'HP-03' }),
   saveToProject: (itemId: string, projectId: string, key: string) =>
     api.request(`/collections/items/${enc(itemId)}/save-to-project`, {
       method: 'POST',
@@ -57,9 +68,11 @@ export const SPINE_COPY = {
   projectsRow: 'Your home projects and the people on them',
   libraryRow: 'Everything saved in your projects',
   emptyProjects: 'No projects yet',
-  emptyProjectsBody: 'Save a design from Collections or start a plan, and it will have a home here.',
+  emptyProjectsBody:
+    'Save a design from Collections or start a plan, and it will have a home here.',
   emptyProject: 'Nothing here yet',
-  emptyProjectBody: 'Save designs from Collections into this project, and your plans and room versions will join them.',
+  emptyProjectBody:
+    'Save designs from Collections into this project, and your plans and room versions will join them.',
   emptyLibrary: 'Your library is empty',
   emptyLibraryBody: 'Pictures, plans and files from your projects will collect here.',
   noMatch: 'Nothing matches these filters',
@@ -158,6 +171,8 @@ export function spineQuery(f: SpineFilters, cursor: string | null = null): strin
 }
 
 /** Kinds with something in them, in the label order, for the filter chips. */
-export function kindsWithItems(counts: Partial<Record<ProjectAssetKind, number>>): ProjectAssetKind[] {
+export function kindsWithItems(
+  counts: Partial<Record<ProjectAssetKind, number>>,
+): ProjectAssetKind[] {
   return (Object.keys(KIND_LABEL) as ProjectAssetKind[]).filter((k) => (counts[k] ?? 0) > 0);
 }

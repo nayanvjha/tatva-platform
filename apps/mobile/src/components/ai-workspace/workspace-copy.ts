@@ -44,7 +44,8 @@ export const WS = {
   'ws.home.thumb_alt': 'Latest version of {name}',
   // RR-2: the simple start ("Upload, describe, generate").
   'ws.start.title': "Let's redesign your space",
-  'ws.start.body': 'Upload a photo of your room and let Tatva AI help you imagine something beautiful.',
+  'ws.start.body':
+    'Upload a photo of your room and let Tatva AI help you imagine something beautiful.',
   'ws.start.upload': 'Upload room photo',
   'ws.start.camera': 'Take a photo',
   'ws.start.examples': 'Try an example',
@@ -567,7 +568,8 @@ export const WS = {
   'ws.level.ai_image_help':
     'A picture made by Tatva AI from your photo. It is an idea, not a measured drawing.',
   'ws.level.ai_edit': 'Tatva AI edit',
-  'ws.level.ai_edit_help': 'One part changed by Tatva AI. The rest is kept from the version before.',
+  'ws.level.ai_edit_help':
+    'One part changed by Tatva AI. The rest is kept from the version before.',
   'ws.level.approximate': 'Approximate layout from a photo',
   'ws.level.approximate_help': 'Sizes are the ones you typed. Check them before you buy or build.',
   'ws.state.empty': 'Start with a photo of your room',

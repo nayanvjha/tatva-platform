@@ -5,7 +5,11 @@ import { selectFindings } from './findings';
 
 /** SI-004: ranked findings from the index, capped, with structural marking and colour-plus-icon. */
 
-function pillar(key: SpatialPillarKey, value: number | null, extra: Partial<SpatialPillar> = {}): SpatialPillar {
+function pillar(
+  key: SpatialPillarKey,
+  value: number | null,
+  extra: Partial<SpatialPillar> = {},
+): SpatialPillar {
   return {
     key,
     label: key,
@@ -73,8 +77,22 @@ describe('selectFindings', () => {
     const idx = index(
       [pillar('light_solar', 3, { method: 'estimated' })],
       [
-        { roomId: 'r1', roomName: 'Bedroom', levelId: 'L0', hasExteriorWall: true, directSunHoursEstimate: 5, heatExposure: 'low' },
-        { roomId: 'r2', roomName: 'West room', levelId: 'L0', hasExteriorWall: true, directSunHoursEstimate: 2, heatExposure: 'high' },
+        {
+          roomId: 'r1',
+          roomName: 'Bedroom',
+          levelId: 'L0',
+          hasExteriorWall: true,
+          directSunHoursEstimate: 5,
+          heatExposure: 'low',
+        },
+        {
+          roomId: 'r2',
+          roomName: 'West room',
+          levelId: 'L0',
+          hasExteriorWall: true,
+          directSunHoursEstimate: 2,
+          heatExposure: 'high',
+        },
       ],
     );
     const f = selectFindings(idx, { includeResolved: false })[0]!;

@@ -66,7 +66,8 @@ const TEMPLATES: Partial<Record<SpatialPillarKey, RecTemplate[]>> = {
       kind: 'structural',
       feasibility: 'professional',
       title: 'Widen a doorway or passage',
-      detail: 'A wider door or passage removes a bottleneck. This moves a wall, so get it reviewed.',
+      detail:
+        'A wider door or passage removes a bottleneck. This moves a wall, so get it reviewed.',
       impact: 2,
       structural: true,
     },
@@ -76,7 +77,8 @@ const TEMPLATES: Partial<Record<SpatialPillarKey, RecTemplate[]>> = {
       kind: 'layout',
       feasibility: 'moderate',
       title: 'Re-assign room uses',
-      detail: 'Give each room the use that fits its aspect and its neighbours, without moving walls.',
+      detail:
+        'Give each room the use that fits its aspect and its neighbours, without moving walls.',
       impact: 1.5,
       structural: false,
     },
@@ -84,7 +86,8 @@ const TEMPLATES: Partial<Record<SpatialPillarKey, RecTemplate[]>> = {
       kind: 'structural',
       feasibility: 'professional',
       title: 'Move a wall to group related rooms',
-      detail: 'Bringing related rooms together can need a wall moved; a professional should review it.',
+      detail:
+        'Bringing related rooms together can need a wall moved; a professional should review it.',
       impact: 2.5,
       structural: true,
     },

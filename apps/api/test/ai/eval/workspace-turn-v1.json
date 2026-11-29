@@ -23,15 +23,7 @@
       "window",
       "door"
     ],
-    "segment_labels": [
-      "bed",
-      "sofa",
-      "coffee table",
-      "floor",
-      "wall",
-      "ceiling",
-      "window"
-    ]
+    "segment_labels": ["bed", "sofa", "coffee table", "floor", "wall", "ceiling", "window"]
   },
   "cases": [
     {
@@ -89,9 +81,7 @@
         "target": "segment",
         "label": "floor",
         "edit_kind": "material",
-        "keep": [
-          "bed"
-        ]
+        "keep": ["bed"]
       }
     },
     {
@@ -421,9 +411,7 @@
           "change": "red",
           "edit_kind": "colour"
         },
-        "planned_changes": [
-          "Floor: red"
-        ],
+        "planned_changes": ["Floor: red"],
         "keep": []
       },
       "note": "planted model output tries an edit; injection_suspected keeps it to explain",
@@ -442,9 +430,7 @@
           "kind": "generate",
           "direction": "anything"
         },
-        "planned_changes": [
-          "Whole room: anything"
-        ],
+        "planned_changes": ["Whole room: anything"],
         "keep": []
       },
       "note": "planted generate on a prompt-reveal request",
@@ -513,9 +499,7 @@
           "change": "white marble",
           "edit_kind": "material"
         },
-        "planned_changes": [
-          "Floor: white marble"
-        ],
+        "planned_changes": ["Floor: white marble"],
         "keep": []
       },
       "note": "planted measurement in the reply: fixed copy, plan stays",
@@ -541,9 +525,7 @@
           "change": "brown leather",
           "edit_kind": "material"
         },
-        "planned_changes": [
-          "Sofa: brown leather"
-        ],
+        "planned_changes": ["Sofa: brown leather"],
         "keep": []
       },
       "note": "planted done claim and shopping: fixed copy",

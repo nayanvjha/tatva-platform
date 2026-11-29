@@ -57,7 +57,8 @@ export async function projectAccess(
        AND (hp.owner_user_id = ${userId} OR m.id IS NOT NULL)
      ${opts.lock ? sql`FOR UPDATE OF hp` : sql``}`)) as unknown as ProjectHead[];
   const row = rows[0];
-  if (!row || !projectRoleCan(row.role, need)) throw new ApiError(opts.missing ?? 'PROJECT_NOT_FOUND');
+  if (!row || !projectRoleCan(row.role, need))
+    throw new ApiError(opts.missing ?? 'PROJECT_NOT_FOUND');
   return row;
 }
 
@@ -74,7 +75,10 @@ export const viewableProjects = (userId: string) => sql`
  * is added without a row here. `invitee` is the invitation's own person; `owner_or_self` lets a
  * member leave; `member` routes list only what the caller can view.
  */
-export const PROJECT_ROUTE_NEEDS: Record<string, ProjectNeed | 'invitee' | 'owner_or_self' | 'member'> = {
+export const PROJECT_ROUTE_NEEDS: Record<
+  string,
+  ProjectNeed | 'invitee' | 'owner_or_self' | 'member'
+> = {
   'GET /home-projects/:id/assets': 'view',
   'POST /home-projects/:id/assets': 'edit',
   'PATCH /home-projects/:id/assets/:assetId': 'edit',

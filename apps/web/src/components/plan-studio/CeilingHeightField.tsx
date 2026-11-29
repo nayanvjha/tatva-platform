@@ -72,7 +72,11 @@ export function CeilingHeightField({
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && commit()}
       />
-      {error ? <span className={styles.error}>{error}</span> : <span className={styles.caption}>Leave empty to use the plan&apos;s height.</span>}
+      {error ? (
+        <span className={styles.error}>{error}</span>
+      ) : (
+        <span className={styles.caption}>Leave empty to use the plan&apos;s height.</span>
+      )}
     </label>
   );
 }

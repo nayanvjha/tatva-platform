@@ -61,11 +61,16 @@ describe('layers', () => {
     expect(sc.size).toBe(4);
     const child = layerRows(sc).find((r) => r.id === 'child')!;
     expect(child).toMatchObject({ hidden: true, ownHidden: false });
-    expect(layerRows(sc).find((r) => r.id === 'frame')).toMatchObject({ hidden: true, ownHidden: true });
+    expect(layerRows(sc).find((r) => r.id === 'frame')).toMatchObject({
+      hidden: true,
+      ownHidden: true,
+    });
     // Not drawn means not hit: the hit test on the drawn scene misses the hidden frame.
     expect(scene.hitTest(drawn, 15, 15)).toBeNull();
     expect(scene.hitTest(sc, 15, 15)).toBe('child');
-    expect(toggleHiddenOps(sc, 'frame')).toEqual([{ op: 'update', id: 'frame', fields: { hidden: false } }]);
+    expect(toggleHiddenOps(sc, 'frame')).toEqual([
+      { op: 'update', id: 'frame', fields: { hidden: false } },
+    ]);
     expect(toggleHiddenOps(sc, 'gone')).toEqual([]);
   });
 
@@ -96,7 +101,9 @@ describe('layers', () => {
     const s1 = change(s0, toggleHiddenOps(s0.scene, 'a'));
     expect(s1.scene.get('a')!.hidden).toBe(true);
     expect(s1.pending).toEqual([{ op: 'update', id: 'a', fields: { hidden: true } }]);
-    expect(s1.history.past.at(-1)!.undo).toEqual([{ op: 'update', id: 'a', fields: { hidden: false } }]);
+    expect(s1.history.past.at(-1)!.undo).toEqual([
+      { op: 'update', id: 'a', fields: { hidden: false } },
+    ]);
     expect(withoutHidden(s1.scene).has('a')).toBe(false);
   });
 });
@@ -213,10 +220,20 @@ describe('titleBlockOps (G-14 gap)', () => {
   it('adds four children inside the frame, above its other children, with the frame name and date', async () => {
     const { titleBlockOps } = await import('./geometry');
     let n = 0;
-    const ops = titleBlockOps({ id: 'f', w: 1600, h: 1000, props: { name: 'Kitchen plan' } }, 7, { project: 'Sharma home', date: '27 November 2026' }, () => `id${n++}`);
+    const ops = titleBlockOps(
+      { id: 'f', w: 1600, h: 1000, props: { name: 'Kitchen plan' } },
+      7,
+      { project: 'Sharma home', date: '27 November 2026' },
+      () => `id${n++}`,
+    );
     expect(ops).toHaveLength(4);
     expect(ops.every((o) => o.element.parent_id === 'f' && o.element.z > 7)).toBe(true);
-    expect(ops.map((o) => o.element.props.text)).toEqual(['Kitchen plan', 'Sharma home', '27 November 2026', 'Notes']);
+    expect(ops.map((o) => o.element.props.text)).toEqual([
+      'Kitchen plan',
+      'Sharma home',
+      '27 November 2026',
+      'Notes',
+    ]);
     for (const o of ops) {
       expect(o.element.x + o.element.w).toBeLessThanOrEqual(1600);
       expect(o.element.y + o.element.h).toBeLessThanOrEqual(1000);

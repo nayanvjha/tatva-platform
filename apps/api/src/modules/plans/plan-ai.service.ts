@@ -150,7 +150,10 @@ export class PlanAiService {
   }
 
   /** SI-008: the preflight's refusal for one inline capability (`on` when a call would pass it). */
-  async reasonFor(actor: UserActor, capability: PlanAiInlineCapability): Promise<PlanAiStatusReason> {
+  async reasonFor(
+    actor: UserActor,
+    capability: PlanAiInlineCapability,
+  ): Promise<PlanAiStatusReason> {
     return this.reason(actor, capability);
   }
 

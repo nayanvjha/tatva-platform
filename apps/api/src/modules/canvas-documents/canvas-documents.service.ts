@@ -494,7 +494,9 @@ export class CanvasDocumentsService {
         sets.push(sql`props = ${JSON.stringify(v)}::jsonb`);
         const fid = (v as Record<string, unknown>).file_id;
         if (typeof fid === 'string' || fid === null) sets.push(sql`file_id = ${fid}`);
-      } else if (['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'locked', 'hidden'].includes(k)) {
+      } else if (
+        ['parent_id', 'z', 'x', 'y', 'w', 'h', 'rotation', 'locked', 'hidden'].includes(k)
+      ) {
         sets.push(sql`${sql.identifier(k)} = ${v as string | number | boolean | null}`);
       }
     }
@@ -828,14 +830,21 @@ export class CanvasDocumentsService {
   }
 
   /** Places an import as one undoable batch on top of its parent's children. */
-  async importInto(actor: UserActor, id: string, body: CanvasImport, key?: string): Promise<CanvasOpResult> {
+  async importInto(
+    actor: UserActor,
+    id: string,
+    body: CanvasImport,
+    key?: string,
+  ): Promise<CanvasOpResult> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'edit');
     // G-14 gap: with an Idempotency-Key the new elements get ids derived from it, so a retried import
     // finds its own elements and answers them again instead of placing the item twice.
     const k = key?.trim();
-    if (k !== undefined && !/^[0-9a-f-]{36}$/i.test(k)) throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
-    const idFor = (i: number) => (k ? derivedUuid(`${actor.userId}|${id}|${k}|${i}`) : randomUUID());
+    if (k !== undefined && !/^[0-9a-f-]{36}$/i.test(k))
+      throw new ApiError('IDEMPOTENCY_KEY_REQUIRED');
+    const idFor = (i: number) =>
+      k ? derivedUuid(`${actor.userId}|${id}|${k}|${i}`) : randomUUID();
     if (k) {
       const again = (await this.db.execute(sql`
         SELECT ${ELEMENT_COLUMNS} FROM canvas_elements
@@ -878,8 +887,17 @@ export class CanvasDocumentsService {
    * from. Only for a member who may edit the project; a canvas editor who is not one places the item
    * on the canvas only. A second import of the same item adds nothing (the assets' unique indexes).
    */
-  private async recordProvenance(me: string, projectId: string, canvasId: string, body: CanvasImport): Promise<void> {
-    const provenance = JSON.stringify({ origin: 'canvas_import', canvas_document_id: canvasId, linked_by: 'member' });
+  private async recordProvenance(
+    me: string,
+    projectId: string,
+    canvasId: string,
+    body: CanvasImport,
+  ): Promise<void> {
+    const provenance = JSON.stringify({
+      origin: 'canvas_import',
+      canvas_document_id: canvasId,
+      linked_by: 'member',
+    });
     await this.db.transaction(async (tx) => {
       try {
         const head = await projectAccess(tx, me, projectId, 'edit');

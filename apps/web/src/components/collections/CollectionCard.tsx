@@ -15,7 +15,15 @@ export const CARD_SIZES = '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50
  * Never a price, a rating or an interstitial. Ratio: portrait on phone grids, landscape (G-01's
  * 3:2, which replaced 4:3) from 768 px; no new ratio token.
  */
-export function CollectionCard({ item, priority = false, saveOn }: { item: CollectionItemCard; priority?: boolean; saveOn: boolean }) {
+export function CollectionCard({
+  item,
+  priority = false,
+  saveOn,
+}: {
+  item: CollectionItemCard;
+  priority?: boolean;
+  saveOn: boolean;
+}) {
   return (
     <article className={styles.card} data-testid="collection-card" data-source={item.source}>
       <Link href={designPath(item.id, item.slug)} className={styles.cardLink} prefetch={false}>
@@ -54,7 +62,15 @@ export function CollectionCard({ item, priority = false, saveOn }: { item: Colle
   );
 }
 
-export function CardGrid({ items, saveOn, label }: { items: CollectionItemCard[]; saveOn: boolean; label: string }) {
+export function CardGrid({
+  items,
+  saveOn,
+  label,
+}: {
+  items: CollectionItemCard[];
+  saveOn: boolean;
+  label: string;
+}) {
   return (
     <ul className={styles.grid} aria-label={label} data-testid="collection-grid">
       {items.map((it, i) => (

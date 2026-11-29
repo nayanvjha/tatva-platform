@@ -4,7 +4,15 @@ import { TAPE_EXTRAS_HINT, tapeExtras, tapePrecision } from './tape-words';
 
 /** G-22 gap: the tape measure extras in words. */
 const box = () =>
-  applyPlanCommand(createBlankPlan('Box'), { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4000, h_mm: 3000, name: 'Hall', room_type: 'living' });
+  applyPlanCommand(createBlankPlan('Box'), {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4000,
+    h_mm: 3000,
+    name: 'Hall',
+    room_type: 'living',
+  });
 
 describe('tape extras', () => {
   it('gives the clear distance between two parallel walls with the precision words', () => {
@@ -15,9 +23,15 @@ describe('tape extras', () => {
       { x: t / 2, y: 1500 },
       { x: 4000 - t / 2, y: 1500 },
     ]);
-    expect(r.clear).toMatch(new RegExp(`^Clear between the walls, face to face: ${(4000 - t).toLocaleString('en-IN')} mm`));
+    expect(r.clear).toMatch(
+      new RegExp(
+        `^Clear between the walls, face to face: ${(4000 - t).toLocaleString('en-IN')} mm`,
+      ),
+    );
     expect(r.area).toBeNull();
-    expect(r.precision).toBe('Estimated: measured on the plan. Check on site before anything is made.');
+    expect(r.precision).toBe(
+      'Estimated: measured on the plan. Check on site before anything is made.',
+    );
     expect(tapePrecision(an)).toBe(r.precision);
   });
 

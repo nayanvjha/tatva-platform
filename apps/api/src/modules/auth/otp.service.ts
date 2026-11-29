@@ -174,7 +174,10 @@ export class OtpService {
         // C-1: every production use of the test code is on the audit record (no phone, no code).
         await this.db.db.transaction((tx) =>
           this.audit.write(tx, {
-            actor: { actorType: 'system', reason: 'internal test number (OTP_TEST_PRODUCTION_UNTIL)' },
+            actor: {
+              actorType: 'system',
+              reason: 'internal test number (OTP_TEST_PRODUCTION_UNTIL)',
+            },
             action: 'auth.test_code_issued',
             entityType: 'otp_challenge',
             entityId: id,

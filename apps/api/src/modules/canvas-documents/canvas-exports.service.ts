@@ -61,18 +61,27 @@ export class CanvasExportsService {
     const created = await this.db.transaction(async (tx) => {
       const { doc } = await this.docs.access(tx, actor.userId, id, 'edit', true);
       const [active] = (await tx.execute(sql`
-        SELECT id FROM canvas_exports WHERE document_id = ${id} AND status IN ('queued', 'preparing', 'rendering')`)) as unknown as { id: string }[];
+        SELECT id FROM canvas_exports WHERE document_id = ${id} AND status IN ('queued', 'preparing', 'rendering')`)) as unknown as {
+        id: string;
+      }[];
       if (active) throw new ApiError('CANVAS_EXPORT_ACTIVE', { export_id: active.id });
       if (body.scope.kind !== 'board') {
         const [{ n }] = (await tx.execute(sql`
           SELECT count(*)::int AS n FROM canvas_elements
            WHERE document_id = ${id} AND deleted_at IS NULL
              AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(body.scope.ids)}::jsonb)::uuid)
-             ${body.scope.kind === 'frames' ? sql`AND type = 'frame'` : sql``}`)) as unknown as [{ n: number }];
-        if (n === 0) throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.scope.ids', rule: 'nothing_to_export' }] });
+             ${body.scope.kind === 'frames' ? sql`AND type = 'frame'` : sql``}`)) as unknown as [
+          { n: number },
+        ];
+        if (n === 0)
+          throw new ApiError('VALIDATION_FAILED', {
+            issues: [{ path: '$.scope.ids', rule: 'nothing_to_export' }],
+          });
       }
       if (body.save_to_project && !doc.project_id)
-        throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.save_to_project', rule: 'no_project' }] });
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.save_to_project', rule: 'no_project' }],
+        });
       const [row] = (await tx.execute(sql`
         INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version)
         VALUES (${id}, ${actor.userId}, ${body.format},
@@ -104,9 +113,16 @@ export class CanvasExportsService {
     const r = await this.row(actor, exportId);
     let url: string | null = null;
     if (r.status === 'ready' && r.storage_key) {
-      const { url_ttl_seconds } = await this.settings.get(SETTING.canvasExportFeatures.key, SETTING.canvasExportFeatures.schema);
+      const { url_ttl_seconds } = await this.settings.get(
+        SETTING.canvasExportFeatures.key,
+        SETTING.canvasExportFeatures.schema,
+      );
       const name = `${r.title.slice(0, 60) || 'canvas'}.${r.format}`;
-      url = (await this.storage.signedRead(r.storage_key, MIME[r.format], url_ttl_seconds, { attachment: name })).url;
+      url = (
+        await this.storage.signedRead(r.storage_key, MIME[r.format], url_ttl_seconds, {
+          attachment: name,
+        })
+      ).url;
     }
     return {
       id: r.id,

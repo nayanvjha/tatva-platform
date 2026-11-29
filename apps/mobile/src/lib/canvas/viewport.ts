@@ -13,7 +13,10 @@ export interface View {
 export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 8;
 export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-export const toCanvas = (v: View, sx: number, sy: number) => ({ x: (sx - v.x) / v.scale, y: (sy - v.y) / v.scale });
+export const toCanvas = (v: View, sx: number, sy: number) => ({
+  x: (sx - v.x) / v.scale,
+  y: (sy - v.y) / v.scale,
+});
 
 /** Zoom by `factor` about a screen point, keeping that point still. */
 export function zoomAt(v: View, factor: number, sx: number, sy: number): View {
@@ -36,18 +39,26 @@ export function visibleRect(v: View, w: number, h: number): scene.Rect {
 /** The top-most element under a canvas point (children before parents, by z), or null. */
 /** G-17 gap: an element someone hid (on the web), or one inside a hidden group or frame. */
 export function isHidden(sc: Map<string, scene.SceneElement>, id: string): boolean {
-  for (let e = sc.get(id), n = 0; e && n < 64; e = e.parent_id ? sc.get(e.parent_id) : undefined, n++)
+  for (
+    let e = sc.get(id), n = 0;
+    e && n < 64;
+    e = e.parent_id ? sc.get(e.parent_id) : undefined, n++
+  )
     if (e.hidden) return true;
   return false;
 }
 
-export function hitTest(sc: Map<string, scene.SceneElement>, p: { x: number; y: number }): string | null {
+export function hitTest(
+  sc: Map<string, scene.SceneElement>,
+  p: { x: number; y: number },
+): string | null {
   const order = scene.drawOrder(sc);
   for (let i = order.length - 1; i >= 0; i--) {
     const e = order[i]!;
     if (isHidden(sc, e.id)) continue;
     const r = scene.absoluteRect(sc, e.id);
-    if (r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return scene.selectable(sc, e.id);
+    if (r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h)
+      return scene.selectable(sc, e.id);
   }
   return null;
 }

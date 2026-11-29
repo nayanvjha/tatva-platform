@@ -417,24 +417,56 @@ export const CLIENT_EVENT_PROPS = {
    * `collection_filter_applied` because `filter_applied` is the professionals discovery event.
    */
   collection_filter_applied: z
-    .object({ filter: z.enum(['node', 'style', 'colour', 'material', 'room_size', 'bhk', 'home_type', 'real_only', 'hide_ai', 'sort']) })
+    .object({
+      filter: z.enum([
+        'node',
+        'style',
+        'colour',
+        'material',
+        'room_size',
+        'bhk',
+        'home_type',
+        'real_only',
+        'hide_ai',
+        'sort',
+      ]),
+    })
     .strict(),
   /** G-12: a masked edit was sent from the Studio, by action; never the words or the picture. */
   studio_mask_edit_started: z.object({ kind: z.enum(['edit', 'remove']) }).strict(),
   /** G-14: an item placed on a canvas from the import panel, by tab; never the item. */
-  canvas_import_used: z.object({ tab: z.enum(['collections', 'studio', 'uploads', 'catalogue', 'plans', 'project_assets', 'boards']) }).strict(),
+  canvas_import_used: z
+    .object({
+      tab: z.enum([
+        'collections',
+        'studio',
+        'uploads',
+        'catalogue',
+        'plans',
+        'project_assets',
+        'boards',
+      ]),
+    })
+    .strict(),
   /** G-14: Present mode opened, with the number of frames shown. */
   canvas_present_started: z.object({ frames: z.number().int().min(0).max(500) }).strict(),
   /** G-14: a Studio version sent to a canvas, new or existing. */
   studio_sent_to_canvas: z.object({ target: z.enum(['new', 'existing']) }).strict(),
   /** G-15: an export asked for, by format and scope kind. */
-  canvas_exported: z.object({ format: z.enum(['png', 'jpg', 'pdf']), scope: z.enum(['board', 'frames', 'selection']) }).strict(),
+  canvas_exported: z
+    .object({
+      format: z.enum(['png', 'jpg', 'pdf']),
+      scope: z.enum(['board', 'frames', 'selection']),
+    })
+    .strict(),
   /** G-15: a comment posted, new thread or reply; never the words. */
   canvas_comment_added: z.object({ kind: z.enum(['thread', 'reply']) }).strict(),
   /** G-15: a share link made, by role. */
   canvas_shared: z.object({ role: z.enum(['viewer', 'commenter']) }).strict(),
   /** G-07: a public link copied or shared, by what was shared. */
-  share_link_copied: z.object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) }).strict(),
+  share_link_copied: z
+    .object({ target: z.enum(['design', 'collection']), method: z.enum(['copy', 'native']) })
+    .strict(),
 } as const;
 
 export type ClientEventName = keyof typeof CLIENT_EVENT_PROPS;
@@ -1042,22 +1074,54 @@ export const SERVER_EVENT_PROPS = {
   project_asset_added: z
     .object({
       project_id: id,
-      kind: z.enum(['file', 'studio_design', 'library_asset', 'redesign_version', 'ai_output', 'plan_version', 'canvas_document', 'video_job', 'board', 'product']),
-      source: z.enum(['upload', 'collection', 'studio', 'canvas', 'plan', 'video', 'catalogue', 'board']),
+      kind: z.enum([
+        'file',
+        'studio_design',
+        'library_asset',
+        'redesign_version',
+        'ai_output',
+        'plan_version',
+        'canvas_document',
+        'video_job',
+        'board',
+        'product',
+      ]),
+      source: z.enum([
+        'upload',
+        'collection',
+        'studio',
+        'canvas',
+        'plan',
+        'video',
+        'catalogue',
+        'board',
+      ]),
     })
     .strict(),
   project_member_invited: z
-    .object({ project_id: id, role: z.enum(['editor', 'commenter', 'viewer']), pending_account: z.boolean() })
+    .object({
+      project_id: id,
+      role: z.enum(['editor', 'commenter', 'viewer']),
+      pending_account: z.boolean(),
+    })
     .strict(),
   /** G-24: credits charged for a finished run (ids and amount only). */
   credits_charged: z
-    .object({ run_id: id, capability: z.string().regex(/^[a-z_]{1,40}$/), amount: z.number().int().min(0).max(10_000) })
+    .object({
+      run_id: id,
+      capability: z.string().regex(/^[a-z_]{1,40}$/),
+      amount: z.number().int().min(0).max(10_000),
+    })
     .strict(),
   /** G-24: credits given back for a run. */
   credits_refunded: z.object({ run_id: id, amount: z.number().int().min(0).max(10_000) }).strict(),
   /** G-24: a staff grant or revoke, or a starter grant (the member's id; never the reason). */
   credits_granted: z
-    .object({ user_id: id, kind: z.enum(['grant', 'revoke', 'starter']), amount: z.number().int().min(-100_000).max(100_000) })
+    .object({
+      user_id: id,
+      kind: z.enum(['grant', 'revoke', 'starter']),
+      amount: z.number().int().min(-100_000).max(100_000),
+    })
     .strict(),
 } as const;
 

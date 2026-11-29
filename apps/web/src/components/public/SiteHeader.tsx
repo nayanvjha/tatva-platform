@@ -28,13 +28,11 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
             {items.map((i, n) => (
               // G-04 (05_WEBSITE section 7): 4 links at 768 to 1023 px, 5 at 1024 to 1279 px, all
               // from 1280 px; the menu sheet holds the rest, so the bar never scrolls sideways.
-              <li key={i.key} className={n >= 5 ? styles.from1280 : n >= 4 ? styles.from1024 : undefined}>
-                <SiteNavLink
-                  item={i.key}
-                  placement="header"
-                  href={i.href}
-                  className={styles.link}
-                >
+              <li
+                key={i.key}
+                className={n >= 5 ? styles.from1280 : n >= 4 ? styles.from1024 : undefined}
+              >
+                <SiteNavLink item={i.key} placement="header" href={i.href} className={styles.link}>
                   {i.label}
                 </SiteNavLink>
               </li>
