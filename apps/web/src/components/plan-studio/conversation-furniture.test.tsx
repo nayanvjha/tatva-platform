@@ -160,6 +160,40 @@ describe('BF-091 preview pieces and helpers', () => {
     expect(b.preview.pieces).toEqual([]);
   });
 
+  it('IE-M1b: a real product that does not fit lists the verified ones that do, nothing swapped', () => {
+    const bed = (id: string, product: string, w: number, d: number, verified = true) => ({
+      catalogue_id: `${id}0000000-0000-4000-8000-000000000000`,
+      product_id: `${id}0000000-0000-4000-8000-00000000000a`,
+      brand: 'Example Maker',
+      product,
+      variant_label: 'One',
+      category: 'bed' as const,
+      width_mm: w,
+      depth_mm: d,
+      height_mm: 900,
+      front_access: 'none' as const,
+      verified,
+    });
+    const catalogue = [
+      bed('a', 'Giant bed', 9_000, 9_000),
+      bed('b', 'Single bed', 1_000, 2_000),
+      bed('c', 'Demo single', 1_000, 2_000, false),
+    ];
+    const call = {
+      name: 'place_furniture',
+      args: { item: { catalogue_id: catalogue[0]!.catalogue_id }, room: { name: 'Bedroom 1' } },
+    } as PlanToolCall;
+    const b = buildPreview([call], home(), 'add the giant bed', { ...opts, catalogue }, 'x');
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    expect(b.preview.commands).toEqual([]);
+    expect(b.preview.blocked).toBeTruthy();
+    expect(b.preview.pieces[0]).toBe('Real products that fit here:');
+    expect(b.preview.pieces.slice(1).map((l) => l.split(' (')[0])).toEqual([
+      'Example Maker Single bed',
+    ]);
+  });
+
   it('pieceAfter: the piece "it" means after Apply', () => {
     expect(
       pieceAfter([{ type: 'add_furniture', key: 'bed_king', room_id: 'r', id: 'f3' }], null),
