@@ -109,7 +109,7 @@ test.describe('editorial website (G-04)', () => {
     await page.goto(`${PUBLIC}/pricing`);
     await expect(page.getByTestId('pricing-free')).toHaveText('Tatva is free while we test it.');
     await expect(page.getByTestId('pricing-limit')).toHaveText(
-      'AI designs have a limit: 5 every 7 days for each member.',
+      'Tatva AI designs have a limit: 5 every 7 days for each member.',
     );
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/₹|\bRs\.?\s?\d|INR|checkout|secured by/i);
