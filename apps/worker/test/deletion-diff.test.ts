@@ -235,9 +235,6 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
-  // SI-003 (0069): the confirm-geometry record of their plan goes with the plan.
-  await sql`INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
-            VALUES (${plan!.id}, '{}'::jsonb, ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
   // board there; their own project has a member and a plan asset. J-10 removes every one of these.
   const [spineProject] = await sql<{ id: string }[]>`

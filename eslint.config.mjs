@@ -84,8 +84,6 @@ const LUCIDE = new Set(['lucide-react', 'lucide-react-native']);
 // Files that draw with SVG on purpose (plan drawings, the compass, picture frames, previews),
 // recorded on 24 Nov 2026 (G-02 record). Anything else draws icons with `Icon`.
 export const RAW_SVG_EXEMPT = new Set([
-  // The room-sheet camera plan and room plan are plan drawings, not icons.
-  'apps/web/src/components/ai-workspace/ApproximateRoomSheet.tsx',
   'apps/web/src/app/console/(app)/studio/catalogue/finishes/page.tsx',
   'apps/web/src/components/ai-helpers/parts.tsx',
   'apps/web/src/components/ai-workspace/SettingsPanel.tsx',

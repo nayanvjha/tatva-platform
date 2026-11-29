@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
