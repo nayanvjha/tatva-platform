@@ -206,6 +206,12 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/execution-approval/withdraw': 'owner',
   'POST /plans/:id/assistant/turn': 'write',
   'POST /plans/:id/explain': 'read',
+  // SI-002, SI-003, SI-006, SI-008 (spatial intelligence): as their services check (W0.01 table fix).
+  'GET /plans/:id/spatial-index': 'read',
+  'POST /plans/:id/spatial-explain': 'read',
+  'GET /plans/:id/spatial-capture': 'read',
+  'PUT /plans/:id/spatial-capture': 'write',
+  'POST /plans/:id/exports/spatial-snapshot': 'owner',
   'POST /plans/:id/exports/sheets': 'owner',
   'GET /plans/:id/exports/:exportId': 'owner',
   'DELETE /plans/:id/exports/:exportId': 'owner',
