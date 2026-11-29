@@ -281,6 +281,8 @@ export function CanvasEditor({
   const hiddenNow = useMemo(() => (doc ? hiddenClosure(doc.scene) : new Set<string>()), [doc]);
   useEffect(() => {
     if (!hiddenNow.size) return;
+    // Drops hidden items from the selection only when they are present (W2.01 owns the canvas).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected((cur) =>
       cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur,
     );
