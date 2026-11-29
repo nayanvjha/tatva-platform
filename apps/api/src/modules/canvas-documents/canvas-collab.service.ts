@@ -696,27 +696,13 @@ export class CanvasCollabService {
     const [doc] = (await this.db.execute(
       sql`SELECT title, version FROM canvas_documents WHERE id = ${s.document_id}`,
     )) as unknown as { title: string; version: number }[];
-    const rows = (await this.db.execute(sql`
-      SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${s.document_id} AND deleted_at IS NULL`)) as unknown as ElRow[];
-    // Hidden layers, and what sits inside a hidden group or frame, are not served.
-    const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
-    for (let grew = gone.size > 0; grew;) {
-      grew = false;
-      for (const r of rows)
-        if (!gone.has(r.id) && r.parent_id && gone.has(r.parent_id)) {
-          gone.add(r.id);
-          grew = true;
-        }
-    }
-    const elements = rows
-      .filter((r) => !gone.has(r.id))
-      .map((r) => {
-        const e = this.docs.element(r);
-        return {
-          ...e,
-          props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
-        };
-      });
+    const elements = (await this.visibleElements(s.document_id)).map((r) => {
+      const e = this.docs.element(r);
+      return {
+        ...e,
+        props: Object.fromEntries(Object.entries(e.props).filter(([k]) => !HIDDEN_PROPS.has(k))),
+      };
+    });
     const comments = s.role === 'commenter' && (await this.features.isOn('canvas_comments'));
     return {
       title: doc!.title,
@@ -727,10 +713,36 @@ export class CanvasCollabService {
     };
   }
 
+  /**
+   * W0.02 (FD-02, register 2): a shared file is served only when a visible element references it.
+   * A hidden element, or one inside a hidden group or frame, answers the same 404 as an unknown
+   * file, so a known file id reveals nothing and no signed link is issued for it.
+   */
   async sharedFile(token: string, fileId: string, variant: 'display' | 'thumb'): Promise<string> {
     await this.on('canvas_sharing');
     const s = await this.shareFor(this.db, token);
+    const visible = await this.visibleElements(s.document_id);
+    if (!visible.some((r) => r.file_id === fileId)) throw new ApiError('NOT_FOUND');
     return this.docs.signedFile(s.document_id, fileId, variant);
+  }
+
+  /**
+   * The live elements a share link shows: hidden layers, and what sits inside a hidden group or
+   * frame, are left out. One walk used by the shared payload and the shared file route.
+   */
+  private async visibleElements(documentId: string): Promise<ElRow[]> {
+    const rows = (await this.db.execute(sql`
+      SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${documentId} AND deleted_at IS NULL`)) as unknown as ElRow[];
+    const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
+    for (let grew = gone.size > 0; grew;) {
+      grew = false;
+      for (const r of rows)
+        if (!gone.has(r.id) && r.parent_id && gone.has(r.parent_id)) {
+          gone.add(r.id);
+          grew = true;
+        }
+    }
+    return rows.filter((r) => !gone.has(r.id));
   }
 
   /** The document a comment link opens, for the shared comment routes. */

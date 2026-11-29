@@ -1,8 +1,15 @@
-import { BOQ_DISCLAIMER, PlanBoq, PlanDetail, type PlanScene } from '@tatva/contracts';
+import {
+  BOQ_DISCLAIMER,
+  FinishSchedule,
+  PlanBoq,
+  PlanDetail,
+  PlanMaterialBoq,
+  type PlanScene,
+} from '@tatva/contracts';
 import { BOQ_CSV_HEADER, applyPlanCommand, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { conversationKit } from './conversations';
+import { conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
 
@@ -153,5 +160,110 @@ describe('plan bill of quantities API (DS-056)', () => {
     } finally {
       await setFlag('features.plan_studio', true);
     }
+  });
+});
+
+describe('W2.08 finish schedule and material BOQ', () => {
+  it('answers the finish schedule of a version with surface references and areas', async () => {
+    const res = await get(ho.token, `${BASE}/${planId}/versions/2/finish-schedule`).expect(200);
+    const sched = FinishSchedule.parse(res.body);
+    expect(sched).toMatchObject({ schema: 'finish-schedule-1', plan_id: planId, version: 2 });
+    const r = sched.rooms.find((x) => x.room_name === 'Study')!;
+    expect(r.status).toBe('measured');
+    const floor = r.surfaces.find((s) => s.surface === 'floor')!;
+    expect(floor.surface_ref).toBe(`room:${r.room_id}:floor`);
+    expect(floor.finish_id).not.toBeNull();
+    expect(r.surfaces.filter((s) => s.surface === 'wall').length).toBeGreaterThanOrEqual(4);
+    // Version 1 of the plan, and an unknown version.
+    await get(ho.token, `${BASE}/${planId}/versions/1/finish-schedule`).expect(200);
+    await get(ho.token, `${BASE}/${planId}/versions/9/finish-schedule`).expect(404);
+  });
+
+  it('answers 403 and no data to a member without access to the plan (AC-07)', async () => {
+    const res = await get(other.token, `${BASE}/${planId}/versions/2/finish-schedule`).expect(403);
+    expect(JSON.stringify(res.body)).not.toContain('surface_ref');
+    await request(server()).get(`${BASE}/${planId}/versions/2/finish-schedule`).expect(401);
+  });
+
+  it('groups the BOQ by material with totals equal to the room lines', async () => {
+    const m = PlanMaterialBoq.parse(
+      (await get(ho.token, `${BASE}/${planId}/boq?group=material`).expect(200)).body,
+    );
+    const rooms = PlanBoq.parse((await get(ho.token, `${BASE}/${planId}/boq`).expect(200)).body);
+    const floors = rooms.rooms.flatMap((r) => r.lines).filter((l) => l.category === 'flooring');
+    const byFinish = new Map<string, number>();
+    for (const l of floors)
+      byFinish.set(l.finish_id ?? '', (byFinish.get(l.finish_id ?? '') ?? 0) + l.quantity);
+    for (const l of m.lines.filter((x) => x.category === 'flooring')) {
+      expect(l.rooms.reduce((s, r) => s + r.raw_mm, 0)).toBe(l.raw_mm);
+      expect(Math.abs(l.quantity - byFinish.get(l.finish_id ?? '')!)).toBeLessThanOrEqual(0.02);
+    }
+    const csv = await get(ho.token, `${BASE}/${planId}/boq.csv?group=material`).expect(200);
+    expect(csv.text.split('\r\n')[0]).toBe('Category,Finish,Room,Quantity,Unit,Surfaces');
+    expect(csv.headers['content-disposition']).toContain('-boq-by-material.csv');
+    expect(csv.text).not.toMatch(/rate|amount|price|currency|wastage/i);
+  });
+
+  it('refuses group=colour with a validation error (AC-06)', async () => {
+    for (const path of [
+      `${BASE}/${planId}/boq?group=colour`,
+      `${BASE}/${planId}/boq.csv?group=colour`,
+    ]) {
+      const res = await get(ho.token, path).expect(400);
+      expect(errorOf(JSON.parse(res.text)).code).toBe('VALIDATION_FAILED');
+    }
+  });
+
+  it('refuses a saved face finish that is not a wall finish, and a dado above the ceiling', async () => {
+    const detail = PlanDetail.parse((await get(ho.token, `${BASE}/${planId}`).expect(200)).body);
+    const scene = detail.scene;
+    const roomId = scene.rooms[0]!.id;
+    const wallId = scene.walls[0]!.id;
+    const withFace = {
+      ...scene,
+      rooms: scene.rooms.map((r) =>
+        r.id === roomId ? { ...r, face_finishes: { [`${wallId}:0`]: 'marble-white' } } : r,
+      ),
+    };
+    const bad = await request(server())
+      .put(`${BASE}/${planId}`)
+      .set(bearer(ho.token))
+      .send({ base_version: detail.current_version, scene: withFace })
+      .expect(400);
+    expect(errorOf(bad.body)).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { field: `rooms.${roomId}.face_finishes.${wallId}:0` },
+    });
+    const withDado = {
+      ...scene,
+      rooms: scene.rooms.map((r) =>
+        r.id === roomId ? { ...r, dado: { height_mm: 5_000, finish: 'paint-ivory' } } : r,
+      ),
+    };
+    await request(server())
+      .put(`${BASE}/${planId}`)
+      .set(bearer(ho.token))
+      .send({ base_version: detail.current_version, scene: withDado })
+      .expect(400)
+      .expect((r) =>
+        expect(errorOf(r.body).details).toEqual({ field: `rooms.${roomId}.dado.height_mm` }),
+      );
+    const good = {
+      ...scene,
+      rooms: scene.rooms.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              face_finishes: { [`${wallId}:0`]: 'paint-terracotta' },
+              dado: { height_mm: 1_200, finish: 'paint-olive' },
+            }
+          : r,
+      ),
+    };
+    await request(server())
+      .put(`${BASE}/${planId}`)
+      .set(bearer(ho.token))
+      .send({ base_version: detail.current_version, scene: good })
+      .expect((r) => expect(r.status, JSON.stringify(r.body)).toBe(200));
   });
 });

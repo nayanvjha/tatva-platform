@@ -14,6 +14,7 @@ import {
   type StructuredResult,
 } from '@tatva/contracts';
 import { safeFetch, statusError, type FetchLike } from './http';
+import { nativeSchemaCapabilities, toStrictSchema, UnsupportedSchemaError } from './strict-schema';
 
 /**
  * EC-009a (Claude): the first real adapter. Text and image understanding through the Anthropic
@@ -25,8 +26,14 @@ import { safeFetch, statusError, type FetchLike } from './http';
  */
 export const ANTHROPIC_ADAPTER = 'anthropic';
 
-/** The model a route uses unless `ai.routes` names another. */
-export const ANTHROPIC_DEFAULT_MODEL = 'claude-opus-5-5';
+/**
+ * AI3-01: routes (`ai.routes`) always name the model; there is no hidden default for live traffic.
+ * `ANTHROPIC_HEALTH_MODEL` is the model the provider check looks up (the one every seeded route uses).
+ * `ANTHROPIC_PRICE_FALLBACK_MODEL` prices a model missing from the price table at the dearest line,
+ * so the monthly envelope stays an upper estimate.
+ */
+export const ANTHROPIC_HEALTH_MODEL = 'claude-sonnet-5-5';
+export const ANTHROPIC_PRICE_FALLBACK_MODEL = 'claude-opus-5-5';
 
 const BASE_URL = 'https://api.anthropic.com';
 
@@ -134,12 +141,24 @@ export function parseJsonReply(text: string): unknown {
   }
 }
 
+/** Legacy mode: the schema travels inside the system prompt and the reply is scraped for JSON. */
 function systemPrompt(req: StructuredRequest): string {
   return [
     req.system,
     'Answer with one JSON object only, with no text before or after it.',
     `The object must match this JSON schema:\n${JSON.stringify(req.schema)}`,
   ].join('\n\n');
+}
+
+/** Native mode: the API enforces the schema, so the system prompt carries only the instructions. */
+function nativeSystemPrompt(req: StructuredRequest): string {
+  return [req.system, 'Answer with one JSON object that follows the response format.'].join('\n\n');
+}
+
+/** Options for the adapter (AI3-01). */
+export interface AnthropicOptions {
+  /** `ANTHROPIC_NATIVE_SCHEMA`: capabilities that use native structured output (default none). */
+  nativeSchema?: string | undefined;
 }
 
 function userContent(req: StructuredRequest): Block[] {
@@ -155,8 +174,16 @@ export class AnthropicAdapter implements AiProvider {
   readonly safety = ANTHROPIC_SAFETY;
   readonly features = ANTHROPIC_FEATURES;
   private readonly client: Anthropic;
+  private readonly native: ReadonlySet<string> | 'all';
+  /**
+   * `capability@prompt_version` pairs the API refused in native mode (for example "The compiled
+   * grammar is too large", seen for plan_edit p2 on staging, 27 Nov 2026). They stay on the legacy
+   * mode for the life of the process, so a refused schema costs one extra call, not one per run.
+   */
+  private readonly nativeRefused = new Set<string>();
 
-  constructor(apiKey: string, fetchImpl: FetchLike = fetch) {
+  constructor(apiKey: string, fetchImpl: FetchLike = fetch, options: AnthropicOptions = {}) {
+    this.native = nativeSchemaCapabilities(options.nativeSchema);
     this.client = new Anthropic({
       apiKey,
       baseURL: BASE_URL,
@@ -178,7 +205,37 @@ export class AnthropicAdapter implements AiProvider {
     return Promise.reject(new AiProviderError('refused', 'unsupported_operation'));
   }
 
+  /** Whether this capability uses native structured output (AI3-01, gated per capability). */
+  usesNativeSchema(capability: string): boolean {
+    return this.native === 'all' || this.native.has(capability);
+  }
+
   private async structured(req: StructuredRequest): Promise<StructuredResult> {
+    const refusedKey = `${req.capability}@${req.prompt_version}`;
+    if (this.usesNativeSchema(req.capability) && !this.nativeRefused.has(refusedKey)) {
+      let schema: Record<string, unknown> | undefined;
+      try {
+        schema = toStrictSchema(req.schema);
+      } catch (err) {
+        if (!(err instanceof UnsupportedSchemaError)) throw err;
+      }
+      if (schema) {
+        try {
+          return await this.call(req, schema);
+        } catch (err) {
+          // A 400 in native mode is most likely the schema; the legacy mode is retried once.
+          if (!(err instanceof AiProviderError) || err.kind !== 'bad_request') throw err;
+          this.nativeRefused.add(refusedKey);
+        }
+      }
+    }
+    return this.call(req, undefined);
+  }
+
+  private async call(
+    req: StructuredRequest,
+    nativeSchema: Record<string, unknown> | undefined,
+  ): Promise<StructuredResult> {
     const started = Date.now();
     let message: Anthropic.Beta.BetaMessage;
     try {
@@ -187,10 +244,12 @@ export class AnthropicAdapter implements AiProvider {
         max_tokens: req.max_output_tokens + THINKING_HEADROOM,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        output_config: { effort: 'medium' },
-        system: systemPrompt(req),
+        output_config: nativeSchema
+          ? { effort: 'medium', format: { type: 'json_schema', schema: nativeSchema } }
+          : { effort: 'medium' },
+        system: nativeSchema ? nativeSystemPrompt(req) : systemPrompt(req),
         messages: [{ role: 'user', content: userContent(req) }],
-      });
+      } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     } catch (err) {
       throw toProviderError(err);
     }
@@ -221,7 +280,7 @@ export class AnthropicAdapter implements AiProvider {
     if (op === 'editImage' || op === 'segment')
       return { paise: 0, basis: 'anthropic: image editing and segmentation not offered' };
     const r = req as StructuredRequest;
-    const price = PRICES[r.model_id] ?? PRICES[ANTHROPIC_DEFAULT_MODEL]!;
+    const price = PRICES[r.model_id] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
     // About 4 characters a token for text; an image costs about width x height / 750 tokens.
     const imageTokens = r.images.reduce(
       (n, img) => n + Math.ceil((img.width * img.height) / 750),
@@ -239,7 +298,7 @@ export class AnthropicAdapter implements AiProvider {
   async health(): Promise<{ ok: boolean; latency_ms: number }> {
     const started = Date.now();
     try {
-      await this.client.models.retrieve(ANTHROPIC_DEFAULT_MODEL);
+      await this.client.models.retrieve(ANTHROPIC_HEALTH_MODEL);
       return { ok: true, latency_ms: Date.now() - started };
     } catch {
       return { ok: false, latency_ms: Date.now() - started };

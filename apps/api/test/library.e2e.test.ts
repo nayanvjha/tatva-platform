@@ -325,7 +325,9 @@ describe('licences (D-TC-39, D-TC-41)', () => {
     });
     expect(terms.status).toBe(400);
     const del = await admin('super_admin').write('delete', `/licences/${l.id}`);
-    expect([404, 405]).toContain(del.status);
+    // W0.07 (AC-07): was [404, 405]; the licence path has PATCH but no DELETE, so the error filter
+    // answers 405 METHOD_NOT_ALLOWED.
+    expect(del.status).toBe(405);
     expect(await audits('library.licence_update', l.id)).toHaveLength(1);
   });
 });

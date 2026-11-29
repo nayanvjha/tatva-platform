@@ -228,6 +228,8 @@ export const SHARE = {
   sendClosed: 'This conversation cannot take a design now.',
   approveHeading: 'Your approval',
   approve: 'Approve this version',
+  /** W0.04: what the approvals record holds for a room design approval. */
+  approvalSubject: (title: string) => `Room design ${title}`,
   approveTitle: 'Approve this version?',
   approveBody: 'Your name and the date are recorded with it. You can withdraw it later.',
   approveConfirm: 'Approve',

@@ -483,24 +483,18 @@ describe('portfolio Ideas tagging (MB-4)', () => {
         ).status,
       ).toBe(404);
       const styles = StyleList.parse((await guest('/api/v1/taxonomy/styles').expect(200)).body);
-      expect(styles.data.map((s) => s.slug)).toEqual([
+      // Every style is active here, including those later seeds add (064): the list follows the
+      // catalogue order, with the five launch styles first.
+      const active = await h.db.sql<{ slug: string }[]>`
+        SELECT slug::text AS slug FROM styles WHERE status = 'active' ORDER BY sort_order, name`;
+      const slugs = styles.data.map((s) => s.slug);
+      expect(slugs).toEqual(active.map((r) => r.slug));
+      expect(slugs.slice(0, 5)).toEqual([
         'warm-modern',
         'japandi',
         'contemporary',
         'modern-indian',
         'minimal',
-        'contemporary-indian',
-        'contemporary-luxury',
-        'scandinavian',
-        'mid-century-modern',
-        'industrial',
-        'mediterranean',
-        'traditional-indian',
-        'transitional',
-        'art-deco',
-        'rustic',
-        'contemporary-classic',
-        'biophilic',
       ]);
     } finally {
       await h.db.sql`UPDATE styles SET status = 'draft'`;

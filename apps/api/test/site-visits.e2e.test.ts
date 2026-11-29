@@ -332,6 +332,10 @@ describe('execution approval (DS-055, SD-11 B)', () => {
       (await as(ho.token).get(`/api/v1/plans/${planId}`).expect(200)).body,
     );
     expect(notStep.ladder.find((s) => s.step === 'execution_approved')!.reached).toBe(false);
+    // W0.04: approving the approved version again changes nothing, here or in the approvals record.
+    await as(ho.token)
+      .post(`/api/v1/plans/${planId}/execution-approval/approve`, { version: 2, confirm: true })
+      .expect(200);
     // The owner withdraws before completion, then approves again.
     await as(ho.token)
       .post(`/api/v1/plans/${planId}/execution-approval/withdraw`, { version: 2 })
@@ -357,6 +361,17 @@ describe('execution approval (DS-055, SD-11 B)', () => {
       ).body,
     );
     expect(both.completed_at).not.toBeNull();
+    // W0.04 (AC-02, AC-06): one approvals row per decision; the owner's (homeowner) and the
+    // reviewer's (professional) rows of one plan version stand side by side.
+    const rows = await h.db.sql<{ decision: string; approver_role: string; version: number }[]>`
+      SELECT decision, approver_role, subject_version AS version FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} ORDER BY decided_at`;
+    expect(rows.map((r) => [r.approver_role, r.decision, r.version])).toEqual([
+      ['homeowner', 'approved', 2],
+      ['homeowner', 'withdrawn', 2],
+      ['homeowner', 'approved', 2],
+      ['professional', 'approved', 2],
+    ]);
     const step = PlanDetail.parse(
       (await as(ho.token).get(`/api/v1/plans/${planId}`).expect(200)).body,
     );
@@ -381,6 +396,48 @@ describe('execution approval (DS-055, SD-11 B)', () => {
     const [audit] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM audit_log WHERE action = 'execution_approval.approve'`;
     expect(audit!.n).toBeGreaterThanOrEqual(2);
+  });
+
+  it('W0.04: a withdrawal voids the other party too, recorded in their name with the reason', async () => {
+    const { planId, reviewId } = await verifiedPlan();
+    await as(pro.token)
+      .post(`/api/v1/plan-reviews/${reviewId}/execution-approval/approve`, {
+        version: 2,
+        confirm: true,
+      })
+      .expect(200);
+    await as(ho.token)
+      .post(`/api/v1/plans/${planId}/execution-approval/withdraw`, { version: 2 })
+      .expect(200);
+    const rows = await h.db.sql<
+      { role: string; decision: string; approver: string; wording: string }[]
+    >`
+      SELECT approver_role AS role, decision, approver_user_id AS approver, wording FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} ORDER BY decided_at`;
+    expect(rows).toEqual([
+      { role: 'professional', decision: 'approved', approver: pro.userId, wording: '' },
+      {
+        role: 'professional',
+        decision: 'withdrawn',
+        approver: pro.userId,
+        wording: 'Withdrawn because the other party withdrew the approval.',
+      },
+    ]);
+    const [audit] = await h.db.sql<{ actor_id: string }[]>`
+      SELECT actor_id FROM audit_log WHERE action = 'approval.record'
+       AND after->>'subject_id' = ${planId} AND after->>'decision' = 'withdrawn'`;
+    expect(audit!.actor_id).toBe(ho.userId);
+    // The reviewer approves again: a new approved row, not a duplicate.
+    await as(pro.token)
+      .post(`/api/v1/plan-reviews/${reviewId}/execution-approval/approve`, {
+        version: 2,
+        confirm: true,
+      })
+      .expect(200);
+    const [again] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM approvals
+       WHERE subject_kind = 'execution' AND subject_id = ${planId} AND decision = 'approved'`;
+    expect(again!.n).toBe(2);
   });
 
   it('the same person cannot be both parties (database CHECK as well as the service)', async () => {

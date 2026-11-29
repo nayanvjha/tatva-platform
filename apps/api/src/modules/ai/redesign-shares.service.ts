@@ -112,13 +112,14 @@ export class RedesignSharesService {
     return this.handle.db;
   }
 
-  private async assertOn(): Promise<void> {
+  /** Also read by the redesign approval routes in `modules/projects` (W0.04). */
+  async assertOn(): Promise<void> {
     await this.features.assertOn('ai_redesign');
     await this.features.assertOn('sharing');
   }
 
   /** The caller's version in a project they own that is not deleted; anything else is 404. */
-  private async ownVersion(
+  async ownVersion(
     tx: Runner,
     userId: string,
     versionId: string,
@@ -137,7 +138,7 @@ export class RedesignSharesService {
     return { ...row, number: Number(row.number) };
   }
 
-  private async ownProject(tx: Runner, userId: string, projectId: string): Promise<void> {
+  async ownProject(tx: Runner, userId: string, projectId: string): Promise<void> {
     const rows = (await tx.execute(sql`
       SELECT id FROM design_projects
        WHERE id = ${projectId} AND owner_user_id = ${userId} AND deleted_at IS NULL`)) as unknown as {
@@ -154,7 +155,7 @@ export class RedesignSharesService {
     return this.view(this.db, actor.userId, projectId);
   }
 
-  private async view(tx: Runner, me: string, projectId: string): Promise<RedesignSharing> {
+  async view(tx: Runner, me: string, projectId: string): Promise<RedesignSharing> {
     const [approval] = (await tx.execute(sql`
       SELECT p.approved_redesign_version_id AS version_id, v.number, p.approved_at,
              p.approved_by_user_id, u.name
@@ -295,55 +296,8 @@ export class RedesignSharesService {
   }
 
   // ---- approval -------------------------------------------------------------------------------
-
-  /** The owner approves this version by name (D-EC-1806). Approving another moves the approval. */
-  async approve(actor: UserActor, versionId: string): Promise<RedesignSharing> {
-    await this.assertOn();
-    const me = actor.userId;
-    return this.db.transaction(async (tx) => {
-      const version = await this.ownVersion(tx, me, versionId, true);
-      assertAiOutputReleasable(version.file_purpose, version.file_moderation);
-      await tx.execute(sql`
-        UPDATE design_projects
-           SET approved_redesign_version_id = ${version.id}, approved_by_user_id = ${me},
-               approved_at = now(), updated_at = now()
-         WHERE id = ${version.project_id}`);
-      await this.audit.write(tx, {
-        actor: { actorType: 'user', actorId: me },
-        action: 'redesign_version.approve',
-        entityType: 'design_project',
-        entityId: version.project_id,
-        after: { version_id: version.id, version_number: version.number },
-      });
-      return this.view(tx, me, version.project_id);
-    });
-  }
-
-  async withdraw(actor: UserActor, projectId: string): Promise<RedesignSharing> {
-    await this.assertOn();
-    const me = actor.userId;
-    return this.db.transaction(async (tx) => {
-      await this.ownProject(tx, me, projectId);
-      const [before] = (await tx.execute(sql`
-        SELECT approved_redesign_version_id AS version_id FROM design_projects
-         WHERE id = ${projectId} FOR UPDATE`)) as unknown as { version_id: string | null }[];
-      if (before?.version_id) {
-        await tx.execute(sql`
-          UPDATE design_projects
-             SET approved_redesign_version_id = NULL, approved_by_user_id = NULL, approved_at = NULL,
-                 updated_at = now()
-           WHERE id = ${projectId}`);
-        await this.audit.write(tx, {
-          actor: { actorType: 'user', actorId: me },
-          action: 'redesign_version.approval_withdraw',
-          entityType: 'design_project',
-          entityId: projectId,
-          before: { version_id: before.version_id },
-        });
-      }
-      return this.view(tx, me, projectId);
-    });
-  }
+  // W0.04: approve and withdraw moved to `modules/projects/redesign-approval.service.ts`, beside the
+  // approvals record, so no code under `modules/ai` can reach that record.
 
   // ---- send to a professional -----------------------------------------------------------------
 

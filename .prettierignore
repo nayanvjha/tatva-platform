@@ -20,3 +20,5 @@ playwright-report
 apps/web/next-env.d.ts
 **/expo-env.d.ts
 packages/design/src/plan/__golden__
+.claude
+apps/worker/test/__golden__

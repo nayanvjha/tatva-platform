@@ -481,3 +481,72 @@ describe('share links', () => {
     ]);
   });
 });
+
+// Last, so the share audit expectations above are unchanged.
+describe('W0.02 shared files', () => {
+  it('FD-02 (register 2) share link refuses hidden element: a hidden image, an image in a hidden group and an unreferenced file are 404; a visible image is served', async () => {
+    const file = async (): Promise<string> => {
+      const f = randomUUID();
+      await h.db.sql`
+        INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256, scan_status, moderation_status, exif_stripped, upload_completed_at, variants)
+        VALUES (${f}, ${owner.userId}, 'canvas_asset'::file_purpose, 'private', ${`files/${f}/x.jpg`}, 'image/jpeg', 10, 1200, 900, ${'b'.repeat(64)}, 'clean', 'pending', true, now(),
+                ${JSON.stringify({ display: `files/${f}/display.jpg`, thumb: `files/${f}/thumb.jpg` })}::jsonb)`;
+      return f;
+    };
+    const image = async (f: string, o: { hidden?: boolean; parent?: string } = {}) => {
+      const [e] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO canvas_elements (document_id, parent_id, type, z, x, y, w, h, props, file_id, hidden, created_by)
+        VALUES (${doc}, ${o.parent ?? null}, 'image', 60, 0, 0, 10, 10, ${JSON.stringify({ file_id: f })}::jsonb,
+                ${f}, ${o.hidden ?? false}, ${owner.userId}) RETURNING id`;
+      return e!.id;
+    };
+    const [visible, hidden, nested, loose, otherDocFile] = [
+      await file(),
+      await file(),
+      await file(),
+      await file(),
+      await file(),
+    ];
+    const made = [await image(visible), await image(hidden, { hidden: true })];
+    const [g] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, props, hidden, created_by)
+      VALUES (${doc}, 'group', 61, 0, 0, 10, 10, '{}'::jsonb, true, ${owner.userId}) RETURNING id`;
+    made.push(g!.id, await image(nested, { parent: g!.id }));
+    // A file on another document of the owner: a guessed id through this link reveals nothing.
+    const other = CanvasDocument.parse(
+      (
+        await as(owner.token)
+          // W0.03: a canvas is always made in a home project.
+          .post('/canvas/documents', { title: 'Other', home_project_id: projectId }, randomUUID())
+          .expect(201)
+      ).body,
+    ).id;
+    await h.db.sql`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, props, file_id, created_by)
+      VALUES (${other}, 'image', 1, 0, 0, 10, 10, ${JSON.stringify({ file_id: otherDocFile })}::jsonb,
+              ${otherDocFile}, ${owner.userId})`;
+    const s = CanvasShareCreated.parse(
+      (
+        await as(owner.token)
+          .post(`/canvas/documents/${doc}/shares`, { role: 'viewer' })
+          .expect(201)
+      ).body,
+    );
+    try {
+      const at = (f: string) => anon.get(`/shared/canvas/${s.token}/files/${f}?variant=thumb`);
+      const ok = await at(visible).expect(302);
+      expect(ok.headers.location).toBeTruthy();
+      const unknown = await at(randomUUID()).expect(404);
+      for (const f of [hidden, nested, loose, otherDocFile]) {
+        const res = await at(f).expect(404);
+        expect(res.headers.location).toBeUndefined();
+        const e = ErrorEnvelope.parse(res.body).error;
+        const u = ErrorEnvelope.parse(unknown.body).error;
+        expect([e.code, e.message]).toEqual([u.code, u.message]);
+      }
+    } finally {
+      await h.db.sql`DELETE FROM canvas_elements WHERE id IN ${h.db.sql([...made])}`;
+      await as(owner.token).del(`/canvas/shares/${s.id}`).expect(204);
+    }
+  });
+});

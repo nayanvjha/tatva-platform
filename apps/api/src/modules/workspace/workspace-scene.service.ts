@@ -13,7 +13,11 @@ import {
   type WorkspaceReading,
   type WorkspaceSceneProject,
   type WorkspaceSceneSizes,
+  type DesignOutputStatus,
+  type MeasurementState,
+  type WorkspaceDesignStatuses,
   applyReadingEdits,
+  deriveDesignStatus,
   styleSpec,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
@@ -30,6 +34,7 @@ import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
 import { DesignService } from '../design/design.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { LiveRulesService } from '../rulebook/live-rules.service';
 
 /** jsonb read through the raw client may arrive as text; this reads both. */
 function json<T>(v: unknown): T | null {
@@ -84,6 +89,7 @@ export class WorkspaceSceneService {
     @Inject(DB) private readonly db: DbHandle,
     private readonly features: FeatureFlagsService,
     private readonly design: DesignService,
+    private readonly live: LiveRulesService,
   ) {}
 
   /** `on` when `ai_workspace_scene` resolves on (it requires `ai_workspace` and `design_canvas`). */
@@ -251,7 +257,9 @@ export class WorkspaceSceneService {
     const ids = new Set(scene.objects.map((o) => o.id));
     const pieces = concept ? piecesOf(concept, row.room_type as RoomType) : [];
     // The rule's source text quotes its working figure, so only the rule id reaches the phone.
-    const lines = clearanceLines(scene).map(({ source: _source, ...line }) => line);
+    const lines = clearanceLines(scene, this.live.base()).map(
+      ({ source: _source, ...line }) => line,
+    );
     const confirmed = [scene.room.width, scene.room.depth, scene.room.ceiling_height].every(
       (m) => m.state === 'site_verified',
     );
@@ -269,6 +277,40 @@ export class WorkspaceSceneService {
       labels: {
         estimate: !confirmed || lines.some((l) => l.estimate) || pieces.some((p) => ids.has(p.ref)),
       },
+    };
+  }
+
+  /**
+   * AI3-02: `GET /workspace/projects/:id/design-status`. Every made concept is a picture only
+   * (`visual_concept`); every room made from this project gets `roomDesignStatus`. No approval or
+   * validation record exists before AI3-10, so nothing here is above `dimensioned_design`.
+   */
+  async designStatuses(userId: string, projectId: string): Promise<WorkspaceDesignStatuses> {
+    const concepts = await this.db.sql<{ id: string }[]>`
+      SELECT o.id
+        FROM ai_run_outputs o
+        JOIN room_redesigns r ON r.run_id = o.run_id
+        JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
+       WHERE r.project_id = ${projectId} AND r.user_id = ${userId} AND o.file_id IS NOT NULL
+       ORDER BY a.created_at DESC, o.variant_index, o.id
+       LIMIT 200`;
+    const rooms = await this.db.sql<{ id: string; scene: unknown }[]>`
+      SELECT p.id, v.scene
+        FROM design_projects p
+        LEFT JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version
+       WHERE p.source_workspace_project_id = ${projectId} AND p.owner_user_id = ${userId}
+         AND p.kind = 'design' AND p.deleted_at IS NULL
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 20`;
+    return {
+      concepts: concepts.map((c) => ({
+        output_id: c.id,
+        design_status: deriveDesignStatus({ hasDesign: false }),
+      })),
+      rooms: rooms.map((r) => ({
+        design_project_id: r.id,
+        design_status: roomDesignStatus(json<DesignSceneAny>(r.scene)),
+      })),
     };
   }
 
@@ -322,6 +364,23 @@ export class WorkspaceSceneService {
       moodboards: boards.map((b) => ({ id: b.id, name: b.name.slice(0, 80) })),
     };
   }
+}
+
+/**
+ * AI3-02: the status of one room made from a concept. The room's sizes (width, depth, ceiling and
+ * every opening width) carry their own state; a piece placed from the concept picture
+ * (`concept-<n>`) has an estimated size, as `check` labels it. So a room is "Design with sizes"
+ * only when every typed size is measured on site and no concept piece is in it.
+ */
+export function roomDesignStatus(scene: DesignSceneAny | null): DesignOutputStatus {
+  if (!scene) return deriveDesignStatus({ hasDesign: true, sizes: [] });
+  const room = scene.room;
+  const sizes: MeasurementState[] = [room.width, room.depth, room.ceiling_height]
+    .filter(Boolean)
+    .map((m) => m.state);
+  for (const o of room.openings ?? []) if (o.width) sizes.push(o.width.state);
+  for (const o of scene.objects ?? []) if (/^concept-\d{1,2}$/.test(o.id)) sizes.push('estimated');
+  return deriveDesignStatus({ hasDesign: true, sizes });
 }
 
 /** The concept's pieces for a room type (the same every time, so the check matches the scene). */

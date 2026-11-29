@@ -2,6 +2,71 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
+
+One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project
+fields (W0.03), the design asset and rights shapes (W0.06) and the finish schedule and quantity shapes in `plan-boq.ts` (W2.08) are new exports.
+
+### W0.02, five latent defects
+
+- `errors.ts`: new `QUOTE_STALE` (409) with `details.quote_version` and `details.current_version`, answered by
+  `POST /plans/:id/quotes/:linkId/accept` when the quote was linked to a plan version that is no longer
+  current; nothing is accepted. Additive: older clients see an unknown 409 and show their generic message.
+### W0.05, merge of ai3/foundation: AI3-01 to AI3-04
+
+- Follows 0.165.0. One entry for the merge of the Tatva AI 3 foundation branch. The branch numbered these
+  changes 0.164.0 to 0.166.0, which collide with main's 0.164.0 and 0.165.0, so they are recorded here as one
+  entry. The package version is not changed by W0.05; the version bump (0.166.0, or the next free number at merge
+  time) is taken when this branch lands on main. Additive only; no existing schema changed.
+
+### W0.05 Part B, the one Tatva AI call path
+
+- `ai.ts`: `AdminAiRunDetail.run` gains `answered_model` (string or null): the model that answered
+  when a fallback route answered (`ai_runs.answered_model`, migration 0092). Staff route only; the
+  console and the API deploy together.
+
+### AI3-04, the Tatva knowledge engine (built 27 November 2026 as branch 0.166.0)
+
+- Additive only; no existing schema changed. No member route and no OpenAPI entry:
+  retrieval is internal to AI workflows and staff.
+- `knowledge.ts` (new): `KnowledgeKind` (eight kinds), `KnowledgeBasis`, `KnowledgeStatus` and
+  `KnowledgeSourceKind` (the rulebook enums reused), `KnowledgeBudgetBand`, `KnowledgeKey`, `KnowledgeRegion`;
+  the pure `knowledgeContentProblem` (no standard text, money or em dash in Tatva wording) and
+  `knowledgeTransitionProblem` (the rulebook order, one step at a time; a named reviewer to reach `approved`).
+- Retrieval: `KnowledgeSearchQuery`, `KnowledgeItem`, `KnowledgeSearchHit`, `KnowledgeSearchResult`.
+- Staff: `AdminKnowledgeRow`, `AdminKnowledgeList`, `AdminKnowledgeQuery`, `CreateKnowledgeDraft`,
+  `UpdateKnowledgeDraft`, `KnowledgeTransitionRequest` for `/admin/ai/knowledge`.
+
+### AI3-03, the Tatva AI rulebook (built 27 November 2026 as branch 0.165.0)
+
+- Additive only; no existing schema changed.
+- `ai-rules.ts` (new): `AiRuleDomain` (twelve domains), `AiRuleKind`, `AiRuleBasis`, `AiRuleConfidence`,
+  `AiRuleStatus`, `AiRuleSourceKind`, `AiRuleId`, `AiRuleConstraintValue`, `AiRuleInstructionValue`; the pure
+  promotion state machine `AI_RULE_NEXT_STATUS`, `aiRuleTransitionProblem` (no skipping; passing tests to reach
+  `tested`; a named approver to reach `approved`; an approver note for engineering rules) and
+  `aiRuleInsertStatusAllowed` (AI suggestions and staff create drafts only).
+- `DesignRuleValue` and `DesignRulesResponse` for the new member route `GET /design/rules` (the active clearance
+  values with a version, also the ETag; equal to the compiled defaults while the table matches seed 093).
+- Staff: `AdminAiRuleRow`, `AdminAiRuleTest`, `AdminAiRuleList`, `AdminAiRulesQuery`, `CreateAiRuleDraft`,
+  `AiRuleTransitionRequest`, `AiRuleTestRun`, `CreateAiRuleTest` for `/admin/ai/rules`.
+
+### AI3-02, design status labels and the certification guard (built 27 November 2026 as branch 0.164.0)
+
+- Additive only; `WorkspaceProject`, `WorkspaceRun`, `WorkspaceConcept`,
+  `ConceptDesignReport`, `ApproximateSceneResult` and `ApproximateSceneCheck` are unchanged (installed phones parse
+  them strictly, so the status rides on a new route instead of a new key).
+- `design-status.ts` (new): `DesignOutputStatus` (`visual_concept`, `preliminary_design`, `dimensioned_design`,
+  `auto_checked`, `professionally_reviewed`, `approved_for_production`; named so because `DesignStatus` already
+  names the room designer's `{ enabled }` answer), `DESIGN_OUTPUT_STATUS_LABELS` and `DESIGN_OUTPUT_STATUS_HINTS`
+  (member words), `DesignApprovalScope`, `DesignApprovalDecision`, `DesignApproverRole` (the `design_approvals`
+  values for AI3-10), the pure `deriveDesignStatus` (cumulative ladder; the top two only from an approval input,
+  which nothing passes before AI3-10), `WorkspaceDesignStatuses` for the new route
+  `GET /workspace/projects/{id}/design-status`.
+- `design-status.ts`: the certification guard shared by the `@tatva/ai` hook and the chat reply guard:
+  `CERTIFICATION_CLAIM_PHRASES`, `certificationClaims` (negations and advice wording pass), the citation form
+  `[VR-<uuid>]` (`VALIDATION_RECORD_CITATION_RE`, `citedValidationRecords`), which counts only for an id the caller
+  passes as known.
+
 ## 0.165.0 (29 November 2026, Collections home tiles)
 
 - Follows 0.164.0. `collections.ts`: `HomeSectionKey` gains `collections` (tiles for live editorial collections,

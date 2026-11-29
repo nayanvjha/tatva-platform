@@ -9,6 +9,7 @@ import {
   type AiRoute,
   type AiStatus,
   type ImageEditRequest,
+  type StructuredRequest,
 } from '@tatva/contracts';
 import {
   type AiRegistry,
@@ -114,6 +115,19 @@ const IMAGE_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>([
   'image_upscale',
 ]);
 
+/** W0.02 (A19): one lock for every member's run creation, so the envelope check and the insert are one step. */
+const ENVELOPE_LOCK = 'ai_envelope';
+/** W0.02 (A19): a representative image size for pricing a text run's photos (no file is read). */
+const ESTIMATE_IMAGE_SIDE = 1568;
+/** W0.02 (A19): capabilities that are neither priced edits nor text (segmentation stays unpriced). */
+const UNPRICED_CAPABILITIES: ReadonlySet<AiCapability> = new Set<AiCapability>(['room_segment']);
+
+/** The connection the month spend is read on: the pool, or the insert transaction under the lock. */
+type SpendRunner = <T extends readonly object[]>(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+) => Promise<T>;
+
 export interface CreateRunResult {
   runId: string;
   replayed: boolean;
@@ -138,6 +152,13 @@ interface ConsentHolding {
  * capabilities (default 3, `reason: 'max_active'`), counted under a per-member advisory lock in the
  * insert transaction so two requests cannot both pass the count. A reading and a redesign may now
  * run at the same time.
+ *
+ * Envelope (W0.02, A19 register 6): the run is priced before the transaction (settings and the
+ * adapter's `estimate()`, no database), then inside the insert transaction one global advisory lock
+ * (`ai_envelope`) is taken, the month spend with every reservation in flight is read on that
+ * transaction, and the run is inserted with `reserved_paise` before the lock is released. Two members
+ * at the cap cannot both pass. Text runs reserve their estimate as image runs do. The lock covers the
+ * read and the insert only, never a provider call.
  */
 @Injectable()
 export class AiGatewayService {
@@ -448,8 +469,9 @@ export class AiGatewayService {
     if (recent) return { runId: recent.id, replayed: true };
 
     await this.assertWithinLimits(actor.userId, input.capability, now);
-    // ARD 03C (debt 5): price the run before it exists and hold that much of the envelope.
-    const reserved = await this.reserve(input, now);
+    // ARD 03C (debt 5): price the run before it exists; W0.02 (A19): the hold is checked and written
+    // inside the insert transaction below, under the global envelope lock.
+    const priced = await this.priceRun({ ...input, userText });
 
     const maxActive =
       (await this.settings.getOptional(
@@ -472,6 +494,10 @@ export class AiGatewayService {
         const creditPrice = this.credits
           ? await this.credits.checkForRun(tx, actor.userId, input.capability)
           : null;
+        // W0.02 (A19): one lock across all members, then the spend read and the insert on this
+        // transaction, so no two runs can both fit the last of the envelope.
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${ENVELOPE_LOCK}))`;
+        const reserved = await this.holdEnvelope(priced, now, tx as unknown as SpendRunner);
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,
@@ -599,10 +625,14 @@ export class AiGatewayService {
    * LIVE-02 (F-3): a summary stored as a JSON string (staging row 4172ad2a) is parsed and counted,
    * unless an object row of the same group, capability and provider exists (4172ad2a is a duplicate
    * write of e0235bcf's round), so that round is not counted twice.
+   * W0.05: `q` lets callCapability read inside its `ai_envelope` lock transaction.
    */
-  async monthSpend(now = new Date()): Promise<number> {
+  async monthSpend(
+    now = new Date(),
+    runner: SpendRunner = this.db.sql as unknown as SpendRunner,
+  ): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const rows = await this.db.sql<{ s: string | null; r: string | null; e: string | null }[]>`
+    const rows = await runner<{ s: string | null; r: string | null; e: string | null }[]>`
       SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
              (SELECT sum(reserved_paise) FROM ai_runs
                WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
@@ -620,45 +650,92 @@ export class AiGatewayService {
   }
 
   /**
-   * ARD 03C (debt 5): the estimate of an image run from the adapter the route resolves to, with the
-   * real concept count and input count, refused with 503 `AI_DISABLED` `paused` when the month's
-   * spend, the reservations in flight and this estimate pass `ai.envelope_paise_month`. Returns the
-   * paise to reserve (0 for other capabilities, or when no adapter or envelope applies).
+   * ARD 03C (debt 5): the estimate of a run from the adapter the route resolves to, refused with 503
+   * `AI_DISABLED` `paused` when the month's spend, the reservations in flight and this estimate pass
+   * `ai.envelope_paise_month`. Returns the paise to reserve (0 when no adapter applies). `runner` is
+   * the connection the spend is read on; `createRun` passes its insert transaction, under the global
+   * envelope lock (W0.02, A19).
    */
-  async reserve(input: CreateRunInput, now = new Date()): Promise<number> {
-    if (!IMAGE_CAPABILITIES.has(input.capability) || !this.registry) return 0;
+  async reserve(input: CreateRunInput, now = new Date(), runner?: SpendRunner): Promise<number> {
+    return this.holdEnvelope(await this.priceRun(input), now, runner);
+  }
+
+  /**
+   * The price of a run before it exists, with no database read. Image runs: the real concept count
+   * and input count (`editImage`). W0.02 (A19): text runs too, from the member's text and a
+   * representative size for each input photo, as an upper estimate with the worker's output limit
+   * (`analyseImage` with photos, `generateText` without). Segmentation stays unpriced.
+   */
+  private async priceRun(
+    input: CreateRunInput,
+  ): Promise<{ estimate: number; envelope: number | undefined }> {
+    if (!this.registry || UNPRICED_CAPABILITIES.has(input.capability))
+      return { estimate: 0, envelope: undefined };
     const [routes, providers, envelope] = await Promise.all([
       this.settings.get(SETTING.aiRoutes.key, SETTING.aiRoutes.schema),
       this.settings.get(SETTING.aiProviders.key, SETTING.aiProviders.schema),
       this.settings.getOptional(SETTING.aiEnvelope.key, SETTING.aiEnvelope.schema),
     ]);
-    let estimate = 0;
     try {
       const resolved = this.registry.resolve(input.capability, routes, providers);
       const params = input.params ?? {};
-      const concepts = Number(params.concepts ?? 1);
       const images = [
         ...input.inputFileIds,
         ...(input.referenceFileIds ?? []),
         ...(input.memberReferences ?? []).map((m) => m.file_id),
       ];
-      // A representative request: only the counts, the model and the instruction length are priced.
+      if (IMAGE_CAPABILITIES.has(input.capability)) {
+        const concepts = Number(params.concepts ?? 1);
+        // A representative request: only the counts, the model and the instruction length are priced.
+        const req = {
+          model_id: resolved.modelId,
+          prompt_version: 'estimate',
+          instruction: typeof params.instruction === 'string' ? params.instruction : '',
+          images: images.map((fileId, i) => ({
+            file_id: fileId,
+            role: i === 0 ? 'room' : 'reference_layout',
+          })),
+          concepts: Number.isInteger(concepts) && concepts > 0 ? concepts : 1,
+        } as unknown as ImageEditRequest;
+        return {
+          estimate: Math.max(0, resolved.primary.estimate('editImage', req).paise),
+          envelope,
+        };
+      }
       const req = {
+        capability: input.capability,
         model_id: resolved.modelId,
         prompt_version: 'estimate',
-        instruction: typeof params.instruction === 'string' ? params.instruction : '',
-        images: images.map((fileId, i) => ({
+        system: '',
+        user_text: (input.userText ?? '').slice(0, 8000),
+        images: images.slice(0, 4).map((fileId) => ({
           file_id: fileId,
-          role: i === 0 ? 'room' : 'reference_layout',
+          url: 'estimate',
+          mime: 'image/jpeg',
+          width: ESTIMATE_IMAGE_SIDE,
+          height: ESTIMATE_IMAGE_SIDE,
+          sha256: '0'.repeat(64),
         })),
-        concepts: Number.isInteger(concepts) && concepts > 0 ? concepts : 1,
-      } as unknown as ImageEditRequest;
-      estimate = Math.max(0, resolved.primary.estimate('editImage', req).paise);
+        schema: {},
+        // The worker's own output limits (apps/worker/src/ai/run.ts): the larger one for a reading.
+        max_output_tokens: input.capability === 'room_analysis' ? 4000 : 1200,
+      } as StructuredRequest;
+      const op = images.length > 0 ? 'analyseImage' : 'generateText';
+      return { estimate: Math.max(0, resolved.primary.estimate(op, req).paise), envelope };
     } catch {
       // No adapter here: preflight has already answered "not set up" for a member route.
-      return 0;
+      return { estimate: 0, envelope: undefined };
     }
-    if (envelope !== undefined && (await this.monthSpend(now)) + estimate > envelope) {
+  }
+
+  /** Refuses a run whose estimate would pass the envelope; returns the paise to hold. */
+  private async holdEnvelope(
+    priced: { estimate: number; envelope: number | undefined },
+    now: Date,
+    runner?: SpendRunner,
+  ): Promise<number> {
+    const { estimate, envelope } = priced;
+    if (envelope !== undefined && (await this.monthSpend(now, runner)) + estimate > envelope) {
       throw new ApiError('AI_DISABLED', { reason: 'paused' });
     }
     return estimate;

@@ -590,6 +590,137 @@ describe('EC-J-06 a home project on the phone', () => {
     expect(screen.getByText(/Done by Priya on/)).toBeTruthy();
   });
 
+  it('W0.03: the professional reads the brief read-only, sees the jobs and can tick a step', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () =>
+        Promise.resolve({
+          ...people,
+          people: [
+            { ...people.people[0]!, is_me: false },
+            {
+              role: 'professional',
+              status: 'active',
+              first_name: 'Ankit',
+              phone_last4: null,
+              is_me: true,
+              plans: [],
+            },
+          ],
+        }),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+      [`/home-projects/${HP}`]: () =>
+        Promise.resolve({
+          id: HP,
+          name: 'TEST Home',
+          archived: false,
+          plan_count: 1,
+          updated_at: '2026-11-20T06:00:00.000Z',
+          cover: null,
+          brief: {
+            home: 'apartment',
+            plot_width_mm: 9000,
+            plot_depth_mm: 12000,
+            facing: null,
+            bedrooms: 2,
+            bathrooms: 1,
+            kitchen: 'closed',
+            extras: [],
+            priorities: [],
+            vastu: false,
+          },
+          requirements: null,
+          design: null,
+          plans: [],
+        }),
+      [`/home-projects/${HP}/jobs`]: () =>
+        Promise.resolve({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000019099',
+              title: 'TEST Kitchen',
+              status: 'active',
+              professional_name: 'Sharma Interiors',
+              accepted_estimate_version: 2,
+              updated_at: '2026-11-20T06:00:00.000Z',
+            },
+          ],
+        }),
+      [`PATCH /home-projects/${HP}/steps/${STEP}`]: () => Promise.resolve(steps(true)),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByText('Apartment · 2 bedrooms · 1 bathroom · closed kitchen')).toBeTruthy();
+    expect(screen.getByText(/Read only: the owner keeps the brief up to date/)).toBeTruthy();
+    expect(screen.getByText('TEST Kitchen')).toBeTruthy();
+    expect(
+      screen.getByText('Sharma Interiors. In progress. Estimate version 2 accepted'),
+    ).toBeTruthy();
+    expect(screen.getByText('You. Professional')).toBeTruthy();
+    expect(screen.getByTestId('step-add')).toBeTruthy();
+    await press(screen.getByRole('checkbox', { name: 'TEST Ask for quotes' }));
+    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true);
+  });
+
+  it('W0.04: lists the approvals history in words, newest first', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+      [`/home-projects/${HP}/approvals`]: () =>
+        Promise.resolve({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000019201',
+              home_project_id: HP,
+              subject_kind: 'redesign',
+              subject_id: '00000000-0000-4000-8000-000000019202',
+              subject_version: 2,
+              scope: 'design',
+              decision: 'withdrawn',
+              approver_name: 'Priya Kapoor',
+              approver_role: 'homeowner',
+              wording_version: 'redesign-approve-v1',
+              content_hash: 'a'.repeat(64),
+              supersedes_id: '00000000-0000-4000-8000-000000019203',
+              backfilled: false,
+              decided_at: '2026-11-21T06:00:00.000Z',
+            },
+            {
+              id: '00000000-0000-4000-8000-000000019203',
+              home_project_id: HP,
+              subject_kind: 'execution',
+              subject_id: '00000000-0000-4000-8000-000000019204',
+              subject_version: 3,
+              scope: 'execution',
+              decision: 'approved',
+              approver_name: 'Ankit Sharma',
+              approver_role: 'professional',
+              wording_version: 'draft-counsel-2026-11-16',
+              content_hash: 'b'.repeat(64),
+              supersedes_id: null,
+              backfilled: false,
+              decided_at: '2026-11-20T06:00:00.000Z',
+            },
+          ],
+        }),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByText('Room design, version 2. Withdrawn')).toBeTruthy();
+    expect(screen.getByText('Plan ready to build, version 3. Approved')).toBeTruthy();
+    expect(screen.getByText(/^Ankit Sharma, Professional\./)).toBeTruthy();
+  });
+
+  it('W0.03: no jobs yet shows the empty line', async () => {
+    serve({
+      [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+      [`/home-projects/${HP}/jobs`]: () => Promise.resolve({ data: [] }),
+    });
+    show(<HomeProjectScreen id={HP} />);
+    await flush();
+    expect(screen.getByText(/No jobs yet/)).toBeTruthy();
+  });
+
   it('someone who is not the owner sees the checklist but cannot change it', async () => {
     serve({
       [`/home-projects/${HP}/people`]: () =>

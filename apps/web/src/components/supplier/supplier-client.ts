@@ -7,7 +7,11 @@ import {
   SupplierEnquiryThread,
   SupplierHome,
   SupplierMe,
+  SupplierProductAssets,
   SupplierProductList,
+  SupplierVariantAsset,
+  SupplierVariantAssetUpload,
+  type CreateSupplierVariantAsset,
   SupplierProfile,
   SupplierSourceList,
   SupplierTeam,
@@ -51,6 +55,32 @@ export const proposeProfile = (body: ProposeSupplierProfile, f?: Fetcher) =>
   memberFetch('/supplier/profile', SupplierProfile, { method: 'PUT', body }, f);
 export const supplierProducts = (f?: Fetcher) =>
   memberFetch('/supplier/products', SupplierProductList, {}, f);
+/** Scenario 2 W0.06: a product's variants with their 3D slot, and the upload steps. */
+export const supplierProductAssets = (productId: string, f?: Fetcher) =>
+  memberFetch(`/supplier/products/${productId}/assets`, SupplierProductAssets, {}, f);
+const slotPath = (productId: string, variantId: string) =>
+  `/supplier/products/${productId}/variants/${variantId}/assets`;
+export const openVariantModel = (
+  productId: string,
+  variantId: string,
+  body: CreateSupplierVariantAsset,
+  f?: Fetcher,
+) =>
+  memberFetch(
+    slotPath(productId, variantId),
+    SupplierVariantAssetUpload,
+    { method: 'POST', body },
+    f,
+  );
+export const completeVariantModel = (productId: string, variantId: string, f?: Fetcher) =>
+  memberFetch(
+    `${slotPath(productId, variantId)}/model_glb/complete`,
+    SupplierVariantAsset,
+    { method: 'POST' },
+    f,
+  );
+export const variantModelStatus = (productId: string, variantId: string, f?: Fetcher) =>
+  memberFetch(`${slotPath(productId, variantId)}/model_glb`, SupplierVariantAsset, {}, f);
 export const supplierSources = (f?: Fetcher) =>
   memberFetch('/supplier/sources', SupplierSourceList, {}, f);
 export const supplierTeam = (f?: Fetcher) => memberFetch('/supplier/team', SupplierTeam, {}, f);
@@ -108,6 +138,14 @@ export function supplierError(r: Extract<MemberResult<unknown>, { ok: false }>):
       return 'That was a lot of requests in a short time. Wait a minute and try again.';
     case 'FILE_TOO_LARGE':
       return 'The file is too large. Split the sheet and upload it in parts.';
+    case 'SLOT_TAKEN':
+      return 'This size already has a 3D model, or one is being checked. Ask your Tatva contact to replace it.';
+    case 'RIGHTS_REQUIRED':
+      return 'That permission does not cover this upload or is no longer in force. Choose another or ask your Tatva contact.';
+    case 'ASSET_REJECTED':
+      return 'The model did not pass the check. See the reasons below.';
+    case 'FORBIDDEN':
+      return 'This product belongs to another supplier.';
     case 'CATALOGUE_INGEST_FILE':
       return 'We could not read that file. Use the CSV or Excel template.';
     case 'CATALOGUE_INGEST_NOT_PERMITTED':

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { FAKE_OUTPUTS } from './fake';
 import {
   briefIssues,
+  certificationIssues,
   copyPlanBriefQuotes,
   MONEY_RE,
   measurementIssues,
   moodboardIssues,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
+  withCertificationGuard,
 } from './hooks';
 
 const hook = OUTPUT_HOOKS.room_analysis!;
@@ -396,8 +398,10 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
     expect(hook(one('Small kitchen.', 'RM-09'), params)).toEqual([
       { path: '$.explanations[0].rule_id', rule: 'unknown_rule' },
     ]);
+    // AI3-02: the certification guard names the same claim too.
     expect(hook(one('It is structurally safe but small.'), params)).toEqual([
       { path: '$.explanations[0].text', rule: 'advice' },
+      { path: '$.explanations[0].text', rule: 'certification_claim' },
     ]);
     expect(hook(one('Widen it and the plan will be approved.'), params)).toEqual([
       { path: '$.explanations[0].text', rule: 'advice' },
@@ -415,5 +419,77 @@ describe('Studio output hooks (DS-042, D-DS-201)', () => {
 
   it('plan_render has no text hook', () => {
     expect(OUTPUT_HOOKS.plan_render).toBeUndefined();
+  });
+});
+
+describe('certification_claim output hook (AI3-02)', () => {
+  const VR = '0d3b8f1e-2c4a-4b6d-9e8f-1a2b3c4d5e6f';
+
+  it('refuses a safety or approval claim in any string, with its path', () => {
+    expect(
+      certificationIssues({
+        summary: 'Fine.',
+        notes: ['Calm.', 'This shelf is structurally safe.'],
+      }),
+    ).toEqual([{ path: '$.notes[1]', rule: 'certification_claim' }]);
+    expect(certificationIssues({ a: 'It is safe to build.' })).toHaveLength(1);
+    expect(certificationIssues({ a: 'The layout is certified.' })).toHaveLength(1);
+    expect(certificationIssues({ a: 'It meets IS 875.' })).toHaveLength(1);
+  });
+
+  it('passes honest wording and everyday uses of the same words', () => {
+    expect(
+      certificationIssues({
+        a: 'Ask a certified professional before you change the loft.',
+        b: 'Soft grey is a safe colour choice.',
+        c: 'This idea is not certified and has not been checked for safety.',
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a claim that cites a validation record the run was given, and only that', () => {
+    const out = { a: `Sag check passed [VR-${VR}]; the shelf is structurally sound.` };
+    expect(certificationIssues(out, { validation_record_ids: [VR] })).toEqual([]);
+    expect(certificationIssues(out, {})).toHaveLength(1);
+    expect(
+      certificationIssues(out, { validation_record_ids: ['00000000-0000-4000-8000-000000000001'] }),
+    ).toHaveLength(1);
+  });
+
+  it('is part of every registered text capability hook', () => {
+    const claim = 'This design is approved for production.';
+    for (const [cap, hook] of Object.entries(OUTPUT_HOOKS)) {
+      if (cap === 'pro_brief' || cap === 'boq_draft') continue;
+      const rules = hook({ summary: claim, notes: [claim] }, {}).map((i) => i.rule);
+      expect(rules, cap).toContain('certification_claim');
+    }
+  });
+
+  it('leaves the professional drafts alone and lets the member be quoted', () => {
+    const cite = { summary: 'Shelving as per IS 303.', notes: ['As per IS 303.'] };
+    expect(OUTPUT_HOOKS.boq_draft!(cite, {}).map((i) => i.rule)).not.toContain(
+      'certification_claim',
+    );
+    expect(OUTPUT_HOOKS.pro_brief!(cite, {}).map((i) => i.rule)).not.toContain(
+      'certification_claim',
+    );
+    const out = { quote: 'the loft is structurally safe' };
+    expect(
+      certificationIssues(out, { user_text: 'My builder says the loft is structurally safe.' }),
+    ).toEqual([]);
+    expect(certificationIssues(out, { user_text: 'Make the loft brighter.' })).toHaveLength(1);
+  });
+
+  it('never fires on the fake outputs', () => {
+    for (const [cap, out] of Object.entries(FAKE_OUTPUTS))
+      expect(certificationIssues(out), cap).toEqual([]);
+  });
+
+  it('adds its rule after the capability rules', () => {
+    const inner = () => [{ path: '$.x', rule: 'measurement' }];
+    expect(withCertificationGuard(inner)({ x: 'It is safe to build.' })).toEqual([
+      { path: '$.x', rule: 'measurement' },
+      { path: '$.x', rule: 'certification_claim' },
+    ]);
   });
 });

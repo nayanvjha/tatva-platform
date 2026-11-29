@@ -16,6 +16,7 @@ import {
   reraCarpetArea,
 } from './areas';
 import { columnPolygon } from './columns';
+import { outerExtentsOf, storedDimensionLines, storedDimensionPoints } from './dimensions';
 import { type WallFace, wallFaces } from './faces';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, WALL_TYPES } from './india';
 import { levelsByElevation } from './levels';
@@ -393,6 +394,17 @@ export function planBounds(plan: PlanScene, margin = 0): Bounds {
   };
 }
 
+/** W1.04: bounds grown to hold `points` with `pad` around them (unchanged when they fit). */
+export function withPoints(b: Bounds, points: readonly Point[], pad = 0): Bounds {
+  if (!points.length) return b;
+  return {
+    minX: Math.min(b.minX, ...points.map((p) => Math.floor(p.x - pad))),
+    minY: Math.min(b.minY, ...points.map((p) => Math.floor(p.y - pad))),
+    maxX: Math.max(b.maxX, ...points.map((p) => Math.ceil(p.x + pad))),
+    maxY: Math.max(b.maxY, ...points.map((p) => Math.ceil(p.y + pad))),
+  };
+}
+
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -406,7 +418,11 @@ export function planSvg(
 ): string {
   const plan = levelView(scene, options.levelId);
   const an = analysePlan(scene, options.levelId);
-  const b = planBounds(plan, 1_500);
+  const levelId = planLevel(scene, options.levelId).id;
+  // W1.04: the member's stored dimension lines, drawn as the DXF draws them; the frame grows
+  // past the 1.5 m margin only when one of them reaches beyond it.
+  const stored = storedDimensionLines(scene, plan, an, levelId);
+  const b = withPoints(planBounds(plan, 1_500), storedDimensionPoints(stored), 600);
   const w = b.maxX - b.minX;
   // G-23: a third title line carries the precision sentence.
   const h = b.maxY - b.minY + (options.title ? 1_800 : 0);
@@ -483,22 +499,44 @@ export function planSvg(
       `<text x="${p.x}" y="${p.y + 220}" font-size="200" text-anchor="middle" fill="#5C5A54">${(r.net_area_mm2 / 1_000_000).toFixed(1)} m²</text>`,
     );
   }
-  // Overall dimensions.
-  const xs = plan.nodes.map((n) => n.x_mm);
-  const ys = plan.nodes.map((n) => n.y_mm);
-  if (xs.length) {
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // W1.04: overall dimensions over the outer wall faces (`outerExtents`), " est." when any wall on
+  // the level is estimated (D-DS-214), as on the PDF sheets.
+  const ext = outerExtentsOf(an, scene);
+  if (ext) {
+    const [x0, x1, y0, y1] = [ext.minX, ext.maxX, ext.minY, ext.maxY];
+    const est = plan.walls.some((x) => stateOfSource(x.length.source) === 'estimated')
+      ? ' est.'
+      : '';
     parts.push(
-      `<line x1="${x0}" y1="${y0 - 700}" x2="${x1}" y2="${y0 - 700}" stroke="#5C5A54" stroke-width="15"/>`,
+      `<line class="dim-overall" x1="${x0}" y1="${y0 - 700}" x2="${x1}" y2="${y0 - 700}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${(x1 - x0).toLocaleString('en-IN')} mm</text>`,
+      `<text class="dim-overall" x="${(x0 + x1) / 2}" y="${y0 - 800}" font-size="220" text-anchor="middle" fill="#5C5A54">${ext.width_mm.toLocaleString('en-IN')} mm${est}</text>`,
     );
     parts.push(
-      `<line x1="${x0 - 700}" y1="${y0}" x2="${x0 - 700}" y2="${y1}" stroke="#5C5A54" stroke-width="15"/>`,
+      `<line class="dim-overall" x1="${x0 - 700}" y1="${y0}" x2="${x0 - 700}" y2="${y1}" stroke="#5C5A54" stroke-width="15"/>`,
     );
     parts.push(
-      `<text x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${(y1 - y0).toLocaleString('en-IN')} mm</text>`,
+      `<text class="dim-overall" x="${x0 - 800}" y="${(y0 + y1) / 2}" font-size="220" text-anchor="middle" fill="#5C5A54" transform="rotate(-90 ${x0 - 800} ${(y0 + y1) / 2})">${ext.depth_mm.toLocaleString('en-IN')} mm${est}</text>`,
+    );
+  }
+  // W1.04: stored dimension lines with extension lines from the measured points (DS-029); an end
+  // that is a fixed point is dashed, as on screen.
+  for (const d of stored) {
+    const ext1 = d.attached.a ? '' : ' stroke-dasharray="60 40"';
+    const ext2 = d.attached.b ? '' : ' stroke-dasharray="60 40"';
+    const mid = { x: (d.la.x + d.lb.x) / 2, y: (d.la.y + d.lb.y) / 2 };
+    let deg = (Math.atan2(d.lb.y - d.la.y, d.lb.x - d.la.x) * 180) / Math.PI;
+    // The sheet's y runs down, so [-90, 90) keeps text reading left to right or bottom to top,
+    // as the overall dimension beside it and the DXF do.
+    if (deg >= 90) deg -= 180;
+    if (deg < -90) deg += 180;
+    const f = (v: number) => Math.round(v * 10) / 10;
+    parts.push(
+      `<line class="dim-stored" x1="${f(d.a.x)}" y1="${f(d.a.y)}" x2="${f(d.la.x)}" y2="${f(d.la.y)}" stroke="#5C5A54" stroke-width="10"${ext1}/>`,
+      `<line class="dim-stored" x1="${f(d.b.x)}" y1="${f(d.b.y)}" x2="${f(d.lb.x)}" y2="${f(d.lb.y)}" stroke="#5C5A54" stroke-width="10"${ext2}/>`,
+      `<line class="dim-stored" x1="${f(d.la.x)}" y1="${f(d.la.y)}" x2="${f(d.lb.x)}" y2="${f(d.lb.y)}" stroke="#5C5A54" stroke-width="15"/>`,
+      `<text class="dim-stored" x="${f(mid.x)}" y="${f(mid.y)}" dy="-80" font-size="200" text-anchor="middle" fill="#5C5A54" transform="rotate(${f(deg)} ${f(mid.x)} ${f(mid.y)})">${d.shown_mm.toLocaleString('en-IN')} mm${d.estimated ? ' est.' : ''}</text>`,
     );
   }
   if (options.title) {

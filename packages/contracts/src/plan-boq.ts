@@ -91,6 +91,13 @@ export const BoqLine = z
     source_counts: BoqSourceCounts,
     /** True when any length used is an AI estimate or was read from an image (`BOQ_CAUTION_TEXT`). */
     caution: z.boolean(),
+    /**
+     * Scenario 2 W2.08: the finish of the surface the line measures (null: no finish chosen), and
+     * its stable reference: `room:<id>:floor`, `room:<id>:ceiling`, `room:<id>:wall:<wallId>:<piece>`,
+     * or `room:<id>:walls` for the room's wall faces that share the room finish. Absent on old lines.
+     */
+    finish_id: z.string().max(40).nullable().optional(),
+    surface_ref: z.string().min(1).max(120).optional(),
   })
   .strict();
 export type BoqLine = z.infer<typeof BoqLine>;
@@ -135,10 +142,146 @@ export const PlanBoq = z
 export type PlanBoq = z.infer<typeof PlanBoq>;
 
 /** `GET /plans/:id/boq` and `GET /plans/:id/boq.csv` query. */
+/** Scenario 2 W2.08: the BOQ by room (as before) or by material (finish). Anything else is 400. */
+export const BoqGroup = z.enum(['room', 'material']);
+export type BoqGroup = z.infer<typeof BoqGroup>;
+
 export const PlanBoqQuery = z
   .object({
     version: z.coerce.number().int().min(1).max(100_000).optional(),
     units: BoqUnitPreference.optional(),
+    group: BoqGroup.optional(),
   })
   .strict();
 export type PlanBoqQuery = z.infer<typeof PlanBoqQuery>;
+
+/** The words for a surface with no finish chosen (it still has its area). */
+export const FINISH_NONE_LABEL = 'No finish chosen';
+
+/** The four surface categories a finish covers. */
+export const FinishCategory = z.enum(['flooring', 'skirting', 'wall_finish', 'ceiling']);
+export type FinishCategory = z.infer<typeof FinishCategory>;
+
+/**
+ * Scenario 2 W2.08: one finish's total across the rooms that use it, quantities only. `raw_mm` is
+ * whole square millimetres (areas) or millimetres (lengths): the sum of the rooms' `raw_mm`, so the
+ * material total equals the room totals to the square millimetre.
+ */
+export const MaterialBoqLine = z
+  .object({
+    id: z.string().min(1).max(160),
+    category: FinishCategory,
+    finish_id: z.string().max(40).nullable(),
+    finish_label: z.string().min(1).max(120),
+    quantity: z.number().min(0).max(10_000_000),
+    unit: QuotationUnit,
+    raw_mm: z.number().int().min(0),
+    caution: z.boolean(),
+    rooms: z
+      .array(
+        z
+          .object({
+            room_id: z.string().min(1).max(40),
+            room_name: z.string().min(1).max(40),
+            level_name: z.string().min(1).max(40).nullable(),
+            raw_mm: z.number().int().min(0),
+            quantity: z.number().min(0).max(10_000_000),
+            surface_refs: z.array(z.string().min(1).max(120)).max(300),
+          })
+          .strict(),
+      )
+      .max(600),
+  })
+  .strict();
+export type MaterialBoqLine = z.infer<typeof MaterialBoqLine>;
+
+export const PlanMaterialBoq = z
+  .object({
+    schema: z.literal('boq-material-1'),
+    plan_id: z.string().uuid().nullable(),
+    version: z.number().int().min(1).nullable(),
+    title: z.string().min(1).max(120),
+    generated_at: z.string().datetime(),
+    unit_preference: BoqUnitPreference,
+    lines: z.array(MaterialBoqLine).max(400),
+    /** Rooms not measured (not closed, or failed): listed, never given an invented area. */
+    not_measured: z
+      .array(
+        z
+          .object({
+            room_id: z.string().min(1).max(40),
+            room_name: z.string().min(1).max(40),
+            reason: z.string().max(200),
+          })
+          .strict(),
+      )
+      .max(600),
+    notes: z.array(z.string().min(1).max(600)).max(20),
+    disclaimer: z.literal(BOQ_DISCLAIMER),
+  })
+  .strict();
+export type PlanMaterialBoq = z.infer<typeof PlanMaterialBoq>;
+
+/** One surface of a room in the finish schedule (whole millimetres; quantities only). */
+export const FinishScheduleSurface = z
+  .object({
+    surface_ref: z.string().min(1).max(120),
+    surface: z.enum(['floor', 'wall', 'ceiling']),
+    /** A wall face is `full` height, or split into the `dado` band and the part `above_dado`. */
+    band: z.enum(['full', 'dado', 'above_dado']),
+    wall_id: z.string().max(40).nullable(),
+    finish_id: z.string().max(40).nullable(),
+    finish_label: z.string().min(1).max(120),
+    /** Where the finish came from: the face, the room, the dado, the plan style, or none chosen. */
+    finish_from: z.enum(['face', 'room', 'dado', 'style', 'none']),
+    length_mm: z.number().int().min(0).nullable(),
+    height_mm: z.number().int().min(0).nullable(),
+    gross_mm2: z.number().int().min(0),
+    openings_mm2: z.number().int().min(0),
+    net_mm2: z.number().int().min(0),
+    area: z.number().min(0).max(10_000_000),
+    unit: QuotationUnit,
+    skirting_mm: z.number().int().min(0).nullable(),
+    skirting: z.number().min(0).max(10_000_000).nullable(),
+    skirting_unit: QuotationUnit.nullable(),
+    formula: z.string().min(1).max(600),
+  })
+  .strict();
+export type FinishScheduleSurface = z.infer<typeof FinishScheduleSurface>;
+
+export const FinishScheduleRoom = z
+  .object({
+    room_id: z.string().min(1).max(40),
+    room_name: z.string().min(1).max(40),
+    level_id: z.string().min(1).max(40).nullable(),
+    level_name: z.string().min(1).max(40).nullable(),
+    status: BoqRoomStatus,
+    reason: z.string().max(200).nullable(),
+    clear_height_mm: z.number().int().min(0).nullable(),
+    dado: z
+      .object({ height_mm: z.number().int().min(1), finish_id: z.string().max(40) })
+      .strict()
+      .nullable(),
+    surfaces: z.array(FinishScheduleSurface).max(300),
+    notes: z.array(z.string().min(1).max(300)).max(20),
+  })
+  .strict();
+export type FinishScheduleRoom = z.infer<typeof FinishScheduleRoom>;
+
+/** `GET /plans/:id/versions/:v/finish-schedule`: every surface of every room with its finish. */
+export const FinishSchedule = z
+  .object({
+    schema: z.literal('finish-schedule-1'),
+    plan_id: z.string().uuid().nullable(),
+    version: z.number().int().min(1).nullable(),
+    title: z.string().min(1).max(120),
+    generated_at: z.string().datetime(),
+    unit_preference: BoqUnitPreference,
+    rooms: z.array(FinishScheduleRoom).max(600),
+    disclaimer: z.literal(BOQ_DISCLAIMER),
+  })
+  .strict();
+export type FinishSchedule = z.infer<typeof FinishSchedule>;
+
+export const FinishScheduleQuery = z.object({ units: BoqUnitPreference.optional() }).strict();
+export type FinishScheduleQuery = z.infer<typeof FinishScheduleQuery>;

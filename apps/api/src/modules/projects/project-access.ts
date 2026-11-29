@@ -10,15 +10,19 @@ import type { Runner } from '../conversations/conversation-views';
  * never 403, so its existence is not revealed (the `planAccess` pattern).
  *
  * Roles: owner everything; editor view, comment and edit assets; commenter view and comment;
- * viewer view. Only the owner manages members, renames, archives or deletes.
+ * viewer view. W0.03: professional view, comment, edit assets and `job` (add and tick project steps,
+ * and the job records linked to the project). Only the owner manages members, renames, archives or
+ * deletes. This is the one check for plans, canvases, briefs and jobs on a project (plan access
+ * resolves a project role through `projectAccessRole` first).
  */
-export type ProjectNeed = 'view' | 'comment' | 'edit' | 'owner';
+export type ProjectNeed = 'view' | 'comment' | 'edit' | 'job' | 'owner';
 
 const CAN: Record<ProjectRole, ReadonlySet<ProjectNeed>> = {
-  owner: new Set(['view', 'comment', 'edit', 'owner']),
+  owner: new Set(['view', 'comment', 'edit', 'job', 'owner']),
   editor: new Set(['view', 'comment', 'edit']),
   commenter: new Set(['view', 'comment']),
   viewer: new Set(['view']),
+  professional: new Set(['view', 'comment', 'edit', 'job']),
 };
 
 export function projectRoleCan(role: ProjectRole, need: ProjectNeed): boolean {
@@ -87,6 +91,18 @@ export const PROJECT_ROUTE_NEEDS: Record<
   'POST /home-projects/:id/assets/:assetId/cover': 'edit',
   'GET /home-projects/:id/cover/image': 'view',
   'GET /home-projects/:id/members': 'view',
+  // W0.03: the jobs linked to the project, the one People list and the checklist (GET
+  // /home-projects/:id, the brief, is `view` too; its writes stay `owner`).
+  'GET /home-projects/:id/jobs': 'view',
+  // W0.04: the Approvals history for members; the generic approval checks the owner or the
+  // professional itself (any other member gets 404).
+  'GET /home-projects/:id/approvals': 'view',
+  'POST /home-projects/:id/approvals': 'view',
+  'GET /home-projects/:id/people': 'view',
+  'GET /home-projects/:id/steps': 'view',
+  'POST /home-projects/:id/steps': 'job',
+  'PATCH /home-projects/:id/steps/:stepId': 'job',
+  'DELETE /home-projects/:id/steps/:stepId': 'owner',
   'POST /home-projects/:id/members': 'owner',
   'PATCH /home-projects/:id/members/:memberId': 'owner',
   'DELETE /home-projects/:id/members/:memberId': 'owner_or_self',

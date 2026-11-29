@@ -11,6 +11,7 @@ import {
 import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { ApprovalFacts } from '@/components/ApprovalFacts';
 import { Button } from '@/components/Button';
 import { StatusPill } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
@@ -499,6 +500,7 @@ export function AcceptSheet({
   busy,
   error,
   children,
+  approval,
   onConfirm,
   onClose,
 }: {
@@ -510,6 +512,8 @@ export function AcceptSheet({
   busy: boolean;
   error?: string | null;
   children?: ReactNode;
+  /** W0.04: what the approvals record will hold, shown before the person confirms. */
+  approval?: { subject: string; version: number; pins?: string[] };
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -535,6 +539,14 @@ export function AcceptSheet({
       <View style={styles.sheetBody} testID="accept-sheet">
         <Text variant="body">{body}</Text>
         {children}
+        {approval ? (
+          <ApprovalFacts
+            subject={approval.subject}
+            version={approval.version}
+            scope="commercial"
+            pins={approval.pins}
+          />
+        ) : null}
         <FixedLine professional={professional} />
         {error ? (
           <Text variant="small" tone="danger" accessibilityLiveRegion="polite">

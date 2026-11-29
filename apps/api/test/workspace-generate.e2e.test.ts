@@ -8,6 +8,7 @@ import {
 } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -670,6 +671,21 @@ describe('Improve (prompt-assist, ARD 06 21b)', () => {
     const [u2] = await h.db.sql<{ n: number }[]>`
       SELECT coalesce(sum(count), 0)::int AS n FROM ai_usage WHERE user_id = ${ho.userId} AND capability = 'room_redesign'`;
     expect(u2!.n).toBe(u!.n);
+  });
+
+  it('W0.05 AC-06: the primary fails, the fallback answers through callCapability, one run names it', async () => {
+    const p = await newProject(ho);
+    const before = (await runsOf(h, ho.userId, 'design_spec')).length;
+    const restore = await useFallbackRoute(h, 'design_spec');
+    try {
+      const res = await improve(ho.token, p.id, 'make it bright and airy').expect(200);
+      expect((res.body as { prompt: string }).prompt).toContain('bright and airy');
+      const runs = await runsOf(h, ho.userId, 'design_spec');
+      expect(runs).toHaveLength(before + 1);
+      expect(runs[0]).toMatchObject({ status: 'done', answered_model: FAKE_FALLBACK_MODEL });
+    } finally {
+      await restore();
+    }
   });
 
   it('refuses words that instruct the model (422) without a call', async () => {

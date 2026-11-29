@@ -172,6 +172,30 @@ describe('plan drawing sheets API (DS-063)', () => {
       .expect(404);
   });
 
+  it('queues sheets for a plan with stored dimension lines (W1.04)', async () => {
+    let scene = twoLevels('Dimensioned');
+    const [a, b] = scene.nodes.filter((n) => n.level_id === 'l1');
+    scene = applyPlanCommand(scene, {
+      type: 'add_dimension',
+      a: { type: 'node', node_id: a!.id },
+      b: { type: 'node', node_id: b!.id },
+      offset_mm: -900,
+    });
+    scene = applyPlanCommand(scene, {
+      type: 'add_dimension',
+      a: { type: 'point', x_mm: 1_000, y_mm: 1_500 },
+      b: { type: 'point', x_mm: 3_450, y_mm: 1_500 },
+      offset_mm: 300,
+    });
+    const p = PlanDetail.parse(
+      (await request(server()).post(BASE).set(bearer(ho.token)).send({ scene }).expect(201)).body,
+    );
+    expect(p.scene.dimensions).toHaveLength(2);
+    const exp = PlanExport.parse((await start(ho.token, p.id).expect(201)).body);
+    expect(exp).toMatchObject({ plan_id: p.id, kind: 'sheets', status: 'queued' });
+    expect((await jobs.getJob(`j39-${exp.id}`))?.data).toEqual({ export_id: exp.id });
+  });
+
   it('cancels a running export, keeps it as cancelled for the sweep, and lets a new one start', async () => {
     const p = await plan(ho.token);
     const exp = PlanExport.parse((await start(ho.token, p.id).expect(201)).body);

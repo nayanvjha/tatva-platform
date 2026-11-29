@@ -1085,6 +1085,7 @@ function aiRunDetail(n: number) {
       started_at: '2026-10-26T09:30:01.000Z',
       nonce_set: true,
       reserved_paise: 0,
+      answered_model: null,
     },
     request_id: AI_REQUEST_ID,
     params: null,
@@ -3281,6 +3282,12 @@ createServer((req, res) => {
     });
     return;
   }
+  // W0.03: a new canvas is filed under a project, so the canvas pages read the member's projects.
+  if (process.env.STUB_CANVAS === 'on' && (req.url ?? '').split('?')[0] === '/api/v1/me/projects') {
+    const r = spineStub(new URL(req.url!, 'http://stub'))!;
+    json(res, r.status, r.body);
+    return;
+  }
   if (
     process.env.STUB_CANVAS === 'on' &&
     /^\/api\/v1\/(canvas\/(documents|threads|comments|exports|shares)|shared\/canvas)/.test(
@@ -3590,6 +3597,23 @@ function spineStub(url: URL): { status: number; body: unknown } | null {
         viewer_role: 'owner',
         viewer_member_id: null,
         max_members: 8,
+      },
+    };
+  // W0.03: the jobs linked to the project.
+  if (p === `/home-projects/${SPINE_PID}/jobs`)
+    return {
+      status: 200,
+      body: {
+        data: [
+          {
+            id: '00000000-0000-4000-8000-00000000a021',
+            title: 'Kitchen and living room',
+            status: 'active',
+            professional_name: 'Sharma Interiors',
+            accepted_estimate_version: 1,
+            updated_at: SPINE_T,
+          },
+        ],
       },
     };
   if (p === `/home-projects/${SPINE_PID}/steps`)
@@ -4016,6 +4040,19 @@ function canvasStub(
   if (p === '/canvas/documents' && method === 'GET')
     return { status: 200, body: { data: [...canvasDocs].map(([id, d]) => canvasDocView(id, d)) } };
   if (p === '/canvas/documents' && method === 'POST') {
+    // W0.03: as the API, a new canvas must name its home project.
+    if (!(body as { home_project_id?: string } | null)?.home_project_id)
+      return {
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'VALIDATION_FAILED',
+            details: {},
+            request_id: 'e2e',
+          },
+        },
+      };
     const id = crypto.randomUUID();
     canvasDocs.set(id, {
       title: (body as { title?: string })?.title ?? 'Untitled canvas',

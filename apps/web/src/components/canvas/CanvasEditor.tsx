@@ -281,7 +281,8 @@ export function CanvasEditor({
   const hiddenNow = useMemo(() => (doc ? hiddenClosure(doc.scene) : new Set<string>()), [doc]);
   useEffect(() => {
     if (!hiddenNow.size) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- existing behaviour; refactor tracked separately
+    // Drops hidden items from the selection only when they are present (W2.01 owns the canvas).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelected((cur) =>
       cur.some((x) => hiddenNow.has(x)) ? cur.filter((x) => !hiddenNow.has(x)) : cur,
     );
@@ -911,7 +912,7 @@ export function CanvasEditor({
         tag.add(
           new K.Text({
             text: p.name,
-            padding: 4, // token-lint-ignore: Konva canvas pixels, not CSS
+            padding: 4, // token-lint-ignore: Konva label inset in canvas pixels
             fontSize: typePx(TYPE.caption, TYPE.body),
             fill: colour('white', 'white'),
           }),

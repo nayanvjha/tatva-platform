@@ -1,8 +1,14 @@
 import {
+  ApprovalList,
+  type Approval,
+  HomeProjectDetail,
+  HomeProjectJobList,
   HomeProjectPeople,
   HomeProjectSteps,
+  type HomeProjectJob,
   type HomeProjectPerson,
   type HomeProjectStep,
+  type ProjectStatus,
 } from '@tatva/contracts';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,6 +16,7 @@ import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
 import { space } from '@/theme';
+import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
 import { PushedScreen } from '../PushedScreen';
@@ -25,6 +32,21 @@ export const homeProjectApi = {
   people: (id: string) =>
     api.request(`/home-projects/${enc(id)}/people`, {
       schema: HomeProjectPeople,
+      screenId: 'EC-J-06',
+    }),
+  /** W0.03: the project with its brief, readable by every member. */
+  detail: (id: string) =>
+    api.request(`/home-projects/${enc(id)}`, { schema: HomeProjectDetail, screenId: 'EC-J-06' }),
+  /** W0.04: the project's Approvals history, newest first. */
+  approvals: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/approvals`, {
+      schema: ApprovalList,
+      screenId: 'EC-J-06',
+    }),
+  /** W0.03: the professional jobs linked to the project. */
+  jobs: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/jobs`, {
+      schema: HomeProjectJobList,
       screenId: 'EC-J-06',
     }),
   steps: (id: string) =>
@@ -53,7 +75,13 @@ export const TEAM_APP = {
   title: 'People and checklist',
   people: 'People on this project',
   you: 'You',
-  role: { owner: 'Owner', editor: 'Can edit', commenter: 'Can comment', viewer: 'Can view' },
+  role: {
+    owner: 'Owner',
+    editor: 'Can edit',
+    commenter: 'Can comment',
+    viewer: 'Can view',
+    professional: 'Professional',
+  },
   invited: 'Invited, not joined yet',
   numberEnding: (last4: string) => `Number ending ${last4}`,
   someone: 'Tatva member',
@@ -70,7 +98,36 @@ export const TEAM_APP = {
   doneBy: (name: string | null, d: string) => (name ? `Done by ${name} on ${d}` : `Done on ${d}`),
   noDateNote: 'Tatva never sets dates for you. Only the dates you type are shown.',
   datesOnComputer: 'Add a date to a step from a laptop or tablet for now.',
-  readOnly: 'Only the project owner changes the checklist.',
+  readOnly: 'Only the project owner and the professional change the checklist.',
+  brief: 'Brief',
+  briefNone: 'No brief written yet.',
+  briefReadOnly: 'Read only: the owner keeps the brief up to date.',
+  requirements: (n: number) => (n > 0 ? `${n} requirements noted.` : 'No requirements noted yet.'),
+  approvals: 'Approvals',
+  approvalsEmpty: 'No approvals yet. Every sign-off on this project is listed here, newest first.',
+  kind: {
+    estimate: 'Estimate',
+    plan_quote: 'Quote',
+    execution: 'Plan ready to build',
+    redesign: 'Room design',
+    plan_version: 'Plan',
+    design_version: 'Studio design',
+  } satisfies Record<Approval['subject_kind'], string>,
+  approverRole: { homeowner: 'Homeowner', professional: 'Professional' } satisfies Record<
+    Approval['approver_role'],
+    string
+  >,
+  jobs: 'Jobs',
+  jobsEmpty: 'No jobs yet. When a professional starts a job for this project, it shows here.',
+  professionalFallback: 'Professional',
+  accepted: (v: number) => `Estimate version ${v} accepted`,
+  status: {
+    proposed: 'Proposed',
+    active: 'In progress',
+    handover: 'Handover',
+    closed: 'Closed',
+    cancelled: 'Cancelled',
+  } satisfies Record<ProjectStatus, string>,
   archived: 'This project is archived. Restore it to change the checklist.',
   badWho: 'Write a name or a role, not a phone number.',
   blocked: 'Remove phone numbers and links from the step.',
@@ -100,6 +157,52 @@ function personLine(p: HomeProjectPerson): string {
   return parts.join('. ');
 }
 
+/** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
+export function approvalLine(a: Approval): { title: string; detail: string } {
+  return {
+    title: `${TEAM_APP.kind[a.subject_kind]}, version ${a.subject_version}. ${APPROVAL_FACTS_COPY.decision[a.decision]}`,
+    detail: `${a.approver_name}, ${TEAM_APP.approverRole[a.approver_role]}. ${formatDay(a.decided_at)}`,
+  };
+}
+
+/** W0.03: a job in one line, read out with its status. */
+export function jobLine(j: HomeProjectJob): string {
+  const parts = [j.professional_name ?? TEAM_APP.professionalFallback, TEAM_APP.status[j.status]];
+  if (j.accepted_estimate_version) parts.push(TEAM_APP.accepted(j.accepted_estimate_version));
+  return parts.join('. ');
+}
+
+const HOME_WORDS: Record<string, string> = {
+  apartment: 'Apartment',
+  independent_house: 'Independent house',
+  row_house: 'Row house',
+  villa: 'Villa',
+};
+
+/** W0.03: the brief in one line (the same words as the web project page). */
+export function briefLine(d: HomeProjectDetail): string | null {
+  const b = d.brief;
+  if (!b) return null;
+  return [
+    HOME_WORDS[b.home] ?? 'Home',
+    `${b.bedrooms} bedroom${b.bedrooms === 1 ? '' : 's'}`,
+    `${b.bathrooms} bathroom${b.bathrooms === 1 ? '' : 's'}`,
+    b.kitchen === 'open' ? 'open kitchen' : 'closed kitchen',
+  ].join(' · ');
+}
+
+function requirementCount(d: HomeProjectDetail): number {
+  const r = d.requirements as Record<string, unknown> | null;
+  if (!r) return 0;
+  return Object.entries(r).filter(
+    ([k, v]) =>
+      !['schema', 'sources', 'city_rule_set_id'].includes(k) &&
+      v !== null &&
+      v !== undefined &&
+      !(Array.isArray(v) && v.length === 0),
+  ).length;
+}
+
 function stepLine(s: HomeProjectStep): string | undefined {
   const parts: string[] = [];
   if (s.who) parts.push(s.who);
@@ -110,8 +213,9 @@ function stepLine(s: HomeProjectStep): string | undefined {
 
 /**
  * EC-J-06 on the phone (EC-018 left it to 019): the people on a home project and its checklist.
- * Everyone on the project sees both; only the owner ticks steps and adds them (the server refuses
- * anyone else). "Who" is words, never a phone number; Tatva never sets a date, and the phone adds
+ * Everyone on the project sees both; the owner and the project's professional tick and add steps
+ * (W0.03; the server refuses anyone else). Every member also reads the brief (read-only unless
+ * they own the project) and the jobs linked to the project. "Who" is words, never a phone number; Tatva never sets a date, and the phone adds
  * steps without one for now (dates are typed on a laptop or tablet). Invitations are made from a
  * plan's Share button on the web.
  */
@@ -119,11 +223,18 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const offline = useOffline();
   const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
   const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
+  const detail = useLoad(() => homeProjectApi.detail(id), `hp-detail:${id}`);
+  const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
+  const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   const [title, setTitle] = useState('');
   const [who, setWho] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
+  // W0.03: the project's professional adds and ticks steps too.
+  const canStep =
+    people.data?.people.some((p) => p.is_me && (p.role === 'owner' || p.role === 'professional')) ??
+    false;
 
   const add = async () => {
     const t = title.trim();
@@ -173,6 +284,71 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         </View>
       ) : null}
       {!failed && (!people.data || !steps.data) ? <Skeleton preset="row" /> : null}
+      {detail.data ? (
+        <View style={styles.block} testID="project-brief">
+          <Text variant="title3" accessibilityRole="header">
+            {TEAM_APP.brief}
+          </Text>
+          <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          <Text variant="caption" tone="tertiary">
+            {TEAM_APP.requirements(requirementCount(detail.data))}
+            {owner ? '' : ` ${TEAM_APP.briefReadOnly}`}
+          </Text>
+        </View>
+      ) : null}
+      {jobs.data ? (
+        <View style={styles.block} testID="project-jobs">
+          <Text variant="title3" accessibilityRole="header">
+            {TEAM_APP.jobs}
+          </Text>
+          {jobs.data.data.length === 0 ? (
+            <Text variant="small" tone="secondary">
+              {TEAM_APP.jobsEmpty}
+            </Text>
+          ) : null}
+          {jobs.data.data.map((j) => (
+            <View
+              key={j.id}
+              style={styles.line}
+              accessible
+              accessibilityLabel={`${j.title}. ${jobLine(j)}`}
+            >
+              <Text variant="body">{j.title}</Text>
+              <Text variant="caption" tone="tertiary">
+                {jobLine(j)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {approvals.data ? (
+        <View style={styles.block} testID="project-approvals">
+          <Text variant="title3" accessibilityRole="header">
+            {TEAM_APP.approvals}
+          </Text>
+          {approvals.data.data.length === 0 ? (
+            <Text variant="small" tone="secondary">
+              {TEAM_APP.approvalsEmpty}
+            </Text>
+          ) : null}
+          {approvals.data.data.map((a) => {
+            const l = approvalLine(a);
+            return (
+              <View
+                key={a.id}
+                style={styles.line}
+                accessible
+                accessibilityLabel={`${l.title}. ${l.detail}`}
+              >
+                <Text variant="body">{l.title}</Text>
+                <Text variant="caption" tone="tertiary">
+                  {l.detail}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
       {people.data ? (
         <View style={styles.block} testID="project-people">
           <Text variant="title3" accessibilityRole="header">
@@ -209,12 +385,12 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
               label={s.title}
               description={stepLine(s)}
               checked={s.done}
-              disabled={!owner || offline || busy !== null}
-              reason={!owner ? TEAM_APP.readOnly : offline ? TEAM_APP.offline : undefined}
+              disabled={!canStep || offline || busy !== null}
+              reason={!canStep ? TEAM_APP.readOnly : offline ? TEAM_APP.offline : undefined}
               onChange={(next) => void tick(s, next)}
             />
           ))}
-          {owner && steps.data.items.length < steps.data.max ? (
+          {canStep && steps.data.items.length < steps.data.max ? (
             <View style={styles.block}>
               <TextField
                 label={TEAM_APP.stepTitle}
@@ -245,7 +421,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
               />
             </View>
           ) : null}
-          {owner && steps.data.items.length >= steps.data.max ? (
+          {canStep && steps.data.items.length >= steps.data.max ? (
             <Text variant="small" tone="secondary">
               {TEAM_APP.limit}
             </Text>

@@ -1037,7 +1037,7 @@ export const SERVER_EVENT_PROPS = {
   plan_member_invited: z
     .object({
       plan_id: id,
-      role: z.enum(['editor', 'commenter', 'viewer']),
+      role: z.enum(['editor', 'commenter', 'viewer', 'professional']),
       pending_account: z.boolean(),
     })
     .strict(),
@@ -1085,6 +1085,7 @@ export const SERVER_EVENT_PROPS = {
         'video_job',
         'board',
         'product',
+        'design_version',
       ]),
       source: z.enum([
         'upload',
@@ -1101,7 +1102,7 @@ export const SERVER_EVENT_PROPS = {
   project_member_invited: z
     .object({
       project_id: id,
-      role: z.enum(['editor', 'commenter', 'viewer']),
+      role: z.enum(['editor', 'commenter', 'viewer', 'professional']),
       pending_account: z.boolean(),
     })
     .strict(),

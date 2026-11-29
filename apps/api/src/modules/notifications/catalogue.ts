@@ -362,4 +362,16 @@ export const NTF = {
     body: null,
     deepLink: `/canvas/${documentId}?thread=${threadId}`,
   }),
+  /**
+   * W0.02 (I16, register 5): the owner tried to accept a quote made for an older plan version. In-app
+   * only, to the owner; names the two version numbers, never the professional or the figures.
+   */
+  planQuoteStale: (quoteVersion: number, currentVersion: number, planId: string): InAppCopy => ({
+    code: 'NTF-90',
+    group: 'messages',
+    priority: 'normal',
+    title: 'A quote could not be accepted because the plan changed',
+    body: `This quote is for version ${quoteVersion}; the plan is now at version ${currentVersion}. Ask for a new quote.`,
+    deepLink: `/studio/plan/projects?plan=${planId}`,
+  }),
 };

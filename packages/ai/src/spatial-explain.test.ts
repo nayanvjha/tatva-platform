@@ -17,8 +17,17 @@ const out = (text: string, id = 'finding-light_solar') => ({
 });
 
 describe('spatial_explain hook (SI-008)', () => {
-  it('is the registered hook', () => {
-    expect(OUTPUT_HOOKS.spatial_explain).toBe(spatialExplainIssues);
+  it('is the registered hook (with the AI3-02 certification guard after it)', () => {
+    const hook = OUTPUT_HOOKS.spatial_explain!;
+    for (const o of [
+      out('Fine.'),
+      out('Fine.', 'finding-vastu'),
+      out('This room scores 9 out of 10.'),
+    ])
+      expect(hook(o, params)).toEqual(spatialExplainIssues(o, params));
+    expect(hook(out('The room is structurally sound.'), params).map((i) => i.rule)).toContain(
+      'certification_claim',
+    );
   });
 
   it('accepts a plain rewording of the engine text', () => {

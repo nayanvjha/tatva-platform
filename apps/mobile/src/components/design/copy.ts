@@ -153,7 +153,8 @@ export const DS = {
   export: 'Export',
   exportTitle: 'Export',
   exportDxf: 'Plan drawing (DXF)',
-  exportDxfHint: 'Walls, doors, windows and furniture with sizes in millimetres', // PROPOSED
+  // W1.05: the version words match the web export dialog ("DXF 2000").
+  exportDxfHint: 'DXF 2000, millimetres. Walls, doors, windows and furniture at true size', // PROPOSED
   exportGlb: '3D model (glTF)',
   exportGlbHint: 'The room and its pieces in metres', // PROPOSED
   exportLead: 'Opens in free CAD and 3D viewers. Sizes marked est. are estimates.',

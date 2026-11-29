@@ -1,5 +1,6 @@
 import {
   AssistantStep,
+  certificationClaims,
   confidenceBandMatches,
   PlanBriefDraft,
   PLAN_EDIT_MAX_TOOL_CALLS,
@@ -665,7 +666,40 @@ export function copyReferenceAnalysis(output: unknown, params: Record<string, un
   };
 }
 
-export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
+/**
+ * AI3-02: the `certification_claim` rule. Member-facing AI text never claims safety, strength,
+ * certification, approval or code compliance ("structurally safe", "safe to build", "meets IS
+ * 875"): those come only from Tatva's own checks and from professionals. A string that cites a
+ * validation record (`[VR-<uuid>]`) may state what that record found, but only when the id is in
+ * `params.validation_record_ids` (the records the API passed for this run, AI3-10), so a model
+ * cannot make a citation up. Until AI3-10 no run passes any id, so every claim is refused. The
+ * phrase list and its negation and advice handling live in `@tatva/contracts`
+ * (`certificationClaims`), shared with the chat reply guards.
+ */
+export function certificationIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+  path = '$',
+): BusinessViolation[] {
+  const ids = Array.isArray(params?.validation_record_ids)
+    ? (params.validation_record_ids as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+  // A phrase the member wrote themselves (`params.user_text`) may be quoted back.
+  const said = new Set(
+    typeof params?.user_text === 'string' ? certificationClaims(params.user_text) : [],
+  );
+  return strings(output, path, [])
+    .filter(({ text }) => certificationClaims(text, ids).some((c) => !said.has(c)))
+    .map(({ path: p }) => ({ path: p, rule: 'certification_claim' }));
+}
+
+/** A capability hook with the `certification_claim` rule added after its own rules. */
+export function withCertificationGuard(hook: OutputHook): OutputHook {
+  return (output, params) => [...hook(output, params), ...certificationIssues(output, params)];
+}
+
+/** The capability rules before AI3-02's guard is added to every text capability. */
+const CAPABILITY_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // ARD 06: the design brief and Improve.
   design_spec: designSpecIssues,
   // ARD 08: member reference readings.
@@ -691,6 +725,25 @@ export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   // SI-008: Spatial explanations (rewording only).
   spatial_explain: spatialExplainIssues,
 };
+
+/**
+ * AI3-02: professional drafts (TB-11) the professional reads, edits and signs for: a brief and a
+ * quotation may cite a standard ("as per IS 303"). `client_update` reaches the homeowner, so it
+ * keeps the guard.
+ */
+const CERTIFICATION_EXEMPT: ReadonlySet<string> = new Set(['pro_brief', 'boq_draft']);
+
+/**
+ * Every member-facing text capability's hook, with the AI3-02 `certification_claim` rule. Image-only
+ * capabilities (`room_redesign`, `plan_render`, `image_*`, `room_edit`, `room_segment`) have no
+ * member text and so no hook.
+ */
+export const OUTPUT_HOOKS: Partial<Record<AiCapability, OutputHook>> = Object.fromEntries(
+  Object.entries(CAPABILITY_HOOKS).map(([cap, hook]) => [
+    cap,
+    CERTIFICATION_EXEMPT.has(cap) ? hook : withCertificationGuard(hook),
+  ]),
+);
 
 /**
  * Fields a capability copies from the person's answers instead of trusting the model (D-TB-24): J-30

@@ -62,6 +62,23 @@ Reuse everything; add no new auth mechanism.
 - Project roles: **Proposed** `project_members.role` in `editor`, `commenter`, `viewer`, the set already used by `plan_members` (0053). 0065 adds named approval of a redesign version and view-only links (`redesign_shares`); approval stays owner-only. A helper `projectAccess(actor, projectId, need)` in a new `modules/projects/project-access.ts` returns the effective role (owner, editor, commenter, viewer, none), modelled on `modules/plans/plan-access.ts`. Every project-scoped query joins it; a missing row answers 404 (never 403, so existence is not leaked), as plans do.
 - Policy constants: one shared `common/access/policies.ts` for new modules instead of per-file copies (audit debt: at least 15 controllers copy `HOMEOWNER`, `ALL`, `OPS`).
 
+- Scenario 2 W0.03 (29 Nov 2026): `projectAccess` is the only access check for plans, canvases, briefs and jobs on a home project.
+  - `planAccess` resolves the role from the plan's project membership first. `plan_members` is a logged fallback that never widens access.
+  - The `professional` project role adds the `job` need: steps and the job records linked to the project.
+  - A job's `home_project_id` must be owned by its homeowner (409 PROJECT_MISMATCH).
+
+- Scenario 2 W0.04 (29 Nov 2026): **the approvals record**, `approvals` (migration 0093), is the one history of human sign-offs.
+  - **Writers.** `ApprovalsService.record` (`modules/projects`) writes one row per decision in the flow's own transaction:
+    - estimate accept and decline;
+    - plan quote accept and withdraw;
+    - execution approve and withdraw;
+    - redesign approve and withdraw;
+    - the generic `POST /home-projects/:id/approvals` for plan and studio design versions.
+  - **Hash.** `content_hash` is SHA-256 of `canonicalJson` of a snapshot built by `@tatva/core` approvals.ts, the same builders the backfill uses.
+  - **Freeze rule.** A trigger refuses DELETE, and any UPDATE except the approver name becoming `Former Tatva member` and `home_project_id` clearing. `tatva_app` has INSERT and SELECT only.
+  - **Superseding.** A newer approval writes a `superseded` row for the old one. Withdrawals and rejections are new rows that point at the previous one.
+  - **Only people approve.** No module under `modules/ai`, `modules/workspace` or the design orchestrator imports the service; the guard test is `ai-never-approves`. The redesign approval routes live in `modules/projects` for that reason.
+
 ## 4. Storage and signed URLs
 
 - Keep `packages/storage`: presigned POST upload with exact key, type and length, 10 minute TTL; signed GET, 5 minute default TTL; `ResponseContentType` forced; non-images as `attachment`.

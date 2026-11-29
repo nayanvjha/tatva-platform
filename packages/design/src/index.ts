@@ -1,6 +1,7 @@
 export * from './geometry';
 export * from './units';
 export * from './rules';
+export * from './rulebook';
 export * from './scene';
 export * from './outline';
 export * from './library';
@@ -32,6 +33,9 @@ export {
   blockName as dxfBlockName,
   type DxfBlock,
   type DxfDocumentInput,
+  type DxfVersion,
+  DXF_VERSIONS,
+  DEFAULT_DXF_VERSION,
 } from './dxf/writer';
 export { furnitureBlocks, furnitureBlockName, type DxfFurnitureItem } from './dxf/furniture';
 export * from './export-gltf';

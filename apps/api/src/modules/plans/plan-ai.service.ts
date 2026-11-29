@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  dataLeavesIndia,
   INJECTION_RE,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
@@ -27,6 +26,8 @@ import type { DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
+import type { Sql } from 'postgres';
+import { CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/intake';
 import { SETTING } from '../settings/keys';
@@ -264,92 +265,122 @@ export class PlanAiService {
     let output: unknown = null;
     let issues: BusinessViolation[] = [];
     let usage = { tokens_in: 0, tokens_out: 0 };
+    let cost = 0;
     let provider = route.primary;
     let modelId = route.model_id;
     let region = route.region;
-    try {
-      let timer: NodeJS.Timeout | undefined;
-      const res = await Promise.race([
-        resolved.primary.generateText(req),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new AiProviderError('timeout', 'plan_ai_timeout')),
-            PLAN_AI_CALL_TIMEOUT_MS,
-          );
-        }),
-      ]).finally(() => clearTimeout(timer));
-      usage = { tokens_in: res.usage.tokens_in, tokens_out: res.usage.tokens_out };
-      provider = res.provider;
-      modelId = res.model_id;
-      region = res.region;
-      // DS-044 (D-DS-232): the hook and the copy step compare quotes with the person's words only.
-      const hookParams = {
-        user_text: input.said ?? userText.split(PLANTED)[0]!,
-        ...(ruleIds ? { rule_ids: ruleIds } : {}),
-        // SI-008: the finding ids a `spatial_explain` answer may cite.
-        ...(Array.isArray(params.finding_ids) ? { finding_ids: params.finding_ids } : {}),
-        ...(input.inputsText !== undefined ? { inputs_text: input.inputsText } : {}),
-      };
-      const copy = OUTPUT_COPIES[capability];
-      const copied = copy ? copy(res.output, hookParams) : res.output;
-      issues = OUTPUT_HOOKS[capability]!(copied, hookParams);
-      if (issues.length) {
-        status = 'blocked_policy';
-        errorCode = 'POLICY_BLOCKED';
-      } else {
-        output = OUTPUT[capability].parse(copied);
-      }
-    } catch (err) {
-      status = 'failed';
-      errorCode =
-        err instanceof AiProviderError && err.kind === 'timeout'
-          ? 'TIMED_OUT'
-          : err instanceof AiProviderError && err.kind === 'policy'
-            ? 'POLICY_BLOCKED'
-            : 'PROVIDER_UNAVAILABLE';
-    }
-    const cost = resolved.primary.estimate('generateText', req).paise;
-    const stored = {
-      ...params,
-      injection_suspected: injection,
-      ...(userText ? { user_text: userText } : {}),
+    let answeredModel: string | null = null;
+    // DS-044 (D-DS-232): the hook and the copy step compare quotes with the person's words only.
+    const hookParams = {
+      user_text: input.said ?? userText.split(PLANTED)[0]!,
+      ...(ruleIds ? { rule_ids: ruleIds } : {}),
+      // SI-008: the finding ids a `spatial_explain` answer may cite.
+      ...(Array.isArray(params.finding_ids) ? { finding_ids: params.finding_ids } : {}),
+      ...(input.inputsText !== undefined ? { inputs_text: input.inputsText } : {}),
     };
+    // W0.05: the usage row and the envelope reserve (W0.02 Part 5) come from callCapability.
+    const run = await CapabilityRun.start(
+      { sql: this.handle.sql, gateway: this.gateway, settings: this.settings },
+      {
+        userId: me,
+        capability,
+        promptVersion,
+        inputHash: hash,
+        consentVersion,
+        route,
+        estimatePaise: estimateCall(resolved, 'generateText', req),
+      },
+    );
+    try {
+      try {
+        const answer = await run.call({
+          resolved,
+          op: 'generateText',
+          req,
+          timeoutMs: PLAN_AI_CALL_TIMEOUT_MS,
+          timeoutMessage: 'plan_ai_timeout',
+          // The policy hook decides a refusal (never a fallback); a contract failure is a failed attempt.
+          validate: (raw) => {
+            const copy = OUTPUT_COPIES[capability];
+            const copied = copy ? copy(raw, hookParams) : raw;
+            const found = OUTPUT_HOOKS[capability]!(copied, hookParams);
+            return found.length
+              ? { issues: found, output: null }
+              : { issues: [] as BusinessViolation[], output: OUTPUT[capability].parse(copied) };
+          },
+        });
+        usage = answer.usage;
+        cost = answer.cost_paise;
+        provider = answer.provider;
+        modelId = answer.model_id;
+        region = answer.region;
+        answeredModel = answer.answered_model;
+        issues = answer.output.issues;
+        if (issues.length) {
+          status = 'blocked_policy';
+          errorCode = 'POLICY_BLOCKED';
+        } else {
+          output = answer.output.output;
+        }
+      } catch (err) {
+        status = 'failed';
+        errorCode =
+          err instanceof AiProviderError && err.kind === 'timeout'
+            ? 'TIMED_OUT'
+            : err instanceof AiProviderError && err.kind === 'policy'
+              ? 'POLICY_BLOCKED'
+              : 'PROVIDER_UNAVAILABLE';
+      }
+      const stored = {
+        ...params,
+        injection_suspected: injection,
+        ...(userText ? { user_text: userText } : {}),
+      };
 
-    const runId = await this.handle.sql.begin(async (tx) => {
-      const [run] = await tx<{ id: string }[]>`
-        INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                             params, progress, consent_version, data_left_india, output, tokens_in, tokens_out,
-                             cost_paise, latency_ms, error_code, started_at, finished_at)
-        VALUES (${me}, ${capability}::ai_capability, ${status}::ai_run_status, ${provider}, ${modelId}, ${region},
-                ${promptVersion}, ${hash}, ${JSON.stringify(stored)}::jsonb,
-                ${JSON.stringify({ stage: 'storing' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(region)},
-                ${output ? JSON.stringify(output) : null}::jsonb, ${usage.tokens_in}, ${usage.tokens_out},
-                ${status === 'failed' ? 0 : cost}, ${Date.now() - started}, ${errorCode},
-                to_timestamp(${started / 1000}), now())
-        RETURNING id`;
-      if (status === 'done')
-        await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${run!.id}, 0)`;
-      // Usage counts once a model call was made, as the room assistant counts its turns.
-      const limits = await this.settings.getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema);
-      const periodMs = (limits?.[capability]?.period_days ?? 30) * 86_400_000;
-      const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
-        .toISOString()
-        .slice(0, 10);
-      await tx`
+      const runId = await this.handle.sql.begin(async (tx) => {
+        const runRowId = await run.finish(tx as unknown as Sql, {
+          status: status as 'done' | 'failed' | 'blocked_policy',
+          provider,
+          model_id: modelId,
+          region,
+          answered_model: answeredModel,
+          params: stored,
+          output,
+          tokens_in: usage.tokens_in,
+          tokens_out: usage.tokens_out,
+          cost_paise: status === 'failed' ? 0 : cost,
+          error_code: errorCode,
+          started,
+        });
+        if (status === 'done')
+          await tx`INSERT INTO ai_run_outputs (run_id, variant_index) VALUES (${runRowId}, 0)`;
+        // Usage counts once a model call was made, as the room assistant counts its turns.
+        const limits = await this.settings.getOptional(
+          SETTING.aiLimits.key,
+          SETTING.aiLimits.schema,
+        );
+        const periodMs = (limits?.[capability]?.period_days ?? 30) * 86_400_000;
+        const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
+          .toISOString()
+          .slice(0, 10);
+        await tx`
         INSERT INTO ai_usage (user_id, capability, period_start, count)
         VALUES (${me}, ${capability}::ai_capability, ${periodStart}::date, 1)
         ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
-      return run!.id;
-    });
+        return runRowId;
+      });
 
-    if (status === 'done')
-      return { ok: true, run_id: runId, replayed: false, output: output as OutputOf<C> };
-    return {
-      ok: false,
-      run_id: runId,
-      refusal: status === 'blocked_policy' ? 'blocked_policy' : 'unavailable',
-      issues,
-      error_code: errorCode,
-    };
+      if (status === 'done')
+        return { ok: true, run_id: runId, replayed: false, output: output as OutputOf<C> };
+      return {
+        ok: false,
+        run_id: runId,
+        refusal: status === 'blocked_policy' ? 'blocked_policy' : 'unavailable',
+        issues,
+        error_code: errorCode,
+      };
+    } finally {
+      await run.settle();
+    }
   }
 }

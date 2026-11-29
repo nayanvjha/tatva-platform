@@ -6,12 +6,18 @@ import {
 } from '@tatva/contracts';
 import { furnitureBlocks } from '../dxf/furniture';
 import { type DxfLayerName, standardLayers } from '../dxf/layers';
-import { dimension, dxfDocument, type DxfWriter } from '../dxf/writer';
+import {
+  DEFAULT_DXF_VERSION,
+  dimension,
+  dxfDocument,
+  type DxfVersion,
+  type DxfWriter,
+} from '../dxf/writer';
 import type { Point } from '../geometry';
 import { pointInPolygon } from '../geometry';
 import { analysePlan, interiorPoint, type PlanAnalysis, pointAt, type WallGeom } from './analyse';
 import { columnPolygon } from './columns';
-import { dimensionGeom, noteLeaderEnd, roomSizeLines } from './dimensions';
+import { noteLeaderEnd, roomSizeLines, storedDimensionLines } from './dimensions';
 import { levelsByElevation } from './levels';
 import { DEFAULT_LEVEL_ID, DEFAULT_LEVEL_NAME, levelView, planLevel, stateOfSource } from './model';
 import { planBounds, wallBands, type Bounds } from './outputs';
@@ -24,8 +30,9 @@ import { levelVoids } from './voids';
 /**
  * Plan Studio DXF (DS-062; PS-1's `planDxf` moved here from `outputs.ts`). Written through the
  * shared writer in `../dxf/writer.ts` with the layer standard in `../dxf/layers.ts`, the same as
- * the room designer's `../export-dxf.ts`: R12 (AC1009), millimetres stated in a NOTES text (no
- * `$INSUNITS`, D-DS-211), numbers with at most three decimals.
+ * the room designer's `../export-dxf.ts`: R2000 (AC1015) with `$INSUNITS` 4, millimetres, by
+ * default, or R12 (AC1009) with `version: 'R12'` (W1.05, D-S2-0501 superseding D-DS-211); the
+ * units are also stated in a NOTES text; numbers with at most three decimals.
  *
  * One file per level (D-DS-213): each holds that level's walls (the DS-014 wall faces), openings,
  * columns, rooms with name and area, stairs and floor openings, furniture blocks, dimensions
@@ -69,6 +76,8 @@ export interface PlanDxfOptions {
    * on their own DIMENSIONS layer, as the G-22 "Wall lengths" switch draws them on screen. Off by
    * default, and the file is then byte for byte what it was before. */
   runningDims?: boolean;
+  /** W1.05: `R2000` (the default: `$INSUNITS` millimetres) or `R12` for older tools. */
+  version?: DxfVersion;
 }
 
 export interface PlanDxfFile {
@@ -227,6 +236,7 @@ function document(
       options.runningDims ? [...PLAN_DXF_LAYERS, 'DIMENSIONS'] : PLAN_DXF_LAYERS,
     ),
     blocks: blocks ?? undefined,
+    version: options.version ?? DEFAULT_DXF_VERSION,
     entities: (w) => {
       draw(w);
       notes.forEach((t, i) =>
@@ -338,20 +348,10 @@ function levelEntities(
     });
     for (const l of lines) dimension(w, P(l.a), P(l.b), `${mm(l.value_mm)}${est ? ' est.' : ''}`);
   }
-  for (const d of [...scene.dimensions].filter((x) => x.level_id === level.id).sort(byId)) {
-    const g = dimensionGeom(view, d);
-    if (!g || g.value_mm <= 0) continue;
-    // A stored dimension is a measurement only when both ends sit on wall corners whose walls are
-    // all measured; otherwise its number is marked " est." (D-DS-214).
-    const nodeIds = [d.a, d.b].map((x) => (x.type === 'node' ? x.node_id : null));
-    const measured =
-      nodeIds.every((id) => id !== null) &&
-      [...an.walls.values()]
-        .filter((wg) => nodeIds.includes(wg.wall.a) || nodeIds.includes(wg.wall.b))
-        .every((wg) => !estimated(wg.wall.length.source));
+  for (const g of storedDimensionLines(scene, view, an, level.id)) {
     w.line('DIMS', P(g.a), P(g.la));
     w.line('DIMS', P(g.b), P(g.lb));
-    dimension(w, P(g.la), P(g.lb), `${mm(g.value_mm)}${measured ? '' : ' est.'}`);
+    dimension(w, P(g.la), P(g.lb), `${mm(g.value_mm)}${g.estimated ? ' est.' : ''}`);
   }
 
   // NOTES: the member's notes on this level, with leaders.

@@ -4,6 +4,9 @@ import { PLAN_PRECISION_SENTENCE, type PlanScene, type PlanStatusStep } from '@t
 import {
   boqCsv,
   boqXlsx,
+  DEFAULT_DXF_VERSION,
+  DXF_VERSIONS,
+  type DxfVersion,
   planIfc,
   PLAN_DXF_LAYERS,
   planBoq,
@@ -32,6 +35,29 @@ import styles from './studio.module.css';
 /** G-23: said on the DXF card when the running dimensions go into the file. */
 export const DXF_RUNNING_DIMS_CAPTION = 'Wall lengths are on their own layer, DIMENSIONS.';
 export const DXF_LAYER_CAPTION = `Millimetres. Layers ${PLAN_DXF_LAYERS.slice(0, -1).join(', ')} and ${PLAN_DXF_LAYERS[PLAN_DXF_LAYERS.length - 1]}. Opens in AutoCAD and most CAD tools.`;
+/** W1.05: the DXF versions as the dialog names them (the same words as the phone). */
+export const DXF_VERSION_LABEL: Record<DxfVersion, string> = {
+  R2000: 'DXF 2000',
+  R12: 'DXF R12',
+};
+export const DXF_VERSION_HINT: Record<DxfVersion, string> = {
+  R2000: 'Opens at true size in millimetres. Best for AutoCAD, LibreCAD and most CAD tools.',
+  R12: 'For older CAD tools. Set the units to millimetres when it opens.',
+};
+/** W1.05: the DXF card caption, naming the version and millimetres. */
+export function dxfCaption(version: DxfVersion): string {
+  return `${DXF_VERSION_LABEL[version]}, millimetres. ${DXF_LAYER_CAPTION.replace(/^Millimetres\. /, '')}`;
+}
+/** W1.05: the chosen version is kept for this browser session. */
+const DXF_VERSION_KEY = 'tatva:plan-dxf-version';
+function savedDxfVersion(): DxfVersion {
+  try {
+    const v = window.sessionStorage.getItem(DXF_VERSION_KEY);
+    return v === 'R12' || v === 'R2000' ? v : DEFAULT_DXF_VERSION;
+  } catch {
+    return DEFAULT_DXF_VERSION;
+  }
+}
 
 export const DXF_ERROR =
   'This plan could not be turned into DXF. Save it and try again, or download the plan file.';
@@ -76,6 +102,15 @@ export function ExportDialog({
   pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean; runningDims?: boolean };
 }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const [dxfVersion, setDxfVersion] = useState<DxfVersion>(savedDxfVersion);
+  const chooseDxfVersion = (v: DxfVersion) => {
+    setDxfVersion(v);
+    try {
+      window.sessionStorage.setItem(DXF_VERSION_KEY, v);
+    } catch {
+      // Private windows may refuse storage; the choice still holds while the dialog is open.
+    }
+  };
   const multi = plan.levels.length > 1;
   const level = planLevel(plan, levelId);
   // DS-015: drawings of a plan with floors are one floor each, named in the file and title.
@@ -90,6 +125,7 @@ export function ExportDialog({
     try {
       const files = planDxfByLevel(plan, {
         status: STEP_LABEL[status],
+        version: dxfVersion,
         ...(pro.runningDims ? { runningDims: true } : {}),
       }).filter((f) => !only || f.level_id === only);
       for (const f of files) {
@@ -216,13 +252,31 @@ export function ExportDialog({
           </span>
           <span className={styles.caption}>
             {multi
-              ? `One file per floor. ${DXF_LAYER_CAPTION}`
+              ? `One file per floor. ${dxfCaption(dxfVersion)}`
               : levelHasWalls(level.id)
-                ? DXF_LAYER_CAPTION
-                : `${EMPTY_FLOOR_CAPTION}. ${DXF_LAYER_CAPTION}`}
+                ? dxfCaption(dxfVersion)
+                : `${EMPTY_FLOOR_CAPTION}. ${dxfCaption(dxfVersion)}`}
             {pro.runningDims ? ` ${DXF_RUNNING_DIMS_CAPTION}` : ''}
           </span>
         </button>
+        <fieldset className={styles.shareChoices}>
+          <legend>DXF version</legend>
+          {DXF_VERSIONS.map((v) => (
+            <label key={v} className={styles.shareChoice}>
+              <input
+                type="radio"
+                name="plan-dxf-version"
+                value={v}
+                checked={dxfVersion === v}
+                onChange={() => chooseDxfVersion(v)}
+              />
+              <span>
+                {DXF_VERSION_LABEL[v]}
+                <span className={styles.caption}>{` ${DXF_VERSION_HINT[v]}`}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <button type="button" className={styles.card} onClick={() => void png()}>
           <span className={styles.cardTitle}>PNG image</span>
           <span className={styles.caption}>A picture of the plan drawing.</span>

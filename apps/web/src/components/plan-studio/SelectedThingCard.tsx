@@ -28,6 +28,7 @@ import { ChangePreview, keptThing } from './ChangePreview';
 import type { Units } from './format';
 import { FurniturePicker } from './FurniturePicker';
 import { useFurnitureOn } from './furniture-flag';
+import { useCatalogueFinishes } from './real-products';
 import { HONESTY_LABELS } from './honesty';
 import {
   type ActionBuild,
@@ -220,7 +221,9 @@ export function SelectedThingCard({
   const heading = thingHeading(plan, item, units);
   // BF-090 (D-BF-0906): "Add furniture" shows only while PLAN_STUDIO_FURNITURE is on.
   const furnitureOn = useFurnitureOn();
-  const actions = actionsFor(plan, item, units, { furniture: furnitureOn });
+  // Scenario 2 W0.06: finish swatches come from the catalogue finishes (code list as fallback).
+  const finishes = useCatalogueFinishes();
+  const actions = actionsFor(plan, item, units, { furniture: furnitureOn, finishes });
   const name = heading?.name ?? '';
 
   // Selection changes are said once (focus stays on the plan; Tab reaches the card next).

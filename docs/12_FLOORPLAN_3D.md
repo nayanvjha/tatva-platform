@@ -58,6 +58,7 @@ Precision label on every uploaded plan: "Read from your drawing. Check every wal
 |---|---|---|
 | Measurement tool | A dimension tool that adds persistent dimension annotations exists (`Editor.tsx` line 187, `packages/design/src/plan/dimensions.ts`) | A transient tape-measure: point to point, wall to wall (perpendicular), and area of a drawn polygon; nothing saved unless "keep as dimension" is pressed |
 | Dimensions | Annotation dimensions | Automatic running dimensions along each wall (toggle), room size labels in m and ft, overall dimensions per floor; DXF and sheets pick them up |
+| Dimension rules (W1.04, D-S2-0401) | Overall width and depth over the outer wall faces (`outerExtents`); wall runs along the centre line (the typed length); room sizes inside faces | The same numbers on screen, PDF sheets, SVG and DXF; stored dimension lines on every output; " est." on estimated lengths (D-DS-214) |
 | Furniture placement | Generic furniture behind `PLAN_STUDIO_FURNITURE` (off on staging while SD-28 is open) | Catalogue binding: place a real `catalogue_variants` item by its `width_mm`, `depth_mm`, `height_mm` (0050), with clearance checks from the engine; generic boxes remain for unbound items. Folds AE-13 thinking; one catalogue system (D-AE-10) |
 | Snapping | Walls and nodes | Snap furniture to walls and to other furniture; rotate in 15 degree steps; show clearance rings |
 | Materials | Plan floor and wall styles (`finishes.ts`) | Per-room floor and wall finish from `catalogue_finishes` where licensed; otherwise the plan's generic finishes |

@@ -73,3 +73,14 @@ The "Done in" column is filled as each gap closes.
 | G-26 | PITR, Redis state, restore drill | FOUNDER (Railway plan settings) | |
 | G-27 | Extra failure-case API tests | PARTLY DONE (one concurrency case) | ea0d122b |
 | G-27 | Playwright journey, CI | FOUNDER (CI billing TD-69) | |
+
+
+## Scenario 2 W0.02 latent defects (29 Nov 2026)
+
+| Id | Item | Status | Evidence |
+|---|---|---|---|
+| FD-02 | Shared canvas file route served hidden images | CLOSED | W0.02, PR #16 |
+| FD-03 | Quote and acceptance records cascaded on a person delete | CLOSED (migration 0090) | W0.02, PR #16 |
+| FD-04 | Saved plan versions mutable at database level | CLOSED (migration 0090) | W0.02, PR #16 |
+| I16 | Quote accept for a non-current plan version | CLOSED (`QUOTE_STALE`) | W0.02, PR #16 |
+| A19 | Envelope race and unpriced text runs through `createRun` | CLOSED; inline text paths open until W0.05 | W0.02, PR #16 |

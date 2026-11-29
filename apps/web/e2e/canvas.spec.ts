@@ -66,7 +66,9 @@ test('list, new canvas, draw with keys and the rail, undo, shortcuts, menu, save
   await page.getByLabel('Edit text').fill('Brass handles');
   await page.getByRole('heading', { level: 2, name: 'Layers' }).click();
   await expect(page.locator('aside[aria-label="Layers"] li')).toHaveCount(3);
-  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({
+  // W0.07: the canvas run also starts the realtime service (G-16), so a change is saved live; the
+  // save path's plain "Saved" is checked in canvas-realtime.spec.ts with the service stopped.
+  await expect(page.getByRole('status').filter({ hasText: /^Saved live$/ })).toBeVisible({
     timeout: 10_000,
   });
   // Layers list top to bottom: sticky, rectangle, frame. Select the rectangle.

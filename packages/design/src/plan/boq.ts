@@ -35,6 +35,7 @@ import { builtUpArea, RERA_CARPET_FORMULA, reraCarpetArea } from './areas';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, VENTILATOR } from './india';
 import { levelsByElevation } from './levels';
 import { levelView, levelWallHeight, stateOfSource } from './model';
+import { measureRoomSurfaces, resolveSurfaceFinish, type RoomSurface } from './surfaces';
 
 /**
  * DS-056: a room-wise bill of quantities (BOQ) from a plan. Quantities only: no price, rate,
@@ -262,14 +263,19 @@ function roomLines(ctx: LevelCtx, r: RoomGeom, furniture: PlanFurniture[]): BoqL
   const { units } = ctx;
   const id = r.room.id;
   const walls = roomWalls(ctx, r);
-  const H = ctx.heightMm;
   const holes = r.inner_holes.reduce((s, h) => s + ringPerimeter(h), 0);
-  const perimeter = r.inner_perimeter_mm + holes;
-  if (!Number.isFinite(perimeter) || !Number.isFinite(r.net_area_mm2))
-    throw new Error(`Room ${id} has no finite outline`);
   const onRoom = ctx.openingsOfRoom.get(id) ?? [];
+  // Scenario 2 W2.08: floor, skirting, wall and ceiling lines read the per-surface areas, so the
+  // finish schedule and the material BOQ add up to these lines exactly.
+  const rs = measureRoomSurfaces(ctx.scene, ctx.an, r, onRoom);
+  const perimeter = rs.perimeter_mm;
+  const H = rs.clear_height_mm ?? ctx.heightMm;
+  const heightSource = rs.height_source ?? ctx.heightSource;
+  const finishOf = (sf: RoomSurface) => resolveSurfaceFinish(ctx.scene, r.room, sf);
+  const floor = rs.surfaces.find((sf) => sf.surface === 'floor')!;
+  const ceiling = rs.surfaces.find((sf) => sf.surface === 'ceiling')!;
   const passages = onRoom.filter((o) => o.opening.kind !== 'window');
-  const passageWidth = passages.reduce((s, o) => s + o.opening.width_mm, 0);
+  const passageWidth = rs.passage_width_mm;
   const openArea = onRoom.reduce((s, o) => s + o.opening.width_mm * o.opening.height_mm, 0);
   const approx = r.area_exact ? '' : ' (approximate: the walls are thicker than the room is wide)';
   const floorFormula =
@@ -279,48 +285,144 @@ function roomLines(ctx: LevelCtx, r: RoomGeom, furniture: PlanFurniture[]): BoqL
         ? 'Inside the wall faces, less columns and free wall pieces'
         : 'Inside the wall faces') + approx;
   const holeText = holes > 0 ? ` (including ${mmText(holes)} mm round free-standing walls)` : '';
+  const floorFinish = finishOf(floor).finish_id;
+  const tag = (l: BoqLine, finish_id: string | null, surface_ref: string): BoqLine => ({
+    ...l,
+    finish_id,
+    surface_ref,
+  });
   const lines: BoqLine[] = [
-    makeLine(
-      `${id}:flooring`,
-      'flooring',
-      'Floor finish area',
-      'area',
-      r.net_area_mm2,
-      floorFormula,
-      walls,
-      units,
+    tag(
+      makeLine(
+        `${id}:flooring`,
+        'flooring',
+        'Floor finish area',
+        'area',
+        floor.net_mm2,
+        floorFormula,
+        walls,
+        units,
+      ),
+      floorFinish,
+      floor.surface_ref,
     ),
-    makeLine(
-      `${id}:skirting`,
-      'skirting',
-      'Skirting length, less door widths',
-      'length',
-      perimeter - passageWidth,
-      `Inside face perimeter ${Math.round(perimeter)} mm${holeText} − doors and open passages ${passageWidth} mm`,
-      [...walls, ...passages.map((o) => o.opening.provenance.source)],
-      units,
-    ),
-    makeLine(
-      `${id}:wall_finish`,
-      'wall_finish',
-      'Wall paint area, net of openings',
-      'area',
-      perimeter * H - openArea,
-      `Inside face perimeter ${Math.round(perimeter)} mm × height ${H} mm − openings ${openArea} mm²`,
-      [...walls, ctx.heightSource, ...onRoom.map((o) => o.opening.provenance.source)],
-      units,
-    ),
-    makeLine(
-      `${id}:ceiling`,
-      'ceiling',
-      'Ceiling area',
-      'area',
-      r.net_area_mm2,
-      'Flat ceiling assumed: equal to the floor area',
-      walls,
-      units,
+    tag(
+      makeLine(
+        `${id}:skirting`,
+        'skirting',
+        'Skirting length, less door widths',
+        'length',
+        floor.skirting_mm ?? perimeter - passageWidth,
+        `Inside face perimeter ${Math.round(perimeter)} mm${holeText} − doors and open passages ${passageWidth} mm`,
+        [...walls, ...passages.map((o) => o.opening.provenance.source)],
+        units,
+      ),
+      floorFinish,
+      `room:${id}:skirting`,
     ),
   ];
+  // Wall faces grouped by finish: the room's own (or the plan style's) first, then face finishes
+  // and the dado band, each its own line.
+  const wallFaces = rs.surfaces.filter((sf) => sf.surface === 'wall');
+  const wallGroups = new Map<
+    string,
+    { finish: string | null; from: string; faces: RoomSurface[] }
+  >();
+  for (const sf of wallFaces) {
+    const f = finishOf(sf);
+    const key = f.from === 'face' ? `face:${f.finish_id}` : f.from === 'dado' ? 'dado' : 'room';
+    const g = wallGroups.get(key) ?? { finish: f.finish_id, from: f.from, faces: [] };
+    g.faces.push(sf);
+    wallGroups.set(key, g);
+  }
+  const net = (fs: RoomSurface[]) => fs.reduce((s, f) => s + f.net_mm2, 0);
+  const main = wallGroups.get('room');
+  if (wallGroups.size === 0) {
+    // No wall faces (walls thicker than the room is wide): the line as before, from the perimeter.
+    lines.push(
+      tag(
+        makeLine(
+          `${id}:wall_finish`,
+          'wall_finish',
+          'Wall paint area, net of openings',
+          'area',
+          perimeter * H - openArea,
+          `Inside face perimeter ${Math.round(perimeter)} mm × height ${H} mm − openings ${openArea} mm²`,
+          [...walls, heightSource, ...onRoom.map((o) => o.opening.provenance.source)],
+          units,
+        ),
+        resolveSurfaceFinish(ctx.scene, r.room, { surface: 'wall', band: 'full', face_ref: null })
+          .finish_id,
+        `room:${id}:walls`,
+      ),
+    );
+  } else if (main && wallGroups.size === 1) {
+    lines.push(
+      tag(
+        makeLine(
+          `${id}:wall_finish`,
+          'wall_finish',
+          'Wall paint area, net of openings',
+          'area',
+          net(main.faces),
+          `Inside face perimeter ${Math.round(perimeter)} mm × height ${H} mm − openings ${openArea} mm²`,
+          [...walls, heightSource, ...onRoom.map((o) => o.opening.provenance.source)],
+          units,
+        ),
+        main.finish,
+        `room:${id}:walls`,
+      ),
+    );
+  } else {
+    for (const [key, g] of [...wallGroups.entries()].sort(([a], [b]) =>
+      a === 'room' ? -1 : b === 'room' ? 1 : a < b ? -1 : a > b ? 1 : 0,
+    )) {
+      const length = g.faces.reduce((s, f) => s + (f.length_mm ?? 0), 0);
+      const opening = g.faces.reduce((s, f) => s + f.openings_mm2, 0);
+      const heights = [...new Set(g.faces.map((f) => f.height_mm ?? 0))].join(' and ');
+      const single = g.faces.length === 1 && g.from === 'face';
+      lines.push(
+        tag(
+          makeLine(
+            key === 'room' ? `${id}:wall_finish` : `${id}:wall_finish:${key}`,
+            'wall_finish',
+            key === 'room'
+              ? 'Wall paint area, net of openings'
+              : key === 'dado'
+                ? 'Dado area, net of openings'
+                : 'Feature wall finish area, net of openings',
+            'area',
+            net(g.faces),
+            `${g.faces.length} wall ${g.faces.length === 1 ? 'face' : 'faces'} ${Math.round(length)} mm × height ${heights} mm − openings ${Math.round(opening)} mm²`,
+            [...new Set(g.faces.flatMap((f) => f.sources))],
+            units,
+          ),
+          g.finish,
+          single
+            ? g.faces[0]!.surface_ref
+            : key === 'room'
+              ? `room:${id}:walls`
+              : `room:${id}:walls:${key}`,
+        ),
+      );
+    }
+  }
+  lines.push(
+    tag(
+      makeLine(
+        `${id}:ceiling`,
+        'ceiling',
+        'Ceiling area',
+        'area',
+        ceiling.net_mm2,
+        'Flat ceiling assumed: equal to the floor area',
+        walls,
+        units,
+      ),
+      finishOf(ceiling).finish_id,
+      ceiling.surface_ref,
+    ),
+  );
   // Doors, windows and ventilators the room owns, one line per type.
   const groups = new Map<string, { o: PlanOpening; label: string; sources: PlanSource[] }>();
   for (const og of onRoom) {

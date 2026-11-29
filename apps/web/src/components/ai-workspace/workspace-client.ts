@@ -18,6 +18,7 @@ import {
   WorkspaceStyleList,
   CreateTurnResponse,
   WorkspaceTurnList,
+  WorkspaceDesignStatuses,
   type AddWorkspaceReference,
   type ApproximateSceneRequest,
   type CreateTurnRequest,
@@ -319,5 +320,16 @@ export const readScenePreview = (designProjectId: string, o: Opts = {}) =>
     `/design/projects/${enc(designProjectId)}`,
     PreviewProject,
     { headers: { [HEADER.sceneVersions]: '2' }, signal: o.signal },
+    o.f,
+  );
+
+// ---- AI3-02: design status ---------------------------------------------------------------------
+
+/** `GET /workspace/projects/:id/design-status`: the status of every made concept and room. */
+export const readDesignStatus = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/design-status`,
+    WorkspaceDesignStatuses,
+    { signal: o.signal },
     o.f,
   );

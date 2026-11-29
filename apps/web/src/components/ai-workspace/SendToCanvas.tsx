@@ -4,6 +4,7 @@ import type { CanvasDocument, RedesignVersion } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDocument, importInto, listDocuments } from '@/components/canvas/canvas-client';
+import { CanvasProjectSelect, useCanvasProjects } from '@/components/canvas/CanvasProjectSelect';
 import { webEvent } from '@/lib/web-events';
 import styles from './workspace.module.css';
 
@@ -17,6 +18,8 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
   const [docs, setDocs] = useState<CanvasDocument[] | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // W0.03: a new canvas is filed under a project the member picks.
+  const { projects, chosen, setChosen } = useCanvasProjects(null);
 
   const open = async () => {
     const r = await listDocuments();
@@ -27,7 +30,11 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
     setBusy(true);
     let docId = target === 'new' ? null : target.id;
     if (target === 'new') {
-      const made = await createDocument(`Studio version ${version.number}`);
+      if (!chosen) {
+        setBusy(false);
+        return setNote('Pick a project for the new canvas first.');
+      }
+      const made = await createDocument(`Studio version ${version.number}`, chosen);
       docId = made.ok ? made.data.id : null;
     }
     const placed = docId
@@ -52,10 +59,11 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
     );
   return (
     <div role="group" aria-label="Send to Canvas" className={styles.resultBar}>
+      <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
       <button
         type="button"
         className={styles.iconButton}
-        disabled={busy}
+        disabled={busy || !chosen}
         onClick={() => void send('new')}
       >
         New canvas

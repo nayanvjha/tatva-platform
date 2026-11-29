@@ -118,8 +118,8 @@ describe('schema parity (0071)', () => {
       const rows = await temp.sql<{ column_name: string }[]>`
         SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${name}`;
       expect(
-        Object.values(getTableColumns(table) as Record<string, { name: string }>)
-          .map((c) => c.name)
+        Object.values(getTableColumns(table))
+          .map((c: { name: string }) => c.name)
           .sort(),
       ).toEqual(rows.map((r) => r.column_name).sort());
     }

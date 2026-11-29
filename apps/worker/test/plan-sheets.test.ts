@@ -220,11 +220,35 @@ describe('renderPlanSheets (pure)', () => {
     expect(sched).toContain('No furniture placed');
     expect(sched).toContain('Material schedule');
     expect(sched).toContain('Ivory vitrified tile');
+    expect(sched).not.toContain('Finish schedule');
     const empty = await renderPlanSheets(
       spec({ ...scene, style: { floor: '', wall: '' } }),
       loadFonts(),
     );
     expect(empty.drawn.at(-1)!.texts).toContain('Finishes not chosen');
+  });
+
+  it('prints the finish schedule with each surface area and the skirting when asked (W2.08)', async () => {
+    const scene = twoLevels();
+    const r = await renderPlanSheets(
+      {
+        ...spec(scene),
+        schedules: {
+          doors: false,
+          windows: false,
+          furniture: false,
+          materials: false,
+          finishes: true,
+        },
+      },
+      loadFonts(),
+    );
+    const texts = r.drawn.filter((d) => d.kind === 'schedules').flatMap((d) => d.texts);
+    expect(texts).toContain('Finish schedule');
+    expect(texts.some((t) => / m²$/.test(t))).toBe(true);
+    expect(texts.some((t) => / m$/.test(t))).toBe(true);
+    expect(texts.some((t) => t.startsWith('Wall '))).toBe(true);
+    for (const head of ['Rate', 'Amount', 'Price', 'Wastage']) expect(texts).not.toContain(head);
   });
 
   it('labels demo furniture as a template, not a product', async () => {
@@ -535,8 +559,14 @@ describe('runPlanSheets (J-39)', () => {
   });
 
   it('fails with render when the stored scene does not parse, and skips a row not queued', async () => {
-    const planId = await savedPlan(ground());
-    await temp.sql`UPDATE home_plan_versions SET scene = '{"schema":"nonsense"}'::jsonb WHERE plan_id = ${planId}`;
+    // W0.02 (FD-04): stored versions are frozen, so the bad scene is stored as written, not edited in.
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${owner}, 'Bad scene', 1)
+      RETURNING id`;
+    await temp.sql`
+      INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+      VALUES (${p!.id}, 1, '{"schema":"nonsense"}'::jsonb, '[]'::jsonb, 0, 0, 'rule_checked', ${owner})`;
+    const planId = p!.id;
     const id = await exportFor(planId);
     expect(await runPlanSheets({ sql: temp.sql, storage }, id)).toBe('failed');
     expect(await rowOf(id)).toMatchObject({ failure_reason: 'render' });

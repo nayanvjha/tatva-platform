@@ -58,14 +58,14 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/share': 'B-05',
   'boards/[id]/preview': 'B-06',
   'boards/[id]/canvas': 'B-04',
-  // G-17: the same canvas editor, opened by canvas id from a project or a link.
-  'canvases/[id]': 'B-04',
   'boards/[id]/present': 'B-07',
   'boards/shared/[id]/present': 'B-07',
   boards: 'self',
   'boards/new': 'B-03',
   'boards/shared/[id]': 'B-06',
   'canvas/search': 'C-03',
+  // G-17: a canvas document by id draws the same canvas screen as boards/[id]/canvas.
+  'canvases/[id]': 'B-04',
   // Design Studio Phase 1 (28-DESIGN-STUDIO doc 07).
   studio: 'ST-01',
   'studio/[id]': 'ST-02',

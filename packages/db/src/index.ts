@@ -14,3 +14,4 @@ export * from './portfolio-hold';
 export * from './roles';
 export * from './sitemap';
 export * from './push';
+export * from './spine-integrity';

@@ -15,6 +15,7 @@
 
 import type {
   ConceptDesignReport,
+  DesignOutputStatus,
   ConceptSimilarProduct,
   ConceptSimilarProducts,
   DesignReportLine,
@@ -27,6 +28,7 @@ import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import { MaterialSample } from '../materials/MaterialSample';
 import { materialSampleFor } from '../materials/material-samples';
+import { DesignStatusChip } from './DesignStatusChip';
 import { t } from './workspace-copy';
 import { WsButton, WsSection, WsText } from './ws-kit';
 
@@ -39,6 +41,7 @@ export function DesignDetailsSheet({
   load,
   loadProducts,
   onOpenProduct,
+  status = null,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -48,6 +51,8 @@ export function DesignDetailsSheet({
   loadProducts?: (signal: AbortSignal) => Promise<WsResult<ConceptSimilarProducts>>;
   /** RR-7: opens a product's page (the screen closes this sheet first). */
   onOpenProduct?: (productId: string) => void;
+  /** AI3-02: the concept's honest status (a chip above the report); null or absent: no chip. */
+  status?: DesignOutputStatus | null;
 }) {
   const [products, setProducts] = useState<readonly ConceptSimilarProduct[]>([]);
   useEffect(() => {
@@ -98,6 +103,7 @@ export function DesignDetailsSheet({
         </View>
       ) : (
         <>
+          <DesignStatusChip status={status} testID="ws-details-status" />
           <DesignDetailsBody report={phase.report} />
           <SimilarProducts products={products} onOpen={onOpenProduct} />
         </>

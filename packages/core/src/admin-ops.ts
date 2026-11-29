@@ -214,6 +214,33 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'AR',
     audit: ['project.view'],
   },
+  // W0.03 (Scenario 2): jobs waiting for a home project, the staff link (the one admin write to a
+  // job: it only fills an empty `home_project_id`), and the spine integrity counts. Rows 112 to 114
+  // sit outside the 08 §5 numbering, like 101 to 104.
+  {
+    row: 112,
+    method: 'GET',
+    path: '/admin/projects/home-links',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['project.home_links_view'],
+  },
+  {
+    row: 113,
+    method: 'POST',
+    path: '/admin/projects/{id}/home-project',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'C1',
+    audit: ['project.home_project_link'],
+  },
+  {
+    row: 114,
+    method: 'GET',
+    path: '/admin/projects/integrity',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the

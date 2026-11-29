@@ -343,6 +343,11 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
         error={error}
         onConfirm={() => void accept()}
         onClose={() => setSheet(false)}
+        approval={{
+          subject: ESTIMATE.approvalSubject(p.title),
+          version: to.version,
+          pins: p.design ? [ESTIMATE.approvalDesignPin(p.design.version)] : [],
+        }}
       />
     </SafeAreaView>
   );

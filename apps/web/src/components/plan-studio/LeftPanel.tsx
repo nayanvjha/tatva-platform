@@ -13,6 +13,7 @@ import {
   planQuantities,
   planQuantitiesWholeHome,
   selectionFromIds,
+  selectOne,
   type SelectionSet,
   explainFinding,
   planElementNames,
@@ -192,6 +193,7 @@ export function LeftPanel({
             units={units}
             doc={whole}
             activeLevel={activeLevel}
+            onSelect={onSelect}
           />
         ) : null}
         {tab === 'versions' ? (
@@ -470,12 +472,14 @@ function Quantities({
   units,
   doc,
   activeLevel,
+  onSelect,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
   units: Units;
   doc: PlanScene;
   activeLevel?: string;
+  onSelect?: (s: SelectionSet) => void;
 }) {
   // DS-015: this floor's lines (stair lines included) or the whole home's, added up by line.
   const multi = doc.levels.length > 1;
@@ -518,7 +522,13 @@ function Quantities({
           By room
         </button>
       </span>
-      {view === 'rooms' ? <BoqView doc={doc} units={units} /> : null}
+      {view === 'rooms' ? (
+        <BoqView
+          doc={doc}
+          units={units}
+          onSelectThing={onSelect ? (item) => onSelect(selectOne(item)) : undefined}
+        />
+      ) : null}
       {view === 'list' && multi ? (
         <span className={styles.seg} role="group" aria-label="Quantities for">
           <button

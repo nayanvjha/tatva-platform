@@ -7,6 +7,7 @@ import {
   ErrorEnvelope,
   FromThisDesign,
   RoomPhotoSet,
+  WorkspaceDesignStatuses,
   WorkspaceProject,
   WorkspaceSceneSizes,
   deriveRoomFindings,
@@ -458,5 +459,53 @@ describe('T2-7d: From this design', () => {
       ho.token,
     ).expect(404);
     await api('get', '/workspace/from-design', ho.token).expect(400);
+  });
+});
+
+describe('AI3-02: design status of concepts and rooms', () => {
+  it('concepts are visual ideas; rooms are early designs until every size is measured on site', async () => {
+    const p = await project(ho);
+    const path = `/workspace/projects/${p.id}/design-status`;
+    expect(
+      WorkspaceDesignStatuses.parse((await api('get', path, ho.token).expect(200)).body),
+    ).toEqual({ concepts: [], rooms: [] });
+    const outputId = await concept(ho, p.id, JAPANDI);
+    // A room with the concept's pieces and photo openings: estimated sizes.
+    const withConcept = ApproximateSceneResult.parse(
+      (await scene(ho.token, p.id, body(p.versionId, { source_output_id: outputId })).expect(201))
+        .body,
+    );
+    // Sizes confirmed on site, no openings and no concept pieces: every size measured.
+    const measured = ApproximateSceneResult.parse(
+      (
+        await scene(
+          ho.token,
+          p.id,
+          body(p.versionId, {
+            on_site_confirmed: true,
+            openings: [
+              { analysis_ref: 'window-0', wall: 'west', include: false },
+              { analysis_ref: 'window-1', wall: 'west', include: false },
+              { analysis_ref: 'door-0', wall: 'east', include: false },
+            ],
+          }),
+        ).expect(201)
+      ).body,
+    );
+    const out = WorkspaceDesignStatuses.parse((await api('get', path, ho.token).expect(200)).body);
+    expect(out.concepts).toEqual([{ output_id: outputId, design_status: 'visual_concept' }]);
+    const byId = Object.fromEntries(out.rooms.map((r) => [r.design_project_id, r.design_status]));
+    expect(byId[withConcept.design_project_id]).toBe('preliminary_design');
+    expect(byId[measured.design_project_id]).toBe('dimensioned_design');
+    // Nothing is above "Design with sizes" before approval records exist (AI3-10).
+    for (const r of out.rooms)
+      expect(['auto_checked', 'professionally_reviewed', 'approved_for_production']).not.toContain(
+        r.design_status,
+      );
+    // Not the other member's; 404 while the workspace is off.
+    await api('get', path, other.token).expect(404);
+    await api('get', `/workspace/projects/${randomUUID()}/design-status`, ho.token).expect(404);
+    await setting('features.flags', { overrides: { ai_workspace: false } });
+    await api('get', path, ho.token).expect(404);
   });
 });

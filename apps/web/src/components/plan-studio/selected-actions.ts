@@ -12,6 +12,7 @@ import {
   FURNITURE_COMMAND_TYPES,
   metres,
   simpleFinishes,
+  type FinishInfo,
   type PlanCommand,
   quoteStatesLength,
   roomSize,
@@ -186,7 +187,7 @@ function roomSteps(
   plan: PlanScene,
   roomId: string,
   units: Units,
-  opts: { furniture?: boolean } = {},
+  opts: { furniture?: boolean; finishes?: readonly FinishInfo[] } = {},
 ): ActionStep[] {
   const room = plan.rooms.find((r) => r.id === roomId);
   if (!room) return [];
@@ -262,7 +263,7 @@ function roomSteps(
     const surface = (s: 'floor' | 'wall'): ActionStep => ({
       id: `room.finish.${s}`,
       label: C[s === 'floor' ? 'action.room.finish.floor' : 'action.room.finish.wall'],
-      choices: simpleFinishes(s).map((m) => ({
+      choices: simpleFinishes(s, opts.finishes).map((m) => ({
         id: m.id,
         label: m.label,
         swatch: m.hex,
@@ -436,7 +437,7 @@ export function actionsFor(
   plan: PlanScene,
   item: SelectedThing,
   units: Units,
-  opts: { furniture?: boolean } = {},
+  opts: { furniture?: boolean; finishes?: readonly FinishInfo[] } = {},
 ): ActionStep[] {
   if (item.kind === 'room') return roomSteps(plan, item.id, units, opts);
   if (item.kind === 'opening') return openingSteps(plan, item.id, units);

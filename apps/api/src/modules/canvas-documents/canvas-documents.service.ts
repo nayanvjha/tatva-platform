@@ -35,6 +35,7 @@ import {
   viewableProjects,
   type ProjectNeed,
 } from '../projects/project-access';
+import { planReachable } from '../plans/plan-access';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -142,7 +143,8 @@ export class CanvasDocumentsService {
       kind: d.kind,
       source_board_id: d.source_board_id,
       version: d.version,
-      role,
+      // W0.03: a project's professional edits a canvas as an editor (the canvas roles are unchanged).
+      role: role === 'professional' ? 'editor' : role,
       element_count: Number(d.element_count ?? 0),
       updated_at: iso(d.updated_at),
     };
@@ -766,8 +768,7 @@ export class CanvasDocumentsService {
         const [pl] = (await this.db.execute(sql`
           SELECT p.title, p.current_version FROM home_plans p
            WHERE p.id = ${body.plan_id} AND p.deleted_at IS NULL
-             AND (p.owner_user_id = ${me} OR EXISTS (
-                   SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`)) as unknown as {
+             AND ${planReachable('p', me)}`)) as unknown as {
           title: string;
           current_version: number;
         }[];
@@ -1026,8 +1027,7 @@ export class CanvasDocumentsService {
       source = 'plan';
       rows = (await this.db.execute(sql`
         SELECT p.id, p.title, NULL AS file_id, NULL AS hex, NULL AS credit, false AS made_with_ai FROM home_plans p
-         WHERE p.deleted_at IS NULL AND (p.owner_user_id = ${me} OR EXISTS (
-               SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))
+         WHERE p.deleted_at IS NULL AND ${planReachable('p', me)}
          ORDER BY p.updated_at DESC LIMIT 60`)) as unknown as Row[];
     }
     return {

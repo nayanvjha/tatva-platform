@@ -3,6 +3,7 @@ import {
   ASSISTANT_MEMBER_MARKER,
   ASSISTANT_PIECES_MARKER,
   assistantIssues,
+  certificationIssues,
   stripPii,
 } from '@tatva/ai';
 import {
@@ -27,6 +28,7 @@ import {
   guardReply,
   runTool,
   type BriefPatchResult,
+  type RuleSet,
   type ToolContext,
 } from '@tatva/design';
 
@@ -75,6 +77,8 @@ export interface TurnInput {
   /** The member's words for this turn (PII stripped, any test plant removed): told lengths and the number guard read only this. */
   memberText: string;
   call: CallModel;
+  /** AI3-03: the live rule set for this scene (the API's rulebook); left out, the compiled defaults. */
+  rules?: RuleSet;
 }
 
 export interface TurnOutcome {
@@ -212,7 +216,12 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
   // The tool loop, in code, from the typed step (D-TB-70). At most eight calls (D-TB-71).
   const tools: AssistantToolName[] = [];
   const numbers: AssistantNumber[] = [];
-  let ctx: ToolContext = { scene: input.scene, brief: input.brief, memberText: input.memberText };
+  let ctx: ToolContext = {
+    scene: input.scene,
+    brief: input.brief,
+    memberText: input.memberText,
+    ...(input.rules ? { rules: input.rules } : {}),
+  };
   const use = (call: AssistantToolCall) => {
     if (tools.length >= ASSISTANT_MAX_TOOL_CALLS) throw new TooManySteps();
     tools.push(call.tool);
@@ -275,7 +284,17 @@ export async function assistantTurn(input: TurnInput): Promise<TurnOutcome> {
 
   // The reply guards (D-TB-74, D-TB-75) over the reply and any question the member will see.
   const shown = [step.reply, step.ask?.question ?? '', ...(step.ask?.suggestions ?? [])].join('\n');
-  const guarded = guardReply(shown, [...numbers, ...briefNumbers(brief)], input.memberText);
+  const phrased = guardReply(shown, [...numbers, ...briefNumbers(brief)], input.memberText);
+  // AI3-02: no claim of safety, certification or approval (the member's own words may be quoted).
+  const guarded =
+    phrased.ok && certificationIssues({ shown }, { user_text: input.memberText }).length > 0
+      ? {
+          ok: false as const,
+          reply: phrased.reply,
+          reason: 'blocked_phrase' as const,
+          detail: ['certification_claim'],
+        }
+      : phrased;
   if (!guarded.ok) {
     return {
       ...base,

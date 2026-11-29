@@ -105,6 +105,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** W0.04: the signed-in account's name, or null outside a session (an approval sheet names who approves). */
+export function useSignedInName(): string | null {
+  const value = useContext(AuthContext);
+  return value?.state.kind === 'signed_in' ? value.state.me.name?.trim() || null : null;
+}
+
 export function useAuth(): AuthValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error('useAuth must be used inside AuthProvider');

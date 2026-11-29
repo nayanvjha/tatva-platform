@@ -10,6 +10,7 @@ import {
   CATALOGUE_SOURCES_PATH,
   SUPPLIERS_PATH,
 } from '@/lib/catalogue-model';
+import { DESIGN_ASSETS_PATH } from '@/lib/design-assets-model';
 
 const LINKS: readonly [string, string][] = [
   [CATALOGUE_PATH, 'All products'],
@@ -21,6 +22,7 @@ const LINKS: readonly [string, string][] = [
   [CATALOGUE_IMPORTS_PATH, 'Supplier imports'],
   [CATALOGUE_IMPORT_PATH, 'Import a file'],
   [CATALOGUE_FINISHES_PATH, 'Finishes'],
+  [DESIGN_ASSETS_PATH, 'Design assets'],
 ];
 
 /** The catalogue's sections (EC-004), as a line of links under each page title. */

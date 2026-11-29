@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import {
+  CreateSupplierVariantAsset,
   PreviewCatalogueSheet,
+  VariantAssetSlot,
   ProposeSupplierProfile,
   ReplySupplierEnquiry,
   StartSupplierImport,
@@ -16,6 +18,9 @@ import {
   type SupplierProfile,
   type SupplierSourceList,
   type SupplierTeam,
+  type SupplierProductAssets,
+  type SupplierVariantAsset,
+  type SupplierVariantAssetUpload,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
@@ -23,6 +28,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit, type RateLimitPolicy } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { CatalogueIngestService } from '../catalogue/catalogue-ingest.service';
+import { DesignAssetsService } from '../catalogue/design-assets.service';
 import { SupplierAccessService } from './supplier-access.service';
 import { SupplierEnquiriesService } from './supplier-enquiries.service';
 import { SupplierPortalService } from './supplier-portal.service';
@@ -66,6 +72,7 @@ export class SupplierPortalController {
     private readonly portal: SupplierPortalService,
     private readonly ingest: CatalogueIngestService,
     private readonly enquiries: SupplierEnquiriesService,
+    private readonly assets: DesignAssetsService,
   ) {}
 
   @Get('me')
@@ -104,6 +111,65 @@ export class SupplierPortalController {
   @RateLimit(L_SUPPLIER_READ)
   async products(@CurrentUser() actor: UserActor): Promise<SupplierProductList> {
     return this.portal.products(await this.access.resolve(actor));
+  }
+
+  /** Scenario 2 W0.06: a product's variants with their 3D slot and the permissions to upload under. */
+  @Get('products/:id/assets')
+  @Access(MEMBER)
+  @RateLimit(L_SUPPLIER_READ)
+  async productAssets(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<SupplierProductAssets> {
+    const ctx = await this.access.resolve(actor);
+    return this.assets.supplierProductAssets(ctx.supplierId, id);
+  }
+
+  /**
+   * Scenario 2 W0.06: open a GLB upload for a variant slot under one of the organisation's
+   * permissions. 403 for a product of another supplier, 409 SLOT_TAKEN, 409 RIGHTS_REQUIRED.
+   */
+  @Post('products/:id/variants/:v/assets')
+  @HttpCode(201)
+  @Access(MEMBER)
+  @RateLimit(L_SUPPLIER_UPLOAD)
+  async createAsset(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', uuid) variantId: string,
+    @Body(new ZodPipe(CreateSupplierVariantAsset)) body: CreateSupplierVariantAsset,
+  ): Promise<SupplierVariantAssetUpload> {
+    const ctx = await this.access.resolve(actor);
+    return this.assets.supplierCreate(ctx, id, variantId, body);
+  }
+
+  /** The file has been sent: the worker checks the model (Checking the model). */
+  @Post('products/:id/variants/:v/assets/:slot/complete')
+  @HttpCode(200)
+  @Access(MEMBER)
+  @RateLimit(L_SUPPLIER_WRITE)
+  async completeAsset(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', uuid) variantId: string,
+    @Param('slot', new ZodPipe(VariantAssetSlot)) slot: VariantAssetSlot,
+  ): Promise<SupplierVariantAsset> {
+    const ctx = await this.access.resolve(actor);
+    return this.assets.supplierComplete(ctx, id, variantId, slot);
+  }
+
+  /** Where the upload is; 422 ASSET_REJECTED with the reasons once the worker refused it. */
+  @Get('products/:id/variants/:v/assets/:slot')
+  @Access(MEMBER)
+  @RateLimit(L_SUPPLIER_READ)
+  async assetStatus(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', uuid) variantId: string,
+    @Param('slot', new ZodPipe(VariantAssetSlot)) slot: VariantAssetSlot,
+  ): Promise<SupplierVariantAsset> {
+    const ctx = await this.access.resolve(actor);
+    return this.assets.supplierStatus(ctx.supplierId, id, variantId, slot);
   }
 
   @Get('sources')

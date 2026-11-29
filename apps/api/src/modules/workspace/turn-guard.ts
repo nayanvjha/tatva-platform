@@ -1,4 +1,4 @@
-import { MEASUREMENT_RE, designSpecIssues } from '@tatva/ai';
+import { MEASUREMENT_RE, certificationIssues, designSpecIssues } from '@tatva/ai';
 
 /**
  * ARD 10 (prompt 10 E, security 2): the reply guard of a workspace chat turn. The design
@@ -6,6 +6,7 @@ import { MEASUREMENT_RE, designSpecIssues } from '@tatva/ai';
  * has its own guard. A reply (with the question and options the member will see) is blocked when it:
  * - states a measurement or dimension (`MEASUREMENT_RE`), a money figure or a brand (the
  *   `design_spec` hook rules);
+ * - claims safety, certification, approval or code compliance (AI3-02 `certification_claim`);
  * - claims the change is already made before the run finishes;
  * - mentions 3D editing, prices or products for sale, or names a professional;
  * - holds a number that is not one of the allowed numbers (concept count, uses left, version
@@ -20,6 +21,7 @@ export type TurnGuardReason =
   | 'measurement'
   | 'money'
   | 'brand'
+  | 'certification'
   | 'done_claim'
   | 'three_d'
   | 'shopping'
@@ -56,6 +58,7 @@ export function guardWorkspaceReply(
     if (issue.rule === 'money') return block('money');
     if (issue.rule === 'brand') return block('brand');
   }
+  if (certificationIssues({ shown }).length) return block('certification');
   if (DONE_RE.test(shown)) return block('done_claim');
   if (THREE_D_RE.test(shown)) return block('three_d');
   if (SHOPPING_RE.test(shown)) return block('shopping');

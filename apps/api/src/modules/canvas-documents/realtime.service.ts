@@ -58,7 +58,9 @@ export class RealtimeService {
       sql`SELECT name FROM users WHERE id = ${actor.userId}`,
     )) as unknown as { name: string | null }[];
     const exp = Math.floor(Date.now() / 1000) + cfg.ticket_ttl_seconds;
-    const access = role === 'owner' || role === 'editor' ? 'edit' : 'read';
+    // W0.03: the project's professional edits the canvas live, as an editor.
+    const access =
+      role === 'owner' || role === 'editor' || role === 'professional' ? 'edit' : 'read';
     const name = firstName(u?.name);
     return {
       ticket: signToken(secret, { v: 1, u: actor.userId, d: documentId, a: access, n: name, exp }),
