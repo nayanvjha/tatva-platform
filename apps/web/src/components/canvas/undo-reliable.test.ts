@@ -72,3 +72,19 @@ describe('live save words (W2.01, AC-04)', () => {
     expect(liveSaveWords(0)).toBe('Saved live');
   });
 });
+
+describe('frame children (W2.01, AC-01)', () => {
+  it('snap to their siblings and the frame edges, in the frame’s coordinates', async () => {
+    const { snapTargets } = await import('./geometry');
+    const { scene } = await import('@tatva/core');
+    const frame = { ...el('f', { type: 'frame', w: 800, h: 600 }) };
+    const a = el('a', { parent_id: 'f', x: 10, y: 10 });
+    const b = el('b', { parent_id: 'f', x: 100, y: 50 });
+    const outside = el('o', { x: 900, y: 900 });
+    const drawn = scene.sceneFrom([frame, a, b, outside].map(({ file_id: _f, ...r }) => r));
+    expect(snapTargets(drawn, drawn.get('a')!)).toEqual([
+      { x: 100, y: 50, w: 10, h: 10 },
+      { x: 0, y: 0, w: 800, h: 600 },
+    ]);
+  });
+});

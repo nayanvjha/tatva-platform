@@ -34,6 +34,7 @@ import {
   marqueeSelect,
   normRect,
   titleBlockOps,
+  snapTargets,
 } from './geometry';
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
@@ -497,7 +498,13 @@ export function CanvasEditor({
         x: e.x,
         y: e.y,
         rotation: e.rotation,
-        draggable: canEdit && !e.locked && tool === 'select' && !e.parent_id,
+        // W2.01 (AC-01): an item inside a frame moves too; its x and y stay relative to the frame.
+        // A group's children still move with their group.
+        draggable:
+          canEdit &&
+          !e.locked &&
+          tool === 'select' &&
+          (!e.parent_id || drawn.get(e.parent_id)?.type === 'frame'),
       });
       if (e.type === 'frame' && e.props.clip !== false)
         g.clipFunc((ctx) => ctx.rect(0, 0, e.w, e.h));
@@ -733,9 +740,8 @@ export function CanvasEditor({
         const guides = guidesRef.current;
         if (!guides || !snapOn) return;
         guides.destroyChildren();
-        const others = [...drawn.values()]
-          .filter((o) => o.id !== e.id && !o.parent_id)
-          .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
+        // W2.01: snap to siblings in the same frame (or the page) and to the frame's own edges.
+        const others = snapTargets(drawn, e);
         const s = scene.snap({ x: g.x(), y: g.y(), w: e.w, h: e.h }, others, {
           zoom: stageRef.current?.scaleX() ?? 1,
           grid: grid ? GRID_STEP : null,
