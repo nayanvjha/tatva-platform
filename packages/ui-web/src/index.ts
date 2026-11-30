@@ -3,6 +3,7 @@
 // (`@tatva/ui-web/ui/Button`), which the old `apps/web/src/components/ui/*` paths re-export.
 export * from './types';
 export { ActionToast, ACTION_TOAST_MS } from './kit/ActionToast';
+export { OutputLevelBadge } from './kit/OutputLevelBadge';
 export { DialogFrame } from './kit/DialogFrame';
 export { IconButton } from './kit/IconButton';
 export { focalPosition, ImageFrame } from './kit/ImageFrame';

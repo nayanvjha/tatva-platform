@@ -4,7 +4,13 @@ import { createTempDatabase } from '@tatva/db/testing';
 import type { Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pairLayout, renderBeforeAfterPng, renderRedesignPng } from '../src/exports/redesign-png';
+import {
+  LEVEL_TEXT,
+  PAIR_FOOTER_TEXT,
+  pairLayout,
+  renderBeforeAfterPng,
+  renderRedesignPng,
+} from '../src/exports/redesign-png';
 import { aiTagChip, aiXmp, chipImage, tagGeometry, textImage } from '../src/media/ai-tag';
 import { runRedesignExport, runRedesignExportSweep } from '../src/jobs/redesign-export';
 
@@ -244,6 +250,12 @@ describe('J-41 redesign export', () => {
     const bytes = objects.get(r.storage_key!)!;
     expect(bytes.byteLength).toBe(r.byte_size);
     expect((await sharp(bytes).metadata()).format).toBe('png');
+    // W1.01 (AC-05): the level printed on the file is stored on the row at issue time.
+    const [lv] = await temp.sql<{ output_level: number }[]>`
+      SELECT output_level FROM redesign_exports WHERE id = ${id}`;
+    expect(lv!.output_level).toBe(1);
+    expect(LEVEL_TEXT).toBe('Level 1: Visual idea only');
+    expect(PAIR_FOOTER_TEXT).toContain('Made with Tatva AI. Level 1: Visual idea only.');
     // A second run of the same job does nothing.
     expect(await runRedesignExport({ sql: temp.sql, storage }, id)).toBe('skipped');
   });

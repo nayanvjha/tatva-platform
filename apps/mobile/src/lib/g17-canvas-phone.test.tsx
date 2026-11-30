@@ -158,7 +158,11 @@ describe('renderer', () => {
       expect.arrayContaining([expect.objectContaining({ overflow: 'hidden' })]),
     );
     expect(screen.getByText('Made with Tatva AI')).toBeTruthy();
-    expect(screen.getByLabelText('Image, Made with Tatva AI, in frame Room')).toBeTruthy();
+    // W1.01: the level words travel with the mark.
+    expect(screen.getByText('Level 1: Visual idea only')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Image, Made with Tatva AI, Level 1: Visual idea only, in frame Room'),
+    ).toBeTruthy();
   });
 });
 

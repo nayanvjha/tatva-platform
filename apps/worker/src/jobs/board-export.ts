@@ -206,7 +206,7 @@ export async function runBoardExport(
       RETURNING id`;
     const [ok] = await sql<{ id: string }[]>`
       UPDATE board_exports SET status = 'ready', file_id = ${file!.id}, page_count = ${result.pageCount},
-                               byte_size = ${result.bytes.byteLength}, updated_at = now()
+                               byte_size = ${result.bytes.byteLength}, output_level = 1, updated_at = now()
        WHERE id = ${row.id} AND status = 'preparing' RETURNING id`;
     if (!ok) {
       // Cancelled while rendering: nothing is kept.

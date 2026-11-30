@@ -1,4 +1,8 @@
-import { REDESIGN_EXPORT_MAX_EDGE, REDESIGN_EXPORT_PAIR_MAX_WIDTH } from '@tatva/contracts';
+import {
+  OUTPUT_LEVEL_LABELS,
+  REDESIGN_EXPORT_MAX_EDGE,
+  REDESIGN_EXPORT_PAIR_MAX_WIDTH,
+} from '@tatva/contracts';
 import { tokens } from '@tatva/tokens';
 import sharp from 'sharp';
 import { burnAiTag, chipImage, tagGeometry, textImage } from '../media/ai-tag';
@@ -12,7 +16,9 @@ import { burnAiTag, chipImage, tagGeometry, textImage } from '../media/ai-tag';
 const LIMIT = { limitInputPixels: 50_000_000 } as const;
 
 /** The footer line of a before and after: says which half is AI and that it is not a plan. */
-export const PAIR_FOOTER_TEXT = 'After: Made with Tatva AI. Tatva AI image, not a plan.';
+export const PAIR_FOOTER_TEXT = `After: Made with Tatva AI. ${OUTPUT_LEVEL_LABELS[1]}. Tatva AI image, not a plan.`;
+/** W1.01: the level of every Tatva AI picture (OUTPUT_LEVEL_LABELS[1]). */
+export const LEVEL_TEXT = OUTPUT_LEVEL_LABELS[1];
 export const BEFORE_LABEL = 'Before';
 export const AFTER_LABEL = 'After';
 
@@ -54,7 +60,17 @@ export async function renderRedesignPng(after: Buffer, xmp: string | null): Prom
     .png({ compressionLevel: 1 })
     .toBuffer();
   const tagged = await burnAiTag(fitted);
-  const bytes = await encode(tagged.image, xmp);
+  // W1.01: the level words at the top-start corner, away from the burned-in tag at the bottom.
+  const g = tagGeometry(tagged.width, tagged.height);
+  const level = await chipImage(LEVEL_TEXT, g.height, { maxWidth: tagged.width - 2 * g.left });
+  const leveled = sharp(
+    await tagged.image
+      .composite([{ input: level.input, left: g.left, top: g.left }])
+      .removeAlpha()
+      .png({ compressionLevel: 1 })
+      .toBuffer(),
+  );
+  const bytes = await encode(leveled, xmp);
   return { bytes, width: tagged.width, height: tagged.height };
 }
 

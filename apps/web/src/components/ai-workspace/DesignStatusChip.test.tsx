@@ -43,9 +43,21 @@ describe('DesignStatusChip (AI3-02)', () => {
     expect(row?.textContent).toContain('Sizes are estimates');
   });
 
+  it('W1.01: shows the output level beside the status, level 1 for a visual idea', () => {
+    show(<DesignStatusChip status="visual_concept" />);
+    expect(host.querySelector('[data-output-level="1"]')?.textContent).toContain(
+      'Level 1: Visual idea only',
+    );
+    show(<DesignStatusChip status="preliminary_design" />);
+    expect(host.querySelector('[data-output-level="2"]')?.textContent).toContain(
+      'Level 2: Measured layout',
+    );
+  });
+
   it('renders nothing without a status', () => {
     show(<DesignStatusChip status={null} />);
     expect(host.querySelector('[data-design-status]')).toBeNull();
+    expect(host.querySelector('[data-output-level]')).toBeNull();
   });
 
   it('shows in the context panel above "Why this design" only when given', () => {

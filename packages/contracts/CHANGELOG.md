@@ -2,6 +2,18 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
+
+- `output-level.ts` (new): `OutputLevel` (1 to 5), `OUTPUT_LEVEL_LABELS` ("Level 1: Visual idea only" to
+  "Level 5: Built and handed over"), `OUTPUT_LEVEL_HINTS`, `OUTPUT_LEVEL_REASONS`, `PlanVersionStatus`, the pure
+  `outputLevel` rule (a Tatva AI picture is always 1; level 4 needs a recorded professional approval, otherwise 3
+  with "No professional approval recorded"; missing or unknown input is 1 "Not checked"), `AI_PICTURE_LEVEL`,
+  `AI_PICTURE_FOOTER`.
+- `sharing.ts`: `SharedRedesign` (and `ReceivedRedesign`) gain `output_level` and `output_level_reason` (null for
+  the person's own photo). Web only: no installed phone parses these.
+- No level field is added to `RedesignVersion`, `RedesignExport` or `WorkspaceProject`: installed phones parse them
+  strictly. Phone and web screens derive the level with `outputLevel`.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project

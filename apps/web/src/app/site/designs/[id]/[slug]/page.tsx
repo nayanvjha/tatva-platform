@@ -1,3 +1,5 @@
+import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import { OutputLevelBadge } from '@tatva/ui-web';
 import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -111,9 +113,13 @@ export default async function DesignPage({ params }: P) {
       <header className={styles.head}>
         <h1 className="t-title-1">{d.item.title}</h1>
         {d.item.made_with_ai ? (
-          <span className={styles.ai} data-testid="made-with-ai">
-            <Icon name="ai" size={16} /> Made with Tatva AI
-          </span>
+          <>
+            <span className={styles.ai} data-testid="made-with-ai">
+              <Icon name="ai" size={16} /> Made with Tatva AI
+            </span>
+            {/* W1.01: a Tatva AI concept is level 1. */}
+            <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+          </>
         ) : d.item.credit ? (
           <span className={styles.credit}>{d.item.credit}</span>
         ) : null}

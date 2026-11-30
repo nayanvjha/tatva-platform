@@ -7,10 +7,12 @@
  * `editor/CanvasViewport.tsx` (`.runOnJS(true)`, no Reanimated).
  */
 
+import { AI_PICTURE_LEVEL } from '@tatva/contracts';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { BeforeAfter } from '@/components/ai/BeforeAfter';
+import { OutputLevelBadge } from '@/components/ai/OutputLevelBadge';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { radius, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -172,6 +174,10 @@ export function DesignCanvas({
           </View>
         </GestureDetector>
       )}
+      {image?.ai ? (
+        // W1.01: under the picture, never over the burned-in tag.
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+      ) : null}
       {image && corner ? <View style={s.corner}>{corner}</View> : null}
       {overlay ? <View style={s.overlay}>{overlay}</View> : null}
       {below ? <View style={s.below}>{below}</View> : null}

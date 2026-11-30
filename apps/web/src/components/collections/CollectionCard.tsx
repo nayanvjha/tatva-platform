@@ -1,4 +1,4 @@
-import type { CollectionItemCard } from '@tatva/contracts';
+import { OUTPUT_LEVEL_LABELS, type CollectionItemCard } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { SiteImage } from '@/components/images/SiteImage';
@@ -48,7 +48,8 @@ export function CollectionCard({
       ) : null}
       {item.made_with_ai ? (
         <span className={styles.ai}>
-          <Icon name="ai" size={16} /> Made with Tatva AI
+          {/* W1.01: plain words here; the whole card is one link, so no disclosure inside it. */}
+          <Icon name="ai" size={16} /> Made with Tatva AI. {OUTPUT_LEVEL_LABELS[1]}
         </span>
       ) : item.credit ? (
         <span className={styles.credit}>{item.credit}</span>

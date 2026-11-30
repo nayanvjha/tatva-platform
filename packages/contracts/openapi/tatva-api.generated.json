@@ -21920,6 +21920,50 @@
           },
           "approved": {
             "type": "boolean"
+          },
+          "output_level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_level_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
           }
         },
         "required": [
@@ -21931,7 +21975,9 @@
           "before_url",
           "urls_expire_at",
           "created_at",
-          "approved"
+          "approved",
+          "output_level",
+          "output_level_reason"
         ],
         "additionalProperties": false
       },
@@ -21980,6 +22026,50 @@
           "approved": {
             "type": "boolean"
           },
+          "output_level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_level_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
           "homeowner_first_name": {
             "type": [
               "string",
@@ -22002,6 +22092,8 @@
           "urls_expire_at",
           "created_at",
           "approved",
+          "output_level",
+          "output_level_reason",
           "homeowner_first_name",
           "sent_at"
         ],

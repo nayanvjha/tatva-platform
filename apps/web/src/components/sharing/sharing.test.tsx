@@ -111,6 +111,8 @@ describe('screens', () => {
     urls_expire_at: new Date(Date.now() + 600_000).toISOString().replace(/\.\d{3}Z$/, '.000Z'),
     created_at: '2026-11-21T10:00:00.000Z',
     approved: true,
+    output_level: 1,
+    output_level_reason: 'Made with Tatva AI',
   };
 
   it('shows the one version with before, after and "Made with Tatva AI"', async () => {

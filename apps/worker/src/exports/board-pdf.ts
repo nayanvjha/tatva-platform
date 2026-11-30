@@ -104,7 +104,7 @@ export function sourceLine(item: PdfItem, webOrigin: string): string {
         return 'Work from a professional no longer listed on Tatva';
       return `Work by ${item.professional.name}. See the live profile: ${webOrigin.replace(/^https?:\/\//, '')}/professionals/${item.professional.slug}`;
     case 'ai_design':
-      return 'Made with Tatva AI. A concept to discuss with a professional. Not to scale.';
+      return 'Made with Tatva AI. Level 1: Visual idea only. A concept to discuss with a professional. Not to scale.';
     case 'note':
       return item.noteText ?? '';
     case 'colour_swatch':

@@ -1406,6 +1406,8 @@ export const boardExports = pgTable('board_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
@@ -2467,6 +2469,8 @@ export const planExports = pgTable('plan_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /**
@@ -3621,6 +3625,8 @@ export const redesignExports = pgTable('redesign_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -4142,6 +4148,8 @@ export const canvasExports = pgTable('canvas_exports', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   finishedAt: tstz('finished_at'),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
