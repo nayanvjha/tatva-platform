@@ -216,7 +216,19 @@ export const CanvasDocumentCreate = z
   .strict();
 export type CanvasDocumentCreate = z.infer<typeof CanvasDocumentCreate>;
 
-export const CanvasDocumentPatch = z.object({ title: z.string().trim().min(1).max(120) }).strict();
+/**
+ * `PATCH /canvas/documents/{id}`: rename, and (Scenario 2 W2.01) move into a home project. Moving
+ * needs the canvas owner who may edit the project; a project member without that gets 403.
+ */
+export const CanvasDocumentPatch = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    home_project_id: id.optional(),
+  })
+  .strict()
+  .refine((b) => b.title !== undefined || b.home_project_id !== undefined, {
+    message: 'Give a title or a home project',
+  });
 export type CanvasDocumentPatch = z.infer<typeof CanvasDocumentPatch>;
 
 const elementCreate = z
