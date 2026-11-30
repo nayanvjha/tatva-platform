@@ -27,6 +27,12 @@ Records every contract change with date and reason (08 §1.18).
 - `files.ts`: `AdminReviewList` gains `oldest_waiting_at` (ISO instant or null when nothing waits). Staff console
   only; the console and the API deploy together.
 
+## Unreleased (30 November 2026, Scenario 2 W1.08, named checkpoints; version bump at merge)
+
+- `plan.ts`: `PlanVersionKind` gains `checkpoint`; `PlanVersionSummary` gains `label` (string or null);
+  `PlanCheckpointLabel` and `CreatePlanCheckpoint` for `POST /plans/{id}/checkpoints`. Web only (no phone screen
+  parses plan versions).
+
 ## Unreleased (30 November 2026, Scenario 2 W1.07, plan locks kept by the server; version bump at merge)
 
 - `plan-locks.ts` (new): `PlanLockView`, `PlanLockList`, `PlanLockBreach`, `PlanVersionDetailWithLocks` (the
