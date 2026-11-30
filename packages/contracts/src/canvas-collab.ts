@@ -150,6 +150,11 @@ export const CanvasExportCreate = z
     scale: z.union([z.literal(1), z.literal(2)]).default(1),
     /** Register the file as a project asset (documents in a project only). */
     save_to_project: z.boolean().default(false),
+    /**
+     * Scenario 2 W2.01: a PDF fitted to a paper size. Absent: each page is the frame's own size.
+     * Words are written as selectable text either way.
+     */
+    paper: z.enum(['A4-portrait', 'A4-landscape', 'A3-portrait', 'A3-landscape']).optional(),
   })
   .strict();
 export type CanvasExportCreate = z.infer<typeof CanvasExportCreate>;

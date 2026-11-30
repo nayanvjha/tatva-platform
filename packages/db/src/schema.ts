@@ -4156,6 +4156,8 @@ export const canvasExports = pgTable('canvas_exports', {
   scope: jsonb('scope').notNull(),
   scale: smallint('scale').notNull().default(1),
   docVersion: integer('doc_version').notNull(),
+  /** 0100 (W2.01): the paper a PDF is fitted to (A4 or A3, portrait or landscape); null: frame size. */
+  paper: text('paper'),
   status: text('status').notNull().default('queued'),
   stage: text('stage'),
   progress: smallint('progress').notNull().default(0),

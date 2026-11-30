@@ -35,6 +35,7 @@ import {
   marqueeSelect,
   normRect,
   titleBlockOps,
+  snapTargets,
 } from './geometry';
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
@@ -52,8 +53,10 @@ import {
   change,
   conflicted,
   fromServer,
+  importStep,
   keepMine,
   keepTheirs,
+  liveSaveWords,
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
@@ -327,7 +330,8 @@ export function CanvasEditor({
   useEffect(() => {
     if (!live || !doc?.pending.length || doc.sending.length) return;
     rt.send(doc.pending);
-    update((s) => ({ ...s, pending: [], status: 'saved', retries: 0 }));
+    // W2.01 (AC-04): sent, not saved; "Saved live" waits for the server's acknowledgement.
+    update((s) => ({ ...s, pending: [], status: 'saving', retries: 0 }));
   }, [live, doc, rt, update]);
   // Leaving live mode for the save path: what the server holds now, then send the difference (mine wins).
   const wasLive = useRef(false);
@@ -496,7 +500,13 @@ export function CanvasEditor({
         x: e.x,
         y: e.y,
         rotation: e.rotation,
-        draggable: canEdit && !e.locked && tool === 'select' && !e.parent_id,
+        // W2.01 (AC-01): an item inside a frame moves too; its x and y stay relative to the frame.
+        // A group's children still move with their group.
+        draggable:
+          canEdit &&
+          !e.locked &&
+          tool === 'select' &&
+          (!e.parent_id || drawn.get(e.parent_id)?.type === 'frame'),
       });
       if (e.type === 'frame' && e.props.clip !== false)
         g.clipFunc((ctx) => ctx.rect(0, 0, e.w, e.h));
@@ -733,9 +743,8 @@ export function CanvasEditor({
         const guides = guidesRef.current;
         if (!guides || !snapOn) return;
         guides.destroyChildren();
-        const others = [...drawn.values()]
-          .filter((o) => o.id !== e.id && !o.parent_id)
-          .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
+        // W2.01: snap to siblings in the same frame (or the page) and to the frame's own edges.
+        const others = snapTargets(drawn, e);
         const s = scene.snap({ x: g.x(), y: g.y(), w: e.w, h: e.h }, others, {
           zoom: stageRef.current?.scaleX() ?? 1,
           grid: grid ? GRID_STEP : null,
@@ -1177,7 +1186,13 @@ export function CanvasEditor({
           const { file_id: _f, ...rest } = e;
           next.set(e.id, rest);
         }
-        const merged = { ...s, scene: next, version: Math.max(s.version, r.data.version) };
+        // W2.01 (AC-07): the import is one undo step; undo deletes what it placed.
+        const merged = {
+          ...s,
+          scene: next,
+          version: Math.max(s.version, r.data.version),
+          history: scene.record(s.history, importStep(created)),
+        };
         // The server stacked the import over what it had saved; a local change not saved yet can sit at
         // the same height. Lift the new items above it (saved with the next batch, not an undo step).
         let top = Math.max(0, ...[...s.scene.values()].filter((e) => !e.parent_id).map((e) => e.z));
@@ -1676,7 +1691,7 @@ export function CanvasEditor({
             </span>
           ) : null}
           <span className={styles.saveState} role="status">
-            {doc ? (live ? 'Saved live' : SAVE_WORDS[doc.status]) : 'Loading'}
+            {doc ? (live ? liveSaveWords(rt.unsynced) : SAVE_WORDS[doc.status]) : 'Loading'}
           </span>
         </div>
       </header>
