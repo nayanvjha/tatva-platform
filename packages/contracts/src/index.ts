@@ -86,3 +86,4 @@ export * from './ai-rules';
 export * from './knowledge';
 export * from './output-level';
 export * from './scorecard';
+export * from './plan-locks';

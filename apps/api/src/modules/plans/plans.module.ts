@@ -23,6 +23,8 @@ import { PlanVersionsController } from './plan-versions.controller';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
 import { DesignPlanLinkController, RoomLinksController } from './room-links.controller';
+import { PlanLocksController } from './plan-locks.controller';
+import { PlanLocksService } from './plan-locks.service';
 import { RoomLinksService } from './room-links.service';
 
 /**
@@ -50,6 +52,7 @@ import { RoomLinksService } from './room-links.service';
   // `shared/:token` and `by-conversation/...` are matched before `GET /plans/:id`.
   controllers: [
     PlanVersionsController,
+    PlanLocksController,
     PlanSharesController,
     PlanInvitesController,
     PlanSendController,
@@ -60,6 +63,7 @@ import { RoomLinksService } from './room-links.service';
   ],
   providers: [
     PlansService,
+    PlanLocksService,
     PlanVersionsService,
     PlanAiService,
     PlanBriefService,

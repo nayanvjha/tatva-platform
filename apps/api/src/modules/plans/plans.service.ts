@@ -57,7 +57,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planEngineDefault } from './plan-engine-default';
-import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
+import { assertLocksKept, insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { HomeProjectsService } from '../home-projects/home-projects.service';
 import { CatalogueService } from '../catalogue/catalogue.service';
 import { planAccess, type PlanNeed } from './plan-access';
@@ -546,6 +546,8 @@ export class PlansService {
         stored.reviews,
         await this.verified(body.scene),
       );
+      // W1.07 (AC-02): the plan's kept locks hold for every client, checked on the stored scene.
+      await assertLocksKept(tx, id, stored, ready.scene);
       await PlansService.insertVersionRow(tx, id, version, ready, me, {
         kind: body.kind ?? 'save',
         note: body.note ?? null,

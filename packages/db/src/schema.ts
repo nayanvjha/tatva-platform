@@ -1859,6 +1859,8 @@ export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
 
 /** Scenario 2 W1.02 (0096): the Tatva AI release scorecard, append-only. */
 export const M51_SCORECARD_TABLES = ['scorecard_runs', 'scorecard_ratings'] as const;
+/** Scenario 2 W1.07 (0097): the locks a plan keeps, enforced by the server. */
+export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1923,6 +1925,7 @@ export const ALL_TABLES = [
   ...M43_APPROVAL_TABLES,
   ...M50_DESIGN_ASSET_TABLES,
   ...M51_SCORECARD_TABLES,
+  ...M52_PLAN_LOCK_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2449,6 +2452,8 @@ export const homePlanVersions = pgTable('home_plan_versions', {
   note: text('note'),
   kind: text('kind').notNull().default('save'),
   restoredFrom: integer('restored_from'),
+  /** 0097 (W1.07): the locks in force when this version was written. */
+  locks: jsonb('locks').notNull().default([]),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
@@ -4463,4 +4468,17 @@ export const scorecardRatings = pgTable('scorecard_ratings', {
   scores: jsonb('scores').notNull(),
   safetyFailures: text('safety_failures').array().notNull().default([]),
   createdAt: tstz('created_at').notNull().defaultNow(),
+/** Scenario 2 W1.07 (0097): one lock a plan keeps; stopped by `removed_at`, never deleted. */
+export const planLocks = pgTable('plan_locks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  lockId: text('lock_id').notNull(),
+  lock: jsonb('lock').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdByNameSnapshot: text('created_by_name_snapshot'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  removedBy: uuid('removed_by').references(() => users.id, { onDelete: 'set null' }),
+  removedAt: tstz('removed_at'),
 });

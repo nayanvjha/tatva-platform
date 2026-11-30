@@ -1,11 +1,14 @@
 import {
+  Lock,
   PlanScene,
   PlanSceneAny,
+  type PlanLockBreach,
   type PlanFinding,
   type PlanStatusStep,
   type PlanVersionKind,
 } from '@tatva/contracts';
 import {
+  checkLocks,
   currentStatus,
   normalisePlanProvenance,
   roomFinishProblems,
@@ -92,10 +95,51 @@ export async function insertVersionRow(
 ): Promise<void> {
   const errors = ready.findings.filter((f) => f.severity === 'error').length;
   const warnings = ready.findings.filter((f) => f.severity === 'warning').length;
+  // W1.07: the locks in force are copied onto the version as it is written (versions are frozen).
   await tx.execute(sql`
     INSERT INTO home_plan_versions
-      (plan_id, version, scene, findings, errors, warnings, status, created_by, kind, note, restored_from)
+      (plan_id, version, scene, findings, errors, warnings, status, created_by, kind, note, restored_from,
+       locks)
     VALUES (${id}, ${version}, ${JSON.stringify(ready.scene)}::jsonb, ${JSON.stringify(ready.findings)}::jsonb,
             ${errors}, ${warnings}, ${ready.status}, ${me}, ${meta.kind ?? 'save'}, ${meta.note ?? null},
-            ${meta.restoredFrom ?? null})`);
+            ${meta.restoredFrom ?? null},
+            (SELECT coalesce(jsonb_agg(l.lock ORDER BY l.created_at, l.id), '[]'::jsonb)
+               FROM plan_locks l WHERE l.plan_id = ${id} AND l.removed_at IS NULL))`);
+}
+
+/** W1.07: the locks a plan keeps now, oldest first. Rows that no longer parse are skipped. */
+export async function currentLocks(tx: Runner, planId: string): Promise<Lock[]> {
+  const rows = (await tx.execute(sql`
+    SELECT lock FROM plan_locks WHERE plan_id = ${planId} AND removed_at IS NULL
+     ORDER BY created_at, id`)) as unknown as { lock: unknown }[];
+  return rows.flatMap((r) => {
+    const parsed = Lock.safeParse(typeof r.lock === 'string' ? JSON.parse(r.lock) : r.lock);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** W1.07: the locks a change from the stored scene to the new one breaks (BF-070 `checkLocks`). */
+export async function lockBreaches(
+  tx: Runner,
+  planId: string,
+  before: PlanScene,
+  after: PlanScene,
+): Promise<PlanLockBreach[]> {
+  const locks = await currentLocks(tx, planId);
+  return checkLocks(before, after, locks).map((b) => ({
+    lock_id: b.lock_id,
+    kind: locks.find((l) => l.id === b.lock_id)!.kind,
+    message: b.message,
+  }));
+}
+
+/** W1.07: refuses a version that breaks a kept lock (409 PLAN_LOCKED); nothing is written. */
+export async function assertLocksKept(
+  tx: Runner,
+  planId: string,
+  before: PlanScene,
+  after: PlanScene,
+): Promise<void> {
+  const breaches = await lockBreaches(tx, planId, before, after);
+  if (breaches.length > 0) throw new ApiError('PLAN_LOCKED', { breaches });
 }

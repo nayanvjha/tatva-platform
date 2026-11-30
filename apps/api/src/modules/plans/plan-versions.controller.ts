@@ -16,7 +16,7 @@ import {
   RestorePlanVersion,
   type PlanComparison,
   type PlanDetail,
-  type PlanVersionDetail,
+  type PlanVersionDetailWithLocks,
   type PlanVersionList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -79,7 +79,7 @@ export class PlanVersionsController {
     @CurrentUser() actor: UserActor,
     @Param('id', uuid) id: string,
     @Param('version', int) version: number,
-  ): Promise<PlanVersionDetail> {
+  ): Promise<PlanVersionDetailWithLocks> {
     if (version < 1) throw new ApiError('NOT_FOUND');
     return this.versions.get(actor, id, version);
   }

@@ -27,6 +27,14 @@ Records every contract change with date and reason (08 §1.18).
 - `files.ts`: `AdminReviewList` gains `oldest_waiting_at` (ISO instant or null when nothing waits). Staff console
   only; the console and the API deploy together.
 
+## Unreleased (30 November 2026, Scenario 2 W1.07, plan locks kept by the server; version bump at merge)
+
+- `plan-locks.ts` (new): `PlanLockView`, `PlanLockList`, `PlanLockBreach`, `PlanVersionDetailWithLocks` (the
+  version detail plus the locks stored with it; web only).
+- `errors.ts`: `PLAN_LOCKED` (409, `details.breaches`), `PLAN_LOCK_NOT_ALLOWED` (403), `PLAN_LOCK_EXISTS` (409).
+- `plan-site.ts`: `SiteVisitSubmitted.lock_notices` optional. The server does not send it yet: installed phones
+  parse this response strictly; it is sent once an app build that reads it has shipped.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project
