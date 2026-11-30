@@ -2,7 +2,7 @@ import {
   HomeProjectDetail,
   PlanComparison,
   PlanDetail,
-  PlanVersionDetail,
+  PlanVersionDetailWithLocks,
   PlanVersionList,
   type PlanScene,
 } from '@tatva/contracts';
@@ -117,7 +117,7 @@ describe('plan versions', () => {
 
   it('reads an old version and compares two', async () => {
     const p = await planWithVersions(ho.token);
-    const v1 = PlanVersionDetail.parse(
+    const v1 = PlanVersionDetailWithLocks.parse(
       (await as(ho.token).get(`/api/v1/plans/${p.id}/versions/1`).expect(200)).body,
     );
     expect(v1.scene.rooms).toHaveLength(1);
@@ -158,7 +158,7 @@ describe('plan versions', () => {
       { n: number }[]
     >`SELECT count(*)::int AS n FROM home_plan_versions WHERE plan_id = ${p.id}`;
     expect(n?.n).toBe(4);
-    const v3 = PlanVersionDetail.parse(
+    const v3 = PlanVersionDetailWithLocks.parse(
       (await as(ho.token).get(`/api/v1/plans/${p.id}/versions/3`).expect(200)).body,
     );
     expect(v3.scene.rooms).toHaveLength(3);
