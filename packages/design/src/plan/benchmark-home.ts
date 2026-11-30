@@ -18,7 +18,7 @@ export interface BenchmarkAnswers {
   rooms: { id: string; type: string; net_area_mm2: number }[];
 }
 
-export const BENCHMARK_EXPECTED = expectedRaw as BenchmarkAnswers;
+export const BENCHMARK_EXPECTED: BenchmarkAnswers = expectedRaw;
 
 /** The engine's answers on the benchmark home, in a stable order. */
 export function benchmarkAnswers(plan: PlanScene = BENCHMARK_HOME): BenchmarkAnswers {
