@@ -1,5 +1,6 @@
 import {
   wishKey,
+  type BoardRequirement,
   type HomeRequirements,
   type PlanExtra,
   type PlanScene,
@@ -45,13 +46,15 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Keys a person may confirm (the plan cannot show them). */
 export function confirmableKey(key: string): boolean {
-  return key === 'attached_baths' || key.startsWith('wish:');
+  return key === 'attached_baths' || key.startsWith('wish:') || key.startsWith('board:');
 }
 
 export function evaluateRequirements(
   req: HomeRequirements,
   plan: RequirementPlan | null,
   confirmations: readonly RequirementConfirmation[],
+  /** Scenario 2 W2.02: rows added from an approved board brief (person-confirmed, never met by Tatva AI). */
+  boardRows: readonly BoardRequirement[] = [],
 ): RequirementRow[] {
   const rows: RequirementRow[] = [];
   const assumed = (field: string) =>
@@ -221,10 +224,26 @@ export function evaluateRequirements(
   if (req.attached_baths !== null && req.attached_baths > 0)
     personRow('attached_baths', plural(req.attached_baths, 'attached bathroom'), 'attached_baths');
   for (const wish of req.wishes) personRow(wishKey(wish), wish, 'wishes');
+  // W2.02 (AC-06): a board row starts Open with its board source; only a person can confirm it.
+  for (const b of boardRows) {
+    const before = rows.length;
+    personRow(b.key, b.label, 'wishes');
+    const r = rows[before]!;
+    rows[before] = {
+      ...r,
+      assumed: false,
+      reason: r.status === 'open' && r.reason === CANNOT_CHECK ? 'From your board' : r.reason,
+      source: 'board',
+      element_ids: b.element_ids,
+    };
+  }
   return rows;
 }
 
 /** The keys a list of requirements gives (to drop confirmations of removed ones, AC-09). */
-export function requirementKeys(req: HomeRequirements): Set<string> {
-  return new Set(evaluateRequirements(req, null, []).map((r) => r.key));
+export function requirementKeys(
+  req: HomeRequirements,
+  boardRows: readonly BoardRequirement[] = [],
+): Set<string> {
+  return new Set(evaluateRequirements(req, null, [], boardRows).map((r) => r.key));
 }

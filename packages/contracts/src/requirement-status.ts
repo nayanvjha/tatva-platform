@@ -50,6 +50,9 @@ export const RequirementRow = z
     confirmable: z.boolean(),
     /** For a Conflict: the ways to make it fit, in plain words. */
     options: z.array(z.string().max(200)).max(8),
+    /** Scenario 2 W2.02: a row added from a board brief, with the board items it came from. */
+    source: z.literal('board').optional(),
+    element_ids: z.array(z.uuid()).max(20).optional(),
   })
   .strict();
 export type RequirementRow = z.infer<typeof RequirementRow>;
@@ -62,6 +65,17 @@ export const RequirementList = z
   })
   .strict();
 export type RequirementList = z.infer<typeof RequirementList>;
+
+/** Scenario 2 W2.02: a requirement added from an approved board brief (`home_projects.design.board_rows`). */
+export const BoardRequirement = z
+  .object({
+    key: z.string().min(1).max(80),
+    label: z.string().min(1).max(200),
+    document_id: z.uuid(),
+    element_ids: z.array(z.uuid()).min(1).max(20),
+  })
+  .strict();
+export type BoardRequirement = z.infer<typeof BoardRequirement>;
 
 /** A person's confirmation, stored in `home_projects.design.confirmations` (server-stamped). */
 export const RequirementConfirmation = z

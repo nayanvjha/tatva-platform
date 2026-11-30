@@ -130,6 +130,8 @@ export const FeatureFlagId = z.enum([
   'credits',
   // G-26 (0.158.0): console retry and discard of failed background jobs.
   'admin_job_failures',
+  // Scenario 2 W2.02: a Creative Canvas board turned into a design brief.
+  'board_brief',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -861,6 +863,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('studio_workspace_v2')],
     requires: ['ai_workspace'],
     note: 'G-12: the mask layer (brush, eraser, lasso, box, undo, keyboard), masked Edit and Remove, and the version tools (variations, extend frame, enhance, upscale) under the stage. Each tool also needs its G-11 flag and capability; without the image key the route answers not set up yet. Off in production (seed 074).',
+  },
+  // Scenario 2 W2.02: Make a brief from a board. Seeded off (seed 100).
+  {
+    id: 'board_brief',
+    title: 'Board to brief',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('board_brief')],
+    requires: ['canvas_web'],
+    note: 'Scenario 2 W2.02: POST /canvas/documents/{id}/interpret and the brief panel. Runs on the design_brief capability with prompt board-1 (D-S2-2201); every field cites visible board items, sizes are removed, colours and styles are set by code. Off answers AI_DISABLED capability_off. Off in production (seed 100).',
   },
   // G-13: the Creative Canvas on the web. Seeded off (seed 075); on in local and staging.
   {

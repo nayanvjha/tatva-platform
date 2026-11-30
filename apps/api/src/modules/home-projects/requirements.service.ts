@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  BoardRequirement,
   HomeRequirements,
   RequirementConfirmation,
   type ConfirmRequirement,
@@ -26,6 +27,7 @@ import { projectAccess } from '../projects/project-access';
  * carry the key and version only (a wish's words stay out of the log).
  */
 const Confirmations = z.array(RequirementConfirmation).max(40);
+const BoardRows = z.array(BoardRequirement).max(30);
 const json = (v: unknown) => (typeof v === 'string' ? (JSON.parse(v) as unknown) : v);
 
 interface ProjectRow {
@@ -48,8 +50,9 @@ export class RequirementsService {
     const [p] = (await tx.execute(sql`
       SELECT requirements, design FROM home_projects WHERE id = ${projectId}`)) as unknown as ProjectRow[];
     const req = HomeRequirements.safeParse(json(p?.requirements));
-    const design = json(p?.design) as { confirmations?: unknown } | null;
+    const design = json(p?.design) as { confirmations?: unknown; board_rows?: unknown } | null;
     const confirmations = Confirmations.safeParse(design?.confirmations ?? []);
+    const boardRows = BoardRows.safeParse(design?.board_rows ?? []);
     // The chosen plan, or the project's most recently updated live plan.
     const [plan] = (await tx.execute(sql`
       SELECT p.id, p.current_version, v.scene FROM home_plans p
@@ -65,6 +68,7 @@ export class RequirementsService {
     return {
       req: req.success ? req.data : null,
       confirmations: confirmations.success ? confirmations.data : [],
+      boardRows: boardRows.success ? boardRows.data : [],
       plan: plan
         ? {
             id: plan.id,
@@ -87,6 +91,7 @@ export class RequirementsService {
               s.req,
               s.plan ? { scene: s.plan.scene, version: s.plan.version } : null,
               s.confirmations,
+              s.boardRows,
             )
           : [],
       };
@@ -106,7 +111,7 @@ export class RequirementsService {
       });
       if (head.role !== 'owner' && head.role !== 'professional') throw new ApiError('NOT_FOUND');
       const s = await this.load(tx, projectId, null);
-      if (!s.req || !requirementKeys(s.req).has(body.key))
+      if (!s.req || !requirementKeys(s.req, s.boardRows).has(body.key))
         throw new ApiError('VALIDATION_FAILED', { fields: { key: 'not_a_requirement' } });
       // AC-06: what the plan can show is decided by the check alone.
       if (!confirmableKey(body.key))
@@ -139,6 +144,7 @@ export class RequirementsService {
         s.req,
         { scene: s.plan.scene, version: s.plan.version },
         next,
+        s.boardRows,
       );
       return rows.find((r) => r.key === body.key)!;
     });

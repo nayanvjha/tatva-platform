@@ -61,8 +61,9 @@ function decode(token: string): z.infer<typeof Cursor> {
  */
 export function designOnly(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  const { confirmations: _kept, ...rest } = value as Record<string, unknown>;
+  const { confirmations: _kept, board_rows: _board, ...rest } = value as Record<string, unknown>;
   void _kept;
+  void _board;
   return rest;
 }
 
@@ -286,7 +287,8 @@ export class HomeProjectsService {
               : body.design
                 ? // W1.10: a design save keeps the requirement confirmations stored beside it.
                   sql`${set(redactDesign(body.design))}::jsonb ||
-                      jsonb_build_object('confirmations', coalesce(design -> 'confirmations', '[]'::jsonb))`
+                      jsonb_build_object('confirmations', coalesce(design -> 'confirmations', '[]'::jsonb),
+                                         'board_rows', coalesce(design -> 'board_rows', '[]'::jsonb))`
                 : sql`NULL`
           }
          WHERE id = ${id} AND owner_user_id = ${actor.userId}`);
