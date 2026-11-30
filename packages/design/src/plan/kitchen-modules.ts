@@ -285,3 +285,25 @@ export function kitchenWallModules(
   }
   return { modules, runs, reason: null };
 }
+
+/**
+ * The plan footprint of each base module (its run's wall face to the counter front), for drawing
+ * on the 2D canvas. A blind corner is the square where two counters meet.
+ */
+export function kitchenModuleFootprints(
+  candidate: KitchenCandidate,
+  grid: KitchenModuleGrid,
+): { kind: KitchenModuleKind; run: number; poly: Point[] }[] {
+  if (grid.reason) return [];
+  const D = KITCHEN_FIGURES.counter_depth_mm.value;
+  return grid.modules.flatMap((m) => {
+    const run = candidate.runs[m.run];
+    const a = run ? axisOf(run) : null;
+    if (!a) return [];
+    const s = m.start_mm;
+    const e = m.start_mm + m.width_mm;
+    return [
+      { kind: m.kind, run: m.run, poly: [at(a, s, 0), at(a, e, 0), at(a, e, D), at(a, s, D)] },
+    ];
+  });
+}
