@@ -28,13 +28,17 @@ export function RequirementsSection({
 }) {
   const [list, setList] = useState<RequirementList | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    const r = await memberFetch(`/home-projects/${projectId}/requirements`, RequirementList);
-    setList(r.ok ? r.data : { plan_id: null, version: null, rows: [] });
-  }, [projectId]);
+  const [tick, setTick] = useState(0);
+  const load = useCallback(() => setTick((n) => n + 1), []);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let live = true;
+    void memberFetch(`/home-projects/${projectId}/requirements`, RequirementList).then((r) => {
+      if (live) setList(r.ok ? r.data : { plan_id: null, version: null, rows: [] });
+    });
+    return () => {
+      live = false;
+    };
+  }, [projectId, tick]);
 
   const confirm = async (key: string) => {
     if (!list?.version) return;
@@ -47,7 +51,7 @@ export function RequirementsSection({
       },
     );
     setMessage(r.ok ? null : REQUIREMENTS_COPY.failed);
-    await load();
+    load();
   };
 
   if (!list) return null;
