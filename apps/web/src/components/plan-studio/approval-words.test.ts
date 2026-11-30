@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest';
  */
 
 const ROOT = __dirname;
-const APPROVED_ALLOWED = new Set(['format.ts', join('review', 'ApprovalScreen.tsx')]);
+// W1.09: the drawing issue stamps show a named person's recorded approval, never Tatva's own claim.
+const APPROVED_ALLOWED = new Set([
+  'format.ts',
+  join('review', 'ApprovalScreen.tsx'),
+  join('account', 'DrawingIssues.tsx'),
+]);
 
 function sources(dir: string): string[] {
   const out: string[] = [];
