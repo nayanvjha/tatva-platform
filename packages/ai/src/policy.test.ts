@@ -42,7 +42,7 @@ describe('Tatva AI rules policy (W1.03)', () => {
   it('every member-facing text capability refuses an unproven safety claim (AC-02)', () => {
     for (const [cap, hook] of Object.entries(OUTPUT_HOOKS)) {
       if (CERTIFICATION_EXEMPT.has(cap)) continue;
-      const rules = hook!({ reply: CLAIM, summary: CLAIM, text: CLAIM }, {}).map((v) => v.rule);
+      const rules = hook({ reply: CLAIM, summary: CLAIM, text: CLAIM }, {}).map((v) => v.rule);
       expect({ cap, guarded: rules.includes('certification_claim') }).toEqual({
         cap,
         guarded: true,
