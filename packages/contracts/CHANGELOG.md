@@ -22,6 +22,11 @@ Records every contract change with date and reason (08 §1.18).
   `ScorecardRatingRequest`, `ScorecardRun`, `ScorecardRunList`, `BENCHMARK_SET_VERSION`.
 - `errors.ts`: `RATERS_MISSING` (409) and `SCORECARD_BLOCKED` (409). Staff routes only.
 
+## Unreleased (30 November 2026, Scenario 2 W1.03, Tatva AI rules policy; version bump at merge)
+
+- `files.ts`: `AdminReviewList` gains `oldest_waiting_at` (ISO instant or null when nothing waits). Staff console
+  only; the console and the API deploy together.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project

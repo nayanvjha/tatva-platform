@@ -1,10 +1,12 @@
 import { AdminReviewList } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AI_POLICY_HREF, AI_POLICY_LINK, queueAgeText } from '@/content/console/ai-policy';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
 import { adminGet } from '@/lib/admin-api';
-import { hrefWith, pageOf, param } from '@/lib/admin-list';
+import { hrefWith, pageOf, param, waitText } from '@/lib/admin-list';
 import { requireStaff, signInAgain } from '@/lib/admin-session';
 import { imageColumns } from './columns';
 import { ReviewActions } from './ReviewActions';
@@ -35,6 +37,11 @@ export default async function ImageReviewPage({
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title="Image review" />
+      {/* W1.03: how long the queue has waited, and the rules the review applies. */}
+      <p>
+        {res.ok ? queueAgeText(res.data.oldest_waiting_at, (iso) => waitText(iso)) : null}{' '}
+        <Link href={AI_POLICY_HREF}>{AI_POLICY_LINK}</Link>
+      </p>
       <FilterTabs
         label="Filter images"
         current={filter ?? 'all'}

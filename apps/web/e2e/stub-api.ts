@@ -350,6 +350,7 @@ const READS: Record<string, unknown> = {
       },
     ],
     total: 2,
+    oldest_waiting_at: '2026-11-30T06:00:00.000Z',
   },
   // MB-6 content screens (styles, Ideas, removal requests, duplicates).
   '/api/v1/admin/files/review?filter=duplicates': {
@@ -368,6 +369,7 @@ const READS: Record<string, unknown> = {
       },
     ],
     total: 1,
+    oldest_waiting_at: '2026-11-30T06:00:00.000Z',
   },
   '/api/v1/admin/taxonomy/styles': {
     data: [

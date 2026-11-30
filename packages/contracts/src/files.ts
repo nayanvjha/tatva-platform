@@ -196,7 +196,12 @@ export const AdminReviewItem = z
 export type AdminReviewItem = z.infer<typeof AdminReviewItem>;
 
 export const AdminReviewList = z
-  .object({ data: z.array(AdminReviewItem), total: z.number().int().min(0) })
+  .object({
+    data: z.array(AdminReviewItem),
+    total: z.number().int().min(0),
+    /** Scenario 2 W1.03: when the oldest waiting image arrived; null when nothing waits. */
+    oldest_waiting_at: z.string().nullable(),
+  })
   .strict();
 
 /** `GET /admin/files/review?filter=duplicates` keeps only items with a duplicate hint (MB-6). */
