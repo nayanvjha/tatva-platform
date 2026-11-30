@@ -86,3 +86,4 @@ export * from './site-visit';
 export * from './review-words';
 export * from './iso';
 export * from './room-apply';
+export * from './requirement-status';

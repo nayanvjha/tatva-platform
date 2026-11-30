@@ -33,6 +33,7 @@ import {
   ROLE_LABEL,
 } from '@/lib/project-spine';
 import { AssetGrid, KindChips } from './AssetGrid';
+import { RequirementsSection } from './RequirementsSection';
 import styles from './spine.module.css';
 
 const formText = (d: FormData, k: string): string => {
@@ -215,6 +216,8 @@ export function SpineProject({ id }: { id: string }) {
       ) : null}
 
       <BriefSection detail={detail} owner={owner} />
+      {/* W1.10: each requirement with Met, Open or Conflict. */}
+      <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
 
       <section className={styles.section} aria-labelledby="jobs-title" data-testid="jobs">
         <h2 id="jobs-title" className="t-title-3">

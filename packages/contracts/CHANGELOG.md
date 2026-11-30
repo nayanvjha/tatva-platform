@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (30 November 2026, Scenario 2 W1.10, requirement tracking; version bump at merge)
+
+- `requirement-status.ts` (new): `RequirementStatus` (met, open, conflict) and labels, `RequirementEvidence` (a check
+  on a version, or a person's confirmation on a version), `RequirementRow`, `RequirementList`,
+  `RequirementConfirmation`, `ConfirmRequirement`, and `wishKey` (a stable key from a wish's words). Statuses are
+  computed on read; no Tatva AI contract carries one.
+
 ## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
 
 - `output-level.ts` (new): `OutputLevel` (1 to 5), `OUTPUT_LEVEL_LABELS` ("Level 1: Visual idea only" to
