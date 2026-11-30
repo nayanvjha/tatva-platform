@@ -4476,6 +4476,8 @@ export const scorecardRatings = pgTable('scorecard_ratings', {
   scores: jsonb('scores').notNull(),
   safetyFailures: text('safety_failures').array().notNull().default([]),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** Scenario 2 W1.07 (0097): one lock a plan keeps; stopped by `removed_at`, never deleted. */
 export const planLocks = pgTable('plan_locks', {
   id: uuid('id').primaryKey().defaultRandom(),
