@@ -1,4 +1,4 @@
-import { PlanStatusStep } from './plan';
+import type { PlanStatusStep } from './plan';
 import { z } from './zod';
 
 /**
