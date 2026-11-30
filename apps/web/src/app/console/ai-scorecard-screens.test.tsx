@@ -19,12 +19,12 @@ const run = (over: Partial<ScorecardRun> = {}): ScorecardRun => ({
   created_at: '2026-11-30T06:00:00.000Z',
   ...over,
 });
-const cell = (r: ScorecardRun, key: string) =>
-  String(
-    scorecardColumns()
-      .find((c) => c.key === key)!
-      .render(r),
-  );
+const cell = (r: ScorecardRun, key: string): string => {
+  const out: unknown = scorecardColumns()
+    .find((c) => c.key === key)!
+    .render(r);
+  return typeof out === 'string' ? out : '';
+};
 
 describe('Tatva AI scorecard list (W1.02)', () => {
   it('shows a pending run without a total, and its raters out of two', () => {
