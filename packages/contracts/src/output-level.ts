@@ -9,7 +9,13 @@ import { type DesignOutputStatus } from './design-status';
  * client or from Tatva AI text, and no input can lift a Tatva AI picture above level 1.
  * Level 5 needs a handover record (a later wave), so `outputLevel` never returns it yet.
  */
-export const OutputLevel = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]);
+export const OutputLevel = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+]);
 export type OutputLevel = z.infer<typeof OutputLevel>;
 
 /** The words printed on screen, in PNG and PDF footers and on share pages. */

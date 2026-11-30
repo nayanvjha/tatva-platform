@@ -456,9 +456,7 @@ export class RedesignSharesService {
       created_at: iso(row.created_at),
       approved: row.approved === true,
       // W1.01: derived here, never read from a request or from Tatva AI text.
-      ...(row.made_with_ai
-        ? AI_PICTURE_LEVEL
-        : { output_level: null, output_level_reason: null }),
+      ...(row.made_with_ai ? AI_PICTURE_LEVEL : { output_level: null, output_level_reason: null }),
     };
   }
 }

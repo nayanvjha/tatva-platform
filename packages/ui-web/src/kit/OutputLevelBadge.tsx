@@ -1,8 +1,4 @@
-import {
-  OUTPUT_LEVEL_HINTS,
-  OUTPUT_LEVEL_LABELS,
-  type OutputLevel,
-} from '@tatva/contracts';
+import { OUTPUT_LEVEL_HINTS, OUTPUT_LEVEL_LABELS, type OutputLevel } from '@tatva/contracts';
 import styles from './OutputLevelBadge.module.css';
 
 /**

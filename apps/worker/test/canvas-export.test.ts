@@ -190,8 +190,11 @@ describe('job', () => {
     expect(r).toMatchObject({ status: 'ready', page_count: 2 });
     // W1.01 (AC-07): the level printed at issue time stays on the row, whatever changes later.
     const level = async () =>
-      (await temp.sql<{ output_level: number }[]>`SELECT output_level FROM canvas_exports WHERE id = ${id}`)[0]!
-        .output_level;
+      (
+        await temp.sql<
+          { output_level: number }[]
+        >`SELECT output_level FROM canvas_exports WHERE id = ${id}`
+      )[0]!.output_level;
     expect(await level()).toBe(1);
     await temp.sql`UPDATE canvas_elements SET props = props || '{"made_with_ai": false}'::jsonb`;
     expect(await level()).toBe(1);

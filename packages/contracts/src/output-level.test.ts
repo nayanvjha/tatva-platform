@@ -59,12 +59,15 @@ describe('outputLevel (W1.01)', () => {
   it('AC-06: missing or unknown input is level 1 "Not checked", never higher', () => {
     expect(outputLevel({})).toEqual({ output_level: 1, output_level_reason: 'Not checked' });
     expect(outputLevel({ planStatus: null })).toEqual(outputLevel({}));
-    expect(outputLevel({ planStatus: 'architect_says_ok', hasApproval: true }).output_level).toBe(1);
+    expect(outputLevel({ planStatus: 'architect_says_ok', hasApproval: true }).output_level).toBe(
+      1,
+    );
   });
 
   it('the lower of a design and a plan level wins', () => {
     expect(
-      outputLevel({ designStatus: 'visual_concept', planStatus: 'geometry_validated' }).output_level,
+      outputLevel({ designStatus: 'visual_concept', planStatus: 'geometry_validated' })
+        .output_level,
     ).toBe(1);
     expect(
       outputLevel({ designStatus: 'auto_checked', planStatus: 'user_edited' }).output_level,
