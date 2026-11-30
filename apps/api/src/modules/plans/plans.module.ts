@@ -25,6 +25,8 @@ import { PlansService } from './plans.service';
 import { DesignPlanLinkController, RoomLinksController } from './room-links.controller';
 import { PlanLocksController } from './plan-locks.controller';
 import { PlanLocksService } from './plan-locks.service';
+import { DrawingIssuesController } from './drawing-issues.controller';
+import { DrawingIssuesService } from './drawing-issues.service';
 import { RoomLinksService } from './room-links.service';
 
 /**
@@ -53,6 +55,7 @@ import { RoomLinksService } from './room-links.service';
   controllers: [
     PlanVersionsController,
     PlanLocksController,
+    DrawingIssuesController,
     PlanSharesController,
     PlanInvitesController,
     PlanSendController,
@@ -64,6 +67,7 @@ import { RoomLinksService } from './room-links.service';
   providers: [
     PlansService,
     PlanLocksService,
+    DrawingIssuesService,
     PlanVersionsService,
     PlanAiService,
     PlanBriefService,

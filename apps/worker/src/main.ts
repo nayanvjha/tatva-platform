@@ -98,6 +98,7 @@ import {
 import { PROJECT_JOB_BACKFILL_JOB, runProjectJobBackfill } from './content/project-job-backfill';
 import { APPROVALS_BACKFILL_JOB, runApprovalsBackfill } from './content/approvals-backfill';
 import { PLAN_LOCKS_BACKFILL_JOB, runPlanLocksBackfill } from './content/plan-locks-backfill';
+import { runDrawingIssue } from './jobs/drawing-issue';
 import {
   CANVAS_BOARD_MIGRATION_JOB,
   runCanvasBoardMigration,
@@ -131,6 +132,8 @@ import {
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
+  DRAWING_ISSUE_JOB,
+  type DrawingIssueData,
   REDESIGN_EXPORT_JOB,
   type RedesignExportData,
   SPATIAL_SNAPSHOT_JOB,
@@ -836,6 +839,15 @@ async function main(): Promise<void> {
           export_id,
         );
         log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
+        return { outcome };
+      }
+      if (job.name === DRAWING_ISSUE_JOB) {
+        const data = job.data as DrawingIssueData;
+        const outcome = await runDrawingIssue({ sql: db.sql, storage }, data);
+        log.info(
+          { job: job.name, issueId: data.issue_id, stamped: Boolean(data.approval_id), outcome },
+          'drawing issue',
+        );
         return { outcome };
       }
       if (job.name === PLAN_SHEETS_JOB) {

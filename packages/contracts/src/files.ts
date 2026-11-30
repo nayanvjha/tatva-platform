@@ -57,6 +57,8 @@ export const FilePurpose = z.enum([
   // Scenario 2 W0.06 (0094): a design asset file (GLB model or texture picture), opened only by the
   // design assets routes (staff, or a supplier member for a variant slot); private until published.
   'design_asset',
+  // Scenario 2 W1.09 (0099): an issued or stamped drawing PDF; server-only, private, never swept.
+  'drawing_issue',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
@@ -77,6 +79,7 @@ export const SERVER_ONLY_PURPOSES = [
   // G-11: `ai_mask` is open for member upload (masked edits); J-12 keeps it PNG and 0/255.
   'ai_reference',
   'design_asset',
+  'drawing_issue',
 ] as const;
 
 /** ARD 03A (D-ARD-07): purposes `GET /files/{id}` never serves, whoever asks. */

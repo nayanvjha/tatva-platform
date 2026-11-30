@@ -27,6 +27,15 @@ Records every contract change with date and reason (08 §1.18).
 - `files.ts`: `AdminReviewList` gains `oldest_waiting_at` (ISO instant or null when nothing waits). Staff console
   only; the console and the API deploy together.
 
+## Unreleased (30 November 2026, Scenario 2 W1.09, drawing issues; version bump at merge)
+
+- `drawing-issues.ts` (new): `DrawingIssuePurpose` and labels, `CONSTRUCTION_STATUSES`, the pure `revisionLetter`
+  (A to Z without I and O, then AA), `CreateDrawingIssue`, `DrawingIssue`, `DrawingIssueList`.
+- `approvals.ts`: `ApprovalSubjectKind` and `ApprovalCreate.subject_kind` gain `drawing_issue` (homeowner only).
+- `files.ts`: `FilePurpose` gains `drawing_issue` (server-only).
+- `errors.ts`: `ISSUE_PURPOSE_NOT_ALLOWED` (422), `ISSUE_NOT_FAILED` (409); a missing version answers the existing
+  `PLAN_VERSION_NOT_FOUND` (409).
+
 ## Unreleased (30 November 2026, Scenario 2 W1.08, named checkpoints; version bump at merge)
 
 - `plan.ts`: `PlanVersionKind` gains `checkpoint`; `PlanVersionSummary` gains `label` (string or null);

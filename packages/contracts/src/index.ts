@@ -87,3 +87,4 @@ export * from './knowledge';
 export * from './output-level';
 export * from './scorecard';
 export * from './plan-locks';
+export * from './drawing-issues';

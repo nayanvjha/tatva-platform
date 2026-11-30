@@ -640,6 +640,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'canvas_export',
   // 0094 (Scenario 2 W0.06): a design asset file (3D model, texture, plan reference), server-only.
   'design_asset',
+  // 0099 (Scenario 2 W1.09): an issued or stamped drawing PDF, private.
+  'drawing_issue',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1862,6 +1864,9 @@ export const M51_SCORECARD_TABLES = ['scorecard_runs', 'scorecard_ratings'] as c
 /** Scenario 2 W1.07 (0097): the locks a plan keeps, enforced by the server. */
 export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
 
+/** Scenario 2 W1.09 (0099): formal drawing issues and their files. */
+export const M53_DRAWING_ISSUE_TABLES = ['drawing_issues', 'drawing_issue_files'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1926,6 +1931,7 @@ export const ALL_TABLES = [
   ...M50_DESIGN_ASSET_TABLES,
   ...M51_SCORECARD_TABLES,
   ...M52_PLAN_LOCK_TABLES,
+  ...M53_DRAWING_ISSUE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4483,4 +4489,44 @@ export const planLocks = pgTable('plan_locks', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   removedBy: uuid('removed_by').references(() => users.id, { onDelete: 'set null' }),
   removedAt: tstz('removed_at'),
+});
+
+/** Scenario 2 W1.09 (0099): one formal issue of a saved plan version (revision A, B, ...). */
+export const drawingIssues = pgTable('drawing_issues', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id').notNull(),
+  version: integer('version').notNull(),
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
+  sequence: integer('sequence').notNull(),
+  revision: text('revision').notNull(),
+  purpose: text('purpose').notNull(),
+  note: text('note'),
+  paper: text('paper').notNull(),
+  options: jsonb('options').notNull().default({}),
+  lintSummary: jsonb('lint_summary').notNull(),
+  statusAtIssue: text('status_at_issue').notNull(),
+  issuedBy: uuid('issued_by').references(() => users.id, { onDelete: 'set null' }),
+  issuedByNameSnapshot: text('issued_by_name_snapshot'),
+  renderStatus: text('render_status').notNull().default('queued'),
+  failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.09 (0099): the issued file and the stamped files of an issue; insert-only. */
+export const drawingIssueFiles = pgTable('drawing_issue_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  issueId: uuid('issue_id')
+    .notNull()
+    .references(() => drawingIssues.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  approvalId: uuid('approval_id').references(() => approvals.id, { onDelete: 'restrict' }),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  pageCount: integer('page_count').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

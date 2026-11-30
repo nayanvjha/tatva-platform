@@ -296,6 +296,11 @@ async function seedEverything(): Promise<void> {
                                      body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
             VALUES (${quotePlan!.id}, 1, 1, ${asProfessional!.id}, ${myPro}, 'Erased Pro Name', 'Quote',
                     '{}'::jsonb, '{}'::jsonb, ${'b'.repeat(64)}, ${other})`;
+  // Scenario 2 W1.09 (0099): a drawing issue of the person's own plan goes with the plan.
+  await sql`INSERT INTO drawing_issues (plan_id, version, sequence, revision, purpose, paper, lint_summary,
+                                        status_at_issue, issued_by, issued_by_name_snapshot)
+            VALUES (${plan!.id}, 1, 1, 'A', 'information', 'A4', '{"errors":0,"warnings":0}'::jsonb,
+                    'user_edited', ${erased}, 'Erased Person')`;
   // Scenario 2 W1.07 (0097): a lock the person added on another member's plan, and one they stopped.
   await sql`INSERT INTO plan_locks (plan_id, lock_id, lock, created_by, created_by_name_snapshot)
             VALUES (${quotePlan!.id}, 'lock-1',

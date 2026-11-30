@@ -28,6 +28,8 @@ export const APPROVAL_SUBJECT_KINDS = [
   'redesign',
   'plan_version',
   'design_version',
+  // Scenario 2 W1.09: a formal drawing issue.
+  'drawing_issue',
 ] as const;
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
 
@@ -44,7 +46,7 @@ export type ApproverRole = (typeof APPROVER_ROLES)[number];
 export const APPROVAL_FORMER_MEMBER = 'Former Tatva member';
 
 /** The kinds the generic `POST /home-projects/:id/approvals` takes; the four flows own the rest. */
-export const GENERIC_APPROVAL_KINDS = ['plan_version', 'design_version'] as const;
+export const GENERIC_APPROVAL_KINDS = ['plan_version', 'design_version', 'drawing_issue'] as const;
 export type GenericApprovalKind = (typeof GENERIC_APPROVAL_KINDS)[number];
 
 /** The wording a person reads before the generic design approval (versioned; never changed in place). */

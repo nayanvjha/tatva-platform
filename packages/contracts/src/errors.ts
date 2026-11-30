@@ -263,6 +263,10 @@ export const ERROR_STATUS = {
   PLAN_LOCK_NOT_ALLOWED: 403,
   // W1.07: a lock with this id is already kept on the plan.
   PLAN_LOCK_EXISTS: 409,
+  // W1.09: drawing issues. "For construction" before a professional review; a retry of an issue
+  // that has not failed. A missing version answers the existing PLAN_VERSION_NOT_FOUND.
+  ISSUE_PURPOSE_NOT_ALLOWED: 422,
+  ISSUE_NOT_FAILED: 409,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -381,6 +385,10 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   SCORECARD_BLOCKED:
     'This capability cannot be switched on: its latest Tatva AI scorecard says reject or do not use.',
   PLAN_LOCKED: 'This change would undo something the plan keeps.',
+  PLAN_VERSION_NOT_FOUND: 'That version of the plan does not exist.',
+  ISSUE_PURPOSE_NOT_ALLOWED:
+    'Drawings are issued for construction only after a professional has reviewed the plan.',
+  ISSUE_NOT_FAILED: 'Only an issue whose drawing failed can be made again.',
   PLAN_LOCK_NOT_ALLOWED: 'Only the plan owner or the person who added this can stop keeping it.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',

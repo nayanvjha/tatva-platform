@@ -62,6 +62,18 @@ export interface PlanSheetsSpec {
   statusLabel: string;
   /** W1.01: the output level words, e.g. "Level 2: Measured layout". Absent: not printed. */
   outputLevelLabel?: string;
+  /**
+   * Scenario 2 W1.09: a formal drawing issue. Its line goes in the Notes strip of every sheet, the
+   * revision table is a schedule, and an approval stamp line is added on a stamped copy only.
+   */
+  issue?: {
+    /** "Revision B, For client approval, plan version 14. Checks at issue: 0 errors, 2 warnings." */
+    line: string;
+    /** Rows: revision, date, purpose, plan version, note, approval state. */
+    revisions: string[][];
+    /** "Approved by Asha Rao (homeowner), 30 Nov 2026, scope design, wording design-v1." */
+    stamp?: string;
+  };
   /** "12 Nov 2026" (`pdfDate`). */
   date: string;
   paper: SheetPaper;
@@ -219,7 +231,7 @@ export function scaleBar(s: number): { metres: number; step: number } {
 // Schedules (D-DS-255)
 
 export interface ScheduleTable {
-  key: 'doors' | 'windows' | 'furniture' | 'materials' | 'finishes';
+  key: 'doors' | 'windows' | 'furniture' | 'materials' | 'finishes' | 'revisions';
   title: string;
   columns: { head: string; width: number }[];
   rows: string[][];
@@ -662,6 +674,8 @@ function frame(sheet: Sheet, spec: PlanSheetsSpec, head: SheetHead, replaced: bo
       ? `Status ladder step: ${spec.statusLabel}. Output level: ${spec.outputLevelLabel}.`
       : `Status ladder step: ${spec.statusLabel}.`,
     SHEET_NOT_PRICES,
+    ...(spec.issue ? [spec.issue.line] : []),
+    ...(spec.issue?.stamp ? [spec.issue.stamp] : []),
   ];
   if (replaced) notes.push(SHEET_REPLACED_NOTE);
   for (const n of notes) {
@@ -1075,6 +1089,22 @@ export async function renderPlanSheets(
     spec.paper,
   );
   const tables = scheduleTables(scene, levels, analyses, spec.schedules);
+  // W1.09: the revision table of a drawing issue, laid out like the schedules.
+  if (spec.issue)
+    tables.push({
+      key: 'revisions',
+      title: 'Revision table',
+      columns: [
+        { head: 'Revision', width: 0.1 },
+        { head: 'Date', width: 0.14 },
+        { head: 'Purpose', width: 0.2 },
+        { head: 'Plan version', width: 0.12 },
+        { head: 'Note', width: 0.26 },
+        { head: 'Approval', width: 0.18 },
+      ],
+      rows: spec.issue.revisions,
+      empty: 'No earlier issues.',
+    });
   const schedulePages = paginateSchedules(tables, spec.paper);
   const total = levels.length + schedulePages.length;
   const north = northInfo(scene);
