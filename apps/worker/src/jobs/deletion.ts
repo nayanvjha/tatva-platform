@@ -404,6 +404,14 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
   // plan and no longer names them (their own plans' captures cascade with the plans below).
   await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
+  // Scenario 2 W1.07 (0097): a lock the person added to another member's plan stays in force (the
+  // owner relies on it); it no longer names them or keeps their own words. Their own plans' locks
+  // go with the plans below.
+  await tx`
+    UPDATE plan_locks SET created_by = NULL, created_by_name_snapshot = NULL,
+                          lock = jsonb_set(lock, '{quote}', 'null'::jsonb)
+     WHERE created_by = ${userId}`;
+  await tx`UPDATE plan_locks SET removed_by = NULL WHERE removed_by = ${userId}`;
   // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading (0090 lets a
   // version go only with its plan). BF-131 / DS-058 quote links and their acceptance history go with
   // the plans too: that record is the homeowner's own (W0.02 decision, written in migration 0090).
