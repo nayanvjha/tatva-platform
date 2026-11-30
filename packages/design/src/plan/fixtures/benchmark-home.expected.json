@@ -4,65 +4,47 @@
     {
       "rule_id": "PL-DOOR-01",
       "severity": "warning",
-      "element_ids": [
-        "door6"
-      ]
+      "element_ids": ["door6"]
     },
     {
       "rule_id": "PL-DOOR-01",
       "severity": "warning",
-      "element_ids": [
-        "door7"
-      ]
+      "element_ids": ["door7"]
     },
     {
       "rule_id": "PL-FURN-04",
       "severity": "warning",
-      "element_ids": [
-        "bm_bed"
-      ]
+      "element_ids": ["bm_bed"]
     },
     {
       "rule_id": "PL-FURN-04",
       "severity": "warning",
-      "element_ids": [
-        "bm_kitchen_run_front"
-      ]
+      "element_ids": ["bm_kitchen_run_front"]
     },
     {
       "rule_id": "PL-VENT-01",
       "severity": "warning",
-      "element_ids": [
-        "room6"
-      ]
+      "element_ids": ["room6"]
     },
     {
       "rule_id": "PL-VENT-01",
       "severity": "warning",
-      "element_ids": [
-        "room7"
-      ]
+      "element_ids": ["room7"]
     },
     {
       "rule_id": "PL-WET-01",
       "severity": "warning",
-      "element_ids": [
-        "room2"
-      ]
+      "element_ids": ["room2"]
     },
     {
       "rule_id": "PL-WET-02",
       "severity": "info",
-      "element_ids": [
-        "w15"
-      ]
+      "element_ids": ["w15"]
     },
     {
       "rule_id": "PL-WIN-01",
       "severity": "warning",
-      "element_ids": [
-        "room1"
-      ]
+      "element_ids": ["room1"]
     }
   ],
   "rooms": [
