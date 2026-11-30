@@ -71,6 +71,8 @@ export function useAccountSaving(input: {
   savedOnDevice: boolean;
   /** "Use the other version" and "Restore this version": the editor loads the scene. */
   onReplaceScene: (scene: PlanScene) => void;
+  /** W1.07: locks the server keeps that this device had not seen. */
+  onServerLocks?: (locks: Lock[]) => void;
 }): {
   active: boolean;
   saveText: string | null;
@@ -100,6 +102,10 @@ export function useAccountSaving(input: {
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
+  const serverLocks = useRef(input.onServerLocks);
+  useEffect(() => {
+    serverLocks.current = input.onServerLocks;
+  });
   const [member, setMember] = useState<MemberState>({
     kind: flag.enabled ? 'loading' : 'unavailable',
   });
@@ -147,7 +153,12 @@ export function useAccountSaving(input: {
   // the server answers a viewer's or commenter's save as "not found").
   useEffect(() => {
     if (!link || viewOnlyRole(link)) return;
-    const sync = createAccountSync({ planId, link, onState: setState });
+    const sync = createAccountSync({
+      planId,
+      link,
+      onState: setState,
+      onServerLocks: (l) => serverLocks.current?.(l),
+    });
     syncRef.current = sync;
     // DS-010 item 9: changes from an earlier visit that were never sent are offered, never applied.
     const pending = readOutbox(planId);

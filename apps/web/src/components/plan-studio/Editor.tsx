@@ -858,6 +858,16 @@ export function Editor({
     requirements,
     savedOnDevice: !saveFailed && saved !== 'Saving',
     onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
+    // W1.07: a lock kept on the server (another person or device) joins every step of this
+    // editor's history, so undo never drops it and the editor's own check obeys it.
+    onServerLocks: (fresh) =>
+      setHistory((h) => {
+        const add = (e: typeof h.present) => ({
+          ...e,
+          locks: [...e.locks, ...fresh.filter((l) => !e.locks.some((x) => x.id === l.id))],
+        });
+        return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
+      }),
   });
   // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
   useServerCapture({
