@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { Modal } from '../Modal';
+import { DrawingIssues } from './DrawingIssues';
 import styles from '../studio.module.css';
 
 /** DS-011 with BF-081 item 7 (D-BF-0813) words. */
@@ -319,6 +320,7 @@ export function VersionHistory({
         <button type="button" className={styles.btn} onClick={close}>
           {VERSION_COPY.close}
         </button>
+        {simple ? null : <DrawingIssues accountPlanId={accountPlanId} />}
       </div>
     </Modal>
   );
