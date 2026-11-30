@@ -53,6 +53,8 @@ export const RequirementRow = z
     /** Scenario 2 W2.02: a row added from a board brief, with the board items it came from. */
     source: z.literal('board').optional(),
     element_ids: z.array(z.uuid()).max(20).optional(),
+    /** W2.02: the canvas a board row came from (for the link back to its items). */
+    document_id: z.uuid().optional(),
   })
   .strict();
 export type RequirementRow = z.infer<typeof RequirementRow>;

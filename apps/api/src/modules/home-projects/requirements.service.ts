@@ -8,7 +8,12 @@ import {
   type RequirementRow,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
-import { confirmableKey, evaluateRequirements, requirementKeys } from '@tatva/design';
+import {
+  confirmableKey,
+  emptyRequirements,
+  evaluateRequirements,
+  requirementKeys,
+} from '@tatva/design';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuditService } from '../../common/audit/audit.service';
@@ -93,7 +98,10 @@ export class RequirementsService {
               s.confirmations,
               s.boardRows,
             )
-          : [],
+          : // W2.02: a canvas-first project with no requirements yet still lists its board rows.
+            evaluateRequirements(emptyRequirements(), null, s.confirmations, s.boardRows).filter(
+              (r) => r.source === 'board',
+            ),
       };
     });
   }
@@ -111,7 +119,11 @@ export class RequirementsService {
       });
       if (head.role !== 'owner' && head.role !== 'professional') throw new ApiError('NOT_FOUND');
       const s = await this.load(tx, projectId, null);
-      if (!s.req || !requirementKeys(s.req, s.boardRows).has(body.key))
+      const boardKey = body.key.startsWith('board:');
+      if (
+        (!s.req && !boardKey) ||
+        !requirementKeys(s.req ?? emptyRequirements(), s.boardRows).has(body.key)
+      )
         throw new ApiError('VALIDATION_FAILED', { fields: { key: 'not_a_requirement' } });
       // AC-06: what the plan can show is decided by the check alone.
       if (!confirmableKey(body.key))
@@ -141,7 +153,7 @@ export class RequirementsService {
         after: { key: body.key, version: body.version },
       });
       const rows = evaluateRequirements(
-        s.req,
+        s.req ?? emptyRequirements(),
         { scene: s.plan.scene, version: s.plan.version },
         next,
         s.boardRows,

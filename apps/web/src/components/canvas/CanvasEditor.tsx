@@ -24,6 +24,7 @@ import {
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
+import { BoardBriefPanel } from './BoardBriefPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -157,6 +158,8 @@ export interface CanvasFeatures {
   sharing?: boolean;
   /** G-16: live editing (needs the realtime service; without it the save path carries on). */
   realtime?: boolean;
+  /** Scenario 2 W2.02: Make a brief from a project canvas. */
+  boardBrief?: boolean;
 }
 
 export function CanvasEditor({
@@ -197,7 +200,7 @@ export function CanvasEditor({
   const [announce, setAnnounce] = useState('');
   const [adding, setAdding] = useState(false);
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | null>(null);
+  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
@@ -1629,6 +1632,17 @@ export function CanvasEditor({
               Comments{unread ? ` (${unread} new)` : ''}
             </button>
           ) : null}
+          {features.boardBrief && meta?.project_id ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'brief'}
+              onClick={() => setSide((v) => (v === 'brief' ? null : 'brief'))}
+              data-testid="canvas-brief"
+            >
+              Board brief
+            </button>
+          ) : null}
           {features.sharing ? (
             <button
               type="button"
@@ -1835,6 +1849,14 @@ export function CanvasEditor({
               setSelected([]);
               loadThreads();
             }}
+            onClose={() => setSide(null)}
+          />
+        ) : side === 'brief' && features.boardBrief ? (
+          <BoardBriefPanel
+            docId={id}
+            canEdit={!!canEdit}
+            names={briefNames(doc?.scene)}
+            onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
             onClose={() => setSide(null)}
           />
         ) : adding && canEdit ? (
@@ -2120,4 +2142,20 @@ export type { CanvasOp };
 /** G-14 gap: the line a product card shows when its source changed after it was placed. */
 export function productNotice(reason: 'product_retired' | 'picture_withdrawn'): string {
   return reason === 'product_retired' ? 'No longer listed' : 'Picture no longer available';
+}
+
+/** W2.02: a short name per board item for the brief's source chips. */
+function briefNames(
+  sc: ReadonlyMap<string, { type: string; props: Record<string, unknown> }> | undefined,
+) {
+  const out = new Map<string, string>();
+  if (!sc) return out;
+  for (const [id, e] of sc) {
+    const p = e.props;
+    const words = [p.name, p.alt, p.text].find(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0,
+    );
+    out.set(id, words ? words.trim().slice(0, 40) : e.type === 'image' ? 'Picture' : e.type);
+  }
+  return out;
 }

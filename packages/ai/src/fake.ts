@@ -643,6 +643,8 @@ export function fakePromptAssist(userText: string): Record<string, unknown> {
 function safeParse(text: string): unknown {
   let raw = text.split('[[fake:output]]')[1];
   if (raw === undefined) return undefined;
+  // Scenario 2 W2.02: a plant inside quoted text (a board note) ends at `[[/fake]]`.
+  if (raw.includes('[[/fake]]')) raw = raw.split('[[/fake]]')[0]!;
   // ARD 10: the workspace chat quotes the member's words between markers; the plant ends at the end marker.
   if (raw.endsWith(WORKSPACE_TURN_MEMBER_END))
     raw = raw.slice(0, -WORKSPACE_TURN_MEMBER_END.length);

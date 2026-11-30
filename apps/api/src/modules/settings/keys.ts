@@ -226,6 +226,12 @@ export const SETTING = {
   planSheets: { key: 'features.plan_sheets', schema: PlanSheetsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  /**
+   * Scenario 2 W2.02 (gate D-RW-01): member photos may go to a Tatva AI provider outside India only
+   * when this is true. False (or missing) until the founder records D-RW-01; member pictures then go
+   * as words only.
+   */
+  aiPhotosAbroad: { key: 'ai.photos_abroad_allowed', schema: FeatureSwitchSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
   aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },

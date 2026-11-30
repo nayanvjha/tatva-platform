@@ -13,3 +13,8 @@ INSERT INTO ai_prompts (capability, version, owner, system, template, schema, ac
    '{"type":"object","additionalProperties":false,"required":["items"],"properties":{"items":{"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["kind","text","source_ids"],"properties":{"kind":{"type":"string","enum":["style","palette","material","furniture","room"]},"text":{"type":"string","minLength":1,"maxLength":200},"source_ids":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"string"}}}}}}}',
    false)
 ON CONFLICT (capability, version) DO NOTHING;
+
+-- D-RW-01 gate: member photos never go to a provider outside India until the founder records it.
+INSERT INTO settings (key, value, description) VALUES
+  ('ai.photos_abroad_allowed', '{"enabled":false}', 'D-RW-01: member photos may be sent to a Tatva AI provider outside India')
+ON CONFLICT (key) DO NOTHING;

@@ -23,6 +23,7 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
         comments: on('canvas_comments'),
         sharing: on('canvas_sharing'),
         realtime: on('canvas_realtime'),
+        boardBrief: on('board_brief'),
       }}
     />
   );

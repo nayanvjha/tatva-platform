@@ -235,6 +235,7 @@ export function evaluateRequirements(
       reason: r.status === 'open' && r.reason === CANNOT_CHECK ? 'From your board' : r.reason,
       source: 'board',
       element_ids: b.element_ids,
+      document_id: b.document_id,
     };
   }
   return rows;
