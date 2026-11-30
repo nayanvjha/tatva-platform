@@ -53,6 +53,7 @@ export * from './benchmark';
 export * from './benchmark-home';
 export * from './wet';
 export * from './kitchen';
+export * from './kitchen-modules';
 export * from './ventilation';
 export * from './rule-catalogue';
 export * from './explain';
