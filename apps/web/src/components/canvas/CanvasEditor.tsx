@@ -53,6 +53,7 @@ import {
   fromServer,
   keepMine,
   keepTheirs,
+  liveSaveWords,
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
@@ -326,7 +327,8 @@ export function CanvasEditor({
   useEffect(() => {
     if (!live || !doc?.pending.length || doc.sending.length) return;
     rt.send(doc.pending);
-    update((s) => ({ ...s, pending: [], status: 'saved', retries: 0 }));
+    // W2.01 (AC-04): sent, not saved; "Saved live" waits for the server's acknowledgement.
+    update((s) => ({ ...s, pending: [], status: 'saving', retries: 0 }));
   }, [live, doc, rt, update]);
   // Leaving live mode for the save path: what the server holds now, then send the difference (mine wins).
   const wasLive = useRef(false);
@@ -1674,7 +1676,7 @@ export function CanvasEditor({
             </span>
           ) : null}
           <span className={styles.saveState} role="status">
-            {doc ? (live ? 'Saved live' : SAVE_WORDS[doc.status]) : 'Loading'}
+            {doc ? (live ? liveSaveWords(rt.unsynced) : SAVE_WORDS[doc.status]) : 'Loading'}
           </span>
         </div>
       </header>

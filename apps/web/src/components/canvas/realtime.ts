@@ -56,6 +56,8 @@ export function useRealtimeCanvas(
   const [status, setStatus] = useState<LiveStatus>('off');
   const [access, setAccess] = useState<'edit' | 'read' | null>(null);
   const [others, setOthers] = useState<Presence[]>([]);
+  /** W2.01 (AC-04): changes sent but not yet acknowledged by the realtime server. */
+  const [unsynced, setUnsynced] = useState(0);
   const docRef = useRef<Y.Doc | null>(null);
   const providerRef = useRef<{
     setAwarenessField: (k: string, v: unknown) => void;
@@ -106,6 +108,8 @@ export function useRealtimeCanvas(
           const t = await getTicket(documentId);
           return t.ok ? t.data.ticket : '';
         },
+        // W2.01 (AC-04): the server acknowledges each change; until then the editor says Saving.
+        onUnsyncedChanges: ({ number }) => setUnsynced(number),
         onSynced: () => {
           if (pauseTimer) clearTimeout(pauseTimer);
           setStatus('live');
@@ -175,5 +179,5 @@ export function useRealtimeCanvas(
     [],
   );
 
-  return { status, access, others, send, setPresence };
+  return { status, access, others, send, setPresence, unsynced };
 }

@@ -58,16 +58,17 @@ export function change(s: DocState, ops: scene.SceneOp[], o: { record?: boolean 
   };
 }
 
+/** W2.01: a step whose targets are gone applies what still can and never throws (AC-02). */
 export function undoStep(s: DocState): DocState {
   const u = scene.undo(s.history);
   if (!u) return s;
-  return { ...change(s, u.ops, { record: false }), history: u.history };
+  return { ...change(s, scene.playable(s.scene, u.ops), { record: false }), history: u.history };
 }
 
 export function redoStep(s: DocState): DocState {
   const r = scene.redo(s.history);
   if (!r) return s;
-  return { ...change(s, r.ops, { record: false }), history: r.history };
+  return { ...change(s, scene.playable(s.scene, r.ops), { record: false }), history: r.history };
 }
 
 /** Starts a save: the pending ops move to `sending`. */
@@ -143,6 +144,9 @@ export function keepTheirs(s: DocState): DocState {
     status: pending.length ? 'unsaved' : 'saved',
   };
 }
+
+/** W2.01 (AC-04): live mode says Saved only once the realtime server has acknowledged everything. */
+export const liveSaveWords = (unsynced: number): string => (unsynced > 0 ? 'Saving' : 'Saved live');
 
 /** The words for the save state (002 spec 7.4). */
 export const SAVE_WORDS: Record<DocState['status'], string> = {
