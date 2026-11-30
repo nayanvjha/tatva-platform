@@ -1,9 +1,11 @@
 import type { CanvasElement } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
-import { PDFDocument } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { PDFDocument, rgb } from 'pdf-lib';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
-import { canvasSvg, exportPages, missingPageSvg } from '../exports/canvas-render';
+import { canvasSvg, exportPages, missingPageSvg, textRuns } from '../exports/canvas-render';
+import { loadFonts } from './board-export';
 
 /**
  * G-15 canvas export (09_CANVAS section 12) on the `canvas-export` queue (concurrency 1). Claims the
@@ -34,6 +36,19 @@ interface Row {
     | { kind: 'frames' | 'selection'; ids: string[]; save_to_project?: boolean }
     | { kind: 'board'; save_to_project?: boolean };
   scale: 1 | 2;
+  /** 0100 (W2.01): A4 or A3, portrait or landscape; null: each page at its frame's size. */
+  paper: 'A4-portrait' | 'A4-landscape' | 'A3-portrait' | 'A3-landscape' | null;
+}
+
+/** Paper in PDF points (ISO 216): A4 595.28 x 841.89, A3 841.89 x 1190.55. */
+const PAPER: Record<string, [number, number]> = {
+  A4: [595.28, 841.89],
+  A3: [841.89, 1190.55],
+};
+export function paperSize(paper: NonNullable<Row['paper']>): [number, number] {
+  const [size, orient] = paper.split('-') as ['A4' | 'A3', 'portrait' | 'landscape'];
+  const [w, h] = PAPER[size]!;
+  return orient === 'landscape' ? [h, w] : [w, h];
 }
 
 export class CanvasExportError extends Error {
@@ -123,7 +138,7 @@ export async function runCanvasExport(
   const [row] = await sql<Row[]>`
     UPDATE canvas_exports SET status = 'preparing', stage = 'preparing', progress = 0
      WHERE id = ${exportId} AND status = 'queued'
-     RETURNING id, document_id, requested_by, format, scope, scale`;
+     RETURNING id, document_id, requested_by, format, scope, scale, paper`;
   if (!row) return 'skipped';
   try {
     const els = shownOnly(
@@ -147,9 +162,15 @@ export async function runCanvasExport(
     const rasters: { png: Buffer; w: number; h: number }[] = [];
     for (const [i, p] of pages.entries()) {
       if (!(await stage(sql, row.id, 'drawing', 20 + (60 * i) / pages.length))) return 'skipped';
+      // W2.01: a PDF writes the words as text, so its picture layer leaves them out.
       const svg = p.missing
         ? missingPageSvg(p.rect, row.scale)
-        : canvasSvg(els, p.rect, { scale: row.scale, images, ...(p.only ? { only: p.only } : {}) });
+        : canvasSvg(els, p.rect, {
+            scale: row.scale,
+            images,
+            ...(p.only ? { only: p.only } : {}),
+            noText: row.format === 'pdf',
+          });
       const png = await sharp(Buffer.from(svg), { limitInputPixels: maxPixels + 1, density: 72 })
         .png()
         .toBuffer();
@@ -166,11 +187,30 @@ export async function runCanvasExport(
       const pdf = await PDFDocument.create();
       pdf.setTitle('Canvas export');
       pdf.setProducer('Tatva');
-      for (const r of rasters) {
+      pdf.registerFontkit(fontkit);
+      const font = await pdf.embedFont(loadFonts().plex, { subset: true });
+      for (const [i, r] of rasters.entries()) {
         const img = await pdf.embedPng(r.png);
-        // One page point per canvas unit (the scale only sharpens the picture).
-        const page = pdf.addPage([r.w / row.scale, r.h / row.scale]);
-        page.drawImage(img, { x: 0, y: 0, width: r.w / row.scale, height: r.h / row.scale });
+        const rect = pages[i]!.rect;
+        // One page point per canvas unit, or the content fitted (centred) to the chosen paper.
+        const [pw, ph] = row.paper ? paperSize(row.paper) : [rect.w, rect.h];
+        const k = Math.min(pw / rect.w, ph / rect.h);
+        const ox = (pw - rect.w * k) / 2;
+        const oy = (ph - rect.h * k) / 2;
+        const page = pdf.addPage([pw, ph]);
+        page.drawImage(img, { x: ox, y: oy, width: rect.w * k, height: rect.h * k });
+        // W2.01 (AC-09): the words as selectable text, where the picture would have drawn them.
+        if (!pages[i]!.missing)
+          for (const t of textRuns(els, rect, pages[i]!.only)) {
+            const size = t.size * k;
+            const width = font.widthOfTextAtSize(t.text, size);
+            const x =
+              ox +
+              (t.x - rect.x) * k -
+              (t.align === 'end' ? width : t.align === 'middle' ? width / 2 : 0);
+            const y = ph - (oy + (t.y - rect.y) * k);
+            page.drawText(t.text, { x, y, size, font, color: rgb(0.13, 0.12, 0.1) });
+          }
       }
       bytes = Buffer.from(await pdf.save());
       mime = 'application/pdf';

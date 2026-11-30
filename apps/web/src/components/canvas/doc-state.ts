@@ -145,6 +145,22 @@ export function keepTheirs(s: DocState): DocState {
   };
 }
 
+/**
+ * Scenario 2 W2.01 (AC-07): the undo step of an import the server placed. Undo deletes the placed
+ * top-level items (their children go with them); redo places them again.
+ */
+export function importStep(created: readonly CanvasElement[]): scene.HistoryStep {
+  const ids = new Set(created.map((e) => e.id));
+  const top = created.filter((e) => !e.parent_id || !ids.has(e.parent_id));
+  return {
+    undo: top.map((e) => ({ op: 'delete' as const, id: e.id })),
+    redo: created.map((e) => {
+      const { version: _v, ...element } = toScene(e);
+      return { op: 'create' as const, element };
+    }),
+  };
+}
+
 /** W2.01 (AC-04): live mode says Saved only once the realtime server has acknowledged everything. */
 export const liveSaveWords = (unsynced: number): string => (unsynced > 0 ? 'Saving' : 'Saved live');
 

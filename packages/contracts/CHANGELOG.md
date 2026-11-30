@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (30 November 2026, Scenario 2 W2.01, reliable canvas; version bump at merge)
+
+- `canvas-documents.ts`: `CanvasDocumentPatch` takes `title` and `home_project_id`, both optional (at least one).
+  The phone sends only `title`, which stays valid.
+- `canvas-collab.ts`: `CanvasExportCreate.paper` optional (`A4-portrait`, `A4-landscape`, `A3-portrait`,
+  `A3-landscape`); PDFs write words as selectable text.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project

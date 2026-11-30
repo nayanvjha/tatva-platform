@@ -88,3 +88,23 @@ describe('frame children (W2.01, AC-01)', () => {
     ]);
   });
 });
+
+describe('imports (W2.01, AC-07)', () => {
+  it('one undo removes everything an import placed, children with their frame', async () => {
+    const { importStep } = await import('./doc-state');
+    const { scene } = await import('@tatva/core');
+    const placed = [
+      el('f', { type: 'frame', w: 400, h: 300 }),
+      el('p1', { parent_id: 'f' }),
+      el('p2'),
+    ];
+    let s = fromServer(2, [el('mine'), ...placed]);
+    s = { ...s, history: scene.record(s.history, importStep(placed)) };
+    s = undoStep(s);
+    expect([...s.scene.keys()]).toEqual(['mine']);
+    expect(s.pending).toEqual([
+      { op: 'delete', id: 'f' },
+      { op: 'delete', id: 'p2' },
+    ]);
+  });
+});

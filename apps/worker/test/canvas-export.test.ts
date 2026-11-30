@@ -1,6 +1,6 @@
 import { createTempDatabase } from '@tatva/db/testing';
 import type { Storage } from '@tatva/storage';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canvasSvg, wrap } from '../src/exports/canvas-render';
@@ -241,5 +241,45 @@ describe('hidden layers', () => {
     // Only the two frames (0 to 1300 wide) and the margin: nothing at x 3000 or beyond.
     expect((await sharp(objects.get(p!.key)).metadata()).width).toBe(1300 + 48);
     await temp.sql`UPDATE canvas_elements SET deleted_at = now() WHERE id IN (${g}, ${lone}) OR parent_id = ${g}`;
+  });
+});
+
+describe('vector PDF on paper (W2.01, AC-09)', () => {
+  it('an A3 landscape PDF has that page size and writes the words as text', async () => {
+    const frame = await insert(
+      el({
+        type: 'frame',
+        x: 2000,
+        y: 0,
+        w: 800,
+        h: 600,
+        props: { name: 'Words', clip: true, fill: 'white' },
+      }),
+    );
+    await insert(
+      el({
+        type: 'text',
+        parent_id: frame,
+        x: 40,
+        y: 40,
+        w: 600,
+        h: 60,
+        props: { text: 'Warm oak floor', size: 'l' },
+      }),
+    );
+    const [r] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, paper)
+      VALUES (${doc}, ${owner}, 'pdf', ${JSON.stringify({ kind: 'frames', ids: [frame] })}::jsonb, 1, 1, 'A3-landscape')
+      RETURNING id`;
+    expect(await runCanvasExport({ sql: temp.sql, storage }, r!.id)).toBe('ready');
+    const [f] = await temp.sql<{ key: string }[]>`
+      SELECT f.storage_key AS key FROM canvas_exports e JOIN files f ON f.id = e.file_id WHERE e.id = ${r!.id}`;
+    const bytes = objects.get(f!.key)!;
+    const pdf = await PDFDocument.load(bytes);
+    const { width, height } = pdf.getPage(0).getSize();
+    expect([Math.round(width), Math.round(height)]).toEqual([1191, 842]);
+    // A font resource on the page: the words are text a reader can select, not pixels.
+    const fonts = pdf.getPage(0).node.Resources()?.lookup(PDFName.of('Font'), PDFDict);
+    expect(fonts?.keys().length).toBeGreaterThan(0);
   });
 });

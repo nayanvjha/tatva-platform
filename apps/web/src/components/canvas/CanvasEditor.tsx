@@ -52,6 +52,7 @@ import {
   change,
   conflicted,
   fromServer,
+  importStep,
   keepMine,
   keepTheirs,
   liveSaveWords,
@@ -1183,7 +1184,13 @@ export function CanvasEditor({
           const { file_id: _f, ...rest } = e;
           next.set(e.id, rest);
         }
-        const merged = { ...s, scene: next, version: Math.max(s.version, r.data.version) };
+        // W2.01 (AC-07): the import is one undo step; undo deletes what it placed.
+        const merged = {
+          ...s,
+          scene: next,
+          version: Math.max(s.version, r.data.version),
+          history: scene.record(s.history, importStep(created)),
+        };
         // The server stacked the import over what it had saved; a local change not saved yet can sit at
         // the same height. Lift the new items above it (saved with the next batch, not an undo step).
         let top = Math.max(0, ...[...s.scene.values()].filter((e) => !e.parent_id).map((e) => e.z));
