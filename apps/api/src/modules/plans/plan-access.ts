@@ -210,6 +210,10 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/assistant/turn': 'write',
   'POST /plans/:id/explain': 'read',
   // SI-002, SI-003, SI-006, SI-008 (spatial intelligence): as their services check (W0.01 table fix).
+  // Scenario 2 W1.07: the plan's kept locks (the service checks the owner or the lock's author).
+  'GET /plans/:id/locks': 'read',
+  'POST /plans/:id/locks': 'write',
+  'DELETE /plans/:id/locks/:lockId': 'write',
   'GET /plans/:id/spatial-index': 'read',
   'POST /plans/:id/spatial-explain': 'read',
   'GET /plans/:id/spatial-capture': 'read',

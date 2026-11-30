@@ -5,7 +5,8 @@ import {
   type PlanDetail,
   type PlanFinding,
   type PlanStatusStep,
-  type PlanVersionDetail,
+  type Lock,
+  type PlanVersionDetailWithLocks,
   type PlanVersionKind,
   type PlanVersionList,
   type PlanVersionListQuery,
@@ -22,7 +23,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess, type PlanNeed } from './plan-access';
-import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
+import { assertLocksKept, insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
 interface VersionRow {
@@ -106,10 +107,10 @@ export class PlanVersionsService {
     runner: Runner,
     planId: string,
     version: number,
-  ): Promise<VersionRow & { scene: unknown; findings: PlanFinding[] }> {
+  ): Promise<VersionRow & { scene: unknown; findings: PlanFinding[]; locks?: unknown }> {
     const rows = (await runner.execute(sql`
       SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
-             v.restored_from, v.scene, v.findings, u.name AS author_name,
+             v.restored_from, v.scene, v.findings, v.locks, u.name AS author_name,
              (u.deleted_at IS NOT NULL) AS author_gone
         FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
        WHERE v.plan_id = ${planId} AND v.version = ${version}`)) as unknown as (VersionRow & {
@@ -149,7 +150,11 @@ export class PlanVersionsService {
     };
   }
 
-  async get(actor: UserActor, planId: string, version: number): Promise<PlanVersionDetail> {
+  async get(
+    actor: UserActor,
+    planId: string,
+    version: number,
+  ): Promise<PlanVersionDetailWithLocks> {
     await this.plans.assertOn();
     // A viewer reads the current version only; any other version needs `history`.
     const head = await this.plan(this.db, actor.userId, planId, 'read');
@@ -162,6 +167,8 @@ export class PlanVersionsService {
       scene,
       findings,
       ladder: statusLadder(scene, findings, row.version),
+      // W1.07: the locks in force when this version was written.
+      locks: (typeof row.locks === 'string' ? JSON.parse(row.locks) : (row.locks ?? [])) as Lock[],
     };
   }
 
@@ -201,6 +208,8 @@ export class PlanVersionsService {
       const kept = readStoredPlan(planId, current.scene).reviews;
       const next = head.current_version + 1;
       const ready = preparePlan(readStoredPlan(planId, source.scene), next, kept);
+      // W1.07 (AC-03): a restore is refused when it would undo a kept lock.
+      await assertLocksKept(tx, planId, readStoredPlan(planId, current.scene), ready.scene);
       await insertVersionRow(tx, planId, next, ready, me, {
         kind: 'restore',
         note: body.note ?? `Restored from version ${version}`,

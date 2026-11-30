@@ -84,3 +84,4 @@ export * from './ai-eval';
 export * from './approvals';
 export * from './ai-rules';
 export * from './knowledge';
+export * from './plan-locks';

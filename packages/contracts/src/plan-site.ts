@@ -148,6 +148,13 @@ export const SiteVisitSubmitted = z
     verified_count: z.number().int().min(0),
     outside_count: z.number().int().min(0),
     differences: z.array(SiteWallDifference),
+    /**
+     * Scenario 2 W1.07: locks the measured plan breaks (a site visit is never refused). Optional so
+     * installed apps keep parsing; the server sends it once an app build that reads it has shipped.
+     */
+    lock_notices: z
+      .array(z.object({ lock_id: z.string(), message: z.string() }).strict())
+      .optional(),
   })
   .strict();
 export type SiteVisitSubmitted = z.infer<typeof SiteVisitSubmitted>;

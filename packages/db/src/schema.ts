@@ -1855,6 +1855,9 @@ export const M43_APPROVAL_TABLES = ['approvals'] as const;
 /** Scenario 2 W0.06 (0094): one record per design asset (models, materials, environments, plan references). */
 export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
 
+/** Scenario 2 W1.07 (0097): the locks a plan keeps, enforced by the server. */
+export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1917,6 +1920,7 @@ export const ALL_TABLES = [
   'job_failures',
   ...M43_APPROVAL_TABLES,
   ...M50_DESIGN_ASSET_TABLES,
+  ...M52_PLAN_LOCK_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2443,6 +2447,8 @@ export const homePlanVersions = pgTable('home_plan_versions', {
   note: text('note'),
   kind: text('kind').notNull().default('save'),
   restoredFrom: integer('restored_from'),
+  /** 0097 (W1.07): the locks in force when this version was written. */
+  locks: jsonb('locks').notNull().default([]),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
@@ -4414,4 +4420,19 @@ export const designAssets = pgTable('design_assets', {
   createdByUser: uuid('created_by_user').references(() => users.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.07 (0097): one lock a plan keeps; stopped by `removed_at`, never deleted. */
+export const planLocks = pgTable('plan_locks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  lockId: text('lock_id').notNull(),
+  lock: jsonb('lock').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdByNameSnapshot: text('created_by_name_snapshot'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  removedBy: uuid('removed_by').references(() => users.id, { onDelete: 'set null' }),
+  removedAt: tstz('removed_at'),
 });
