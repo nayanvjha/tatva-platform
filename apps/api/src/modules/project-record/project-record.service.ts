@@ -26,13 +26,15 @@ import {
   type ProjectSide,
   type SendEstimateBody,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { ESTIMATE_APPROVAL_WORDING_VERSION, estimateSnapshot, screenText } from '@tatva/core';
 import { libraryMaterial } from '@tatva/design';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { AuditService } from '../../common/audit/audit.service';
+import { ApprovalsService } from '../projects/approvals.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
@@ -131,6 +133,8 @@ export class ProjectRecordService {
     private readonly settings: SettingsService,
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
+    private readonly audit: AuditService,
+    private readonly approvals: ApprovalsService,
   ) {
     this.cursorKey = env.DISCOVERY_CURSOR_KEY
       ? Buffer.from(env.DISCOVERY_CURSOR_KEY, 'base64')
@@ -220,6 +224,86 @@ export class ProjectRecordService {
                        AND m.kind = 'board' AND m.card->>'board_id' = ${boardId}::text)
        LIMIT 1`)) as unknown as unknown[];
     if (rows.length === 0) throw new ApiError('NOT_FOUND');
+  }
+
+  /**
+   * W0.03: the home project a new job hangs from. It must be a live project owned by the job's
+   * homeowner: an unknown or deleted one is 404 PROJECT_NOT_FOUND, one owned by someone else 409
+   * PROJECT_MISMATCH. While `projects.job_home_project` is off a job may still be created without one
+   * (installed apps); once on, it is required.
+   */
+  private async homeProjectFor(
+    tx: Tx,
+    homeownerId: string,
+    body: CreateProjectBody,
+  ): Promise<string | null> {
+    if (!body.home_project_id) {
+      const required = await this.settings.get(
+        SETTING.jobHomeProject.key,
+        SETTING.jobHomeProject.schema,
+      );
+      if (required.enabled)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ field: 'home_project_id', rule: 'required' }],
+        });
+      return null;
+    }
+    const [hp] = (await tx.execute(sql`
+      SELECT owner_user_id FROM home_projects
+       WHERE id = ${body.home_project_id} AND deleted_at IS NULL
+       FOR SHARE`)) as unknown as { owner_user_id: string }[];
+    if (!hp) throw new ApiError('PROJECT_NOT_FOUND');
+    if (hp.owner_user_id !== homeownerId) throw new ApiError('PROJECT_MISMATCH');
+    return body.home_project_id;
+  }
+
+  /**
+   * W0.04: the homeowner's decision on an estimate version, in the approvals record (scope
+   * commercial, role homeowner), with the design version the job was accepted against pinned. A job
+   * has no plan of its own, so the plan pin is null.
+   */
+  private async recordEstimate(
+    tx: Tx,
+    row: {
+      id: string;
+      design_project_id: string | null;
+      design_version: number | null;
+      board_id: string | null;
+    },
+    me: string,
+    version: number,
+    totalPaise: number,
+    decision: 'approved' | 'rejected',
+  ) {
+    const [j] = (await tx.execute(sql`
+      SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
+      home_project_id: string | null;
+    }[];
+    const design =
+      row.design_project_id && row.design_version !== null
+        ? { design_project_id: row.design_project_id, version: Number(row.design_version) }
+        : null;
+    await this.approvals.record(tx, {
+      homeProjectId: j?.home_project_id ?? null,
+      subjectKind: 'estimate',
+      subjectId: row.id,
+      subjectVersion: version,
+      scope: 'commercial',
+      decision,
+      snapshot: estimateSnapshot({
+        job_id: row.id,
+        version,
+        total_paise: totalPaise,
+        design_project_id: row.design_project_id,
+        design_version: row.design_version,
+        board_id: row.board_id,
+      }),
+      approverUserId: me,
+      approverRole: 'homeowner',
+      wordingVersion: ESTIMATE_APPROVAL_WORDING_VERSION,
+      pins: { design, plan: null },
+      same: 'skip',
+    });
   }
 
   /** A history row with no card (project_updated). */
@@ -327,6 +411,7 @@ export class ProjectRecordService {
       if (counterpartState(conv, 'professional') !== 'active') throw state('member_left');
       screen(body.title);
       if (body.board_id) await this.assertSharedBoard(tx, conv.id, body.board_id);
+      const homeProjectId = await this.homeProjectFor(tx, conv.homeowner_user_id, body);
       const [open] = (await tx.execute(sql`
         SELECT 1 FROM projects WHERE conversation_id = ${conv.id} AND status IN ('proposed', 'active')`)) as unknown as unknown[];
       if (open) throw state('open_project');
@@ -340,11 +425,20 @@ export class ProjectRecordService {
       if (Number(made?.n ?? 0) >= limit) throw this.rateLimited(made?.oldest ?? null, DAY_S);
 
       const [inserted] = (await tx.execute(sql`
-        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, board_id, created_by_user_id)
+        INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, board_id,
+                              created_by_user_id, home_project_id)
         VALUES (${conv.id}, ${conv.homeowner_user_id}, ${conv.professional_id}, ${body.title},
-                ${body.board_id ?? null}, ${me})
+                ${body.board_id ?? null}, ${me}, ${homeProjectId})
         RETURNING id`)) as unknown as { id: string }[];
       const projectId = inserted!.id;
+      if (homeProjectId)
+        await this.audit.write(tx, {
+          actor: { actorType: 'user', actorId: me },
+          action: 'project.home_project_link',
+          entityType: 'project',
+          entityId: projectId,
+          after: { home_project_id: homeProjectId, linked_by: 'create' },
+        });
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, 1)`);
       await this.history(tx, projectId, 'project_updated', me, { change: 'created' });
@@ -427,6 +521,8 @@ export class ProjectRecordService {
     return this.db.db.transaction(async (tx) => {
       const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
       this.assertWritable(row);
+      // W0.04: the design an estimate was accepted against is pinned; it cannot change after that.
+      if (row.accepted_estimate_version !== null) throw state('accepted');
       let version: number | null = null;
       if (designId) {
         const [d] = (await tx.execute(sql`
@@ -989,6 +1085,7 @@ export class ProjectRecordService {
       await tx.execute(sql`
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
+      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       const eventId = await this.card(
         tx,
         row,
@@ -1023,10 +1120,11 @@ export class ProjectRecordService {
     await this.assertOn();
     const me = actor.userId;
     return this.db.db.transaction(async (tx) => {
-      const { row } = await this.answerable(tx, actor, id, version, body);
+      const { row, e } = await this.answerable(tx, actor, id, version, body);
       await tx.execute(sql`
         UPDATE project_estimates SET status = 'declined', decided_at = now(), decided_by_user_id = ${me}
          WHERE project_id = ${row.id} AND version = ${version}`);
+      await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'rejected');
       await this.touch(tx, row.id);
       const eventId = await this.card(
         tx,

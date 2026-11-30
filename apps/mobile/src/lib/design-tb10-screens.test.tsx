@@ -160,6 +160,8 @@ describe('TB10.3 export sheet', () => {
     await openSheet();
     expect(screen.getByTestId('export-sheet')).toBeTruthy();
     expect(screen.getByText(DS.exportDxf)).toBeTruthy();
+    // W1.05: the DXF row names the version and millimetres.
+    expect(screen.getByText(DS.exportDxfHint)).toBeTruthy();
     expect(screen.getByText(DS.exportGlb)).toBeTruthy();
     expect(screen.getByText(DS.exportLead)).toBeTruthy();
     expect(DS.exportLead).toBe(

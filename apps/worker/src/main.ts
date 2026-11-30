@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
-import { createDb } from '@tatva/db';
+import { createDb, runSpineIntegrityReport } from '@tatva/db';
 import {
   CATALOGUE_INGEST_JOB,
   catalogueIngestJobId,
@@ -11,6 +11,8 @@ import {
   type LibraryImportData,
   MEDIA_QUEUE,
   PROCESS_FILE_JOB,
+  DESIGN_ASSET_VALIDATE_JOB,
+  type DesignAssetValidateData,
   REMOVAL_PURGE_JOB,
   type RemovalPurgeData,
   Storage,
@@ -75,6 +77,8 @@ import {
   type ImageModerator,
 } from './media/moderation';
 import { processFile } from './media/process-file';
+import { runDesignAssetValidate } from './media/design-asset-validate';
+import { FINISHES_SEED_CHECK_JOB, runFinishesSeedCheck } from './jobs/finishes-seed-check';
 import { runAiOutputModerationBackfill } from './media/ai-output-moderation';
 import {
   DisabledPushProvider,
@@ -91,6 +95,8 @@ import {
   PROJECT_SPINE_BACKFILL_JOB,
   runProjectSpineBackfill,
 } from './content/project-spine-backfill';
+import { PROJECT_JOB_BACKFILL_JOB, runProjectJobBackfill } from './content/project-job-backfill';
+import { APPROVALS_BACKFILL_JOB, runApprovalsBackfill } from './content/approvals-backfill';
 import {
   CANVAS_BOARD_MIGRATION_JOB,
   runCanvasBoardMigration,
@@ -246,6 +252,11 @@ async function main(): Promise<void> {
     [COLLECTIONS_TRENDING_JOB, SCHEDULE.hourly],
     // G-10 J-55: links existing plans, room designs and boards into projects; idle while the switch is off.
     [PROJECT_SPINE_BACKFILL_JOB, SCHEDULE.hourly],
+    // W0.03: jobs onto home projects (mode in ops.project_job_backfill: off, dry_run, live), with the
+    // spine integrity report logged after each run.
+    [PROJECT_JOB_BACKFILL_JOB, SCHEDULE.daily],
+    // W0.04: approvals rows for decisions made before the record (mode in ops.approvals_backfill).
+    [APPROVALS_BACKFILL_JOB, SCHEDULE.daily],
     // G-13 J-56: A4 boards become canvas documents (only while features.canvas_web is on).
     [CANVAS_BOARD_MIGRATION_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
@@ -309,6 +320,11 @@ async function main(): Promise<void> {
   const worker = new Worker(
     QUEUE.maintenance,
     async (job) => {
+      if (job.name === FINISHES_SEED_CHECK_JOB) {
+        const result = await runFinishesSeedCheck(db.sql);
+        log.info({ job: job.name, ...result }, 'finishes seed checked');
+        return result;
+      }
       if (job.name === PURGE_JOB) {
         const result = await runPurge(db.sql);
         log.info({ job: job.name, ...result }, 'purge completed');
@@ -388,6 +404,28 @@ async function main(): Promise<void> {
           'canvas board migration completed',
         );
         return result;
+      }
+      if (job.name === APPROVALS_BACKFILL_JOB) {
+        const result = await runApprovalsBackfill(db.sql);
+        log.info({ job: job.name, ...result }, 'approvals backfill completed');
+        return result;
+      }
+      if (job.name === PROJECT_JOB_BACKFILL_JOB) {
+        const result = await runProjectJobBackfill(db.sql);
+        const integrity = await runSpineIntegrityReport(db.sql);
+        log.info(
+          {
+            job: job.name,
+            mode: result.mode,
+            linked: result.linked.length,
+            ambiguous: result.ambiguous.length,
+            unlinked: result.unlinked.length,
+            erased: result.erased,
+            integrity,
+          },
+          'project job backfill completed',
+        );
+        return { ...result, integrity };
       }
       if (job.name === PROJECT_SPINE_BACKFILL_JOB) {
         const result = await runProjectSpineBackfill(db.sql);
@@ -664,7 +702,9 @@ async function main(): Promise<void> {
   });
 
   // J-12: two files at a time keeps sharp's memory bounded on a small box.
-  const media = new Worker<ProcessFileData | CropRenderData | RemovalPurgeData>(
+  const media = new Worker<
+    ProcessFileData | CropRenderData | RemovalPurgeData | DesignAssetValidateData
+  >(
     MEDIA_QUEUE,
     async (job) => {
       if (job.name === PROCESS_FILE_JOB) {
@@ -674,6 +714,12 @@ async function main(): Promise<void> {
           fileId,
         );
         log.info({ job: job.name, fileId, ...outcome }, 'file processed');
+        return outcome;
+      }
+      if (job.name === DESIGN_ASSET_VALIDATE_JOB) {
+        const { assetId } = job.data as DesignAssetValidateData;
+        const outcome = await runDesignAssetValidate({ sql: db.sql, storage, log }, assetId);
+        log.info({ job: job.name, assetId, ...outcome }, 'design asset checked');
         return outcome;
       }
       if (job.name === REMOVAL_PURGE_JOB) {

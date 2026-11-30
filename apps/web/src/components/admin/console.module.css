@@ -188,8 +188,8 @@
 }
 .srOnly {
   position: absolute;
-  width: 1px; /* token-lint-ignore: screen-reader-only pattern */
-  height: 1px; /* token-lint-ignore: screen-reader-only pattern */
+  width: 1px; /* token-lint-ignore: visually hidden pattern */
+  height: 1px; /* token-lint-ignore: visually hidden pattern */
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;

@@ -10,6 +10,7 @@ import request from 'supertest';
 import type { AiRegistry } from '@tatva/ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_REGISTRY } from '../src/modules/ai/registry.token';
+import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -239,6 +240,30 @@ describe('POST /workspace/projects/:id/turns', () => {
     expect(payload.chat_state).toBe('on');
     expect(payload.turns.map((t) => t.role)).toEqual(['member', 'assistant']);
     expect(payload.turns[1]).toMatchObject({ status: 'done', action: { version_id: v!.id } });
+  });
+
+  it('W0.05 AC-06: the primary fails, the fallback answers through callCapability, one run names it', async () => {
+    const p = await project(ho);
+    await segmented(ho, p);
+    const before = (await runsOf(h, ho.userId, 'design_turn')).length;
+    const restore = await useFallbackRoute(h, 'design_turn');
+    try {
+      const res = await turn(
+        ho,
+        p.id,
+        say(p.versionId, 'keep the bed, change the floor to light oak'),
+      ).expect(200);
+      const { assistant_turn } = CreateTurnResponse.parse(res.body);
+      const runs = await runsOf(h, ho.userId, 'design_turn');
+      expect(runs).toHaveLength(before + 1);
+      expect(runs[0]).toMatchObject({
+        id: assistant_turn.run_id,
+        status: 'done',
+        answered_model: FAKE_FALLBACK_MODEL,
+      });
+    } finally {
+      await restore();
+    }
   });
 
   it('a chat edit and a button edit make the same edit row and run for the same input', async () => {

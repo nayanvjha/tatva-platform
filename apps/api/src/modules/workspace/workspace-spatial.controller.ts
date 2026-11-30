@@ -1,5 +1,10 @@
 import { Controller, Get, Inject, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import type { ApproximateSceneCheck, FromThisDesign, WorkspaceSceneSizes } from '@tatva/contracts';
+import type {
+  ApproximateSceneCheck,
+  FromThisDesign,
+  WorkspaceDesignStatuses,
+  WorkspaceSceneSizes,
+} from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -8,6 +13,7 @@ import { WorkspaceSceneService } from './workspace-scene.service';
 import { ownProject } from './workspace-sql';
 import type { DbHandle } from '@tatva/db';
 import { DB } from '../../infra/infra.module';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 const HOMEOWNER = { realm: 'app', auth: 'session', states: ['active'], role: 'homeowner' } as const;
@@ -28,6 +34,7 @@ export class WorkspaceSpatialController {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly scenes: WorkspaceSceneService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   private async own(actor: UserActor, projectId: string): Promise<void> {
@@ -60,6 +67,24 @@ export class WorkspaceSpatialController {
   ): Promise<ApproximateSceneCheck> {
     await this.own(actor, id);
     return this.scenes.check(actor.userId, id, designId);
+  }
+
+  /**
+   * AI3-02: the honest status of every made concept and every room made from this project. 404
+   * while `ai_workspace` is off or for a project that is not the caller's. A new route, so no
+   * payload an installed phone parses strictly gains a key.
+   */
+  @Get('projects/:id/design-status')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  async designStatus(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<WorkspaceDesignStatuses> {
+    await this.features.assertOn('ai_workspace');
+    if (!(await ownProject(this.db.sql, actor.userId, id))) throw new ApiError('NOT_FOUND');
+    return this.scenes.designStatuses(actor.userId, id);
   }
 
   /** T2-7d: "From this design": rooms and moodboards made from the same concept. */

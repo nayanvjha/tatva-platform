@@ -20,7 +20,9 @@ import {
   csvCell,
   planBoq,
 } from './boq';
+import fc from 'fast-check';
 import { applyPlanCommand } from './commands';
+import { finishSchedule, materialBoq, materialBoqCsv } from './finish-schedule';
 import { twoFloors } from './fixtures/two-floor';
 import { generatePlans } from './generate';
 import { analyseLevels } from './levels';
@@ -506,5 +508,136 @@ describe('BF-090 generic pieces in the bill of quantities', () => {
     )!;
     expect(line.item).toBe('King-size bed (Generic)');
     expect(line.formula).toMatch(/generic, not a real product/);
+  });
+});
+
+describe('W2.08 material BOQ equals the room BOQ', () => {
+  const home = () => {
+    const res = generatePlans(DEFAULT_BRIEF);
+    if (!res.ok) throw new Error('generator refused');
+    return res.variants[0]!.scene;
+  };
+  /** Per finish and category, the room-wise total in raw mm (from the finish schedule surfaces). */
+  const roomTotals = (scene: PlanScene) => {
+    const out = new Map<string, number>();
+    for (const r of finishSchedule(scene, { generated_at: AT }).rooms)
+      for (const s of r.surfaces) {
+        const cat =
+          s.surface === 'floor' ? 'flooring' : s.surface === 'wall' ? 'wall_finish' : 'ceiling';
+        const k = `${cat}:${s.finish_id ?? 'none'}`;
+        out.set(k, (out.get(k) ?? 0) + s.net_mm2);
+        if (s.surface === 'floor' && s.skirting_mm !== null) {
+          const sk = `skirting:${s.finish_id ?? 'none'}`;
+          out.set(sk, (out.get(sk) ?? 0) + s.skirting_mm);
+        }
+      }
+    return out;
+  };
+  const materialTotals = (scene: PlanScene) =>
+    new Map(materialBoq(scene, { generated_at: AT }).lines.map((l) => [l.id, l.raw_mm]));
+
+  it('adds up to the room totals to the square millimetre on the benchmark home', () => {
+    const scene = home();
+    expect(materialTotals(scene)).toEqual(roomTotals(scene));
+    // And the room-wise BOQ lines carry the same finish and a surface reference.
+    const boq = planBoq(scene, { generated_at: AT });
+    const measured = boq.rooms.filter((r) => r.status === 'measured');
+    for (const r of measured)
+      for (const l of r.lines.filter((x) =>
+        ['flooring', 'skirting', 'wall_finish', 'ceiling'].includes(x.category),
+      )) {
+        expect(l.surface_ref).toMatch(new RegExp(`^room:${r.room_id}:`));
+        expect(l).toHaveProperty('finish_id');
+      }
+    const m = materialBoq(scene, { generated_at: AT });
+    const floorArea = (b: PlanBoq) =>
+      b.rooms.flatMap((r) => r.lines).filter((l) => l.category === 'flooring');
+    const sumRooms = floorArea(boq).reduce((s, l) => s + l.quantity, 0);
+    const sumMaterial = m.lines
+      .filter((l) => l.category === 'flooring')
+      .reduce((s, l) => s + l.quantity, 0);
+    expect(Math.abs(sumRooms - sumMaterial)).toBeLessThanOrEqual(0.01 * floorArea(boq).length);
+  });
+
+  it('moves a floor total to marble when the living room floor changes (AC-02)', () => {
+    let scene = home();
+    const living = scene.rooms.find((r) => r.type === 'living') ?? scene.rooms[0]!;
+    const before = materialTotals(scene);
+    const old = `flooring:${living.finishes?.floor ?? scene.style.floor}`;
+    scene = applyPlanCommand(scene, {
+      type: 'update_room',
+      id: living.id,
+      finishes: { floor: 'marble-white' },
+    });
+    const after = materialTotals(scene);
+    const area = finishSchedule(scene, { generated_at: AT })
+      .rooms.find((r) => r.room_id === living.id)!
+      .surfaces.find((s) => s.surface === 'floor')!.net_mm2;
+    expect(after.get('flooring:marble-white')! - (before.get('flooring:marble-white') ?? 0)).toBe(
+      area,
+    );
+    expect((before.get(old) ?? 0) - (after.get(old) ?? 0)).toBe(area);
+    const marble = materialBoq(scene, { generated_at: AT }).lines.find(
+      (l) => l.id === 'flooring:marble-white',
+    )!;
+    expect(marble.rooms.reduce((s, r) => s + r.raw_mm, 0)).toBe(marble.raw_mm);
+  });
+
+  it('changes both rooms on a moved wall and keeps the totals equal (AC-03)', () => {
+    let p = rect(createBlankPlan('Two rooms'), 0, 3_000, 'Bedroom');
+    p = rect(p, 3_000, 3_000, 'Study');
+    const shared = wallAtX(p, 3_000);
+    const w = p.walls.find((x) => x.id === shared)!;
+    const area = (s: PlanScene, name: string) =>
+      finishSchedule(s, { generated_at: AT })
+        .rooms.find((r) => r.room_name === name)!
+        .surfaces.find((x) => x.surface === 'floor')!.net_mm2;
+    const before = [area(p, 'Bedroom'), area(p, 'Study')];
+    p = applyPlanCommand(p, { type: 'move_wall', id: w.id, dx_mm: 100, dy_mm: 0 });
+    // The bedroom gains 100 mm by its inside depth, the study loses the same.
+    const depth = 3_000 - w.thickness_mm;
+    expect(area(p, 'Bedroom') - before[0]!).toBeCloseTo(100 * depth, 3);
+    expect(before[1]! - area(p, 'Study')).toBeCloseTo(100 * depth, 3);
+    expect(area(p, 'Bedroom')).toBeGreaterThan(before[0]!);
+    expect(area(p, 'Study')).toBeLessThan(before[1]!);
+    expect(materialTotals(p)).toEqual(roomTotals(p));
+  });
+
+  it('keeps totals equal for random finish choices (property)', () => {
+    const scene = home();
+    const floors = ['marble-white', 'tile-vitrified-ivory', 'kota-stone', 'oak-natural'];
+    const paints = ['paint-ivory', 'paint-olive', 'gypsum-white', 'paint-terracotta'];
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.nat(scene.rooms.length - 1), fc.nat(3), fc.nat(3)), { maxLength: 12 }),
+        (picks) => {
+          let s = scene;
+          for (const [i, f, w] of picks)
+            s = applyPlanCommand(s, {
+              type: 'update_room',
+              id: scene.rooms[i]!.id,
+              finishes: { floor: floors[f]!, wall: paints[w]! },
+            });
+          const m = materialTotals(s);
+          const r = roomTotals(s);
+          return m.size === r.size && [...m].every(([k, v]) => r.get(k) === v);
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+
+  it('has no money field anywhere in the material BOQ or the finish schedule (AC-08)', () => {
+    const scene = home();
+    const text = JSON.stringify([
+      materialBoq(scene, { generated_at: AT }),
+      finishSchedule(scene, { generated_at: AT }),
+      planBoq(scene, { generated_at: AT }),
+    ]);
+    for (const k of ['"rate"', '"amount"', '"price"', '"currency"', '"wastage"'])
+      expect(text).not.toContain(k);
+    const csv = materialBoqCsv(materialBoq(scene, { generated_at: AT }));
+    expect(csv.split('\r\n')[0]).toBe('Category,Finish,Room,Quantity,Unit,Surfaces');
+    expect(csv).not.toMatch(/rate|amount|price|currency|wastage/i);
   });
 });

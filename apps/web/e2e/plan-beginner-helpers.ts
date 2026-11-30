@@ -38,19 +38,25 @@ export const isPhone = (page: Page) => widthOf(page) < 768;
 
 const AI_WORD = /\bAI\b/i;
 
+/** Site-wide navigation link texts that name a Tatva AI page (kept exact, never a pattern). */
+const SITE_NAV_LINKS = ['How Tatva AI works'] as const;
+
 /**
  * The texts that still say "AI" after removing exactly the strings in `HONESTY_LABELS`, with a
  * little of the words around each. Nothing else is removed, not even a near match; the list of
  * labels is the product's own constant, never a copy.
  */
 export function aiWordsOutsideLabels(texts: readonly string[]): string[] {
-  const labels = Object.values(HONESTY_LABELS).sort((a, b) => b.length - a.length);
+  // The site's Help menu links every page to the Tatva AI explainer ("How Tatva AI works", the
+  // 29 Nov 2026 naming rule). That link names the explainer page; it is not Plan Studio claiming
+  // Tatva AI drew the plan, so exactly that link text is removed too, and nothing near it.
+  const labels = [...Object.values(HONESTY_LABELS), ...SITE_NAV_LINKS].sort(
+    (a, b) => b.length - a.length,
+  );
   const found: string[] = [];
   for (const text of texts) {
     let rest = text;
     for (const label of labels) rest = rest.split(label).join(' ');
-    // The product name "Tatva AI" (founder naming rule, 29 Nov 2026) is not a claim; a bare "AI" is.
-    rest = rest.split('Tatva AI').join(' ');
     const m = AI_WORD.exec(rest);
     if (m) {
       const from = Math.max(0, m.index - 30);

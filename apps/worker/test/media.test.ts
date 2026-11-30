@@ -291,6 +291,27 @@ describe('J-12 processing', () => {
   });
 });
 
+describe('J-12 on a design asset picture (Scenario 2 W0.06)', () => {
+  it('cleans a design_asset texture, writes its derivatives and leaves it for staff review', async () => {
+    const texture = await sharp({
+      create: { width: 640, height: 640, channels: 3, background: '#8c8a6a' },
+    })
+      .jpeg()
+      .toBuffer();
+    const id = await uploaded(texture, { purpose: 'design_asset' });
+    expect(await processFile(deps(), id)).toEqual({ result: 'processed', moderation: 'pending' });
+    const row = await fileRow(id);
+    expect(row).toMatchObject({
+      scan_status: 'clean',
+      moderation_status: 'pending',
+      exif_stripped: true,
+    });
+    expect(Object.keys(row.variants as Record<string, string>)).toEqual(
+      expect.arrayContaining(['original', 'display', 'thumb']),
+    );
+  });
+});
+
 describe('moderation rule', () => {
   const setting = { min_confidence: 80, flag_categories: [] as string[] };
   it('holds any top-level category over the floor while ops have not chosen categories', () => {

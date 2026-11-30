@@ -203,6 +203,7 @@ describe('member reads (DS-032, DS-034 filters)', () => {
     const res = await request(server())
       .get('/api/v1/admin/studio/catalogue/products')
       .set(bearer(memberToken));
-    expect([401, 403]).toContain(res.status);
+    // W0.07 (AC-07): was [401, 403]; a member token is not a staff session, so 401 exactly.
+    expect(res.status).toBe(401);
   });
 });

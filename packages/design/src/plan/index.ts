@@ -76,6 +76,8 @@ export * from './view-presets';
 export * from './scene-lines';
 export * from './walk';
 export * from './finishes';
+export * from './surfaces';
+export * from './finish-schedule';
 export * from './lighting';
 export * from './view-agreement';
 export * from './rules-extended';

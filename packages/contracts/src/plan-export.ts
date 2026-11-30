@@ -33,6 +33,8 @@ export const PlanSheetSchedules = z
     windows: z.boolean(),
     furniture: z.boolean(),
     materials: z.boolean(),
+    /** Scenario 2 W2.08: the finish schedule with the area of each surface (off when absent). */
+    finishes: z.boolean().optional(),
   })
   .strict();
 export type PlanSheetSchedules = z.infer<typeof PlanSheetSchedules>;

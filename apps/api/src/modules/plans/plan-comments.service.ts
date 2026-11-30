@@ -134,7 +134,11 @@ export class PlanCommentsService {
        WHERE u.deleted_at IS NULL AND (
              u.id = (SELECT owner_user_id FROM home_plans WHERE id = ${planId})
           OR u.id IN (SELECT user_id FROM plan_members
-                       WHERE plan_id = ${planId} AND status = 'active' AND user_id IS NOT NULL))
+                       WHERE plan_id = ${planId} AND status = 'active' AND user_id IS NOT NULL)
+          -- W0.03: the plan's home project members are on the plan too.
+          OR u.id IN (SELECT pm.user_id FROM project_members pm
+                        JOIN home_plans hp2 ON hp2.project_id = pm.project_id AND hp2.id = ${planId}
+                       WHERE pm.status = 'active' AND pm.user_id IS NOT NULL))
        ORDER BY u.id`)) as unknown as { id: string; name: string | null; blocked: boolean }[];
   }
 
@@ -450,7 +454,11 @@ export class PlanCommentsService {
          WHERE c.thread_id = ${p.threadId} AND c.author_user_id IS NOT NULL
            AND (c.author_user_id = (SELECT owner_user_id FROM home_plans WHERE id = ${p.planId})
                 OR c.author_user_id IN (SELECT user_id FROM plan_members WHERE plan_id = ${p.planId}
-                                         AND status = 'active' AND role IN ('editor', 'commenter')))
+                                         AND status = 'active' AND role IN ('editor', 'commenter'))
+                OR c.author_user_id IN (SELECT pm.user_id FROM project_members pm
+                                          JOIN home_plans hp2 ON hp2.project_id = pm.project_id
+                                         WHERE hp2.id = ${p.planId} AND pm.status = 'active'
+                                           AND pm.role IN ('editor', 'commenter', 'professional')))
          ORDER BY 1`)) as unknown as { id: string }[];
       for (const w of writers) await send(w.id, 'reply');
     } else {

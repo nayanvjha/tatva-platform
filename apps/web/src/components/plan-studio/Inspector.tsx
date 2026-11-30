@@ -8,7 +8,7 @@ import {
   RoomType,
 } from '@tatva/contracts';
 import {
-  PLAN_MATERIALS,
+  simpleFinishes,
   type PlanAnalysis,
   isUnscaledEstimate,
   levelUnderlay,
@@ -54,6 +54,8 @@ import {
 } from './format';
 import { AddFurnitureEntry, FurniturePanel } from './FurniturePanels';
 import { SitePanel } from './SitePanel';
+import { useCatalogueFinishes } from './real-products';
+import { RoomDadoField, WallFaceFinishFields } from './FinishFields';
 import { CeilingHeightField } from './CeilingHeightField';
 import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
@@ -177,6 +179,8 @@ export function Inspector({
   /** G-22 (`features.plan_ceilings`): the room's own ceiling height field. */
   ceilings?: boolean;
 }) {
+  // Scenario 2 W0.06 (AS-3): the Style finishes read the catalogue finishes by slug.
+  const finishes = useCatalogueFinishes();
   // Single-item panels are PS-1's; two or more items get the summary panel (DS-028).
   const selection = singleItem(set);
   const onSelect = (s: typeof selection) => onSelectSet(s ? selectOne(s) : EMPTY_SELECTION);
@@ -274,6 +278,7 @@ export function Inspector({
             onCommit={(mm) => run({ type: 'update_room', id: room.id, ceiling_height_mm: mm })}
           />
         ) : null}
+        <RoomDadoField key={`dado-${room.id}`} room={room} finishes={finishes} run={run} />
         {g.polygon ? (
           <table className={styles.table}>
             <tbody>
@@ -375,6 +380,7 @@ export function Inspector({
           }
         />
         <p className={styles.caption}>{lenBoth(g.length_mm)}</p>
+        <WallFaceFinishFields plan={plan} wallId={w.id} finishes={finishes} run={run} />
         <AngleField
           deg={wallAngleDeg(g)}
           onCommit={(v) => run({ type: 'set_wall_angle', id: w.id, degrees: v, keep: 'a' })}
@@ -846,7 +852,7 @@ export function Inspector({
           value={plan.style.floor}
           onChange={(e) => run({ type: 'set_style', floor: e.target.value })}
         >
-          {PLAN_MATERIALS.filter((m) => m.surface === 'floor').map((m) => (
+          {simpleFinishes('floor', finishes).map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>
@@ -860,7 +866,7 @@ export function Inspector({
           value={plan.style.wall}
           onChange={(e) => run({ type: 'set_style', wall: e.target.value })}
         >
-          {PLAN_MATERIALS.filter((m) => m.surface === 'wall').map((m) => (
+          {simpleFinishes('wall', finishes).map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>

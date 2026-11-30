@@ -41,6 +41,8 @@ const version = async () =>
     await h.db.sql<{ version: number }[]>`SELECT version FROM canvas_documents WHERE id = ${doc}`
   )[0]!.version;
 
+let strangerProjectId: string;
+
 async function file(ownerId: string, purpose = 'canvas_asset'): Promise<string> {
   const f = randomUUID();
   await h.db.sql`
@@ -63,6 +65,10 @@ beforeAll(async () => {
   await setFlag('features.canvas_interior_tools', true);
   projectId = HomeProjectDetail.parse(
     (await as(owner.token).post('/home-projects', { name: 'Our flat' }).expect(201)).body,
+  ).id;
+  // W0.03: every canvas belongs to a project, so the stranger's own canvases sit in their own one.
+  strangerProjectId = HomeProjectDetail.parse(
+    (await as(stranger.token).post('/home-projects', { name: 'My flat' }).expect(201)).body,
   ).id;
   await as(owner.token)
     .post(`/home-projects/${projectId}/members`, { phone: `${PREFIX}00001`, role: 'viewer' })
@@ -171,7 +177,11 @@ describe('sources', () => {
       props: { hex: '#a3b18a', name: 'Sage' },
     });
     const own = await as(stranger.token)
-      .post('/canvas/documents', { title: 'Mine' }, randomUUID())
+      .post(
+        '/canvas/documents',
+        { title: 'Mine', home_project_id: strangerProjectId },
+        randomUUID(),
+      )
       .expect(201);
     await as(stranger.token)
       .post(`/canvas/documents/${own.body.id as string}/import`, {
@@ -239,7 +249,11 @@ describe('sources', () => {
     });
     const sf = await file(stranger.userId);
     const own = await as(stranger.token)
-      .post('/canvas/documents', { title: 'Mine' }, randomUUID())
+      .post(
+        '/canvas/documents',
+        { title: 'Mine', home_project_id: strangerProjectId },
+        randomUUID(),
+      )
       .expect(201);
     await as(stranger.token)
       .post(`/canvas/documents/${own.body.id as string}/import`, {

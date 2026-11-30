@@ -55,6 +55,14 @@ import {
   usagePeriodStart,
 } from './settings';
 
+/**
+ * W0.05 Part B6: the workspace compiler versions that run through `runWorkspaceGeneration`, in one
+ * place (they were a hand-written chain of 2 to 12). A new compiler version is added here.
+ */
+export const WORKSPACE_COMPILER_VERSIONS: ReadonlySet<number> = new Set([
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+]);
+
 /** Retry ladder inside a run on 429 and 5xx (21/04 section 6.2): three attempts after the first. */
 export const BACKOFF_MS = [5_000, 20_000, 60_000] as const;
 
@@ -829,19 +837,11 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
 
     // ARD 06: a workspace generation (compiler 2) runs the brief step, the concept fan-out, the
     // output checks and the versions in workspace-generate.ts, and ends through `finish` below.
+    const compiler = params.compiler_version;
     if (
       op === 'editImage' &&
-      (params.compiler_version === 2 ||
-        params.compiler_version === 3 ||
-        params.compiler_version === 4 ||
-        params.compiler_version === 5 ||
-        params.compiler_version === 6 ||
-        params.compiler_version === 7 ||
-        params.compiler_version === 8 ||
-        params.compiler_version === 9 ||
-        params.compiler_version === 10 ||
-        params.compiler_version === 11 ||
-        params.compiler_version === 12)
+      typeof compiler === 'number' &&
+      WORKSPACE_COMPILER_VERSIONS.has(compiler)
     ) {
       return await runWorkspaceGeneration({
         deps,

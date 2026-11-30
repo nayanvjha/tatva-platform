@@ -146,6 +146,17 @@ export const PlanRoomFinishes = z
   .strict();
 export type PlanRoomFinishes = z.infer<typeof PlanRoomFinishes>;
 
+/**
+ * Scenario 2 W2.08 (AD-S2-05): a wall face of a room, `<wallId>:<piece>` (`piece` counts that
+ * wall's faces round the room from 0). The surface reference is `room:<roomId>:wall:<faceRef>`.
+ */
+export const PlanFaceRef = z.string().regex(/^[a-z0-9_-]{1,40}:\d{1,2}$/, 'face_ref');
+/** A dado band from the floor up to `height_mm` in its own finish (above 0, below the clear height). */
+export const PlanRoomDado = z
+  .object({ height_mm: z.number().int().min(1).max(6_000), finish: z.string().max(40) })
+  .strict();
+export type PlanRoomDado = z.infer<typeof PlanRoomDado>;
+
 export const PlanRoom = z
   .object({
     id: PlanId,
@@ -156,6 +167,10 @@ export const PlanRoom = z
     finishes: PlanRoomFinishes.nullable(),
     /** G-22 (0.154.0): this room's own ceiling height; absent means the level's or plan's clear height. */
     ceiling_height_mm: mm.min(2_100).max(6_000).optional(),
+    /** Scenario 2 W2.08: a finish for one wall face, over the room's wall finish (a feature wall). */
+    face_finishes: z.record(PlanFaceRef, z.string().max(40)).optional(),
+    /** Scenario 2 W2.08: a dado band on every wall face of the room. */
+    dado: PlanRoomDado.optional(),
   })
   .strict();
 export type PlanRoom = z.infer<typeof PlanRoom>;

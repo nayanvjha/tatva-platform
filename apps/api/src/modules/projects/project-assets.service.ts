@@ -28,6 +28,7 @@ import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { planReachable } from '../plans/plan-access';
 import { projectAccess, viewableProjects } from './project-access';
 import { snapshotRights } from './project-rights';
 
@@ -86,6 +87,10 @@ interface Target {
   value: string;
   planVersion?: number | null;
   planRoomId?: string | null;
+  /** W0.03: a studio design's version for kind `design_version`. */
+  designVersion?: number | null;
+  /** W0.03: a pinned link names its version (CHECK project_assets_pinned_ck). */
+  pinned?: boolean;
   title: string;
   source: ProjectAssetSource;
   madeWithAi: boolean;
@@ -102,8 +107,8 @@ const SELECT_ASSETS = sql`
          a.created_at, u.name AS added_by_name,
          coalesce(a.file_id, a.studio_design_id, a.library_asset_id, a.redesign_version_id,
                   a.ai_run_output_id, a.plan_id, a.canvas_document_id, a.video_job_id, a.board_id,
-                  a.catalogue_product_id) AS ref_id,
-         coalesce(a.title, d.title, la.title, dp.title, p.title, b.name, cp.name) AS title,
+                  a.catalogue_product_id, a.design_project_id) AS ref_id,
+         coalesce(a.title, d.title, la.title, dp.title, p.title, b.name, cp.name, sdp.title) AS title,
          CASE a.kind
            WHEN 'file' THEN a.file_id
            WHEN 'studio_design' THEN d.file_id
@@ -123,6 +128,7 @@ const SELECT_ASSETS = sql`
            WHEN 'plan_version' THEN p.id IS NOT NULL AND p.deleted_at IS NULL
            WHEN 'board' THEN b.id IS NOT NULL AND b.deleted_at IS NULL
            WHEN 'product' THEN cp.id IS NOT NULL AND cp.status = 'active'
+           WHEN 'design_version' THEN sdp.id IS NOT NULL AND sdp.deleted_at IS NULL
            ELSE false
          END AS available
     FROM project_assets a
@@ -137,7 +143,8 @@ const SELECT_ASSETS = sql`
     LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
     LEFT JOIN home_plans p ON p.id = a.plan_id
     LEFT JOIN boards b ON b.id = a.board_id
-    LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id`;
+    LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id
+    LEFT JOIN design_projects sdp ON sdp.id = a.design_project_id`;
 
 /**
  * G-10: project assets and the shared library. Every read and write goes through `projectAccess`
@@ -397,8 +404,7 @@ export class ProjectAssetsService {
         const p = await one<{ id: string; title: string; current_version: number }>(sql`
           SELECT p.id, p.title, p.current_version FROM home_plans p
            WHERE p.id = ${body.plan_id} AND p.deleted_at IS NULL AND p.current_version >= 1
-             AND (p.owner_user_id = ${me}
-                  OR EXISTS (SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active'))`);
+             AND ${planReachable('p', me)}`);
         if (body.plan_version && body.plan_version > p.current_version)
           throw new ApiError('ASSET_KIND_MISMATCH');
         return {
@@ -407,10 +413,31 @@ export class ProjectAssetsService {
           value: p.id,
           planVersion: body.plan_version ?? null,
           planRoomId: body.plan_room_id ?? null,
+          pinned: body.pinned === true,
           title: body.title ?? p.title,
           source: 'plan',
           madeWithAi: false,
           provenance: { origin: 'plan', linked_by: 'member', measurement_state: 'estimated' },
+        };
+      }
+      case 'design_version': {
+        // W0.03: the caller's own studio design, or one filed under a project they can view.
+        const d = await one<{ id: string; title: string; current_version: number }>(sql`
+          SELECT dp.id, dp.title, dp.current_version FROM design_projects dp
+           WHERE dp.id = ${body.design_project_id} AND dp.deleted_at IS NULL AND dp.current_version >= 1
+             AND (dp.owner_user_id = ${me} OR dp.home_project_id IN (${viewableProjects(me)}))`);
+        if (body.design_version && body.design_version > d.current_version)
+          throw new ApiError('ASSET_KIND_MISMATCH');
+        return {
+          kind: 'design_version',
+          column: sql`design_project_id`,
+          value: d.id,
+          designVersion: body.design_version ?? null,
+          pinned: body.pinned === true,
+          title: body.title ?? d.title,
+          source: 'studio',
+          madeWithAi: false,
+          provenance: { origin: 'studio', linked_by: 'member' },
         };
       }
       case 'board': {
@@ -491,9 +518,11 @@ export class ProjectAssetsService {
   ): Promise<{ id: string; already_present: boolean }> {
     const prov = ProjectProvenance.parse(t.provenance);
     const inserted = (await tx.execute(sql`
-      INSERT INTO project_assets (project_id, kind, ${t.column}, plan_version, plan_room_id, title,
-                                  source_kind, made_with_ai, provenance, added_by)
+      INSERT INTO project_assets (project_id, kind, ${t.column}, plan_version, plan_room_id,
+                                  design_version, pinned, title, source_kind, made_with_ai, provenance,
+                                  added_by)
       VALUES (${projectId}, ${t.kind}, ${t.value}, ${t.planVersion ?? null}, ${t.planRoomId ?? null},
+              ${t.designVersion ?? null}, ${t.pinned === true},
               ${t.title.slice(0, 120)}, ${t.source}, ${t.madeWithAi}, ${JSON.stringify(prov)}::jsonb, ${actor.userId})
       ON CONFLICT DO NOTHING
       RETURNING id`)) as unknown as { id: string }[];
@@ -501,6 +530,14 @@ export class ProjectAssetsService {
       await tx.execute(
         sql`UPDATE home_projects SET last_activity_at = now(), updated_at = updated_at WHERE id = ${projectId}`,
       );
+      // W0.03: a room design version filed under a project files its room design there too (only
+      // when the design has no project yet and the project is its owner's; a link never moves).
+      if (t.kind === 'redesign_version')
+        await tx.execute(sql`
+          UPDATE design_projects dp SET home_project_id = ${projectId}
+            FROM redesign_versions rv, home_projects hp
+           WHERE rv.id = ${t.value} AND dp.id = rv.project_id AND dp.home_project_id IS NULL
+             AND hp.id = ${projectId} AND hp.owner_user_id = dp.owner_user_id`);
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: actor.userId },
         action: 'project_asset.add',
@@ -524,6 +561,7 @@ export class ProjectAssetsService {
       SELECT id FROM project_assets
        WHERE project_id = ${projectId} AND ${t.column} = ${t.value} AND deleted_at IS NULL
          ${t.kind === 'plan_version' ? sql`AND coalesce(plan_version, 0) = ${t.planVersion ?? 0} AND coalesce(plan_room_id, '') = ${t.planRoomId ?? ''}` : sql``}
+         ${t.kind === 'design_version' ? sql`AND coalesce(design_version, 0) = ${t.designVersion ?? 0}` : sql``}
        LIMIT 1`)) as unknown as { id: string }[];
     if (!existing) throw new ApiError('IDEMPOTENCY_IN_PROGRESS');
     return { id: existing.id, already_present: true };
@@ -536,6 +574,15 @@ export class ProjectAssetsService {
     key: string | undefined,
   ): Promise<{ status: number; body: ProjectAsset; replayed: boolean }> {
     await this.assertOn();
+    // W0.03: a pinned plan or design link must name its version; nothing is written otherwise.
+    if (body.kind === 'plan_version' && body.pinned && !body.plan_version)
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ field: 'plan_version', rule: 'required_when_pinned' }],
+      });
+    if (body.kind === 'design_version' && body.pinned && !body.design_version)
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ field: 'design_version', rule: 'required_when_pinned' }],
+      });
     return this.db.transaction(async (tx) => {
       const head = await projectAccess(tx, actor.userId, projectId, 'edit', { lock: true });
       if (head.archived) throw new ApiError('PROJECT_ARCHIVED');

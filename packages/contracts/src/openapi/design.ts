@@ -15,6 +15,7 @@ import {
   ShareDesignResult,
   SharedDesign,
 } from '../design';
+import { DesignRulesResponse } from '../ai-rules';
 import { PlanLinkForDesign } from '../plan-room-links';
 import {
   AssistantLayoutsRequest,
@@ -67,6 +68,21 @@ export function registerDesign(registry: OpenAPIRegistry, { error, requestIdHead
     summary: 'Whether the design studio is switched on',
     tags,
     responses: { 200: ok('The switch', status) },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/design/rules',
+    operationId: 'getDesignRules',
+    summary:
+      'AI3-03: the active clearance rule values the validator uses, with a version (also the ETag). Clients keep the compiled defaults when this fails',
+    tags,
+    security: session,
+    responses: {
+      200: ok('The active rule set', DesignRulesResponse),
+      304: { description: 'Not modified (If-None-Match matched the version)' },
+      401: error('Signed out'),
+      429: error('RATE_LIMITED'),
+    },
   });
   registry.registerPath({
     method: 'get',

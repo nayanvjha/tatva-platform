@@ -14,7 +14,7 @@ import {
   type SiteVisitSummary,
   type WithdrawExecutionApproval,
 } from '@tatva/contracts';
-import { screenText } from '@tatva/core';
+import { executionSnapshot, screenText, type ApproverRole } from '@tatva/core';
 import {
   analysePlan,
   applySiteVerification,
@@ -37,6 +37,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { firstNameOf, reviewerEligible, reviewerRecord } from '../plan-reviews/eligibility';
 import { reviewEntriesFor } from '../plan-reviews/review-entries';
 import { planAccess } from '../plans/plan-access';
+import { ApprovalsService } from '../projects/approvals.service';
 import { insertVersionRow, preparePlan } from '../plans/plan-store';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
@@ -111,7 +112,50 @@ export class SiteVisitsService {
     private readonly audit: AuditService,
     private readonly events: ServerEventsService,
     private readonly idempotency: IdempotencyService,
+    private readonly approvals: ApprovalsService,
   ) {}
+
+  /**
+   * W0.04: an execution decision in the approvals record (scope execution). The owner's row has role
+   * homeowner and the reviewer's role professional, each its own chain, so both rows of one version
+   * stand side by side. Approving twice changes nothing, as the source's COALESCE does.
+   */
+  private async recordExecution(
+    tx: Runner,
+    me: string,
+    planId: string,
+    version: number,
+    reviewId: string | null,
+    role: ApproverRole,
+    decision: 'approved' | 'withdrawn',
+    actor?: string,
+  ) {
+    const [p] = (await tx.execute(sql`
+      SELECT project_id FROM home_plans WHERE id = ${planId}`)) as unknown as {
+      project_id: string | null;
+    }[];
+    await this.approvals.record(tx, {
+      homeProjectId: p?.project_id ?? null,
+      subjectKind: 'execution',
+      subjectId: planId,
+      subjectVersion: version,
+      subjectRefId: reviewId,
+      scope: 'execution',
+      decision,
+      snapshot: executionSnapshot({ plan_id: planId, version, review_id: reviewId }),
+      approverUserId: me,
+      approverRole: role,
+      ...(actor && actor !== me
+        ? {
+            actorUserId: actor,
+            wording: 'Withdrawn because the other party withdrew the approval.',
+          }
+        : {}),
+      wordingVersion: EXECUTION_APPROVAL_WORDING_VERSION,
+      pins: { plan: { plan_id: planId, version } },
+      same: 'skip',
+    });
+  }
 
   private get db() {
     return this.handle.db;
@@ -810,6 +854,15 @@ export class SiteVisitsService {
       await tx.execute(sql`
         UPDATE execution_approvals SET ${column} = COALESCE(${column}, now()) WHERE id = ${row.id}`);
       const after = (await this.approvalRow(tx, planId, body.version, true))!;
+      await this.recordExecution(
+        tx,
+        me,
+        planId,
+        body.version,
+        review.id,
+        party.kind === 'owner' ? 'homeowner' : 'professional',
+        'approved',
+      );
       const complete = after.owner_approved_at !== null && after.reviewer_approved_at !== null;
       if (complete)
         await tx.execute(
@@ -878,6 +931,32 @@ export class SiteVisitsService {
       if (row.completed_at) throw new ApiError('PLAN_APPROVAL_LOCKED');
       await tx.execute(sql`
         UPDATE execution_approvals SET withdrawn_at = now(), withdrawn_by = ${me} WHERE id = ${row.id}`);
+      // W0.04: the withdrawal voids both halves in the source, so both chains get a withdrawn row
+      // (each only while it holds an approval in force). The other party's row is in their own name
+      // with wording that says the other party withdrew; the audit row names who acted.
+      const mine: ApproverRole = party.kind === 'owner' ? 'homeowner' : 'professional';
+      const theirs: ApproverRole = party.kind === 'owner' ? 'professional' : 'homeowner';
+      const theirId = party.kind === 'owner' ? row.reviewer_user_id : row.owner_user_id;
+      await this.recordExecution(
+        tx,
+        me,
+        planId,
+        body.version,
+        row.reviewer_review_id,
+        mine,
+        'withdrawn',
+      );
+      if (theirId)
+        await this.recordExecution(
+          tx,
+          theirId,
+          planId,
+          body.version,
+          row.reviewer_review_id,
+          theirs,
+          'withdrawn',
+          me,
+        );
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },
         action: 'execution_approval.withdraw',

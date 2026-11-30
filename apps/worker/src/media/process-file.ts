@@ -58,6 +58,7 @@ const UNDECIDED = new Set([
  * the asset; the approve move sets `approved` (D-TC-42). Held reasons turn it `flagged`.
  */
 const LIBRARY = 'library_asset';
+const DESIGN_ASSET = 'design_asset';
 
 export type ProcessOutcome =
   | { result: 'skipped' }
@@ -242,8 +243,12 @@ export async function processFile(deps: MediaDeps, fileId: string): Promise<Proc
   if (webp.w400) all.w400 = webp.w400;
   const variantsMeta = sizesOf(all);
 
+  // Scenario 2 W0.06: a design asset picture (texture, plan reference) waits for staff review, as a
+  // library image; `files_not_moderated_ck` refuses `not_applicable` for it.
   let moderation: Moderation =
-    UNDECIDED.has(file.purpose) || file.purpose === LIBRARY ? 'pending' : 'not_applicable';
+    UNDECIDED.has(file.purpose) || file.purpose === LIBRARY || file.purpose === DESIGN_ASSET
+      ? 'pending'
+      : 'not_applicable';
   if (MODERATED.has(file.purpose)) {
     const [row] = await sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'moderation.image'`;

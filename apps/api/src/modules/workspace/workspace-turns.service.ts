@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { dataLeavesIndia, stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
+import { stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
 import {
-  AiProviderError,
   CHAT_CONTEXT_TURNS,
   CreateTurnRequest,
   TURN_PAGE_MAX,
   TURN_STEP_JSON_SCHEMA,
   TurnAction,
   TurnIntent,
+  TurnStep,
   WorkspaceSettings,
   WorkspaceTurnListQuery,
   type CreateTurnResponse,
@@ -27,6 +27,8 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB, VALKEY } from '../../infra/infra.module';
+import type { Sql } from 'postgres';
+import { CapabilityOutputInvalid, CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso } from '../ai/sql-values';
@@ -587,210 +589,253 @@ export class WorkspaceTurnsService {
       schema,
       max_output_tokens: TURN_MAX_TOKENS,
     };
+    // W0.05: the usage row and the envelope reserve (W0.02 Part 5) come from callCapability.
+    const run = await CapabilityRun.start(
+      { sql: this.db.sql, gateway: this.gateway, settings: this.settings },
+      {
+        userId: me,
+        capability: 'design_turn',
+        promptVersion: promptRow.version,
+        inputHash: AiGatewayService.inputHash([], { project_id: project.id }, memberWords),
+        consentVersion,
+        route,
+        estimatePaise: estimateCall(resolved, 'generateText', req),
+      },
+    );
+    let answeredModel: string | null = null;
     const call: CallModel = async (attempt) => {
       const r = attempt === 0 ? req : { ...req, system: `${req.system}${TURN_STRICTER}` };
-      const paise = resolved.primary.estimate('generateText', r).paise;
-      let timer: NodeJS.Timeout | undefined;
-      const res = await Promise.race([
-        resolved.primary.generateText(r),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new AiProviderError('timeout', 'design_turn_timeout')),
-            TURN_TIMEOUT_MS,
-          );
-        }),
-      ]).finally(() => clearTimeout(timer));
-      return {
-        output: res.output,
-        tokens_in: res.usage.tokens_in,
-        tokens_out: res.usage.tokens_out,
-        cost_paise: paise,
-        provider: res.provider,
-        model_id: res.model_id,
-        region: res.region,
+      try {
+        const res = await run.call({
+          resolved,
+          op: 'generateText',
+          req: r,
+          timeoutMs: TURN_TIMEOUT_MS,
+          timeoutMessage: 'design_turn_timeout',
+          // The step contract; the turn's stricter retry still reads the answer.
+          validate: (o) => {
+            TurnStep.parse(o);
+            return o;
+          },
+        });
+        answeredModel = res.answered_model;
+        return {
+          output: res.raw,
+          tokens_in: res.usage.tokens_in,
+          tokens_out: res.usage.tokens_out,
+          cost_paise: res.cost_paise,
+          provider: res.provider,
+          model_id: res.model_id,
+          region: res.region,
+        };
+      } catch (err) {
+        // Every route answered outside the contract: the turn reads the last answer as before.
+        if (!(err instanceof CapabilityOutputInvalid)) throw err;
+        return {
+          output: err.output,
+          tokens_in: err.answer.usage.tokens_in,
+          tokens_out: err.answer.usage.tokens_out,
+          cost_paise: err.answer.cost_paise,
+          provider: err.answer.provider,
+          model_id: err.answer.model_id,
+          region: err.answer.region,
+        };
+      }
+    };
+
+    try {
+      const started = Date.now();
+      const subNonce = (tag: string) =>
+        createHash('sha256')
+          .update(`${project.id}:${body.nonce}:${tag}`)
+          .digest('hex')
+          .slice(0, 40);
+      const tools = {
+        apply_settings_patch: async (patch: TurnControlsPatch): Promise<ToolResult> => {
+          try {
+            await hooks.saveSettings(mergeControls(project.settings, patch));
+            return { ok: true, action: { kind: 'settings' } };
+          } catch (err) {
+            const f = apiFailure(err);
+            if (f) return { ok: false, ...f };
+            if (err instanceof Error && err.name === 'ZodError')
+              return { ok: false, code: 'invalid' };
+            throw err;
+          }
+        },
+        queue_generation: async (
+          intent: Extract<TurnIntent, { kind: 'generate' }>,
+        ): Promise<ToolResult> => {
+          try {
+            const styleId = intent.style_id ? await hooks.styleId(intent.style_id) : undefined;
+            const settings = WorkspaceSettings.parse({
+              ...project.settings,
+              prompt: intent.direction,
+              ...(styleId ? { style_id: styleId } : {}),
+              ...(intent.preservation ? { preservation: intent.preservation } : {}),
+            });
+            const n = Math.min(
+              intent.concepts ?? project.settings.concepts ?? 3,
+              project.maxConcepts,
+            );
+            const { runId } = await hooks.generate(
+              { settings, concepts: n, regenerate: false },
+              t2 ? { keepList } : undefined,
+            );
+            return { ok: true, action: { kind: 'generation', run_id: runId } };
+          } catch (err) {
+            const f = apiFailure(err);
+            if (f) return { ok: false, ...f };
+            throw err;
+          }
+        },
+        queue_edit: async (
+          intent: Extract<TurnIntent, { kind: 'edit' }>,
+          target: EditTarget,
+        ): Promise<ToolResult> => {
+          try {
+            const selection =
+              target.kind === 'selection'
+                ? body.selection
+                : target.kind === 'segment' && segments?.run_id
+                  ? {
+                      kind: 'segment' as const,
+                      segment_run_id: segments.run_id,
+                      label: target.label,
+                    }
+                  : undefined;
+            const out = await this.edits.start(
+              actor,
+              project.id,
+              {
+                base_version_id: base!.id,
+                kind: target.kind === 'whole' ? 'lighting' : intent.edit_kind,
+                instruction: intent.change,
+                ...(selection ? { selection } : {}),
+                nonce: subNonce('edit'),
+              },
+              t2 ? { keepList } : undefined,
+            );
+            return { ok: true, action: { kind: 'edit', run_id: out.run_id, edit_id: out.edit_id } };
+          } catch (err) {
+            const f = apiFailure(err);
+            if (f) return { ok: false, ...f };
+            throw err;
+          }
+        },
+        request_segments: async (): Promise<ToolResult> => {
+          try {
+            const out = await this.edits.startSegments(
+              actor,
+              project.id,
+              { version_id: base!.id },
+              () => Promise.resolve(segmentLabels(v3)),
+            );
+            return { ok: true, action: { kind: 'segments', run_id: out.run_id } };
+          } catch (err) {
+            const f = apiFailure(err);
+            if (f) return { ok: false, ...f };
+            throw err;
+          }
+        },
+        // Reads the stored spec and version facts already in the context: no new AI call.
+        explain_from_spec: (): Promise<ToolResult> =>
+          Promise.resolve({ ok: true, action: { kind: 'none' } }),
       };
-    };
 
-    const started = Date.now();
-    const subNonce = (tag: string) =>
-      createHash('sha256').update(`${project.id}:${body.nonce}:${tag}`).digest('hex').slice(0, 40);
-    const tools = {
-      apply_settings_patch: async (patch: TurnControlsPatch): Promise<ToolResult> => {
-        try {
-          await hooks.saveSettings(mergeControls(project.settings, patch));
-          return { ok: true, action: { kind: 'settings' } };
-        } catch (err) {
-          const f = apiFailure(err);
-          if (f) return { ok: false, ...f };
-          if (err instanceof Error && err.name === 'ZodError')
-            return { ok: false, code: 'invalid' };
-          throw err;
-        }
-      },
-      queue_generation: async (
-        intent: Extract<TurnIntent, { kind: 'generate' }>,
-      ): Promise<ToolResult> => {
-        try {
-          const styleId = intent.style_id ? await hooks.styleId(intent.style_id) : undefined;
-          const settings = WorkspaceSettings.parse({
-            ...project.settings,
-            prompt: intent.direction,
-            ...(styleId ? { style_id: styleId } : {}),
-            ...(intent.preservation ? { preservation: intent.preservation } : {}),
-          });
-          const n = Math.min(
-            intent.concepts ?? project.settings.concepts ?? 3,
-            project.maxConcepts,
-          );
-          const { runId } = await hooks.generate(
-            { settings, concepts: n, regenerate: false },
-            t2 ? { keepList } : undefined,
-          );
-          return { ok: true, action: { kind: 'generation', run_id: runId } };
-        } catch (err) {
-          const f = apiFailure(err);
-          if (f) return { ok: false, ...f };
-          throw err;
-        }
-      },
-      queue_edit: async (
-        intent: Extract<TurnIntent, { kind: 'edit' }>,
-        target: EditTarget,
-      ): Promise<ToolResult> => {
-        try {
-          const selection =
-            target.kind === 'selection'
-              ? body.selection
-              : target.kind === 'segment' && segments?.run_id
-                ? { kind: 'segment' as const, segment_run_id: segments.run_id, label: target.label }
-                : undefined;
-          const out = await this.edits.start(
-            actor,
-            project.id,
-            {
-              base_version_id: base!.id,
-              kind: target.kind === 'whole' ? 'lighting' : intent.edit_kind,
-              instruction: intent.change,
-              ...(selection ? { selection } : {}),
-              nonce: subNonce('edit'),
-            },
-            t2 ? { keepList } : undefined,
-          );
-          return { ok: true, action: { kind: 'edit', run_id: out.run_id, edit_id: out.edit_id } };
-        } catch (err) {
-          const f = apiFailure(err);
-          if (f) return { ok: false, ...f };
-          throw err;
-        }
-      },
-      request_segments: async (): Promise<ToolResult> => {
-        try {
-          const out = await this.edits.startSegments(
-            actor,
-            project.id,
-            { version_id: base!.id },
-            () => Promise.resolve(segmentLabels(v3)),
-          );
-          return { ok: true, action: { kind: 'segments', run_id: out.run_id } };
-        } catch (err) {
-          const f = apiFailure(err);
-          if (f) return { ok: false, ...f };
-          throw err;
-        }
-      },
-      // Reads the stored spec and version facts already in the context: no new AI call.
-      explain_from_spec: (): Promise<ToolResult> =>
-        Promise.resolve({ ok: true, action: { kind: 'none' } }),
-    };
+      const outcome: WorkspaceTurnOutcome = await workspaceTurn({
+        facts,
+        injection,
+        call,
+        tools,
+        memberWords,
+      });
 
-    const outcome: WorkspaceTurnOutcome = await workspaceTurn({
-      facts,
-      injection,
-      call,
-      tools,
-      memberWords,
-    });
-
-    // ---- one short write after every provider call has returned (no transaction spans a call) ----
-    const params = {
-      kind: 'workspace_turn',
-      project_id: project.id,
-      base_version_id: base?.id ?? null,
-      injection_suspected: injection,
-      tools: outcome.tools,
-      blocked: outcome.blocked,
-      detail: outcome.detail.slice(0, 10),
-      intent_kind: outcome.intent.kind,
-      user_text: memberWords,
-    };
-    const hash = AiGatewayService.inputHash([], { project_id: project.id }, memberWords);
-    const now = new Date();
-    const written = await this.db.sql.begin(async (tx) => {
-      const [memberTurn] = await tx<{ id: string }[]>`
+      // ---- one short write after every provider call has returned (no transaction spans a call) ----
+      const params = {
+        kind: 'workspace_turn',
+        project_id: project.id,
+        base_version_id: base?.id ?? null,
+        injection_suspected: injection,
+        tools: outcome.tools,
+        blocked: outcome.blocked,
+        detail: outcome.detail.slice(0, 10),
+        intent_kind: outcome.intent.kind,
+        user_text: memberWords,
+      };
+      const hash = AiGatewayService.inputHash([], { project_id: project.id }, memberWords);
+      const now = new Date();
+      const written = await this.db.sql.begin(async (tx) => {
+        const [memberTurn] = await tx<{ id: string }[]>`
         INSERT INTO workspace_turns (project_id, user_id, role, text, status)
         VALUES (${project.id}, ${me}, 'member', ${body.text.slice(0, 2000)}, 'done')
         RETURNING id`;
-      const [run] = await tx<{ id: string }[]>`
-        INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
-                             params, progress, consent_version, data_left_india, output, tokens_in, tokens_out,
-                             cost_paise, latency_ms, error_code, nonce, started_at, finished_at)
-        VALUES (${me}, 'design_turn', ${outcome.run_status}::ai_run_status, ${outcome.provider ?? route.primary},
-                ${outcome.model_id ?? route.model_id}, ${outcome.region ?? route.region}, ${promptRow.version}, ${hash},
-                ${JSON.stringify({ ...params, member_turn_id: memberTurn!.id })}::jsonb,
-                ${JSON.stringify({ stage: 'storing' })}::jsonb, ${consentVersion},
-                ${dataLeavesIndia(outcome.region ?? route.region)},
-                ${outcome.step ? JSON.stringify(outcome.step) : null}::jsonb,
-                ${outcome.usage.tokens_in}, ${outcome.usage.tokens_out},
-                ${outcome.usage.tokens_in === 0 ? 0 : outcome.usage.cost_paise}, ${Date.now() - started},
-                ${outcome.error_code}, ${body.nonce}, to_timestamp(${started / 1000}), now())
-        RETURNING id`;
-      const [assistantTurn] = await tx<{ id: string }[]>`
+        const runId = await run.finish(tx as unknown as Sql, {
+          status: outcome.run_status,
+          provider: outcome.provider ?? route.primary,
+          model_id: outcome.model_id ?? route.model_id,
+          region: outcome.region ?? route.region,
+          answered_model: outcome.provider ? answeredModel : null,
+          input_hash: hash,
+          params: { ...params, member_turn_id: memberTurn!.id },
+          output: outcome.step,
+          tokens_in: outcome.usage.tokens_in,
+          tokens_out: outcome.usage.tokens_out,
+          cost_paise: outcome.usage.tokens_in === 0 ? 0 : outcome.usage.cost_paise,
+          error_code: outcome.error_code,
+          started,
+          nonce: body.nonce,
+        });
+        const [assistantTurn] = await tx<{ id: string }[]>`
         INSERT INTO workspace_turns (project_id, user_id, role, text, intent, planned_changes, action, status, run_id,
                                      created_at)
         VALUES (${project.id}, ${me}, 'assistant', ${outcome.reply.slice(0, 2000)},
                 ${JSON.stringify(outcome.intent)}::jsonb, ${JSON.stringify(outcome.planned_changes)}::jsonb,
                 ${JSON.stringify({ ...outcome.action, keep: outcome.keep, keep_list: keepList })}::jsonb, ${outcome.status},
-                ${run!.id}, clock_timestamp())
+                ${runId}, clock_timestamp())
         RETURNING id`;
-      // Fair use of the planning step (`ai.limits.design_turn`); never a picture use (D-ARD-12).
-      if (outcome.usage.tokens_in > 0) {
-        const limits = await this.settings.getOptional(
-          SETTING.aiLimits.key,
-          SETTING.aiLimits.schema,
-        );
-        const periodMs = (limits?.design_turn?.period_days ?? 7) * 86_400_000;
-        const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
-          .toISOString()
-          .slice(0, 10);
-        await tx`
+        // Fair use of the planning step (`ai.limits.design_turn`); never a picture use (D-ARD-12).
+        if (outcome.usage.tokens_in > 0) {
+          const limits = await this.settings.getOptional(
+            SETTING.aiLimits.key,
+            SETTING.aiLimits.schema,
+          );
+          const periodMs = (limits?.design_turn?.period_days ?? 7) * 86_400_000;
+          const periodStart = new Date(Math.floor(now.getTime() / periodMs) * periodMs)
+            .toISOString()
+            .slice(0, 10);
+          await tx`
           INSERT INTO ai_usage (user_id, capability, period_start, count)
           VALUES (${me}, 'design_turn', ${periodStart}::date, 1)
           ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
-      }
-      await tx`UPDATE design_projects SET updated_at = now() WHERE id = ${project.id}`;
-      return { memberId: memberTurn!.id, assistantId: assistantTurn!.id, runId: run!.id };
-    });
-    this.logger.log(
-      JSON.stringify({
-        event: 'workspace.turn',
-        project_id: project.id,
-        run_id: written.runId,
-        intent: outcome.intent.kind,
-        tools: outcome.tools,
-        status: outcome.status,
-        blocked: outcome.blocked,
-        injection_suspected: injection,
-      }),
-    );
-    const rows = await this.rows(project.id, {
-      limit: 2,
-      ids: [written.memberId, written.assistantId],
-    });
-    const member = rows.find((r) => r.role === 'member')!;
-    const reply = rows.find((r) => r.role === 'assistant')!;
-    return {
-      response: { member_turn: this.toTurn(member), assistant_turn: this.toTurn(reply) },
-      replayed: false,
-    };
+        }
+        await tx`UPDATE design_projects SET updated_at = now() WHERE id = ${project.id}`;
+        return { memberId: memberTurn!.id, assistantId: assistantTurn!.id, runId };
+      });
+      this.logger.log(
+        JSON.stringify({
+          event: 'workspace.turn',
+          project_id: project.id,
+          run_id: written.runId,
+          intent: outcome.intent.kind,
+          tools: outcome.tools,
+          status: outcome.status,
+          blocked: outcome.blocked,
+          injection_suspected: injection,
+        }),
+      );
+      const rows = await this.rows(project.id, {
+        limit: 2,
+        ids: [written.memberId, written.assistantId],
+      });
+      const member = rows.find((r) => r.role === 'member')!;
+      const reply = rows.find((r) => r.role === 'assistant')!;
+      return {
+        response: { member_turn: this.toTurn(member), assistant_turn: this.toTurn(reply) },
+        replayed: false,
+      };
+    } finally {
+      await run.settle();
+    }
   }
 }

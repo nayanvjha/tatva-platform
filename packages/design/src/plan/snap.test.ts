@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../geometry';
-import { pointAtLengthAndAngle, type SnapInput, snapPlanPoint } from './snap';
+import { pointAtLengthAndAngle, type SnapInput, snapPlanPoint, typedCorner } from './snap';
 import { analysePlan } from './analyse';
 import { loop, planFrom, polar } from './fixtures/angled-plans';
 
@@ -139,3 +139,72 @@ function polarPt(from: Point, len: number, deg: number): Point {
   const r = (deg * Math.PI) / 180;
   return { x: from.x + Math.cos(r) * len, y: from.y - Math.sin(r) * len };
 }
+
+describe('typed chains without drift (W1.04)', () => {
+  const exactChain = (start: Point, steps: readonly [number, number][]) => {
+    let p = start;
+    for (const [len, deg] of steps) p = polarPt(p, len, deg);
+    return p;
+  };
+
+  it('a 3600 mm wall typed at 30 degrees measures 3600 mm (AC-03)', () => {
+    const c = typedCorner({ x: 0, y: 0 }, 3_600, 30);
+    expect(c.point).toEqual({ x: 3_118, y: -1_800 });
+    expect(Math.round(Math.hypot(c.point.x, c.point.y))).toBe(3_600);
+  });
+
+  it('ends a chain of five typed angled walls within 1 mm of the exact end (AC-04)', () => {
+    const steps: [number, number][] = [
+      [3_600, 30],
+      [2_750, 115],
+      [4_125, 200],
+      [1_333, 287],
+      [2_999, 341],
+    ];
+    let from: Point = { x: 0, y: 0 };
+    let exact: Point = from;
+    for (const [len, deg] of steps) {
+      const c = typedCorner(from, len, deg, exact);
+      // Each wall reads the length typed.
+      expect(Math.round(Math.hypot(c.point.x - from.x, c.point.y - from.y))).toBe(len);
+      from = c.point;
+      exact = c.exact;
+    }
+    const want = exactChain({ x: 0, y: 0 }, steps);
+    expect(Math.hypot(from.x - want.x, from.y - want.y)).toBeLessThan(1);
+    expect(Number.isInteger(from.x) && Number.isInteger(from.y)).toBe(true);
+  });
+
+  it('keeps every corner within 1 mm of exact over a sweep of lengths and angles', () => {
+    let worstEnd = 0;
+    let lengthMisses = 0;
+    for (let deg = 1; deg < 360; deg += 7) {
+      let from: Point = { x: 123, y: -45 };
+      let exact: Point = from;
+      const steps: [number, number][] = [];
+      for (let i = 0; i < 5; i++) {
+        const len = 1_000 + ((deg * 37 + i * 911) % 4_000);
+        const d = (deg + i * 53) % 360;
+        steps.push([len, d]);
+        const c = typedCorner(from, len, d, exact);
+        expect(Math.hypot(c.point.x - c.exact.x, c.point.y - c.exact.y)).toBeLessThanOrEqual(1);
+        if (Math.round(Math.hypot(c.point.x - from.x, c.point.y - from.y)) !== len) lengthMisses++;
+        from = c.point;
+        exact = c.exact;
+      }
+      const want = exactChain({ x: 123, y: -45 }, steps);
+      worstEnd = Math.max(worstEnd, Math.hypot(from.x - want.x, from.y - want.y));
+    }
+    expect(worstEnd).toBeLessThan(1);
+    // A whole-mm point that reads the typed length exists almost always; record the rare miss.
+    expect(lengthMisses).toBeLessThanOrEqual(5);
+  });
+
+  it('keeps pure axes exact and starts afresh without an exact point', () => {
+    expect(typedCorner({ x: 5, y: 5 }, 1_000, 0)).toEqual({
+      point: { x: 1_005, y: 5 },
+      exact: { x: 1_005, y: 5 },
+    });
+    expect(typedCorner({ x: 5, y: 5 }, 1_000, 270).point).toEqual({ x: 5, y: 1_005 });
+  });
+});

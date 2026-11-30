@@ -1,0 +1,71 @@
+import { z } from './zod';
+
+const isoInstant = z.iso.datetime({ offset: false });
+const id = z.uuid();
+
+/**
+ * Scenario 2 W0.04, the unified approval record (migration 0093). One append-only row per human
+ * decision on a subject at a version: an estimate, a plan quote, an execution approval, a room
+ * redesign, or (through the generic route) a plan or studio design version. Tatva AI never makes
+ * an approval. The lists match `@tatva/core` approvals.ts (an API test checks they agree).
+ */
+export const ApprovalSubjectKind = z.enum([
+  'estimate',
+  'plan_quote',
+  'execution',
+  'redesign',
+  'plan_version',
+  'design_version',
+]);
+export type ApprovalSubjectKind = z.infer<typeof ApprovalSubjectKind>;
+export const ApprovalScope = z.enum(['commercial', 'design', 'execution']);
+export type ApprovalScope = z.infer<typeof ApprovalScope>;
+export const ApprovalDecision = z.enum(['approved', 'rejected', 'withdrawn', 'superseded']);
+export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
+export const ApproverRole = z.enum(['homeowner', 'professional']);
+export type ApproverRole = z.infer<typeof ApproverRole>;
+
+/** One row of a project's Approvals history (`GET /home-projects/{id}/approvals`), newest first. */
+export const Approval = z
+  .object({
+    id,
+    home_project_id: id.nullable(),
+    subject_kind: ApprovalSubjectKind,
+    subject_id: id,
+    subject_version: z.number().int().min(0),
+    scope: ApprovalScope,
+    decision: ApprovalDecision,
+    approver_name: z.string().max(120),
+    approver_role: ApproverRole,
+    wording_version: z.string().max(40),
+    /** SHA-256 of the canonical JSON of what was approved (64 hex). */
+    content_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    /** The earlier row this one follows in the subject's chain, or null for the first. */
+    supersedes_id: id.nullable(),
+    /** Written later for a decision made before this record existed. */
+    backfilled: z.boolean(),
+    decided_at: isoInstant,
+  })
+  .strict();
+export type Approval = z.infer<typeof Approval>;
+
+export const ApprovalList = z.object({ data: z.array(Approval).max(200) }).strict();
+export type ApprovalList = z.infer<typeof ApprovalList>;
+
+/**
+ * `POST /home-projects/{id}/approvals`: a person approves or rejects a plan or studio design version
+ * in the project. The four existing flows keep their own routes. 409 APPROVAL_CONFLICT when a live
+ * approval of that version by the same role exists; 409 APPROVAL_STALE when the version is not the
+ * current one.
+ */
+export const ApprovalCreate = z
+  .object({
+    subject_kind: z.enum(['plan_version', 'design_version']),
+    subject_id: id,
+    version: z.number().int().min(1),
+    scope: z.literal('design'),
+    decision: z.enum(['approved', 'rejected']),
+    wording_version: z.string().min(1).max(40),
+  })
+  .strict();
+export type ApprovalCreate = z.infer<typeof ApprovalCreate>;

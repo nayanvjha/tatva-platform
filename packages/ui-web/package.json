@@ -36,6 +36,7 @@
     "./states/NotAvailable": "./src/states/NotAvailable.tsx",
     "./states/states.module.css": "./src/states/states.module.css",
     "./kit/ActionToast": "./src/kit/ActionToast.tsx",
+    "./kit/ApprovalSheet": "./src/kit/ApprovalSheet.tsx",
     "./kit/DialogFrame.module.css": "./src/kit/DialogFrame.module.css",
     "./kit/DialogFrame": "./src/kit/DialogFrame.tsx",
     "./kit/IconButton.module.css": "./src/kit/IconButton.module.css",

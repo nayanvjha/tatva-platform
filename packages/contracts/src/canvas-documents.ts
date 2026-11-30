@@ -210,8 +210,9 @@ export type CanvasDocumentFull = z.infer<typeof CanvasDocumentFull>;
 export const CanvasDocumentList = z.object({ data: z.array(CanvasDocument) }).strict();
 export type CanvasDocumentList = z.infer<typeof CanvasDocumentList>;
 
+/** W0.03: every new canvas belongs to a home project (the client defaults to the current one). */
 export const CanvasDocumentCreate = z
-  .object({ title: z.string().trim().min(1).max(120), home_project_id: id.optional() })
+  .object({ title: z.string().trim().min(1).max(120), home_project_id: id })
   .strict();
 export type CanvasDocumentCreate = z.infer<typeof CanvasDocumentCreate>;
 

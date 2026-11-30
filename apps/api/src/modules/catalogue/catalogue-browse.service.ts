@@ -584,10 +584,10 @@ export class CatalogueBrowseService {
     const rows = (await this.db.execute(sql`
       SELECT DISTINCT ON (i.product_id) i.product_id, i.file_id
         FROM catalogue_product_images i
-        JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
+        JOIN asset_rights_v r ON r.store = 'catalogue_product_images' AND r.asset_id = i.id
         JOIN files f ON f.id = i.file_id
-       WHERE i.product_id = ANY(${pgArray([...productIds], 'uuid')}) AND ${permissionCurrent('cp')}
-         AND cp.allow_transform AND f.scan_status = 'clean' AND f.deleted_at IS NULL
+       WHERE i.product_id = ANY(${pgArray([...productIds], 'uuid')}) AND r.display AND r.current
+         AND r.edit_or_transform AND f.scan_status = 'clean' AND f.deleted_at IS NULL
          AND f.sha256 IS NOT NULL
        ORDER BY i.product_id, i.position, i.created_at`)) as unknown as {
       product_id: string;
@@ -718,13 +718,14 @@ export class CatalogueBrowseService {
     if (ids.length === 0) return [];
     return (await this.db.execute(sql`
       SELECT product_id, alt_text, credit, id, variants, variants_meta FROM (
-        SELECT i.product_id, i.alt_text, cp.attribution_text AS credit, f.id, f.variants,
+        SELECT i.product_id, i.alt_text, r.attribution_text AS credit, f.id, f.variants,
                f.variants_meta,
                row_number() OVER (PARTITION BY i.product_id ORDER BY i.position, i.created_at) AS n
           FROM catalogue_product_images i
-          JOIN catalogue_source_permissions cp ON cp.id = i.permission_id
+          -- Scenario 2 W0.06: the one rights check (display and in force), as permissionCurrent.
+          JOIN asset_rights_v r ON r.store = 'catalogue_product_images' AND r.asset_id = i.id
           JOIN files f ON f.id = i.file_id
-         WHERE i.product_id = ANY(${pgArray(ids, 'uuid')}) AND ${permissionCurrent('cp')}
+         WHERE i.product_id = ANY(${pgArray(ids, 'uuid')}) AND r.display AND r.current
            AND f.scan_status = 'clean' AND f.deleted_at IS NULL) x
        WHERE n <= ${perProduct}
        ORDER BY product_id, n`)) as unknown as ImageRow[];

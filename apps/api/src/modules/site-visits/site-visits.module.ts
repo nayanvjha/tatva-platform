@@ -1,3 +1,4 @@
+import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PlansModule } from '../plans/plans.module';
@@ -15,7 +16,7 @@ import { SiteVisitsService } from './site-visits.service';
  * until counsel reads the wording.
  */
 @Module({
-  imports: [PlansModule, NotificationsModule],
+  imports: [PlansModule, NotificationsModule, ApprovalsModule],
   controllers: [SiteVisitsOwnerController, SiteVisitsController, ReviewerApprovalController],
   providers: [SiteVisitsService],
 })

@@ -71,6 +71,8 @@ export const EnvSchema = z
     GEMINI_API_KEY: z.string().min(1).optional(),
     /** EC-009a: the Claude key; with it the `anthropic` adapter registers (text and image understanding). */
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    /** AI3-01: Claude capabilities that use native structured output (comma list or `all`). */
+    ANTHROPIC_NATIVE_SCHEMA: z.string().max(2000).optional(),
     /** ARD 03B: the `openai-image` adapter (mask edits, image fallback). */
     OPENAI_API_KEY: z.string().min(1).optional(),
     /** ARD 03B: the `fal` SAM 3 segmentation adapter. Only presence is ever reported. */

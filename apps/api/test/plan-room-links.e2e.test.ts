@@ -101,6 +101,12 @@ describe('plan room in the room designer (EC-012 stage 1, DS-037)', () => {
     expect(project.body.version).toBe(1);
     expect(project.body.scene.room.width.value_mm).toBeGreaterThan(0);
     expect(made.notes.every((n) => n.message.length > 0)).toBe(true);
+    // W0.03: the room design is filed under the plan's home project.
+    const [dp] = await h.db.sql<{ hp: string | null; plan_hp: string | null }[]>`
+      SELECT d.home_project_id AS hp, p.project_id AS plan_hp FROM design_projects d, home_plans p
+       WHERE d.id = ${made.design_project_id} AND p.id = ${p.id}`;
+    expect(dp!.hp).not.toBeNull();
+    expect(dp!.hp).toBe(dp!.plan_hp);
 
     const second = await open(ho.token, p.id, p.roomId).expect(409);
     expect(code(second.body)).toBe('ROOM_ALREADY_LINKED');

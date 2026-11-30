@@ -1,8 +1,10 @@
 import type {
+  Approval,
   ProjectAsset,
   ProjectAssetKind,
   ProjectAssetSource,
   ProjectRole,
+  ProjectStatus,
 } from '@tatva/contracts';
 import { PROJECT_ASSET_KINDS } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons';
@@ -22,6 +24,7 @@ export const KIND_LABEL: Record<ProjectAssetKind, string> = {
   video_job: 'Videos',
   board: 'Boards',
   product: 'Products',
+  design_version: 'Room designs',
 };
 
 export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
@@ -35,6 +38,7 @@ export const KIND_ICON: Record<ProjectAssetKind, IconName> = {
   video_job: 'image',
   board: 'dashboard',
   product: 'furniture-seating',
+  design_version: 'plan-view',
 };
 
 export const SOURCE_LABEL: Record<ProjectAssetSource, string> = {
@@ -53,6 +57,34 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
   editor: 'Can edit',
   commenter: 'Can comment',
   viewer: 'Can view',
+  professional: 'Professional',
+};
+
+/** W0.03: the one line the invite sheet shows under the Professional choice. */
+export const PROFESSIONAL_ROLE_HINT =
+  'Professional: reads the brief, opens plans and canvases, edits items and ticks steps. Cannot add people, rename, archive or delete.';
+
+/** W0.04: the Approvals history in words (the phone's `TEAM_APP.kind` reads the same). */
+export const APPROVAL_KIND_LABEL: Record<Approval['subject_kind'], string> = {
+  estimate: 'Estimate',
+  plan_quote: 'Quote',
+  execution: 'Plan ready to build',
+  redesign: 'Room design',
+  plan_version: 'Plan',
+  design_version: 'Studio design',
+};
+export const APPROVER_ROLE_LABEL: Record<Approval['approver_role'], string> = {
+  homeowner: 'Homeowner',
+  professional: 'Professional',
+};
+
+/** W0.03: a job's status in plain words. */
+export const JOB_STATUS_LABEL: Record<ProjectStatus, string> = {
+  proposed: 'Proposed',
+  active: 'In progress',
+  handover: 'Handover',
+  closed: 'Closed',
+  cancelled: 'Cancelled',
 };
 
 /** Kinds whose picture is a public library or Collections image (the others are private files). */

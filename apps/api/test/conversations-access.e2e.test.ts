@@ -47,11 +47,12 @@ const idRoutes = () => [
 
 describe('conversation access (SEC-03, D-P9-24)', () => {
   it('a participant reads on every id route', async () => {
-    for (const call of idRoutes()) {
-      const res = await call(ho.token);
-      expect([200, 204]).toContain(res.status);
-      const asPro = await call(pro.token);
-      expect([200, 204]).toContain(asPro.status);
+    // W0.07 (AC-07): was [200, 204] for every route; each route has one answer: the two reads
+    // 200, mark-read 204 (@HttpCode(204)).
+    const expected = [200, 200, 204];
+    for (const [i, call] of idRoutes().entries()) {
+      expect((await call(ho.token)).status).toBe(expected[i]);
+      expect((await call(pro.token)).status).toBe(expected[i]);
     }
   });
 

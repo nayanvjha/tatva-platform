@@ -95,3 +95,39 @@ iPhone (TestFlight) and the low-end Android phone, with `features.project_spine`
 3. Go to Ideas, Collections, open a design, tap **Save to project** and pick this project. Check it says "Saved to ...".
 4. Go back to the project. Check the design is there.
 5. Open **Library** (Home or Account) and tap **Made with AI**. Check only AI items show.
+
+## 6. One membership model and the professional role (Scenario 2 W0.03, 29 Nov 2026)
+
+`home_projects` is the one spine (Scenario 2 decision). What W0.03 changed:
+
+- **One membership.** A person added to a project (`project_members`) opens:
+  - every plan in it (`planAccess` reads the plan's project membership first);
+  - its canvases;
+  - its brief (`GET /home-projects/:id` takes `view`);
+  - the jobs linked to it (`GET /home-projects/:id/jobs`).
+- **`plan_members` is a fallback during the migration.** Its rows are kept and read only when they give a wider role than the project does, so it never grants more than before. Each time it decides the role, the API logs `plan_members fallback decided the role on plan <id>`. When the log shows no hits, a later cleanup can retire it.
+- **People and Members show the same people.** `GET /home-projects/:id/people` reads `project_members` and merges plan invitees in during the migration.
+- **The `professional` role** (migration 0091):
+  - It can view, comment and edit assets.
+  - It has the new `job` need: add and tick project steps, and the job records linked to the project.
+  - It can never manage members, rename, archive or delete.
+  - On a plan it acts as plan `editor`; on a canvas, as canvas `editor`.
+  - The invite sheet explains it in one line.
+- **Jobs carry `home_project_id`.**
+  - The key is ON DELETE SET NULL, so account erasure still deletes the homeowner's projects and keeps the job.
+  - `POST /conversations/:id/projects` takes `home_project_id`. A project owned by another homeowner gets 409 PROJECT_MISMATCH.
+  - The job is required to name a project once `projects.job_home_project` is on (seed 096, stored off).
+- **The backfill** is the worker job `project-job-backfill`, with mode `ops.project_job_backfill`: off, dry_run (the stored value) or live.
+  - It links a job only when exactly one live project of the homeowner holds a plan or board shared in the job's conversation, or the job's room design (view `project_job_home_candidates`).
+  - It lists the rest for staff at console `/projects/home-links`, where staff link a job with a reason and the link is audited.
+- **Pinned links.**
+  - `project_assets.pinned` with a CHECK: a pinned plan link names `plan_version` and a pinned design link names `design_version`.
+  - The new kind `design_version` uses `design_project_id` plus `design_version`, because `design_versions` has a composite key.
+  - `design_projects.home_project_id` links room designs to the spine.
+- **New canvases always belong to a project.** `home_project_id` is required on `POST /canvas/documents`, and the web picker has no "no project" choice.
+- **Integrity report** (`@tatva/db` `runSpineIntegrityReport`, console `GET /admin/projects/integrity`, and logged after each backfill run). It counts:
+  - jobs that are linked, erased, ambiguous, unlinked and unexplained;
+  - canvases and plans with no project;
+  - pinned assets with no version.
+- **`video_job` stays an asset kind.** The staging row count could not be taken from the build machine; it is left to a later cleanup.
+

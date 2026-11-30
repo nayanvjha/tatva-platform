@@ -24,6 +24,8 @@ import { HomeProjectsService } from './home-projects.service';
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 type Runner = Pick<Tx, 'execute'>;
+type PersonRole = PlanMemberRole | 'professional';
+const RANK: Record<PersonRole, number> = { professional: 4, editor: 3, commenter: 2, viewer: 1 };
 
 interface StepRow {
   id: string;
@@ -40,8 +42,9 @@ const dateOnly = (v: string | Date | null) =>
 
 /**
  * EC-018 (TATVA-DOCS/36 Prompt 018; spec EC-J-01, EC-J-06, 12.11 rule 1; D-EC-1807, D-EC-1808): the
- * people on a homeowner's project and its checklist. Owner only, as every home project route
- * (another member's project is 404); behind `features.plan_studio` like the projects themselves.
+ * people on a homeowner's project and its checklist; behind `features.plan_studio` like the projects
+ * themselves. W0.03: any member reads People and the checklist; the owner and the project's
+ * professional add and tick steps; only the owner removes one. A stranger gets 404.
  *
  * People: the owner, then everyone invited to one of the project's plans with their role in plain
  * words (BF-140 plan members), each once with the plans they are on. A pending invitation shows only
@@ -78,41 +81,59 @@ export class HomeProjectTeamService {
     return { archived: head.archived };
   }
 
+  /**
+   * W0.03: one People list for every member. The project's members (`project_members`, the list the
+   * Members screen reads) come first; during the migration the people invited to one of the
+   * project's plans (`plan_members`) are merged in, each person once with the widest role and the
+   * plans they are on. Any member may read it; a pending number shows its last four digits to the
+   * owner only.
+   */
   async people(actor: UserActor, projectId: string): Promise<HomeProjectPeople> {
     await this.projects.assertOn();
     const me = actor.userId;
-    await this.own(this.db, me, projectId);
+    const head = await projectAccess(this.db, me, projectId, 'view', { missing: 'NOT_FOUND' });
+    const isOwner = head.owner_user_id === me;
     const [owner] = (await this.db.execute(sql`
-      SELECT name FROM users WHERE id = ${me}`)) as unknown as { name: string | null }[];
-    const rows = (await this.db.execute(sql`
+      SELECT name FROM users WHERE id = ${head.owner_user_id}`)) as unknown as {
+      name: string | null;
+    }[];
+    type Row = {
+      id: string;
+      user_id: string | null;
+      role: PersonRole;
+      status: PlanMemberStatus;
+      invited_phone_last4: string | null;
+      name: string | null;
+      plan_id: string | null;
+      title: string | null;
+    };
+    const members = (await this.db.execute(sql`
+      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, u.name,
+             NULL::uuid AS plan_id, NULL::text AS title
+        FROM project_members m
+        LEFT JOIN users u ON u.id = m.user_id AND u.status <> 'deleted'
+       WHERE m.project_id = ${projectId} AND m.status IN ('invited', 'active')
+       ORDER BY m.created_at, m.id`)) as unknown as Row[];
+    const planRows = (await this.db.execute(sql`
       SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, u.name, p.id AS plan_id,
              p.title
         FROM plan_members m
         JOIN home_plans p ON p.id = m.plan_id AND p.deleted_at IS NULL
         LEFT JOIN users u ON u.id = m.user_id AND u.status <> 'deleted'
-       WHERE p.project_id = ${projectId} AND p.owner_user_id = ${me}
+       WHERE p.project_id = ${projectId} AND p.owner_user_id = ${head.owner_user_id}
          AND m.status IN ('invited', 'active')
-       ORDER BY m.created_at, p.title`)) as unknown as {
-      id: string;
-      user_id: string | null;
-      role: PlanMemberRole;
-      status: PlanMemberStatus;
-      invited_phone_last4: string | null;
-      name: string | null;
-      plan_id: string;
-      title: string;
-    }[];
+       ORDER BY m.created_at, p.title`)) as unknown as Row[];
     // One entry per person (an account, or a pending number per invitation), with their plans.
     const byKey = new Map<string, HomeProjectPerson>();
-    const rank: Record<PlanMemberRole, number> = { editor: 3, commenter: 2, viewer: 1 };
-    for (const r of rows) {
+    for (const r of [...members, ...planRows]) {
+      if (r.user_id === head.owner_user_id) continue;
       const key = r.user_id ?? `invite:${r.id}`;
-      const plan = { plan_id: r.plan_id, title: r.title };
+      const plan = r.plan_id ? { plan_id: r.plan_id, title: r.title ?? '' } : null;
       const seen = byKey.get(key);
       if (seen) {
-        seen.plans.push(plan);
+        if (plan) seen.plans.push(plan);
         // The widest role and the furthest status, so the list never hides what they can do.
-        if (seen.role !== 'owner' && rank[r.role] > rank[seen.role]) seen.role = r.role;
+        if (seen.role !== 'owner' && RANK[r.role] > RANK[seen.role]) seen.role = r.role;
         if (r.status === 'active') seen.status = 'active';
         continue;
       }
@@ -120,9 +141,9 @@ export class HomeProjectTeamService {
         role: r.role,
         status: r.status,
         first_name: r.user_id ? firstName(r.name) : null,
-        phone_last4: r.user_id ? null : r.invited_phone_last4,
-        is_me: false,
-        plans: [plan],
+        phone_last4: r.user_id || !isOwner ? null : r.invited_phone_last4,
+        is_me: r.user_id === me,
+        plans: plan ? [plan] : [],
       });
     }
     return {
@@ -133,7 +154,7 @@ export class HomeProjectTeamService {
           status: 'owner',
           first_name: firstName(owner?.name),
           phone_last4: null,
-          is_me: true,
+          is_me: isOwner,
           plans: [],
         },
         ...byKey.values(),
@@ -190,7 +211,8 @@ export class HomeProjectTeamService {
     const me = actor.userId;
     this.screen(body.title, body.who);
     return this.db.transaction(async (tx) => {
-      const p = await this.own(tx, me, projectId, true);
+      // W0.03: the owner or the project's professional adds steps.
+      const p = await this.own(tx, me, projectId, true, 'job');
       if (p.archived) throw new ApiError('PROJECT_ARCHIVED');
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n, COALESCE(max(position), -1)::int AS last
@@ -226,7 +248,8 @@ export class HomeProjectTeamService {
     const me = actor.userId;
     this.screen(body.title, body.who);
     return this.db.transaction(async (tx) => {
-      const p = await this.own(tx, me, projectId, true);
+      // W0.03: the owner or the project's professional edits and ticks steps.
+      const p = await this.own(tx, me, projectId, true, 'job');
       if (p.archived) throw new ApiError('PROJECT_ARCHIVED');
       const rows = (await tx.execute(sql`
         SELECT id, done_at FROM home_project_steps

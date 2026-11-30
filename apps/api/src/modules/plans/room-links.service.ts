@@ -28,6 +28,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { PlansService } from './plans.service';
+import { LiveRulesService } from '../rulebook/live-rules.service';
 
 interface LinkRow {
   id: string;
@@ -84,6 +85,7 @@ export class RoomLinksService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly plans: PlansService,
     private readonly settings: SettingsService,
+    private readonly live: LiveRulesService,
   ) {}
 
   private get db() {
@@ -135,11 +137,13 @@ export class RoomLinksService {
       }
       // Stored as the design module stores a save: states normalised, v2, the server's report.
       const scene = upgradeScene(normaliseSceneStates(projection.scene));
-      const report = validateScene(scene);
+      const report = validateScene(scene, { rules: this.live.forScene(scene) });
       const title = `${plan.title}: ${room.name}`.slice(0, 120);
       const [project] = (await tx.execute(sql`
-        INSERT INTO design_projects (owner_user_id, title, room_type, current_version)
-        VALUES (${me}, ${title}, ${scene.room.room_type}::room_type, 1)
+        INSERT INTO design_projects (owner_user_id, title, room_type, current_version, home_project_id)
+        VALUES (${me}, ${title}, ${scene.room.room_type}::room_type, 1,
+                (SELECT hp.id FROM home_plans p JOIN home_projects hp ON hp.id = p.project_id
+                  WHERE p.id = ${planId} AND hp.owner_user_id = ${me} AND hp.deleted_at IS NULL))
         RETURNING id`)) as unknown as { id: string }[];
       await tx.execute(sql`
         INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)

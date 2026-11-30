@@ -174,9 +174,8 @@ describe('GET /me/badges', () => {
       .post(`${CONV}/${id}/read`)
       .set(bearer(pro.token))
       .send({ last_read_message_id: last!.id })
-      .expect((res) => {
-        if (res.status !== 200 && res.status !== 204) throw new Error(`read ${res.status}`);
-      });
+      // W0.07 (AC-07): was 200 or 204; mark-read is @HttpCode(204).
+      .expect(204);
     await request(server())
       .post('/api/v1/notifications/read')
       .set(bearer(pro.token))

@@ -38,7 +38,7 @@
   background: var(--tv-bg-subtle);
 }
 .input {
-  max-width: 560px; /* token-lint-ignore: field width, no layout token */
+  max-width: 560px; /* token-lint-ignore: reading-width cap for the rating form */
 }
 .chosen {
   border-color: var(--tv-border-strong);

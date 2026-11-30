@@ -53,7 +53,9 @@ test('comments, versions, export and share', async ({ page }, info) => {
   await stage.focus();
   await page.keyboard.press('f');
   await stage.click({ position: { x: 60, y: 60 } });
-  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible({
+  // W0.07: the canvas run also starts the realtime service (G-16), so a change is saved live; the
+  // save path's plain "Saved" is checked in canvas-realtime.spec.ts with the service stopped.
+  await expect(page.getByRole('status').filter({ hasText: /^Saved live$/ })).toBeVisible({
     timeout: 10_000,
   });
 

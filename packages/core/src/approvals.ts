@@ -1,0 +1,137 @@
+/**
+ * Scenario 2 W0.04, the unified approval record: the one canonical form of what a person approved.
+ * The API (each approval flow) and the worker (the backfill of older decisions) build the snapshot
+ * here, from the frozen source rows, and hash `canonicalJson(snapshot)` with SHA-256, so a live
+ * approval and a backfilled one of the same subject give the same `content_hash`.
+ *
+ * Every value is normalised here: ids lower case, versions and amounts integers, timestamps never
+ * included (drivers return them as strings or as Dates). Pure functions; no hashing here, so the
+ * package stays usable in the browser (the API and worker hash with node:crypto).
+ */
+
+/** Sorted keys, no spaces, `undefined` dropped; arrays keep their order. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+export const APPROVAL_SUBJECT_KINDS = [
+  'estimate',
+  'plan_quote',
+  'execution',
+  'redesign',
+  'plan_version',
+  'design_version',
+] as const;
+export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
+
+export const APPROVAL_SCOPES = ['commercial', 'design', 'execution'] as const;
+export type ApprovalScope = (typeof APPROVAL_SCOPES)[number];
+
+export const APPROVAL_DECISIONS = ['approved', 'rejected', 'withdrawn', 'superseded'] as const;
+export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number];
+
+export const APPROVER_ROLES = ['homeowner', 'professional'] as const;
+export type ApproverRole = (typeof APPROVER_ROLES)[number];
+
+/** What `deletion.ts` writes over an erased approver's name (the freeze trigger allows only this). */
+export const APPROVAL_FORMER_MEMBER = 'Former Tatva member';
+
+/** The kinds the generic `POST /home-projects/:id/approvals` takes; the four flows own the rest. */
+export const GENERIC_APPROVAL_KINDS = ['plan_version', 'design_version'] as const;
+export type GenericApprovalKind = (typeof GENERIC_APPROVAL_KINDS)[number];
+
+/** The wording a person reads before the generic design approval (versioned; never changed in place). */
+export const DESIGN_APPROVAL_WORDING_VERSION = 'design-approve-v1';
+export const designApprovalWording = (title: string, version: number) =>
+  `I approve ${title}, version ${version}, as the design to work from. This is my own choice; it is not a contract and no money moves through Tatva.`;
+
+/** The estimate's wording version for approvals rows (the accept route has no wording of its own). */
+export const ESTIMATE_APPROVAL_WORDING_VERSION = 'estimate-accept-v1';
+export const REDESIGN_APPROVAL_WORDING_VERSION = 'redesign-approve-v1';
+
+const id = (v: string | null | undefined) => (v ? v.toLowerCase() : null);
+const int = (v: number | string | null | undefined) =>
+  v === null || v === undefined ? null : Math.trunc(Number(v));
+
+/** A professional's estimate at a version, with the design it was accepted against. */
+export function estimateSnapshot(s: {
+  job_id: string;
+  version: number | string;
+  total_paise: number | string;
+  design_project_id: string | null;
+  design_version: number | string | null;
+  board_id: string | null;
+}) {
+  return {
+    kind: 'estimate' as const,
+    job_id: id(s.job_id),
+    version: int(s.version),
+    total_paise: int(s.total_paise),
+    design: s.design_project_id
+      ? { design_project_id: id(s.design_project_id), version: int(s.design_version) }
+      : null,
+    board_id: id(s.board_id),
+  };
+}
+
+/** A quotation linked to a plan version; its own frozen snapshot hash stands for its lines. */
+export function planQuoteSnapshot(s: {
+  quote_id: string;
+  plan_id: string;
+  plan_version: number | string;
+  snapshot_hash: string;
+}) {
+  return {
+    kind: 'plan_quote' as const,
+    quote_id: id(s.quote_id),
+    plan_id: id(s.plan_id),
+    plan_version: int(s.plan_version),
+    snapshot_hash: s.snapshot_hash.toLowerCase(),
+  };
+}
+
+/** A plan version approved for execution, with the submitted review it rests on. */
+export function executionSnapshot(s: {
+  plan_id: string;
+  version: number | string;
+  review_id: string | null;
+}) {
+  return {
+    kind: 'execution' as const,
+    plan_id: id(s.plan_id),
+    version: int(s.version),
+    review_id: id(s.review_id),
+  };
+}
+
+/** A room redesign version (its picture is the version's file). */
+export function redesignSnapshot(s: {
+  design_project_id: string;
+  version_id: string;
+  number: number | string;
+  file_id: string | null;
+}) {
+  return {
+    kind: 'redesign' as const,
+    design_project_id: id(s.design_project_id),
+    version_id: id(s.version_id),
+    number: int(s.number),
+    file_id: id(s.file_id),
+  };
+}
+
+/** A plan or studio design at a version (the generic approval). */
+export function versionSnapshot(s: {
+  kind: GenericApprovalKind;
+  subject_id: string;
+  version: number | string;
+}) {
+  return { kind: s.kind, subject_id: id(s.subject_id), version: int(s.version) };
+}

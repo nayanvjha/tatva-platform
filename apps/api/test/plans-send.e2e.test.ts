@@ -240,6 +240,7 @@ describe('send a plan to a professional (DS-061)', () => {
       ho.token,
       k.enquiryBody(third.proId, undefined, { origin: 'studio_plan' }),
     );
-    expect([200, 201]).toContain(res.status);
+    // W0.07 (AC-07): was [200, 201]; a new enquiry answers 201 (200 is only an idempotent replay).
+    expect(res.status).toBe(201);
   });
 });

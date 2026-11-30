@@ -80,6 +80,8 @@ import { RoomPhotosService } from './rooms.service';
   // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).
   // ARD 03C: the workspace module reuses the redesign, versions and saved-room services.
   exports: [
+    // W0.04: the redesign approval routes (modules/projects) read the owner's view through it.
+    RedesignSharesService,
     AiGatewayService,
     AiContextService,
     AiRunsService,

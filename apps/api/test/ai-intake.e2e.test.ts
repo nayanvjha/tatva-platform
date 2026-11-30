@@ -5,7 +5,11 @@ import { INTAKE_FIXTURES } from '@tatva/ai';
 import { AiRunList, AiStatus, ErrorEnvelope, RoomPhotoCheck } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { AiRegistry } from '@tatva/ai';
+import type { AiProvider } from '@tatva/contracts';
 import { AiIntakeService } from '../src/modules/ai/intake';
+import { AI_REGISTRY } from '../src/modules/ai/registry.token';
+import { FAKE_FALLBACK_MODEL, runsOf, useFallbackRoute } from './fallback-route';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 import { sha, uploads } from './uploads';
@@ -286,6 +290,54 @@ describe('POST /ai/room-photos: rules around the check', () => {
       (await request(server()).get('/api/v1/ai/runs').set(bearer(ho.token)).expect(200)).body,
     );
     expect(list.data).toEqual([]);
+  });
+
+  it('W0.05 AC-06: the primary fails, the fallback answers through callCapability, one run names it', async () => {
+    const fileId = await photo(ho.token, bytesOf('ok.png'));
+    const before = (await runsOf(h, ho.userId, 'room_analysis')).length;
+    const restore = await useFallbackRoute(h, 'room_analysis');
+    try {
+      const res = await check(ho.token, fileId).expect(200);
+      expect(RoomPhotoCheck.parse(res.body).result).toBe('ok');
+      const runs = await runsOf(h, ho.userId, 'room_analysis');
+      expect(runs).toHaveLength(before + 1);
+      expect(runs[0]).toMatchObject({ status: 'done', answered_model: FAKE_FALLBACK_MODEL });
+    } finally {
+      await restore();
+    }
+  });
+
+  it('W0.05 AC-07: an answer outside its contract on every route is the old 503, nothing reaches the member', async () => {
+    const fileId = await photo(ho.token, bytesOf('ok.png'));
+    const restore = await useFallbackRoute(h, 'room_analysis');
+    const registry = h.app.get<AiRegistry>(AI_REGISTRY);
+    const fake = (registry as unknown as { adapters: Map<string, AiProvider> }).adapters.get(
+      'fake',
+    )!;
+    const real = fake.analyseImage.bind(fake);
+    let calls = 0;
+    fake.analyseImage = async (req) => {
+      calls += 1;
+      return { ...(await real(req)), output: { refusal: 'a cat', warnings: 'none' } };
+    };
+    try {
+      const res = await check(ho.token, fileId).expect(503);
+      expect(code(res.body)).toMatchObject({
+        code: 'AI_DISABLED',
+        details: { reason: 'unavailable' },
+      });
+      expect(res.body).not.toHaveProperty('result');
+      // The primary is down (one call and one retry), then the fallback answers outside the contract.
+      expect(calls).toBe(3);
+      const [run] = await runsOf(h, ho.userId, 'room_analysis');
+      expect(run).toMatchObject({ status: 'failed' });
+      const [stored] = await h.db.sql<{ output: unknown; error_code: string }[]>`
+        SELECT output, error_code FROM ai_runs WHERE id = ${run!.id}`;
+      expect(stored).toEqual({ output: null, error_code: 'PROVIDER_UNAVAILABLE' });
+    } finally {
+      fake.analyseImage = real;
+      await restore();
+    }
   });
 
   it('applies the ai.write rate bucket', async () => {

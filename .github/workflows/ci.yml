@@ -140,3 +140,89 @@ jobs:
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
+
+  # W0.07: the four canvas UI specs, which skip unless CANVAS_E2E=on. The stub serves the canvas
+  # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.
+  canvas-e2e:
+    name: canvas UI (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@tatva/web --filter=@tatva/realtime
+      - run: pnpm --filter @tatva/web exec playwright install --with-deps chromium
+      - name: Canvas specs (CANVAS_E2E=on)
+        run: pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-realtime.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          CANVAS_E2E: 'on'
+      - name: Upload the canvas report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-e2e-report
+          path: apps/web/test-results
+          if-no-files-found: ignore
+
+  # W0.07: five flows (sign in, plan save and restore, estimate accept, share link, export) against
+  # the real API and worker on a temporary database, Valkey and the S3 stand-in. No stub, no secret:
+  # the test sign-in code, the fake Tatva AI adapter and test-only S3 identities.
+  real-api-e2e:
+    name: real API flows (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      valkey:
+        image: valkey/valkey:8
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      TEST_VALKEY_URL: redis://127.0.0.1:6379
+      TEST_S3_ENDPOINT: http://127.0.0.1:9002
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@tatva/web --filter=@tatva/api --filter=@tatva/worker
+      - run: pnpm --filter @tatva/web exec playwright install --with-deps chromium
+      - name: S3 stand-in (SeaweedFS; same test-only identities as local)
+        run: |
+          docker run -d --name s3 -p 9002:8333 \
+            -v "$PWD/infra/local/s3-identities.json:/etc/s3-identities.json:ro" \
+            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/s3-identities.json \
+            -volume.max=100 -master.volumeSizeLimitMB=64
+          for _ in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9002/)" != 000 ] && exit 0
+            sleep 1
+          done
+          docker logs s3; exit 1
+      - name: Real API flows (REAL_API_E2E=on)
+        run: pnpm --filter @tatva/web exec playwright test --project=real-api --project=real-api-phone
+        env:
+          CI: 'true'
+          REAL_API_E2E: 'on'
+          REAL_API_LOG_DIR: ${{ github.workspace }}/real-api-report
+      - name: Upload the traces and the API and worker logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-api-e2e-report
+          path: real-api-report
+          if-no-files-found: ignore

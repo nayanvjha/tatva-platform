@@ -41,6 +41,8 @@ export function conversationKit(h: Harness, prefix: string) {
   /** Starts an enquiry and returns the created conversation and first message. */
   async function enquire(token: string, professionalId: string, text = FIRST) {
     const res = await start(token, enquiryBody(professionalId, text));
+    // Two answers on purpose (W0.07, AC-07): a helper; 201 starts a conversation, 200 returns the
+    // open one the homeowner already has with this professional.
     if (res.status !== 201 && res.status !== 200) {
       throw new Error(`enquiry failed ${res.status}: ${JSON.stringify(res.body)}`);
     }

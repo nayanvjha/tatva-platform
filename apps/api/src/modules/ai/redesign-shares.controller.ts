@@ -11,7 +11,6 @@ import {
   Res,
 } from '@nestjs/common';
 import {
-  ApproveRedesignVersion,
   CreateRedesignShare,
   SendRedesignVersion,
   type Message,
@@ -105,28 +104,8 @@ export class RedesignSharesController {
     await this.shares.revoke(actor, versionId, shareId);
   }
 
-  @Post('versions/:versionId/approve')
-  @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
-  @HttpCode(200)
-  approve(
-    @CurrentUser() actor: UserActor,
-    @Param('versionId', uuid) versionId: string,
-    @Body(new ZodPipe(ApproveRedesignVersion)) _body: ApproveRedesignVersion,
-  ): Promise<RedesignSharing> {
-    return this.shares.approve(actor, versionId);
-  }
-
-  @Post('projects/:projectId/approval/withdraw')
-  @Access(HOMEOWNER)
-  @RateLimit(AI_WRITE)
-  @HttpCode(200)
-  withdraw(
-    @CurrentUser() actor: UserActor,
-    @Param('projectId', uuid) projectId: string,
-  ): Promise<RedesignSharing> {
-    return this.shares.withdraw(actor, projectId);
-  }
+  // W0.04: POST versions/:versionId/approve and projects/:projectId/approval/withdraw moved to
+  // `modules/projects/redesign-approval.controller.ts` (same paths), beside the approvals record.
 
   @Post('versions/:versionId/send')
   @Access(HOMEOWNER)

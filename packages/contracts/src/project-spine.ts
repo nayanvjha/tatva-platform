@@ -8,9 +8,13 @@ const isoInstant = z.iso.datetime({ offset: false });
  * boards (canvas documents and videos from G-13 and G-18). An asset points at an existing row; it
  * never owns bytes. Behind `features.project_spine` (404 when off) and the web session.
  */
-export const ProjectRole = z.enum(['owner', 'editor', 'commenter', 'viewer']);
+/**
+ * W0.03: `professional` is the homeowner's professional on the project: view, comment, edit assets,
+ * and update steps and job records; never manage members, rename, archive or delete.
+ */
+export const ProjectRole = z.enum(['owner', 'editor', 'commenter', 'viewer', 'professional']);
 export type ProjectRole = z.infer<typeof ProjectRole>;
-export const ProjectMemberRole = z.enum(['editor', 'commenter', 'viewer']);
+export const ProjectMemberRole = z.enum(['editor', 'commenter', 'viewer', 'professional']);
 export type ProjectMemberRole = z.infer<typeof ProjectMemberRole>;
 
 export const PROJECT_ASSET_KINDS = [
@@ -24,6 +28,8 @@ export const PROJECT_ASSET_KINDS = [
   'video_job',
   'board',
   'product',
+  /** W0.03: a studio design (design project) at a version. */
+  'design_version',
 ] as const;
 export const ProjectAssetKind = z.enum(PROJECT_ASSET_KINDS);
 export type ProjectAssetKind = z.infer<typeof ProjectAssetKind>;
@@ -141,6 +147,17 @@ export const ProjectAssetCreate = z.discriminatedUnion('kind', [
       plan_id: z.uuid(),
       plan_version: z.number().int().min(1).optional(),
       plan_room_id: z.string().min(1).max(64).optional(),
+      /** W0.03: a pinned link names its version (400 VALIDATION_FAILED without `plan_version`). */
+      pinned: z.boolean().optional(),
+      title,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('design_version'),
+      design_project_id: z.uuid(),
+      design_version: z.number().int().min(1).optional(),
+      pinned: z.boolean().optional(),
       title,
     })
     .strict(),

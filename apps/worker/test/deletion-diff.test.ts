@@ -43,6 +43,10 @@ const KEEP: Record<string, string> = {
   // plan's history (append-only, RESTRICT); it carries no text of theirs and reads "Former member".
   'home_plan_versions.created_by':
     "versions saved as an editor on another member's plan stay as that plan's history (DS-059)",
+  // Scenario 2 W0.04 (0093): the approvals record is append-only; the row stays and its name
+  // snapshot becomes the fixed former-member wording.
+  'approvals.approver_user_id':
+    'the approvals record is append-only; the name snapshot reads Former Tatva member (W0.04)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -231,9 +235,6 @@ async function seedEverything(): Promise<void> {
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
   await sql`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
             VALUES (${plan!.id}, 1, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
-  // SI-003 (0069): the confirm-geometry record of their plan goes with the plan.
-  await sql`INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
-            VALUES (${plan!.id}, '{}'::jsonb, ${erased})`;
   // G-10 (0073): the person is an editor on another member's project and added an upload and a
   // board there; their own project has a member and a plan asset. J-10 removes every one of these.
   const [spineProject] = await sql<{ id: string }[]>`
@@ -295,6 +296,10 @@ async function seedEverything(): Promise<void> {
                                      body_snapshot, totals_snapshot, snapshot_hash, linked_by_user_id)
             VALUES (${quotePlan!.id}, 1, 1, ${asProfessional!.id}, ${myPro}, 'Erased Pro Name', 'Quote',
                     '{}'::jsonb, '{}'::jsonb, ${'b'.repeat(64)}, ${other})`;
+  // SI-003 (0069): the person last changed the plan capture on another member's plan; the capture
+  // stays with its plan and no longer names them (W0.01, 29 Nov 2026).
+  await sql`INSERT INTO spatial_captures (plan_id, state, updated_by_user_id)
+            VALUES (${quotePlan!.id}, '{}'::jsonb, ${erased})`;
   // DS-063 (0043): the person's drawing sheet exports go, their PDF file marked deleted for J-15.
   const [sheets] = await sql<{ id: string }[]>`
     INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, derivation)
@@ -424,6 +429,29 @@ async function seedEverything(): Promise<void> {
     VALUES ('diff-supplier', 'Diff Supplier', '{}'::jsonb, now(), ${erased}) RETURNING id`;
   await sql`INSERT INTO catalogue_supplier_members (supplier_id, phone, user_id, status, linked_at)
             VALUES (${sup!.id}, '+919800000041', ${erased}, 'active', now())`;
+  // Scenario 2 W0.06 (0094): a 3D model they uploaded for the supplier stays with the supplier
+  // and no longer names them.
+  const [daFile] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+    VALUES ('7a7e11b0-0000-4000-8000-000000000001', 'design_asset', 'incoming/' || gen_random_uuid(),
+            'model/gltf-binary', 100)
+    RETURNING id`;
+  // Published under a permission that has since been revoked: the erasure must still pass.
+  const [daSrc] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_sources (kind, name, supplier_id)
+    VALUES ('supplier_sheet', 'Diff sheet', ${sup!.id}) RETURNING id`;
+  const [daPerm] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+                                              allow_display, allow_download, allow_transform,
+                                              allow_commercial)
+    VALUES (${daSrc!.id}, 'Diff owner', current_date - 2, 'Diff evidence', true, false, false, true)
+    RETURNING id`;
+  await sql`INSERT INTO design_assets (kind, status, title, file_id, permission_id, owner_kind,
+                                       owner_id, validation, published_at, created_by_user)
+            VALUES ('model', 'published', 'Diff model', ${daFile!.id}, ${daPerm!.id}, 'supplier',
+                    ${sup!.id}, 'passed', now(), ${erased})`;
+  await sql`UPDATE catalogue_source_permissions SET revoked_at = now(), revoked_reason = 'Diff revoked'
+             WHERE id = ${daPerm!.id}`;
   const [enq] = await sql<{ id: string }[]>`
     INSERT INTO catalogue_supplier_enquiries (supplier_id, product_name_snapshot, user_id, consent_at, consent_version)
     VALUES (${sup!.id}, 'Diff bed', ${erased}, now(), 'ec017-1') RETURNING id`;
@@ -438,6 +466,12 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO leads (kind, name, phone, email, message, consent_notice_id, converted_user_id)
             VALUES ('homeowner_interest', 'Asha Rao', '+919800000031', 'asha@example.test',
                     'Kitchen in Sector 56', ${notice!.id}, ${erased})`;
+
+  // W0.04: an approval the person made.
+  await sql`INSERT INTO approvals (subject_kind, subject_id, subject_version, scope, decision, approver_user_id,
+                                   approver_role, approver_name_snapshot, wording_version, content_hash)
+            VALUES ('execution', ${randomUUID()}, 1, 'execution', 'approved', ${erased}, 'professional',
+                    'Asha Rao', 'draft-counsel-2026-11-16', ${'d'.repeat(64)})`;
 
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
@@ -510,6 +544,10 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(
       await sql`SELECT visitor_user_id, visitor_name_snapshot FROM site_visits WHERE owner_user_id = ${other}`,
     ).toEqual([{ visitor_user_id: null, visitor_name_snapshot: 'Former Tatva professional' }]);
+    // W0.04: their approvals row stays with the former-member name (AC-10).
+    expect(
+      await sql`SELECT approver_name_snapshot AS name FROM approvals WHERE approver_user_id = ${erased}`,
+    ).toEqual([{ name: 'Former Tatva member' }]);
     // Their own plan's review, visit and approval went with the plan.
     expect(await sql`SELECT 1 FROM plan_reviews WHERE owner_user_id = ${erased}`).toEqual([]);
     expect(await sql`SELECT 1 FROM execution_approvals WHERE owner_user_id = ${erased}`).toEqual(

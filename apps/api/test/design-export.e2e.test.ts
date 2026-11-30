@@ -168,6 +168,9 @@ describe('design exports (TB10.2)', () => {
     expect(Date.parse(file.generated_at)).not.toBeNaN();
     const text = data.toString('utf8');
     expect(text.trimEnd().endsWith('0\nEOF')).toBe(true);
+    // W1.05: DXF 2000 with the millimetre header, so CAD tools open it at true size.
+    expect(text.startsWith('0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n')).toBe(true);
+    expect(text).toContain('\n9\n$INSUNITS\n70\n4\n');
     const dims = dxfTexts(text, 'DIMS');
     expect(dims).toContain('3600');
     expect(dims).toContain('4200');

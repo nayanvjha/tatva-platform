@@ -466,17 +466,26 @@ describe('hidden layers', () => {
   });
 });
 
-describe("a member's own canvas without a project", () => {
-  it("is the owner's alone", async () => {
-    const d = CanvasDocument.parse(
-      (
-        await as(viewer.token)
-          .post('/canvas/documents', { title: 'Mine' }, randomUUID())
-          .expect(201)
-      ).body,
-    );
-    expect(d).toMatchObject({ project_id: null, role: 'owner' });
-    await as(owner.token).get(`/canvas/documents/${d.id}`).expect(404);
+describe('W0.03: every new canvas belongs to a project (AC-09)', () => {
+  it('refuses a create without home_project_id with a validation error and writes nothing', async () => {
+    const [before] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM canvas_documents WHERE owner_user_id = ${viewer.userId}`;
+    const r = await as(viewer.token)
+      .post('/canvas/documents', { title: 'Mine' }, randomUUID())
+      .expect(400);
+    expect(codeOf(r.body)).toBe('VALIDATION_FAILED');
+    const [after] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM canvas_documents WHERE owner_user_id = ${viewer.userId}`;
+    expect(after!.n).toBe(before!.n);
     void ProjectMember;
+  });
+
+  it('a viewer cannot create a canvas in the project; a stranger gets 404', async () => {
+    for (const who of [viewer, stranger]) {
+      const r = await as(who.token)
+        .post('/canvas/documents', { title: 'Nope', home_project_id: projectId }, randomUUID())
+        .expect(404);
+      expect(codeOf(r.body)).toBe('PROJECT_NOT_FOUND');
+    }
   });
 });

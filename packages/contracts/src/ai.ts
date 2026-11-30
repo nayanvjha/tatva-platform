@@ -533,6 +533,8 @@ export const AdminAiRunDetail = z
       started_at: isoInstant.nullable(),
       nonce_set: z.boolean(),
       reserved_paise: z.number().int(),
+      /** W0.05: the model that answered when a fallback route answered (callCapability); else null. */
+      answered_model: z.string().nullable(),
     }),
     /** The request id of the first event that carries one (the request that queued the run). */
     request_id: z.string().nullable(),

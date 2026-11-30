@@ -638,6 +638,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'canvas_asset',
   // 0079 (G-15): canvas exports (PNG, JPG, PDF), server-only.
   'canvas_export',
+  // 0094 (Scenario 2 W0.06): a design asset file (3D model, texture, plan reference), server-only.
+  'design_asset',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1678,6 +1680,10 @@ export const designProjects = pgTable('design_projects', {
     onDelete: 'set null',
   }),
   approvedAt: tstz('approved_at'),
+  /** W0.03 (0091): the home project this room design belongs to; SET NULL on erasure. */
+  homeProjectId: uuid('home_project_id').references((): AnyPgColumn => homeProjects.id, {
+    onDelete: 'set null',
+  }),
   /** ARD 03A (0067, D-ARD-02): an AI Redesign workspace project is a `kind = 'workspace'` row. */
   kind: text('kind').notNull().default('design'),
   workspaceSettings: jsonb('workspace_settings')
@@ -1830,6 +1836,11 @@ export const M40_PROJECT_SPINE_TABLES = ['project_members', 'project_assets'] as
 /** G-13 (0077): Creative Canvas documents and elements. */
 export const M41_CANVAS_TABLES = ['canvas_documents', 'canvas_elements'] as const;
 /** G-15 (0080): canvas versions, comments, read markers, exports and share links. */
+/** AI3-03 (0088): the Tatva AI rulebook and its stored test cases. */
+export const M43_AI_RULEBOOK_TABLES = ['ai_rules', 'ai_rule_tests'] as const;
+/** AI3-04 (0089): the Tatva knowledge engine. */
+export const M44_KNOWLEDGE_TABLES = ['knowledge_items'] as const;
+
 export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_versions',
   'canvas_threads',
@@ -1838,11 +1849,12 @@ export const M42_CANVAS_COLLAB_TABLES = [
   'canvas_exports',
   'canvas_shares',
 ] as const;
+/** Scenario 2 W0.04 (0093): the one append-only approvals table. */
+export const M43_APPROVAL_TABLES = ['approvals'] as const;
 
-/** G-24 (0082): credits. */
-export const M43_CREDIT_TABLES = ['credit_accounts', 'credit_ledger', 'credit_prices'] as const;
-/** 0083: failed background jobs kept for staff. */
-export const M44_JOB_FAILURE_TABLES = ['job_failures'] as const;
+/** Scenario 2 W0.06 (0094): one record per design asset (models, materials, environments, plan references). */
+export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1896,8 +1908,15 @@ export const ALL_TABLES = [
   ...M40_PROJECT_SPINE_TABLES,
   ...M41_CANVAS_TABLES,
   ...M42_CANVAS_COLLAB_TABLES,
-  ...M43_CREDIT_TABLES,
-  ...M44_JOB_FAILURE_TABLES,
+  ...M43_AI_RULEBOOK_TABLES,
+  ...M44_KNOWLEDGE_TABLES,
+  // 0082 and 0084 credits, 0083 job failures: defined at the end of this file (W0.01 parity fix).
+  'credit_accounts',
+  'credit_ledger',
+  'credit_prices',
+  'job_failures',
+  ...M43_APPROVAL_TABLES,
+  ...M50_DESIGN_ASSET_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2009,6 +2028,8 @@ export const aiRuns = pgTable('ai_runs', {
   creditsCharged: integer('credits_charged').notNull().default(0),
   // G-24 (0082): the credit price shown when the run was asked for; the charge uses it.
   creditPrice: integer('credit_price'),
+  // W0.05 (0092): the model that answered when a fallback route answered (callCapability).
+  answeredModel: text('answered_model'),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {
@@ -2171,6 +2192,8 @@ export const contentLicences = pgTable('content_licences', {
   allowedEdit: boolean('allowed_edit').notNull(),
   allowedAiFeatures: boolean('allowed_ai_features').notNull().default(false),
   allowedAiTraining: boolean('allowed_ai_training').notNull().default(false),
+  /** 0094 (W0.06): a right no licence recorded before; false until a licence says so. */
+  allowedRedistribution: boolean('allowed_redistribution').notNull().default(false),
   attributionRequired: boolean('attribution_required').notNull(),
   attributionText: text('attribution_text'),
   attributionUrl: text('attribution_url'),
@@ -2611,6 +2634,10 @@ export const projects = pgTable('projects', {
   designProjectId: uuid('design_project_id'),
   designVersion: integer('design_version'),
   boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+  /** W0.03 (0091): the homeowner's home project this job hangs from; SET NULL on erasure. */
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
   acceptedEstimateVersion: integer('accepted_estimate_version'),
   acceptedAt: tstz('accepted_at'),
   closedAt: tstz('closed_at'),
@@ -3104,6 +3131,8 @@ export const catalogueSourcePermissions = pgTable('catalogue_source_permissions'
   allowAiTraining: boolean('allow_ai_training').notNull().default(false),
   /** EC-005 (0060): the server may fetch the supplier's feed and photos from `fetch_base_url`. */
   allowServerFetch: boolean('allow_server_fetch').notNull().default(false),
+  /** 0094 (W0.06): redistribution, false until a permission says so. */
+  allowRedistribution: boolean('allow_redistribution').notNull().default(false),
   attributionText: text('attribution_text'),
   expiresOn: date('expires_on'),
   removalTerms: text('removal_terms'),
@@ -3359,9 +3388,10 @@ export const planQuotes = pgTable('plan_quotes', {
   conversationId: uuid('conversation_id')
     .notNull()
     .references(() => conversations.id, { onDelete: 'cascade' }),
+  // W0.02 (0090): RESTRICT, so a raw delete cannot erase the homeowner's copy.
   professionalId: uuid('professional_id')
     .notNull()
-    .references(() => professionals.id, { onDelete: 'cascade' }),
+    .references(() => professionals.id, { onDelete: 'restrict' }),
   professionalNameSnapshot: text('professional_name_snapshot').notNull(),
   titleSnapshot: text('title_snapshot').notNull(),
   bodySnapshot: jsonb('body_snapshot').notNull(),
@@ -3372,7 +3402,9 @@ export const planQuotes = pgTable('plan_quotes', {
   status: text('status').notNull().default('linked'),
   linkedByUserId: uuid('linked_by_user_id')
     .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+    .references(() => users.id, { onDelete: 'restrict' }),
+  /** W0.02 (0090): the linker's name when linked; J-10 replaces it on erasure. */
+  linkedByNameSnapshot: text('linked_by_name_snapshot'),
   acceptedAt: tstz('accepted_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
@@ -3387,11 +3419,13 @@ export const planQuoteAcceptances = pgTable('plan_quote_acceptances', {
   action: text('action').notNull(),
   byUserId: uuid('by_user_id')
     .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+    .references(() => users.id, { onDelete: 'restrict' }),
   at: tstz('at').notNull().defaultNow(),
   wordingVersion: text('wording_version').notNull(),
   wording: text('wording').notNull().default(''),
   snapshotHash: text('snapshot_hash').notNull(),
+  /** W0.02 (0090): the member's name when recorded; J-10 replaces it on erasure. */
+  byNameSnapshot: text('by_name_snapshot'),
 });
 
 /** BF-141 / DS-054 (0057): a professional review of one plan version; written by the review service only. */
@@ -3945,6 +3979,13 @@ export const projectAssets = pgTable('project_assets', {
   catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, {
     onDelete: 'set null',
   }),
+  /** W0.03 (0091): a studio design at a version (composite key of `design_versions`). */
+  designProjectId: uuid('design_project_id').references(() => designProjects.id, {
+    onDelete: 'cascade',
+  }),
+  designVersion: integer('design_version'),
+  /** W0.03 (0091): a pinned plan or design link names its version. */
+  pinned: boolean('pinned').notNull().default(false),
   title: text('title'),
   sourceKind: text('source_kind').notNull(),
   madeWithAi: boolean('made_with_ai').notNull().default(false),
@@ -4173,4 +4214,204 @@ export const jobFailures = pgTable('job_failures', {
   }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   handledAt: tstz('handled_at'),
+});
+
+/**
+ * Scenario 2 W0.04 (0093): one row per human approval decision, append-only (the freeze trigger
+ * allows only the former-member name and a cleared home project). `subject_id` has no foreign key:
+ * erasure deletes the subjects and the row stays.
+ */
+export const approvals = pgTable('approvals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
+  subjectKind: text('subject_kind').notNull(),
+  subjectId: uuid('subject_id').notNull(),
+  subjectVersion: integer('subject_version').notNull(),
+  subjectRefId: uuid('subject_ref_id'),
+  scope: text('scope').notNull(),
+  decision: text('decision').notNull(),
+  approverUserId: uuid('approver_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  approverRole: text('approver_role').notNull(),
+  approverNameSnapshot: text('approver_name_snapshot').notNull(),
+  wordingVersion: text('wording_version').notNull(),
+  wording: text('wording').notNull().default(''),
+  contentHash: text('content_hash').notNull(),
+  pins: jsonb('pins').notNull().default({}),
+  supersedesId: uuid('supersedes_id').references((): AnyPgColumn => approvals.id, {
+    onDelete: 'restrict',
+  }),
+  backfilled: boolean('backfilled').notNull().default(false),
+  decidedAt: tstz('decided_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0088 Tatva AI rulebook (AI3-03)
+// ---------------------------------------------------------------------------------------------
+
+export const aiRuleDomain = pgEnum('ai_rule_domain', [
+  'architecture',
+  'interior',
+  'exterior',
+  'furniture',
+  'wall',
+  'ceiling',
+  'lighting',
+  'decor',
+  'materials',
+  'spatial',
+  'engineering',
+  'manufacturing',
+]);
+export const aiRuleKind = pgEnum('ai_rule_kind', ['instruction', 'constraint', 'check']);
+export const aiRuleBasis = pgEnum('ai_rule_basis', [
+  'measured',
+  'standard',
+  'drawing',
+  'expert',
+  'assumption',
+]);
+export const aiRuleConfidence = pgEnum('ai_rule_confidence', ['low', 'medium', 'high']);
+export const aiRuleStatus = pgEnum('ai_rule_status', [
+  'draft',
+  'tested',
+  'approved',
+  'active',
+  'retired',
+]);
+export const aiRuleSourceKind = pgEnum('ai_rule_source_kind', ['seed', 'staff', 'ai']);
+
+/** AI3-03 (0088): one rule version; one active version per id. */
+export const aiRules = pgTable(
+  'ai_rules',
+  {
+    id: text('id').notNull(),
+    version: integer('version').notNull(),
+    domain: aiRuleDomain('domain').notNull(),
+    kind: aiRuleKind('kind').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    intendedBehaviour: text('intended_behaviour').notNull().default(''),
+    value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+    appliesTo: jsonb('applies_to').$type<Record<string, unknown>>().notNull().default({}),
+    source: text('source').notNull(),
+    basis: aiRuleBasis('basis').notNull(),
+    confidence: aiRuleConfidence('confidence').notNull(),
+    status: aiRuleStatus('status').notNull().default('draft'),
+    sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+    createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
+    approvedBy: uuid('approved_by').references(() => staff.id, { onDelete: 'restrict' }),
+    approvedAt: tstz('approved_at'),
+    approverNote: text('approver_note'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.version] })],
+);
+
+/** AI3-03 (0088): a stored case for one rule version and its last result. */
+export const aiRuleTests = pgTable('ai_rule_tests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ruleId: text('rule_id').notNull(),
+  version: integer('version').notNull(),
+  case: jsonb('case').$type<Record<string, unknown>>().notNull(),
+  expected: jsonb('expected').$type<Record<string, unknown>>().notNull(),
+  lastResult: text('last_result'),
+  lastRunAt: tstz('last_run_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------------------------
+// 0089 Tatva knowledge engine (AI3-04)
+// ---------------------------------------------------------------------------------------------
+
+export const knowledgeKind = pgEnum('knowledge_kind', [
+  'material',
+  'palette',
+  'style',
+  'lighting',
+  'ceiling',
+  'wall',
+  'furniture_size',
+  'principle',
+]);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * AI3-04 (0089): one knowledge item version; one active version per (kind, key, region). `tsv` is
+ * a generated column (read only). pgvector is not added until a retrieval eval shows full-text misses.
+ */
+export const knowledgeItems = pgTable('knowledge_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: knowledgeKind('kind').notNull(),
+  key: text('key').notNull(),
+  region: text('region'),
+  version: integer('version').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+  basis: aiRuleBasis('basis').notNull(),
+  sourceId: text('source_id'),
+  tags: text('tags').array().notNull().default([]),
+  roomTypes: text('room_types').array().notNull().default([]),
+  styles: text('styles').array().notNull().default([]),
+  materials: text('materials').array().notNull().default([]),
+  budgetBand: text('budget_band'),
+  status: aiRuleStatus('status').notNull().default('draft'),
+  sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+  createdBy: uuid('created_by').references(() => staff.id, { onDelete: 'set null' }),
+  reviewedBy: uuid('reviewed_by').references(() => staff.id, { onDelete: 'restrict' }),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  tsv: tsvector('tsv').generatedAlwaysAs(
+    sql`setweight(to_tsvector('english'::regconfig, title), 'A') || setweight(to_tsvector('english'::regconfig, body), 'B') || setweight(to_tsvector('english'::regconfig, knowledge_tags_text(tags)), 'C')`,
+  ),
+});
+
+/**
+ * Scenario 2 W0.06 (0094, AD-S2-07): one design asset (a model, material, environment or plan
+ * reference) under a licence or a catalogue permission. Past `awaiting_permission` a right is
+ * required (CHECK); approved and published need that right to allow display (trigger). Rights are
+ * read through `asset_rights_v`, never from these columns alone.
+ */
+export const designAssets = pgTable('design_assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  status: libraryAssetStatus('status').notNull().default('awaiting_permission'),
+  title: text('title').notNull(),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'restrict' }),
+  originalFileId: uuid('original_file_id').references(() => files.id, { onDelete: 'restrict' }),
+  sourceId: uuid('source_id').references(() => contentSources.id, { onDelete: 'restrict' }),
+  licenceId: uuid('licence_id').references(() => contentLicences.id, { onDelete: 'restrict' }),
+  permissionId: uuid('permission_id').references(() => catalogueSourcePermissions.id, {
+    onDelete: 'restrict',
+  }),
+  ownerKind: text('owner_kind').notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  variantId: uuid('variant_id').references(() => catalogueVariants.id, { onDelete: 'restrict' }),
+  variantSlot: text('variant_slot'),
+  attributionText: text('attribution_text'),
+  validation: text('validation').notNull().default('not_required'),
+  validationReasons: jsonb('validation_reasons'),
+  polygonCount: integer('polygon_count'),
+  textureCount: smallint('texture_count'),
+  maxTexturePx: integer('max_texture_px'),
+  bboxWidthMm: integer('bbox_width_mm'),
+  bboxDepthMm: integer('bbox_depth_mm'),
+  bboxHeightMm: integer('bbox_height_mm'),
+  upAxis: text('up_axis'),
+  validatedAt: tstz('validated_at'),
+  publishedAt: tstz('published_at'),
+  removedAt: tstz('removed_at'),
+  createdByStaff: uuid('created_by_staff').references(() => staff.id, { onDelete: 'set null' }),
+  createdByUser: uuid('created_by_user').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

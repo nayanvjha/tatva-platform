@@ -36,8 +36,10 @@ export const OPENAI_IMAGE_ADAPTER = 'openai-image';
 /**
  * The image model a route uses unless `ai.routes` names another. `gpt-image-2` is documented in the
  * image guide (https://developers.openai.com/api/docs/guides/image-generation, read 23 Nov 2026:
- * "For `gpt-image-2`, omit this parameter" about `input_fidelity`, and its price table). No
- * `OPENAI_API_KEY` exists on staging, so the model list call was not run.
+ * "For `gpt-image-2`, omit this parameter" about `input_fidelity`, and its price table). (Written
+ * before an `OPENAI_API_KEY` was on staging.) AI3-13: OpenAI's deprecations page (read 27 Nov 2026)
+ * retires `gpt-image-2` on 10 Feb 2027, replacement `gpt-image-2.6-sunburst` or `-flare`; the switch
+ * waits for the new model's price line.
  */
 export const OPENAI_IMAGE_DEFAULT_MODEL = 'gpt-image-2';
 

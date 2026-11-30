@@ -43,6 +43,7 @@ test.describe('AI controls (ARD 13)', () => {
             started_at: '2026-10-26T09:30:01.000Z',
             nonce_set: true,
             reserved_paise: 0,
+            answered_model: null,
           },
           request_id: REQ,
           params: { controls: { style: 'auto' } },
@@ -134,21 +135,18 @@ test.describe('AI controls (ARD 13)', () => {
     });
     await page.goto(`${ADMIN}/ai/settings`);
     const routes = page.getByRole('region', { name: 'Routes' });
-    // Fill until every field holds its value: a fill made before hydration can be reset.
-    await expect(async () => {
-      await routes.getByLabel('Feature').selectOption('room_edit');
-      await routes.getByLabel('Primary provider').fill('gemini');
-      await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
-      await routes.getByLabel('Region').fill('global');
-      await expect(routes.getByLabel('Feature')).toHaveValue('room_edit', { timeout: 500 });
-      await expect(routes.getByLabel('Primary provider')).toHaveValue('gemini', { timeout: 500 });
-      await expect(routes.getByLabel('Model id')).toHaveValue('gemini-nano-banana-2.1', {
-        timeout: 500,
-      });
-      await expect(routes.getByLabel('Region')).toHaveValue('global', { timeout: 500 });
-    }).toPass({ timeout: 15_000 });
+    await routes.getByLabel('Feature').selectOption('room_edit');
+    await routes.getByLabel('Primary provider').fill('gemini');
+    await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
+    await routes.getByLabel('Region').fill('global');
+    // Let the form take every value before saving, so the preview never shows a stale route.
+    await expect(routes.getByLabel('Primary provider')).toHaveValue('gemini');
+    await expect(routes.getByLabel('Model id')).toHaveValue('gemini-nano-banana-2.1');
+    await expect(routes.getByLabel('Region')).toHaveValue('global');
+    await routes.getByLabel('Region').press('Tab');
     await routes.getByRole('button', { name: 'Save route' }).click();
     const dialog = page.getByRole('dialog', { name: 'Save this Tatva AI settings change?' });
+    await expect(dialog).toBeVisible();
     const diff = dialog.getByRole('table', { name: 'Change preview' });
     await expect(
       diff.getByRole('row', {

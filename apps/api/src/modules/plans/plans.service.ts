@@ -7,8 +7,11 @@ import {
   type PlanSite,
   type PlanDetail,
   type PlanFinding,
+  type FinishSchedule,
+  type FinishScheduleQuery,
   type PlanBoq,
   type PlanBoqQuery,
+  type PlanMaterialBoq,
   type PlanReportQuery,
   type PlanReview,
   type PlanValidationReport,
@@ -27,6 +30,11 @@ import {
   assembleSpatialIndex,
   boqCsv,
   buildValidationReport,
+  finishesFromCatalogue,
+  finishSchedule,
+  materialBoq,
+  materialBoqCsv,
+  type FinishInfo,
   catalogueVariantRefs,
   upgradePlan,
   type VerifiedSize,
@@ -253,31 +261,34 @@ export class PlansService {
     id: string,
     query: PlanBoqQuery,
   ): Promise<{ boq: PlanBoq; filename: string }> {
+    const out = await this.boqGrouped(actor, id, { ...query, group: 'room' });
+    return { boq: out.boq as PlanBoq, filename: out.filename };
+  }
+
+  /** Scenario 2 W2.08: `GET /plans/:id/boq?group=`, by room (the default) or by material. */
+  async boqGrouped(
+    actor: UserActor,
+    id: string,
+    query: PlanBoqQuery,
+  ): Promise<{ boq: PlanBoq | PlanMaterialBoq; filename: string }> {
     await this.assertOn();
     const { plan } = await this.access(this.db, actor.userId, id, 'read');
     if (query.version !== undefined && query.version !== plan.current_version)
       await this.access(this.db, actor.userId, id, 'history');
-    const rows = (await this.db.execute(sql`
-      SELECT p.id, p.title, v.version, v.scene, v.created_at
-        FROM home_plans p
-        JOIN home_plan_versions v
-          ON v.plan_id = p.id AND v.version = COALESCE(${query.version ?? null}::int, p.current_version)
-       WHERE p.id = ${id} AND p.deleted_at IS NULL`)) as unknown as {
-      id: string;
-      title: string;
-      version: number;
-      scene: unknown;
-      created_at: string | Date;
-    }[];
-    const row = rows[0];
-    if (!row) throw new ApiError('NOT_FOUND');
+    const row = await this.storedVersion(id, query.version ?? null);
     const scene = PlansService.readStored(row.id, row.scene);
-    const boq = planBoq(scene, {
+    const opts = {
       generated_at: iso(row.created_at),
       plan_id: row.id,
       version: row.version,
       ...(query.units ? { units: query.units } : {}),
-    });
+    };
+    // Scenario 2 W2.08: by material, the same surfaces grouped by finish (labels from the W0.06
+    // catalogue finishes, the code list as fallback).
+    const boq =
+      query.group === 'material'
+        ? materialBoq(scene, { ...opts, finishes: await this.finishList() })
+        : planBoq(scene, opts);
     return { boq, filename: PlansService.boqFilename(row.title, row.version) };
   }
 
@@ -287,8 +298,78 @@ export class PlansService {
     id: string,
     query: PlanBoqQuery,
   ): Promise<{ csv: string; filename: string }> {
-    const { boq, filename } = await this.boq(actor, id, query);
-    return { csv: boqCsv(boq), filename };
+    const { boq, filename } = await this.boqGrouped(actor, id, query);
+    return {
+      csv: boq.schema === 'boq-material-1' ? materialBoqCsv(boq) : boqCsv(boq),
+      filename:
+        boq.schema === 'boq-material-1'
+          ? filename.replace(/-boq\.csv$/, '-boq-by-material.csv')
+          : filename,
+    };
+  }
+
+  /**
+   * Scenario 2 W2.08: the finish schedule of a stored version, every surface of every closed room
+   * with its finish, surface reference and area, worked out from the stored scene (nothing stored).
+   * The current version needs `read`, another version `history`, as the BOQ. A signed-in member
+   * with no access to an existing plan gets 403 (AC-07); a missing plan or version 404.
+   */
+  async finishSchedule(
+    actor: UserActor,
+    id: string,
+    version: number,
+    query: FinishScheduleQuery,
+  ): Promise<FinishSchedule> {
+    await this.assertOn();
+    let current: number;
+    try {
+      current = (await this.access(this.db, actor.userId, id, 'read')).plan.current_version;
+      if (version !== current) await this.access(this.db, actor.userId, id, 'history');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'NOT_FOUND') {
+        const exists = (await this.db.execute(
+          sql`SELECT 1 FROM home_plans WHERE id = ${id} AND deleted_at IS NULL`,
+        )) as unknown as unknown[];
+        if (exists.length) throw new ApiError('FORBIDDEN');
+      }
+      throw err;
+    }
+    const row = await this.storedVersion(id, version);
+    return finishSchedule(PlansService.readStored(row.id, row.scene), {
+      generated_at: iso(row.created_at),
+      plan_id: row.id,
+      version: row.version,
+      finishes: await this.finishList(),
+      ...(query.units ? { units: query.units } : {}),
+    });
+  }
+
+  private async storedVersion(id: string, version: number | null) {
+    const rows = (await this.db.execute(sql`
+      SELECT p.id, p.title, v.version, v.scene, v.created_at
+        FROM home_plans p
+        JOIN home_plan_versions v
+          ON v.plan_id = p.id AND v.version = COALESCE(${version}::int, p.current_version)
+       WHERE p.id = ${id} AND p.deleted_at IS NULL`)) as unknown as {
+      id: string;
+      title: string;
+      version: number;
+      scene: unknown;
+      created_at: string | Date;
+    }[];
+    const row = rows[0];
+    if (!row) throw new ApiError('NOT_FOUND');
+    return row;
+  }
+
+  /** Scenario 2 W0.06 (AS-3): the finish source is `catalogue_finishes` by slug. */
+  private async finishList(): Promise<readonly FinishInfo[]> {
+    const rows = (await this.db.execute(sql`
+      SELECT slug, label, family, tone, swatch_hex, surfaces, verification
+        FROM catalogue_finishes ORDER BY slug LIMIT 500`)) as unknown as Parameters<
+      typeof finishesFromCatalogue
+    >[0];
+    return finishesFromCatalogue(rows);
   }
 
   /**

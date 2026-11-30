@@ -139,6 +139,9 @@ export const ESTIMATE = {
   askChanges: 'Ask for changes',
   askPrefill: 'About the estimate: ',
   acceptTitle: 'Accept this estimate?',
+  /** W0.04: the approval facts in the accept sheet. */
+  approvalSubject: (title: string) => `Estimate for ${title}`,
+  approvalDesignPin: (v: number) => `Linked design, version ${v}`,
   acceptBody: (v: number, name: string) => `You are agreeing to version ${v} with ${name}.`,
   notYet: 'Not yet',
   accepting: 'Accepting',

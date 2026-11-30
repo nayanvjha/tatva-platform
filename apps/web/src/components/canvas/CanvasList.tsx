@@ -7,11 +7,22 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { signInFor } from '@/lib/member-shell';
 import { createDocument, listDocuments } from './canvas-client';
+import { CanvasProjectSelect, useCanvasProjects } from './CanvasProjectSelect';
 import styles from './canvas.module.css';
 
-/** G-13: `/canvas`, the member's canvases with New canvas. */
+/**
+ * G-13: `/canvas`, the member's canvases with New canvas. W0.03: a new canvas is filed under the
+ * project picked here (`?project=` preselects the one the member came from).
+ */
 export function CanvasList() {
   const router = useRouter();
+  // Read once on the client; it only picks the default project after the list loads.
+  const [current] = useState<string | null>(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('project'),
+  );
+  const { projects, chosen, setChosen } = useCanvasProjects(current);
   const [docs, setDocs] = useState<CanvasDocument[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -22,14 +33,21 @@ export function CanvasList() {
     });
   }, []);
   const create = async () => {
-    const r = await createDocument('Untitled canvas');
+    if (!chosen) return;
+    const r = await createDocument('Untitled canvas', chosen);
     if (r.ok) router.push(`/canvas/${r.data.id}`);
   };
   return (
     <main className={styles.state}>
       <h1 className="t-title-1">Canvas</h1>
       <div>
-        <button type="button" className={styles.primary} onClick={() => void create()}>
+        <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={!chosen}
+          onClick={() => void create()}
+        >
           New canvas
         </button>
       </div>

@@ -5,6 +5,7 @@ import { errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 import { API, trackCKit, type LibraryMade } from './track-c-kit';
+import { libraryAiRefusals } from '../src/modules/ai/library-guard';
 
 /**
  * The rights invariant (Track C Part 14, TC14.6 item 3; D-TC-117, OD-01 and the content licensing
@@ -172,5 +173,119 @@ describe('the rights invariant (D-TC-117)', () => {
       [made[0]!.design, 'ok'],
       [null, 'unavailable'],
     ]);
+  });
+});
+
+describe('every asset kind through asset_rights_v (Scenario 2 W0.06, AC-03, AC-09)', () => {
+  const holder = '7a7e11b0-0000-4000-8000-000000000001';
+  const file = async () =>
+    (
+      await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+        VALUES (${holder}, 'design_asset', 'incoming/' || gen_random_uuid(), 'image/png', 100,
+                'clean')
+        RETURNING id`
+    )[0]!.id;
+  const licence = async (o: { ai: boolean; expired?: boolean }) =>
+    (
+      await h.db.sql<{ id: string }[]>`
+        INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_display,
+                                      allowed_commercial, allowed_edit, allowed_ai_features,
+                                      attribution_required, starts_at, expires_at, review_due_at)
+        VALUES (${made[0]!.source}, 'cc0', 'TEST FIXTURE holder', true, true, true, ${o.ai}, false,
+                now() - interval '30 days',
+                CASE WHEN ${o.expired ?? false} THEN now() - interval '1 day' END,
+                now() + interval '1 year')
+        RETURNING id`
+    )[0]!.id;
+  const designAsset = async (licenceId: string) => {
+    const f = await file();
+    await h.db.sql`
+      INSERT INTO design_assets (kind, status, title, file_id, source_id, licence_id, owner_kind,
+                                 owner_id)
+      VALUES ('material', 'under_review', 'TEST FIXTURE material', ${f}, ${made[0]!.source},
+              ${licenceId}, 'tatva', ${holder})`;
+    return f;
+  };
+
+  it('answers for every store, and never reads true for a right a source does not record', async () => {
+    // One row in each catalogue store, under a permission that records display, download,
+    // transform and commercial use, and nothing else.
+    const [src] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_sources (kind, name) VALUES ('tatva_own', 'TEST FIXTURE own photos')
+      RETURNING id`;
+    const [perm] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO catalogue_source_permissions (source_id, granted_by_name, granted_on, evidence_ref,
+                                                allow_display, allow_download, allow_transform,
+                                                allow_commercial)
+      VALUES (${src!.id}, 'TEST FIXTURE granter', current_date - 1, 'TEST FIXTURE evidence', true,
+              true, true, true)
+      RETURNING id`;
+    const [variant] = await h.db.sql<{ id: string; product_id: string }[]>`
+      SELECT id, product_id FROM catalogue_variants ORDER BY id LIMIT 1`;
+    await h.db.sql`
+      INSERT INTO catalogue_product_images (product_id, file_id, permission_id, alt_text)
+      VALUES (${variant!.product_id}, ${await file()}, ${perm!.id}, 'TEST FIXTURE photo')`;
+    await h.db.sql`
+      INSERT INTO catalogue_variant_assets (variant_id, kind, file_id, permission_id)
+      VALUES (${variant!.id}, 'model_glb', ${await file()}, ${perm!.id})`;
+    const [finish] = await h.db.sql<{ id: string }[]>`SELECT id FROM catalogue_finishes LIMIT 1`;
+    await h.db.sql`
+      INSERT INTO catalogue_finish_maps (finish_id, map, file_id, licence_id, width_px, height_px,
+                                         colour_space)
+      VALUES (${finish!.id}, 'base_colour', ${await file()}, ${await licence({ ai: false })}, 1024,
+              1024, 'srgb')`;
+    await designAsset(await licence({ ai: false }));
+
+    const stores = await h.db.sql<{ store: string }[]>`
+      SELECT DISTINCT store FROM asset_rights_v ORDER BY store`;
+    expect(stores.map((s) => s.store)).toEqual([
+      'catalogue_finish_maps',
+      'catalogue_product_images',
+      'catalogue_variant_assets',
+      'design_assets',
+      'library_assets',
+    ]);
+    // Permissions record no Tatva AI use and no redistribution; licences record no download.
+    const [unrecorded] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM asset_rights_v
+       WHERE (store IN ('catalogue_product_images', 'catalogue_variant_assets')
+              AND (ai_use OR redistribution))
+          OR (store IN ('library_assets', 'catalogue_finish_maps') AND download)
+          OR redistribution`;
+    expect(unrecorded!.n).toBe(0);
+    // Every eligible library design is displayable and in force through the one view.
+    const [outside] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM library_designs_eligible e
+       WHERE NOT EXISTS (SELECT 1 FROM asset_rights_v r
+                          WHERE r.store = 'library_assets' AND r.asset_id = e.asset_id
+                            AND r.display AND r.current AND r.commercial)`;
+    expect(outside!.n).toBe(0);
+    // No published design asset reads without display.
+    const [published] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM design_assets da
+        JOIN asset_rights_v r ON r.store = 'design_assets' AND r.asset_id = da.id
+       WHERE da.status = 'published' AND NOT r.display`;
+    expect(published!.n).toBe(0);
+  });
+
+  it('library-guard reads ai_use and ai_training from the view and refuses ai_use false (AC-09)', async () => {
+    const guard = (ids: string[], use: 'features' | 'training') =>
+      libraryAiRefusals(h.db, ids, use);
+    // The kit's library licences do not allow Tatva AI features.
+    expect((await guard([made[0]!.file], 'features')).get(made[0]!.file)).toBe('licence');
+    const allowed = await designAsset(await licence({ ai: true }));
+    const lapsed = await designAsset(await licence({ ai: true, expired: true }));
+    const refused = await guard([allowed, lapsed], 'features');
+    expect(refused.has(allowed)).toBe(false);
+    expect(refused.get(lapsed)).toBe('licence');
+    // Training is never allowed unless the row records it.
+    expect((await guard([allowed], 'training')).get(allowed)).toBe('training');
+    // A file the view does not hold is not judged here.
+    const [own] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
+      VALUES (${holder}, 'ai_input', 'incoming/' || gen_random_uuid(), 'image/jpeg', 100)
+      RETURNING id`;
+    expect((await guard([own!.id], 'features')).size).toBe(0);
   });
 });

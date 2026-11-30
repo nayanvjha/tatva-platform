@@ -1,4 +1,5 @@
 import { FORMER_PROFESSIONAL_NAME, projectEventFallbackText } from '@tatva/contracts';
+import { APPROVAL_FORMER_MEMBER } from '@tatva/core';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import type { Sql, TransactionSql } from 'postgres';
 
@@ -392,10 +393,28 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE execution_approvals SET reviewer_user_id = NULL, reviewer_name_snapshot = 'Former Tatva professional'
      WHERE reviewer_user_id = ${userId}`;
   await tx`UPDATE execution_approvals SET withdrawn_by = NULL WHERE withdrawn_by = ${userId}`;
-  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading; BF-131 /
-  // DS-058 quote links and their acceptance history cascade with the plans. Any link the person
-  // made on a plan that is not theirs (none should exist) goes first.
-  await tx`DELETE FROM plan_quotes WHERE linked_by_user_id = ${userId}`;
+  // W0.04 (0093): the person's approvals rows stay (append-only, the dispute record); only the name
+  // snapshot is replaced with the fixed former-member wording the freeze trigger allows.
+  await tx`
+    UPDATE approvals SET approver_name_snapshot = ${APPROVAL_FORMER_MEMBER}
+     WHERE approver_user_id = ${userId} AND approver_name_snapshot <> ${APPROVAL_FORMER_MEMBER}`;
+  // Scenario 2 W0.06 (0094): a design asset a supplier member uploaded belongs to the supplier; it
+  // stays (its rights record is the supplier's) and no longer names the person.
+  await tx`UPDATE design_assets SET created_by_user = NULL WHERE created_by_user = ${userId}`;
+  // SI-003 (0069): a plan capture the person last changed on another member's plan stays with that
+  // plan and no longer names them (their own plans' captures cascade with the plans below).
+  await tx`UPDATE spatial_captures SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
+  // Plan Studio (PS-1, D-PS-15): the person's home plans go whole, versions cascading (0090 lets a
+  // version go only with its plan). BF-131 / DS-058 quote links and their acceptance history go with
+  // the plans too: that record is the homeowner's own (W0.02 decision, written in migration 0090).
+  // A link or an acceptance the person made on a plan that is not theirs (none can be made through
+  // the API) is another member's record: it stays, with the name replaced, as 0090 RESTRICT requires.
+  await tx`
+    UPDATE plan_quotes SET linked_by_name_snapshot = 'Former Tatva member'
+     WHERE linked_by_user_id = ${userId}`;
+  await tx`
+    UPDATE plan_quote_acceptances SET by_name_snapshot = 'Former Tatva member'
+     WHERE by_user_id = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
   // person named (steps also cascade with the home projects just below).

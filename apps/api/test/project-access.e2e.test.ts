@@ -143,7 +143,9 @@ describe('route table', () => {
       .routes()
       .filter(
         (r) =>
-          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover)/.test(r.path) ||
+          /^\/api\/v1\/home-projects\/:id\/(assets|members|cover|jobs|people|steps|approvals)/.test(
+            r.path,
+          ) ||
           /^\/api\/v1\/me\/(project-invites|projects|library)/.test(r.path) ||
           r.path === '/api/v1/collections/items/:id/save-to-project',
       )
@@ -180,8 +182,9 @@ describe('access matrix', () => {
       const r = await as(stranger.token).get(p).expect(404);
       expect(codeOf(r.body)).toBe('PROJECT_NOT_FOUND');
     }
-    // The older routes stay the owner's: a member still gets 404 there, the owner sees no change.
-    await as(editor.token).get(`/home-projects/${projectId}`).expect(404);
+    // W0.03: every member reads the project (brief and requirements); its writes stay the owner's.
+    await as(editor.token).get(`/home-projects/${projectId}`).expect(200);
+    await as(editor.token).patch(`/home-projects/${projectId}`, { name: 'Mine now' }).expect(404);
     await as(editor.token).get(`/home-projects/${projectId}/steps`).expect(200);
     await as(stranger.token).get(`/home-projects/${projectId}/steps`).expect(404);
   });
@@ -296,7 +299,9 @@ describe('access matrix', () => {
   it('a deleted account loses access', async () => {
     await h.db.sql`UPDATE users SET deleted_at = now() WHERE id = ${gone.userId}`;
     const r = await as(gone.token).get(`/home-projects/${projectId}/assets`);
-    expect([401, 404]).toContain(r.status);
+    // W0.07 (AC-07): was [401, 404]; the session still authenticates, and project access treats a
+    // deleted account as not a member, so the project answers 404.
+    expect(r.status).toBe(404);
     await h.db.sql`UPDATE users SET deleted_at = NULL WHERE id = ${gone.userId}`;
   });
 });

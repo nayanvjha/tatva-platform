@@ -23,7 +23,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
-import { projectAccess } from '../projects/project-access';
+import { projectAccess, type ProjectNeed } from '../projects/project-access';
 import { insertVersionRow, preparePlan, readStoredPlan } from '../plans/plan-store';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -36,6 +36,7 @@ interface ProjectRow {
   design: unknown;
   archived_at: string | Date | null;
   updated_at: string | Date;
+  owner_user_id: string;
   plan_count: number;
 }
 
@@ -99,18 +100,26 @@ export class HomeProjectsService {
   }
 
   /**
-   * G-10 task 6: every home-project route loads the project through `projectAccess` with need
-   * `owner` and the older NOT_FOUND code, so owners see no change and members keep getting 404 on
-   * these 13 routes (members use the G-10 routes).
+   * G-10 task 6: every home-project route loads the project through `projectAccess` with the older
+   * NOT_FOUND code. W0.03: the read (`GET /home-projects/:id`) takes `view`, so every member reads
+   * the brief; every write keeps need `owner`, so a member still gets 404 there.
    */
-  private async row(runner: Runner, me: string, id: string, lock = false): Promise<ProjectRow> {
-    await projectAccess(runner, me, id, 'owner', { lock, missing: 'NOT_FOUND' });
+  private async row(
+    runner: Runner,
+    me: string,
+    id: string,
+    lock = false,
+    need: ProjectNeed = 'owner',
+  ): Promise<ProjectRow> {
+    const head = await projectAccess(runner, me, id, need, { lock, missing: 'NOT_FOUND' });
     const rows = (await runner.execute(sql`
       SELECT hp.id, hp.name, hp.brief, hp.requirements, hp.design, hp.archived_at, hp.updated_at,
+             hp.owner_user_id,
              (SELECT count(*)::int FROM home_plans p
                WHERE p.project_id = hp.id AND p.deleted_at IS NULL) AS plan_count
         FROM home_projects hp
-       WHERE hp.id = ${id} AND hp.owner_user_id = ${me} AND hp.deleted_at IS NULL`)) as unknown as ProjectRow[];
+       WHERE hp.id = ${id} AND hp.owner_user_id = ${head.owner_user_id}
+         AND hp.deleted_at IS NULL`)) as unknown as ProjectRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
     return row;
@@ -159,14 +168,23 @@ export class HomeProjectsService {
     }));
   }
 
-  private async detail(runner: Runner, me: string, id: string): Promise<HomeProjectDetail> {
-    const r = await this.row(runner, me, id);
+  /**
+   * W0.03: the brief, requirements and plans are read by every member role (`view`); every write
+   * (update, archive, duplicate, delete, add a plan) still loads the row with `owner`.
+   */
+  private async detail(
+    runner: Runner,
+    me: string,
+    id: string,
+    need: ProjectNeed = 'owner',
+  ): Promise<HomeProjectDetail> {
+    const r = await this.row(runner, me, id, false, need);
     return {
       ...this.summary(r),
       brief: readJson(PlanBrief, r.brief),
       requirements: readJson(HomeRequirements, r.requirements),
       design: readJson(HomeProjectDesign, r.design),
-      plans: await this.plans(runner, me, id),
+      plans: await this.plans(runner, r.owner_user_id, id),
     };
   }
 
@@ -198,7 +216,7 @@ export class HomeProjectsService {
 
   async get(actor: UserActor, id: string): Promise<HomeProjectDetail> {
     await this.assertOn();
-    return this.detail(this.db, actor.userId, id);
+    return this.detail(this.db, actor.userId, id, 'view');
   }
 
   /** Counts the member's projects (archived included) under a lock on the user row. */

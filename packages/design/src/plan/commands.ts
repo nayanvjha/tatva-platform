@@ -17,6 +17,7 @@ import { analysePlan, interiorPoint, projectOnWall, SNAP_TOLERANCE_MM, wallGeoms
 import { applyColumnCommand, type ColumnCommand } from './columns';
 import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from './dimensions';
 import { PlanCommandError } from './errors';
+import { roomFinishProblems } from './finish-schedule';
 import { applyFurnitureCommand, type FurnitureCommand } from './furniture/commands';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
@@ -128,6 +129,10 @@ export type PlanCommand =
       /** G-22: this room's own ceiling height in millimetres (2,100 to 6,000, the `PlanRoom`
        * bounds); null clears it, so the room takes the plan's clear height again. */
       ceiling_height_mm?: number | null;
+      /** Scenario 2 W2.08: a finish for one wall face (`<wallId>:<piece>`); null removes it. */
+      face_finishes?: Record<string, string | null>;
+      /** Scenario 2 W2.08: a dado band in its own finish; null removes it. */
+      dado?: { height_mm: number; finish: string } | null;
     }
   | { type: 'move_room_anchor'; id: string; x_mm: number; y_mm: number }
   | { type: 'remove_room'; id: string }
@@ -651,8 +656,19 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       return moveRoom(plan, c);
     case 'remove_wall': {
       needWall(plan, c.id);
+      // Scenario 2 W2.08: the wall's face finishes go in the same command.
+      const rooms = plan.rooms.map((room) => {
+        if (!room.face_finishes) return room;
+        const kept = Object.fromEntries(
+          Object.entries(room.face_finishes).filter(([face]) => face.split(':')[0] !== c.id),
+        );
+        const rest = { ...room };
+        delete rest.face_finishes;
+        return Object.keys(kept).length ? { ...rest, face_finishes: kept } : rest;
+      });
       return dropOrphanNodes({
         ...plan,
+        rooms,
         walls: plan.walls.filter((w) => w.id !== c.id),
         openings: plan.openings.filter((o) => o.wall_id !== c.id),
       });
@@ -750,6 +766,37 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
             `A ceiling height must be from ${CEILING_MIN_MM.toLocaleString('en-IN')} mm to ${CEILING_MAX_MM.toLocaleString('en-IN')} mm.`,
           );
       }
+      const withFaces = (x: PlanRoom): PlanRoom => {
+        let out = x;
+        if (c.face_finishes) {
+          const next: Record<string, string> = { ...(x.face_finishes ?? {}) };
+          for (const [face, id] of Object.entries(c.face_finishes)) {
+            const wallId = face.split(':')[0]!;
+            if (
+              !/^[a-z0-9_-]{1,40}:\d{1,2}$/.test(face) ||
+              !plan.walls.some((w) => w.id === wallId)
+            )
+              throw new PlanCommandError(`No wall face ${face}.`);
+            if (id === null) delete next[face];
+            else next[face] = id;
+          }
+          const rest = { ...out };
+          delete rest.face_finishes;
+          out = Object.keys(next).length ? { ...rest, face_finishes: next } : rest;
+        }
+        if (c.dado !== undefined) {
+          const rest = { ...out };
+          delete rest.dado;
+          out =
+            c.dado === null
+              ? rest
+              : {
+                  ...rest,
+                  dado: { height_mm: Math.round(c.dado.height_mm), finish: c.dado.finish },
+                };
+        }
+        return out;
+      };
       const withCeiling = (x: PlanRoom): PlanRoom => {
         if (ceiling === undefined) return x;
         if (ceiling === null) {
@@ -759,29 +806,43 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
         }
         return { ...x, ceiling_height_mm: Math.round(ceiling) };
       };
-      return {
+      const updated: PlanScene = {
         ...plan,
         rooms: plan.rooms.map((x) =>
           x.id === c.id
-            ? withCeiling({
-                ...x,
-                ...(c.name !== undefined ? { name: c.name.trim().slice(0, 40) || x.name } : {}),
-                ...(c.room_type ? { type: c.room_type } : {}),
-                ...(c.finishes
-                  ? {
-                      finishes: {
-                        floor: null,
-                        wall: null,
-                        ceiling: null,
-                        ...x.finishes,
-                        ...c.finishes,
-                      },
-                    }
-                  : {}),
-              })
+            ? withFaces(
+                withCeiling({
+                  ...x,
+                  ...(c.name !== undefined ? { name: c.name.trim().slice(0, 40) || x.name } : {}),
+                  ...(c.room_type ? { type: c.room_type } : {}),
+                  ...(c.finishes
+                    ? {
+                        finishes: {
+                          floor: null,
+                          wall: null,
+                          ceiling: null,
+                          ...x.finishes,
+                          ...c.finishes,
+                        },
+                      }
+                    : {}),
+                }),
+              )
             : x,
         ),
       };
+      // Scenario 2 W2.08: what this command changed must suit its surface (a paint is never a
+      // floor) and a dado must sit below the clear height; the scene is unchanged on a refusal.
+      const changed = (field: string) =>
+        (field.startsWith('finishes.') && c.finishes?.[field.slice(9) as keyof PlanRoomFinishes]) ||
+        (field.startsWith('face_finishes.') && c.face_finishes?.[field.slice(14)]) ||
+        (field.startsWith('dado.') && c.dado);
+      const problem = roomFinishProblems(
+        updated,
+        updated.rooms.find((x) => x.id === c.id)!,
+      ).find((p) => changed(p.field));
+      if (problem) throw new PlanCommandError(problem.message);
+      return updated;
     }
     case 'move_room_anchor':
       needRoom(plan, c.id);

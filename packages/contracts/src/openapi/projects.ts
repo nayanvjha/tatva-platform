@@ -16,6 +16,8 @@ import {
   SaveToProjectResult,
   SpineProjectList,
 } from '../project-spine';
+import { HomeProjectJobList } from '../project-record';
+import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { z } from '../zod';
 
 interface Helpers {
@@ -172,6 +174,52 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     request: { params: project, query: ProjectImageQuery },
     responses: { 302: signed, 400: error('VALIDATION_FAILED'), 404: missing, 429: limited },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/approvals',
+    operationId: 'listProjectApprovals',
+    summary:
+      'The project Approvals history, newest first, for its members: subject, version, scope, decision, approver and role, hash (W0.04)',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Approvals', registry.register('ApprovalList', ApprovalList)),
+      404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/home-projects/{id}/approvals',
+    operationId: 'createProjectApproval',
+    summary:
+      'The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04)',
+    tags,
+    security,
+    request: { params: project, body: json(ApprovalCreate) },
+    responses: {
+      201: ok('Recorded', registry.register('Approval', Approval)),
+      404: missing,
+      409: error('APPROVAL_CONFLICT, APPROVAL_STALE'),
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/home-projects/{id}/jobs',
+    operationId: 'listHomeProjectJobs',
+    summary:
+      'The professional jobs linked to the project, for every member (view): title, business name, status, accepted estimate version (W0.03)',
+    tags,
+    security,
+    request: { params: project },
+    responses: {
+      200: ok('Jobs', registry.register('HomeProjectJobList', HomeProjectJobList)),
+      404: missing,
+      429: limited,
+    },
   });
   registry.registerPath({
     method: 'get',

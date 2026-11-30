@@ -222,6 +222,12 @@ export const ERROR_STATUS = {
   CATALOGUE_IMPORT_INVALID: 422,
   FINISH_SLUG_TAKEN: 409,
   FINISH_MAP_LICENCE_REFUSED: 409,
+  // Scenario 2 W0.06: a design asset publish or upload whose right does not allow display or is not
+  // in force; a variant slot already holding a live upload; a 3D file the validator refused
+  // (`details.reasons`, each with the measured value and the cap).
+  RIGHTS_REQUIRED: 409,
+  SLOT_TAKEN: 409,
+  ASSET_REJECTED: 422,
   // BF-140 running DS-059 to DS-061: one answer for every shared-read failure (revoked, expired, deleted,
   // switched off, malformed), an invitation that already exists, an invitation to the owner's own
   // number, a sharing or comment limit, a comment edit after the window, a mention of someone not on
@@ -243,6 +249,9 @@ export const ERROR_STATUS = {
   PLAN_ESTIMATE_NO_CARD: 422,
   PLAN_QUOTE_STATE: 409,
   PLAN_QUOTE_LINKED: 409,
+  // W0.02 (I16): accepting a quote made for a plan version that is no longer current
+  // (`details.quote_version`, `details.current_version`); nothing is accepted.
+  QUOTE_STALE: 409,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -297,6 +306,12 @@ export const ERROR_STATUS = {
   // G-10: a project the caller cannot use (never 403), an asset whose id does not match its kind or
   // whose row the caller cannot read, and a project at `projects.max_members`.
   PROJECT_NOT_FOUND: 404,
+  // W0.03: a job's home project is not owned by the job's homeowner.
+  PROJECT_MISMATCH: 409,
+  // W0.04: a live approval of that subject version by the same role exists; the version approved is
+  // not the subject's current one.
+  APPROVAL_CONFLICT: 409,
+  APPROVAL_STALE: 409,
   ASSET_KIND_MISMATCH: 422,
   MEMBER_LIMIT_REACHED: 422,
   // G-11: a mask with nothing to change, one that covers everything, and one whose size cannot be
@@ -350,6 +365,7 @@ export function statusForCode(code: ErrorCode): number {
  */
 export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   VALIDATION_FAILED: 'The request failed validation.',
+  QUOTE_STALE: 'This quote is for an older version of the plan. Ask for a new quote.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',
   MALFORMED_JSON: 'The request body is not valid JSON.',

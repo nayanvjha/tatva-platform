@@ -114,7 +114,8 @@ describe('matrix: message codes through the real routes', () => {
         locality_id: loc!.id,
       }),
     );
-    expect([200, 201]).toContain(created.status);
+    // W0.07 (AC-07): was [200, 201]; a new enquiry answers 201 (200 is only an idempotent replay).
+    expect(created.status).toBe(201);
     const id = (created.body as { conversation: { id: string } }).conversation.id;
 
     const n16 = await rowsFor(pro.userId, 'NTF-16');
@@ -132,7 +133,8 @@ describe('matrix: message codes through the real routes', () => {
         .post(`${CONV}/${id}/messages`)
         .set(bearer(pro.token))
         .send({ body, client_msg_id: randomUUID() })
-        .expect((r) => expect([200, 201]).toContain(r.status));
+        // W0.07 (AC-07): was [200, 201]; POST messages is @HttpCode(201).
+        .expect(201);
     }
     const n17 = await rowsFor(ho.userId, 'NTF-17');
     expect(n17.map((r) => r.platform)).toEqual(['android', 'ios']);
