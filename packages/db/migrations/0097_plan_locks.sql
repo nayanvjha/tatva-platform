@@ -28,4 +28,6 @@ ALTER TABLE home_plan_versions ADD COLUMN locks jsonb NOT NULL DEFAULT '[]'::jso
 
 GRANT SELECT, INSERT, UPDATE ON plan_locks TO tatva_app;
 GRANT SELECT, INSERT ON plan_locks TO tatva_worker;
+-- Account erasure (J-10): a kept lock loses its author's name and quoted words.
+GRANT UPDATE (created_by, created_by_name_snapshot, lock, removed_by) ON plan_locks TO tatva_worker;
 GRANT SELECT ON plan_locks TO tatva_admin;
