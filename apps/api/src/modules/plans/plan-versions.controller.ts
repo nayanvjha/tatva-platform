@@ -1,4 +1,5 @@
 import {
+  HttpCode,
   Body,
   Controller,
   Get,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   CreateAlternative,
+  CreatePlanCheckpoint,
   PlanCompareQuery,
   PlanPairCompareQuery,
   PlanVersionListQuery,
@@ -17,6 +19,7 @@ import {
   type PlanComparison,
   type PlanDetail,
   type PlanVersionDetailWithLocks,
+  type PlanVersionSummary,
   type PlanVersionList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -61,6 +64,29 @@ export class PlanVersionsController {
     @Query(new ZodPipe(PlanPairCompareQuery)) q: PlanPairCompareQuery,
   ): Promise<PlanComparison> {
     return this.versions.comparePair(actor, q.left, q.right);
+  }
+
+  /** Scenario 2 W1.08: name the current saved state ("Client approved layout"). */
+  @Post(':id/checkpoints')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(201)
+  checkpoint(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreatePlanCheckpoint)) body: CreatePlanCheckpoint,
+  ): Promise<PlanVersionSummary> {
+    return this.versions.checkpoint(actor, id, body);
+  }
+
+  @Get(':id/checkpoints')
+  @Access(READ)
+  checkpoints(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PlanVersionListQuery)) q: PlanVersionListQuery,
+  ): Promise<PlanVersionList> {
+    return this.versions.checkpoints(actor, id, q);
   }
 
   @Get(':id/versions')

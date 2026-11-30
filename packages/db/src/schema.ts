@@ -2449,6 +2449,8 @@ export const homePlanVersions = pgTable('home_plan_versions', {
   restoredFrom: integer('restored_from'),
   /** 0097 (W1.07): the locks in force when this version was written. */
   locks: jsonb('locks').notNull().default([]),
+  /** 0098 (W1.08): the name of a checkpoint version (1 to 80 characters). */
+  label: text('label'),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
