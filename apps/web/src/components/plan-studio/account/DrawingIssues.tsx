@@ -50,13 +50,17 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
   const [paper, setPaper] = useState<'A4' | 'A3'>('A3');
   const [message, setMessage] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const r = await memberFetch(`/plans/${accountPlanId}/issues`, DrawingIssueList);
-    setItems(r.ok ? r.data.items : []);
-  }, [accountPlanId]);
+  const [tick, setTick] = useState(0);
+  const load = useCallback(() => setTick((n) => n + 1), []);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let live = true;
+    void memberFetch(`/plans/${accountPlanId}/issues`, DrawingIssueList).then((r) => {
+      if (live) setItems(r.ok ? r.data.items : []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [accountPlanId, tick]);
 
   const issue = async () => {
     setMessage(ISSUE_COPY.issuing);
@@ -71,7 +75,7 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
           ? ISSUE_COPY.construction
           : ISSUE_COPY.failed,
     );
-    await load();
+    load();
   };
   const open = async (i: DrawingIssue) => {
     const r = await memberFetch(`/plans/${accountPlanId}/issues/${i.id}`, DrawingIssue);
@@ -82,7 +86,7 @@ export function DrawingIssues({ accountPlanId }: { accountPlanId: string }) {
     await memberFetch(`/plans/${accountPlanId}/issues/${i.id}/retry`, DrawingIssue, {
       method: 'POST',
     });
-    await load();
+    load();
   };
 
   return (

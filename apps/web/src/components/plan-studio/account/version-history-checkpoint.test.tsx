@@ -102,9 +102,10 @@ describe('VersionHistory checkpoints (W1.08)', () => {
     );
     await wait();
     const input = document.querySelector('input:not([type])') as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
     act(() => {
-      setter.call(input, 'Client approved layout');
+      // React tracks the native setter; calling it on the element is how a test types a value.
+      value.set?.call(input, 'Client approved layout');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => {
