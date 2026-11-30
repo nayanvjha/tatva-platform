@@ -14,6 +14,14 @@ Records every contract change with date and reason (08 §1.18).
 - No level field is added to `RedesignVersion`, `RedesignExport` or `WorkspaceProject`: installed phones parse them
   strictly. Phone and web screens derive the level with `outputLevel`.
 
+## Unreleased (30 November 2026, Scenario 2 W1.02, benchmark home and Tatva AI release scorecard; version bump at merge)
+
+- `scorecard.ts` (new): `ScorecardCategory` (eight), `SCORECARD_WEIGHTS` (20, 15, 15, 15, 10, 10, 5, 10; the D-RM-05
+  proposal), labels, `CODE_SCORED` and `RATER_SCORED`, thresholds 4.2 and 2.5, `ScorecardDecision`, the pure
+  `weightedTotal` and `scorecardDecision` (any safety failure rejects), `CreateScorecardRun`,
+  `ScorecardRatingRequest`, `ScorecardRun`, `ScorecardRunList`, `BENCHMARK_SET_VERSION`.
+- `errors.ts`: `RATERS_MISSING` (409) and `SCORECARD_BLOCKED` (409). Staff routes only.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project

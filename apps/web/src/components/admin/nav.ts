@@ -102,6 +102,16 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops'],
       },
       {
+        // Scenario 2 W1.02: the Tatva AI release scorecard against the benchmark home. Ops and
+        // Super admin, as the API.
+        href: '/ai/scorecard',
+        label: 'Tatva AI scorecard',
+        icon: 'checklist',
+        screen: 'ADM-21',
+        phase: 'S2-W1.02',
+        roles: ['ops'],
+      },
+      {
         // ARD 13 (prompt 13 E "Observability" 4): AI metrics computed from the runs. Ops and Super
         // admin, as the API.
         href: '/ai/metrics',

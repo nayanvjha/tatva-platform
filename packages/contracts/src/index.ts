@@ -85,3 +85,4 @@ export * from './approvals';
 export * from './ai-rules';
 export * from './knowledge';
 export * from './output-level';
+export * from './scorecard';
