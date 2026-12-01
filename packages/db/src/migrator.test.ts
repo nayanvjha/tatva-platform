@@ -22,6 +22,7 @@ import {
   QUOTATION_JSON_SCHEMA,
   ROOM_ANALYSIS_JSON_SCHEMA,
   SPATIAL_EXPLANATION_JSON_SCHEMA,
+  FURNITURE_SPEC_PROMPT_SCHEMA,
 } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
@@ -151,6 +152,7 @@ describe('migrations', () => {
       '0103',
       '0104',
       '0105',
+      '0106',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -256,7 +258,8 @@ describe('seeds', () => {
     // AI3-06 adds `features.ai_project_chat` (seed 104).
     // AI3-07's seed 102 adds prompt rows only (no settings row, no route).
     // AI3-08 adds `features.design_spec` (seed 105).
-    expect(settingsCount?.n).toBe(167);
+    // AI3-09 adds `features.furniture_spec` (seed 106).
+    expect(settingsCount?.n).toBe(168);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -2049,6 +2052,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'image_enhance',
       'image_upscale',
       'image_to_video',
+      // AI3-09 (0106): the furniture spec.
+      'furniture_spec',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2495,6 +2500,8 @@ describe('TB-2 seed 020 (room analysis on the fake adapter)', () => {
         'image_outpaint',
         'image_enhance',
         'image_upscale',
+        // AI3-09 (seed 106): the furniture spec.
+        'furniture_spec',
       ].sort(),
     );
     expect(p1.every((r) => !r.active)).toBe(true);
@@ -3774,6 +3781,54 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(row!.active).toBe(false);
     expect(row!.schema).toEqual(SPATIAL_EXPLANATION_JSON_SCHEMA);
     expect(row!.system).toContain('never add, change or round a number');
+  });
+
+  it('AI3-09 (0106, seed 106): furniture specs, the furniture_spec switch off and an inactive p1', async () => {
+    const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.capabilities'`;
+    expect(caps!.value.furniture_spec).toBe(false);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.furniture_spec'`;
+    expect(flag!.value).toEqual({ enabled: false });
+    const [routes] = await temp.sql<{ value: Record<string, { primary: string }> }[]>`
+      SELECT value FROM settings WHERE key = 'ai.routes'`;
+    expect(routes!.value.furniture_spec!.primary).toBe('fake');
+    const [row] = await temp.sql<{ schema: unknown; active: boolean; system: string }[]>`
+      SELECT schema, active, system FROM ai_prompts
+       WHERE capability = 'furniture_spec' AND version = 'p1'`;
+    expect(row!.active).toBe(false);
+    expect(row!.schema).toEqual(FURNITURE_SPEC_PROMPT_SCHEMA);
+    expect(row!.system).toContain('never guess a material grade');
+    expect(row!.system).not.toMatch(/\bAI\b/);
+    const rules = await temp.sql<{ id: string; status: string; kind: string }[]>`
+      SELECT id, status::text, kind::text FROM ai_rules WHERE domain = 'furniture' AND kind = 'check' ORDER BY id`;
+    expect(rules.length).toBe(10);
+    expect(rules.every((r) => r.status === 'draft' && r.kind === 'check')).toBe(true);
+    // Structure only with a record; a catalogue spec needs its licence.
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001061') RETURNING id`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, kind, title, room_type)
+      VALUES (${u!.id}, 'workspace', 'Chairs', 'living')
+      RETURNING id`;
+    await expect(temp.sql`
+      INSERT INTO furniture_specs (owner_id, project_id, category, title, structure)
+      VALUES (${u!.id}, ${p!.id}, 'chair', 'Chair', '{"load":1}'::jsonb)`).rejects.toThrow(
+      /furniture_specs_structure_ck/,
+    );
+    await expect(temp.sql`
+      INSERT INTO furniture_specs (owner_id, project_id, category, title)
+      VALUES (${u!.id}, ${p!.id}, 'stool', 'Stool')`).rejects.toThrow(
+      /furniture_specs_category_ck/,
+    );
+    const [spec] = await temp.sql<{ version: number; dims: unknown }[]>`
+      INSERT INTO furniture_specs (owner_id, project_id, category, title)
+      VALUES (${u!.id}, ${p!.id}, 'chair', 'Chair') RETURNING version, dims`;
+    expect(spec).toEqual({ version: 1, dims: [] });
+    await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM furniture_specs WHERE owner_id = ${u!.id}`;
+    expect(left!.n).toBe(0);
   });
 });
 

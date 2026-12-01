@@ -400,6 +400,8 @@ export const SETTING = {
   aiProjectChatFeatures: { key: 'features.ai_project_chat', schema: FeatureSwitchSetting },
   // AI3-08 (seed 105): the dimensioned design specification (Spec tab and its PDF).
   designSpecFeatures: { key: 'features.design_spec', schema: FeatureSwitchSetting },
+  // AI3-09 (seed 106): furniture specs.
+  furnitureSpecFeatures: { key: 'features.furniture_spec', schema: FeatureSwitchSetting },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },

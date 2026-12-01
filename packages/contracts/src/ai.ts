@@ -66,6 +66,12 @@ export const AiCapability = z.enum([
   'image_enhance',
   'image_upscale',
   'image_to_video',
+  /**
+   * AI3-09 (0106): the furniture spec. Tatva AI reads the member's words and proposes values; code
+   * keeps a member value only when it can tie it to their input, keeps a proposal only inside a
+   * Tatva range rule, and lists the rest as missing. Off in every seed (seed 106). Inline only.
+   */
+  'furniture_spec',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -1210,6 +1216,8 @@ export const AiCapabilitiesSetting = z
     image_enhance: z.boolean().optional(),
     image_upscale: z.boolean().optional(),
     image_to_video: z.boolean().optional(),
+    /** AI3-09 (seed 106): the furniture spec, optional as above; missing reads as off. */
+    furniture_spec: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

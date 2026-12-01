@@ -19,6 +19,7 @@ import {
   type RoomReadingV3,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
+import { fakeFurnitureSpec } from './fake-furniture';
 import {
   WORKSPACE_TURN_MEMBER_END,
   fakeProjectChatStep,
@@ -530,6 +531,8 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
       : undefined) ??
     // SI-008: rewords nothing; echoes each engine explanation it was given, so it always passes the hook.
     (req.capability === 'spatial_explain' ? fakeSpatialExplanation(req.user_text) : undefined) ??
+    // AI3-09: the furniture spec, from the lines the API writes.
+    (req.capability === 'furniture_spec' ? fakeFurnitureSpec(req.user_text) : undefined) ??
     // Scenario 2 W2.02: the board brief (design_brief, prompt `board-1`), from the listed items.
     (req.capability === 'design_brief' && req.prompt_version === 'board-1'
       ? fakeBoardBrief(req.user_text)

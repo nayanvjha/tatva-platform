@@ -95,6 +95,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   image_upscale: 120_000,
   // G-18's value; no worker path yet.
   image_to_video: 600_000,
+  // AI3-09: runs inline in the API; listed for the record only.
+  furniture_spec: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

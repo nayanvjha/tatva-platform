@@ -7,6 +7,12 @@ import {
 } from '../workspace-spatial';
 import { WorkspaceDesignStatuses } from '../design-status';
 import { CreateDesignSpecExport, DesignSpec, DesignSpecExport } from '../design-spec';
+import {
+  CreateFurnitureSpec,
+  FurnitureSpecList,
+  FurnitureSpecView,
+  UpdateFurnitureSpec,
+} from '../furniture-spec';
 import { z } from '../zod';
 
 interface Helpers {
@@ -84,6 +90,90 @@ export function registerWorkspaceSpatial(
     security: member,
     request: { params: z.object({ id: z.uuid(), exportId: z.uuid() }) },
     responses: { 200: ok('The export', specExport), ...common, 404: specOff },
+  });
+
+  // AI3-09: furniture specs (new routes; no existing payload changes).
+  const furnitureSpec = registry.register('FurnitureSpecView', FurnitureSpecView);
+  const furnitureList = registry.register('FurnitureSpecList', FurnitureSpecList);
+  const furnitureOff = error(
+    'NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)',
+  );
+  const specParams = z.object({ id: z.uuid(), specId: z.uuid() });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/furniture-specs',
+    operationId: 'listWorkspaceFurnitureSpecs',
+    summary: 'The furniture specs of a workspace project, newest first (AI3-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The specs', furnitureList),
+      400: error('VALIDATION_FAILED (the route takes no query)'),
+      ...common,
+      404: furnitureOff,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/furniture-specs',
+    operationId: 'createWorkspaceFurnitureSpec',
+    summary:
+      'Design a piece of furniture: one Tatva AI call proposes values; code keeps the member values, keeps proposals only inside a Tatva range rule and lists what is missing (AI3-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: CreateFurnitureSpec } } },
+    },
+    responses: {
+      201: ok('The spec', furnitureSpec),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+      404: furnitureOff,
+      409: error('LIMIT_REACHED (too many specs in this project)'),
+      422: error('AI_POLICY_BLOCKED'),
+      503: error('AI_DISABLED (switch off, not set up, or the provider is unavailable)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/furniture-specs/{specId}',
+    operationId: 'getWorkspaceFurnitureSpec',
+    summary: 'One furniture spec with its missing list and status (AI3-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: specParams },
+    responses: { 200: ok('The spec', furnitureSpec), ...common, 404: furnitureOff },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/workspace/projects/{id}/furniture-specs/{specId}',
+    operationId: 'updateWorkspaceFurnitureSpec',
+    summary: 'Set or clear the member values of a furniture spec (no Tatva AI call; AI3-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: specParams,
+      body: { content: { 'application/json': { schema: UpdateFurnitureSpec } } },
+    },
+    responses: {
+      200: ok('The spec', furnitureSpec),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+      404: furnitureOff,
+      409: error('INVALID_STATE (a newer version exists)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/workspace/projects/{id}/furniture-specs/{specId}',
+    operationId: 'deleteWorkspaceFurnitureSpec',
+    summary: 'Remove a furniture spec (AI3-09)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: specParams },
+    responses: { 204: { description: 'Removed' }, ...common, 404: furnitureOff },
   });
 
   registry.registerPath({

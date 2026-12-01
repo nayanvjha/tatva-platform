@@ -73,6 +73,7 @@ export * from './workspace-mask';
 export * from './workspace-spatial';
 export * from './design-status';
 export * from './design-spec';
+export * from './furniture-spec';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';

@@ -1938,6 +1938,34 @@
                   "missing"
                 ]
               },
+              "furniture_spec": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2830,6 +2858,7 @@
                     "ai_workspace_scene",
                     "ai_project_chat",
                     "design_spec",
+                    "furniture_spec",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2941,6 +2970,7 @@
                     "ai_workspace_scene",
                     "ai_project_chat",
                     "design_spec",
+                    "furniture_spec",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3031,6 +3061,7 @@
                       "ai_workspace_scene",
                       "ai_project_chat",
                       "design_spec",
+                      "furniture_spec",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -9413,7 +9444,8 @@
                             "image_outpaint",
                             "image_enhance",
                             "image_upscale",
-                            "image_to_video"
+                            "image_to_video",
+                            "furniture_spec"
                           ]
                         },
                         "status": {
@@ -19904,7 +19936,8 @@
                   "image_outpaint",
                   "image_enhance",
                   "image_upscale",
-                  "image_to_video"
+                  "image_to_video",
+                  "furniture_spec"
                 ]
               },
               "status": {
@@ -20312,7 +20345,8 @@
                         "image_outpaint",
                         "image_enhance",
                         "image_upscale",
-                        "image_to_video"
+                        "image_to_video",
+                        "furniture_spec"
                       ]
                     },
                     "status": {
@@ -47752,7 +47786,8 @@
               "image_outpaint",
               "image_enhance",
               "image_upscale",
-              "image_to_video"
+              "image_to_video",
+              "furniture_spec"
             ]
           },
           "status": {
@@ -59880,7 +59915,8 @@
               "image_outpaint",
               "image_enhance",
               "image_upscale",
-              "image_to_video"
+              "image_to_video",
+              "furniture_spec"
             ]
           },
           "status": {
@@ -63236,6 +63272,634 @@
           "url_expires_at",
           "failure_reason",
           "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "FurnitureSpecView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "chair",
+              "sofa",
+              "dining_table",
+              "bed",
+              "wardrobe"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "parameter": {
+                  "type": "string",
+                  "enum": [
+                    "overall_width",
+                    "overall_depth",
+                    "overall_height",
+                    "seat_height",
+                    "seat_depth",
+                    "seat_width",
+                    "back_angle",
+                    "leg_section",
+                    "seat_count",
+                    "table_height",
+                    "top_thickness",
+                    "mattress_top_height",
+                    "shutter_width",
+                    "material_grade",
+                    "joint_types",
+                    "intended_load"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "mm",
+                    "deg",
+                    "count",
+                    "text"
+                  ]
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "specified",
+                    "proposed"
+                  ]
+                },
+                "rule": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "rule_id": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    },
+                    "min": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "max": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "measured",
+                        "standard",
+                        "drawing",
+                        "expert",
+                        "assumption"
+                      ]
+                    },
+                    "assumption": {
+                      "type": "boolean"
+                    },
+                    "source": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "rule_id",
+                    "min",
+                    "max",
+                    "basis",
+                    "assumption",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "range": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "within",
+                    "below",
+                    "above",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "parameter",
+                "label",
+                "unit",
+                "value",
+                "origin",
+                "rule",
+                "range"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "parameter": {
+                  "type": "string",
+                  "enum": [
+                    "overall_width",
+                    "overall_depth",
+                    "overall_height",
+                    "seat_height",
+                    "seat_depth",
+                    "seat_width",
+                    "back_angle",
+                    "leg_section",
+                    "seat_count",
+                    "table_height",
+                    "top_thickness",
+                    "mattress_top_height",
+                    "shutter_width",
+                    "material_grade",
+                    "joint_types",
+                    "intended_load"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "mm",
+                    "deg",
+                    "count",
+                    "text"
+                  ]
+                }
+              },
+              "required": [
+                "parameter",
+                "label",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "frame",
+                    "seat",
+                    "back",
+                    "top",
+                    "legs",
+                    "upholstery",
+                    "carcass",
+                    "shutters",
+                    "headboard"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "knowledge",
+                    "catalogue"
+                  ]
+                },
+                "ref_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 240
+                }
+              },
+              "required": [
+                "part",
+                "source",
+                "ref_id",
+                "name",
+                "note"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "structure": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_test_data"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "category",
+          "title",
+          "version",
+          "values",
+          "missing",
+          "materials",
+          "structure",
+          "design_status",
+          "created_at",
+          "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "FurnitureSpecList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "chair",
+                    "sofa",
+                    "dining_table",
+                    "bed",
+                    "wardrobe"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "parameter": {
+                        "type": "string",
+                        "enum": [
+                          "overall_width",
+                          "overall_depth",
+                          "overall_height",
+                          "seat_height",
+                          "seat_depth",
+                          "seat_width",
+                          "back_angle",
+                          "leg_section",
+                          "seat_count",
+                          "table_height",
+                          "top_thickness",
+                          "mattress_top_height",
+                          "shutter_width",
+                          "material_grade",
+                          "joint_types",
+                          "intended_load"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "mm",
+                          "deg",
+                          "count",
+                          "text"
+                        ]
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "origin": {
+                        "type": "string",
+                        "enum": [
+                          "specified",
+                          "proposed"
+                        ]
+                      },
+                      "rule": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "rule_id": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 40
+                          },
+                          "min": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "max": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "basis": {
+                            "type": "string",
+                            "enum": [
+                              "measured",
+                              "standard",
+                              "drawing",
+                              "expert",
+                              "assumption"
+                            ]
+                          },
+                          "assumption": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "rule_id",
+                          "min",
+                          "max",
+                          "basis",
+                          "assumption",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "range": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "within",
+                          "below",
+                          "above",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "parameter",
+                      "label",
+                      "unit",
+                      "value",
+                      "origin",
+                      "rule",
+                      "range"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "parameter": {
+                        "type": "string",
+                        "enum": [
+                          "overall_width",
+                          "overall_depth",
+                          "overall_height",
+                          "seat_height",
+                          "seat_depth",
+                          "seat_width",
+                          "back_angle",
+                          "leg_section",
+                          "seat_count",
+                          "table_height",
+                          "top_thickness",
+                          "mattress_top_height",
+                          "shutter_width",
+                          "material_grade",
+                          "joint_types",
+                          "intended_load"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "mm",
+                          "deg",
+                          "count",
+                          "text"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "parameter",
+                      "label",
+                      "unit"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "part": {
+                        "type": "string",
+                        "enum": [
+                          "frame",
+                          "seat",
+                          "back",
+                          "top",
+                          "legs",
+                          "upholstery",
+                          "carcass",
+                          "shutters",
+                          "headboard"
+                        ]
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "knowledge",
+                          "catalogue"
+                        ]
+                      },
+                      "ref_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 240
+                      }
+                    },
+                    "required": [
+                      "part",
+                      "source",
+                      "ref_id",
+                      "name",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "structure": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "needs_test_data"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                "design_status": {
+                  "type": "string",
+                  "enum": [
+                    "visual_concept",
+                    "preliminary_design",
+                    "dimensioned_design",
+                    "auto_checked",
+                    "professionally_reviewed",
+                    "approved_for_production"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "project_id",
+                "category",
+                "title",
+                "version",
+                "values",
+                "missing",
+                "materials",
+                "structure",
+                "design_status",
+                "created_at",
+                "updated_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
@@ -129967,6 +130631,907 @@
           },
           "404": {
             "description": "NOT_FOUND (not yours, or the workspace or the design spec is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/furniture-specs": {
+      "get": {
+        "operationId": "listWorkspaceFurnitureSpecs",
+        "summary": "The furniture specs of a workspace project, newest first (AI3-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The specs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FurnitureSpecList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the route takes no query)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkspaceFurnitureSpec",
+        "summary": "Design a piece of furniture: one Tatva AI call proposes values; code keeps the member values, keeps proposals only inside a Tatva range rule and lists what is missing (AI3-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "chair",
+                      "sofa",
+                      "dining_table",
+                      "bed",
+                      "wardrobe"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 600,
+                    "default": ""
+                  },
+                  "given": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "parameter": {
+                          "type": "string",
+                          "enum": [
+                            "overall_width",
+                            "overall_depth",
+                            "overall_height",
+                            "seat_height",
+                            "seat_depth",
+                            "seat_width",
+                            "back_angle",
+                            "leg_section",
+                            "seat_count",
+                            "table_height",
+                            "top_thickness",
+                            "mattress_top_height",
+                            "shutter_width",
+                            "material_grade",
+                            "joint_types",
+                            "intended_load"
+                          ]
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "parameter",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 16,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "category"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The spec",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FurnitureSpecView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "LIMIT_REACHED (too many specs in this project)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_POLICY_BLOCKED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (switch off, not set up, or the provider is unavailable)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/furniture-specs/{specId}": {
+      "get": {
+        "operationId": "getWorkspaceFurnitureSpec",
+        "summary": "One furniture spec with its missing list and status (AI3-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "specId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The spec",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FurnitureSpecView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWorkspaceFurnitureSpec",
+        "summary": "Set or clear the member values of a furniture spec (no Tatva AI call; AI3-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "specId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "parameter": {
+                              "type": "string",
+                              "enum": [
+                                "overall_width",
+                                "overall_depth",
+                                "overall_height",
+                                "seat_height",
+                                "seat_depth",
+                                "seat_width",
+                                "back_angle",
+                                "leg_section",
+                                "seat_count",
+                                "table_height",
+                                "top_thickness",
+                                "mattress_top_height",
+                                "shutter_width",
+                                "material_grade",
+                                "joint_types",
+                                "intended_load"
+                              ]
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "parameter",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "parameter": {
+                              "type": "string",
+                              "enum": [
+                                "overall_width",
+                                "overall_depth",
+                                "overall_height",
+                                "seat_height",
+                                "seat_depth",
+                                "seat_width",
+                                "back_angle",
+                                "leg_section",
+                                "seat_count",
+                                "table_height",
+                                "top_thickness",
+                                "mattress_top_height",
+                                "shutter_width",
+                                "material_grade",
+                                "joint_types",
+                                "intended_load"
+                              ]
+                            },
+                            "value": {
+                              "type": "null"
+                            }
+                          },
+                          "required": [
+                            "parameter",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 16
+                  }
+                },
+                "required": [
+                  "version",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The spec",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FurnitureSpecView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (a newer version exists)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWorkspaceFurnitureSpec",
+        "summary": "Remove a furniture spec (AI3-09)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "specId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
