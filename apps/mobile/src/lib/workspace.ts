@@ -4,6 +4,7 @@ import {
   FromThisDesign,
   WorkspaceSceneSizes,
   CreateTurnResponse,
+  ProjectMemoryList,
   PromptAssistResponse,
   WorkspaceTurnList,
   RedesignVersion,
@@ -327,6 +328,21 @@ export const workspaceApi = {
       body,
       schema: ProjectPayload,
       screenId: WS_SCREEN.settings,
+      signal: o.signal,
+    }),
+  /** AI3-06: "What Tatva remembers" for this project (404 while the switch is off). */
+  memory: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/memory`, {
+      schema: ProjectMemoryList,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-06: remove one remembered line. */
+  removeMemory: (id: string, memoryId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/memory/${enc(memoryId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
   /** ARD 08: remove a reference (the server deletes its picture too). */

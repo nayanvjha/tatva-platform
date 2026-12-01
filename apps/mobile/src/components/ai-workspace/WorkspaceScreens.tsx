@@ -51,6 +51,7 @@ import { ApproximateRoomEntry, ApproximateRoomSheet } from './ApproximateRoomShe
 import { sceneReading, sceneVersionId } from './approximate-model';
 import { prefilledSizes } from './plan3d-model';
 import { ChatComposer, ChatPanel, ChatThread, useChat } from './ChatPanel';
+import { useProjectMemory } from './MemoryList';
 import { chatFirst } from './chat-model';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
@@ -628,6 +629,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     loadEarlier: ws.olderTurns,
     askConsent: ai.askConsent,
   });
+  // AI3-06: "What Tatva remembers", read again after each new turn (a "remember this" reply).
+  const memory = useProjectMemory(projectId, ws.project?.turns.length ?? 0);
 
   // RR-8: the budget band and the wall's direction (a new route; the payload is unchanged). Loaded
   // again when the saved Vastu switch, room type or Vastu lines change.
@@ -1183,6 +1186,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   project={p}
                   target={chatTarget}
                   refine={refineFirst}
+                  memory={memory}
                   onSeeVersion={seeVersion}
                   onSeeDesigns={seeDesigns}
                   onSelect={(next) => {
