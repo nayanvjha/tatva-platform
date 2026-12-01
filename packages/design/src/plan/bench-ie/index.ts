@@ -1,5 +1,7 @@
 import type { PlanFinding, PlanFurniture, PlanScene, RoomType } from '@tatva/contracts';
 import { analysePlan } from '../analyse';
+import { kitchenLayoutCandidates } from '../kitchen';
+import { kitchenModuleGrid, kitchenWallModules } from '../kitchen-modules';
 import { applyPlanCommand, applyPlanCommands } from '../commands';
 import { pointInPolygon } from '../../geometry';
 import { doorSweeps, furnitureFindings } from '../furniture/clearance';
@@ -320,6 +322,19 @@ export interface BenchRoomResult {
     expected_fits: false | null;
     meets_expectation: boolean | null;
   };
+  /** IE-M1g: per kitchen room, each fitting layout and its module grid (or why there is none). */
+  kitchens: {
+    room: string;
+    layouts: {
+      kind: string;
+      base_modules: number;
+      wall_units: number;
+      filler_mm: number;
+      moved: number;
+      exact: boolean;
+      reason: string | null;
+    }[];
+  }[];
 }
 
 const countByRule = (fs: readonly PlanFinding[]) =>
@@ -436,6 +451,31 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
       .map((f) => `${f.rule_id} ${f.severity}`);
   }
   const expected = spec.expect_product_fits ?? null;
+  const built = buildBenchPlan(spec);
+  const kan = analysePlan(built);
+  const kitchens: BenchRoomResult['kitchens'] = built.rooms
+    .filter((r) => r.type === 'kitchen')
+    .map((r) => ({
+      room: r.name,
+      layouts: kitchenLayoutCandidates(built, kan, r.id)
+        .candidates.filter((c) => c.fits)
+        .map((c) => {
+          const g = kitchenModuleGrid(c);
+          const w = kitchenWallModules(c, g, kan);
+          return {
+            kind: c.kind,
+            base_modules: g.modules.filter((m) => m.kind !== 'filler').length,
+            wall_units: w.modules.filter((m) => m.kind === 'wall_unit').length,
+            filler_mm: g.filler_mm,
+            moved: g.moved.length,
+            exact:
+              !g.reason &&
+              g.runs.every((x) => x.modules_mm === x.length_mm) &&
+              w.runs.every((x) => x.modules_mm === x.length_mm),
+            reason: g.reason,
+          };
+        }),
+    }));
   return {
     id: spec.id,
     room_class: spec.room_class,
@@ -457,6 +497,7 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
       expected_fits: expected,
       meets_expectation: expected === null ? null : at.ok === expected,
     },
+    kitchens,
   };
 }
 
@@ -477,6 +518,10 @@ export interface BenchIeReport {
     products_fit_with_clearance_warning: number;
     products_not_fit: number;
     expectations_met: string;
+    /** IE-M1g: fitting kitchen layouts, and how many got an exact module grid. */
+    kitchen_layouts_fitting: number;
+    kitchen_grids_exact: number;
+    kitchen_grids_refused: string[];
   };
 }
 
@@ -531,6 +576,19 @@ export function runBenchIe(
       ).length,
       products_not_fit: rooms.filter((r) => !r.product.fits).length,
       expectations_met: `${withExpect.filter((r) => r.product.meets_expectation).length} of ${withExpect.length}`,
+      kitchen_layouts_fitting: rooms.reduce(
+        (n, r) => n + r.kitchens.reduce((m, k) => m + k.layouts.length, 0),
+        0,
+      ),
+      kitchen_grids_exact: rooms.reduce(
+        (n, r) => n + r.kitchens.reduce((m, k) => m + k.layouts.filter((l) => l.exact).length, 0),
+        0,
+      ),
+      kitchen_grids_refused: rooms.flatMap((r) =>
+        r.kitchens.flatMap((k) =>
+          k.layouts.filter((l) => l.reason).map((l) => `${r.id} ${k.room} ${l.kind}: ${l.reason}`),
+        ),
+      ),
     },
   };
 }
