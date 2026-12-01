@@ -819,7 +819,8 @@ export const ImageGenerateRequest = z
     prompt_version: z.string().min(1).max(60),
     instruction: z.string().min(1).max(4000),
     negative: z.string().max(1000).optional(),
-    references: z.array(AiImageInput).max(3).optional(),
+    /** AI3-07: up to 10 here; each adapter refuses more than its own `features.max_refs`. */
+    references: z.array(AiImageInput).max(10).optional(),
     concepts: z.number().int().min(1).max(4),
     seed: z.number().int().min(0).max(2147483647).optional(),
     output: ImageOutput.optional(),

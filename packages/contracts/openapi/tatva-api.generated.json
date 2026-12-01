@@ -59977,6 +59977,26 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "concept_category": {
+            "type": "string",
+            "enum": [
+              "furniture",
+              "ceiling",
+              "wall",
+              "exterior"
+            ]
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
           }
         },
         "required": [
@@ -60535,6 +60555,124 @@
           "elements"
         ],
         "additionalProperties": false
+      },
+      "BoardPlanStartResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "needs_measurements"
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "enum": [
+                        "plot_width_mm",
+                        "plot_depth_mm",
+                        "room_type",
+                        "room_length_mm",
+                        "room_width_mm",
+                        "requirements"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              }
+            },
+            "required": [
+              "status",
+              "missing"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "whole_home",
+                  "one_room"
+                ]
+              },
+              "placed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "maxItems": 20
+              },
+              "left_out": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "words": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "words",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              },
+              "assumed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "maxItems": 30
+              }
+            },
+            "required": [
+              "status",
+              "plan_id",
+              "mode",
+              "placed",
+              "left_out",
+              "assumed"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "BoardRoomImageStarted": {
         "type": "object",
@@ -126547,6 +126685,205 @@
           },
           "404": {
             "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/to-plan": {
+      "post": {
+        "operationId": "startCanvasBoardPlan",
+        "summary": "Plan this: the missing measurements, or a plan saved in the home project from an approved board brief (W2.04)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brief_run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "whole_home",
+                      "one_room"
+                    ]
+                  },
+                  "measurements": {
+                    "type": "object",
+                    "properties": {
+                      "plot_width_mm": {
+                        "type": "integer",
+                        "minimum": 3000,
+                        "maximum": 60000
+                      },
+                      "plot_depth_mm": {
+                        "type": "integer",
+                        "minimum": 3000,
+                        "maximum": 60000
+                      },
+                      "room": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "master_bedroom",
+                              "kids_bedroom",
+                              "kitchen",
+                              "dining",
+                              "bathroom",
+                              "balcony",
+                              "study",
+                              "pooja",
+                              "foyer",
+                              "utility",
+                              "other"
+                            ]
+                          },
+                          "length_mm": {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 60000
+                          },
+                          "width_mm": {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 60000
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "length_mm",
+                          "width_mm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "brief_run_id",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Needs measurements, or ready",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardPlanStartResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (sizes out of range)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, AI_RUN_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT",
             "headers": {
               "X-Request-Id": {
                 "schema": {

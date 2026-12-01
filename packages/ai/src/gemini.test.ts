@@ -283,7 +283,7 @@ describe('GeminiAdapter', () => {
   it('publishes its features', () => {
     const f = ProviderFeatures.parse(new GeminiAdapter(KEY).features);
     expect(f).toMatchObject({
-      ops: ['editImage'],
+      ops: ['editImage', 'generateImage'],
       mask: 'none',
       seed: false,
       max_refs: 10,

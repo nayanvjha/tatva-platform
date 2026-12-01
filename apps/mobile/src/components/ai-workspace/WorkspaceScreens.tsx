@@ -58,6 +58,7 @@ import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
+import { IdeaEntry } from './IdeaEntry';
 import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
@@ -99,7 +100,7 @@ import { WsButton, WsNote, WsSegmented, WsText } from './ws-kit';
 export const workspaceHref = (id: string) =>
   ({ pathname: '/ai/workspace/[projectId]', params: { projectId: id } }) as const;
 
-function leave() {
+export function leave() {
   if (router.canGoBack()) router.back();
   else router.replace('/ai');
 }
@@ -123,7 +124,7 @@ const notSetUpFlag = (f: Features) =>
  * `askConsent(run, onCancel)` always opens the sheet (the server said 403 `AI_CONSENT_REQUIRED`
  * while the status read said given), and `onCancel` runs when the sheet closes without agreeing.
  */
-function useWorkspaceAi() {
+export function useWorkspaceAi() {
   const { status, reload } = useAiStatus();
   const pending = useRef<(() => void) | null>(null);
   const pendingCancel = useRef<(() => void) | null>(null);
@@ -185,7 +186,7 @@ function useStartIntake(draft: { current: WorkspaceSettings } | null, open: 'pus
   );
 }
 
-function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
+export function WsScreen({ children, testID }: { children: ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -220,6 +221,8 @@ export function WorkspaceHome() {
   const header = (
     <View style={st.homeHead}>
       <PhotoIntake intake={intake} disabled={readOnly} withConsent={ai.withConsent} page />
+      {/* AI3-07: "Start from an idea" while text to image is not off. */}
+      <IdeaEntry />
       {offline ? <WsNote title={t('ws.state.offline')} /> : null}
       {note ? <WsNote tone="danger" title={note} /> : null}
       <WsText variant="eyebrow" tone="secondary" header>

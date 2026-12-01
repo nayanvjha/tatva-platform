@@ -22,6 +22,19 @@ Records every contract change with date and reason (08 §1.18).
 - `feature-flags.ts`: `design_spec` (backed by `features.design_spec`, seed 105 off; requires
   `ai_workspace`).
 - OpenAPI: the three routes, `DesignSpec` and `DesignSpecExport`.
+## Unreleased (1 December 2026, AI3-07, Gemini text to image and "Start from an idea"; version bump at merge)
+
+- Additive apart from one widened limit; no field removed or renamed.
+- `image-engine.ts`: `CONCEPT_CATEGORIES` (`furniture`, `ceiling`, `wall`, `exterior`), `ConceptCategory`,
+  `CONCEPT_SUBJECTS` (a closed subject list per category), `ConceptBrief` (strict; the subject must belong
+  to the category) and `ImageConceptBody` for `POST /ai/images/concepts` (strict: brief, count 1 to 4,
+  aspect other than `auto`, optional `home_project_id`).
+- `AiImageRun` gains optional `concept_category` and `design_status` (`visual_concept` on every
+  `image_generate` run).
+- `ImageRunParams.image_generate` gains optional `concept` (`category`, `brief`, `prompt_version`, `rules`).
+- `ImageGenerateRequest.references` widened from at most 3 to at most 10; each adapter still refuses more
+  than its own `features.max_refs` (Gemini 10, OpenAI image 4).
+- `feature-flags.ts`: the `image_generate` note now names the concepts route and why seed 102 adds no route.
 ## Unreleased (1 December 2026, AI3-06, project-aware chat with engine tools; version bump at merge)
 
 - Additive only; no existing field changed or removed. `TurnStep` and `TURN_STEP_JSON_SCHEMA` are

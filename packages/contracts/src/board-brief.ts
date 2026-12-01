@@ -1,3 +1,4 @@
+import { RoomType } from './portfolio';
 import { z } from './zod';
 
 /**
@@ -266,3 +267,59 @@ export const BoardRoomImage = z
 export type BoardRoomImage = z.infer<typeof BoardRoomImage>;
 export const BoardRoomImageList = z.object({ items: z.array(BoardRoomImage).max(20) }).strict();
 export type BoardRoomImageList = z.infer<typeof BoardRoomImageList>;
+
+/**
+ * Scenario 2 W2.04: Plan this. An approved board brief starts a plan in the same home project. No
+ * size is invented: the project's plot or the person's typed values are used, and anything missing
+ * comes back as a question. One room is drawn from two typed inside lengths.
+ */
+const planMm = z.number().int().min(1_000).max(60_000);
+export const BoardPlanStartBody = z
+  .object({
+    brief_run_id: z.uuid(),
+    mode: z.enum(['whole_home', 'one_room']),
+    measurements: z
+      .object({
+        plot_width_mm: z.number().int().min(3_000).max(60_000).optional(),
+        plot_depth_mm: z.number().int().min(3_000).max(60_000).optional(),
+        room: z.object({ type: RoomType, length_mm: planMm, width_mm: planMm }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type BoardPlanStartBody = z.infer<typeof BoardPlanStartBody>;
+
+export const BoardPlanMissingField = z.enum([
+  'plot_width_mm',
+  'plot_depth_mm',
+  'room_type',
+  'room_length_mm',
+  'room_width_mm',
+  'requirements',
+]);
+export const BoardPlanStartResult = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('needs_measurements'),
+      missing: z
+        .array(z.object({ field: BoardPlanMissingField, reason: z.string().max(300) }).strict())
+        .max(6),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('ready'),
+      plan_id: z.uuid(),
+      mode: z.enum(['whole_home', 'one_room']),
+      /** Generic pieces placed for furniture the board names (one room). */
+      placed: z.array(z.string().max(60)).max(20),
+      left_out: z
+        .array(z.object({ words: z.string().max(200), reason: z.string().max(300) }).strict())
+        .max(20),
+      /** Brief fields filled from Tatva defaults, not from the person or the project (whole home). */
+      assumed: z.array(z.string().max(60)).max(30),
+    })
+    .strict(),
+]);
+export type BoardPlanStartResult = z.infer<typeof BoardPlanStartResult>;

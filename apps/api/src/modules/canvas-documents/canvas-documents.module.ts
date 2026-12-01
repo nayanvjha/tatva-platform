@@ -4,6 +4,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { BoardBriefController } from './board-brief.controller';
 import { BoardBriefService } from './board-brief.service';
 import { BoardRoomImageService } from './board-room-image.service';
+import { BoardToPlanService } from './board-to-plan.service';
+import { PlansModule } from '../plans/plans.module';
 import { CanvasCollabController } from './canvas-collab.controller';
 import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasDocumentsController } from './canvas-documents.controller';
@@ -18,7 +20,7 @@ import { RealtimeService } from './realtime.service';
  * Scenario 2 W2.02: Make a brief (the Tatva AI gateway from `AiModule`).
  */
 @Module({
-  imports: [NotificationsModule, AiModule],
+  imports: [NotificationsModule, AiModule, PlansModule],
   controllers: [
     CanvasDocumentsController,
     CanvasCollabController,
@@ -28,6 +30,7 @@ import { RealtimeService } from './realtime.service';
   providers: [
     BoardBriefService,
     BoardRoomImageService,
+    BoardToPlanService,
     CanvasDocumentsService,
     CanvasCollabService,
     CanvasExportsService,

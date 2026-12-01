@@ -102,7 +102,8 @@ describe('seed 073', () => {
     ).toMatchObject({ image_upscale: 5 });
     const prompts = await temp.sql<{ active: boolean }[]>`
       SELECT active FROM ai_prompts WHERE capability IN ('image_generate', 'image_outpaint', 'image_enhance', 'image_upscale')`;
-    expect(prompts.length).toBe(4);
+    // Seed 073 stores one row per capability; AI3-07 (seed 102) adds four inactive concept prompts.
+    expect(prompts.length).toBe(8);
     expect(prompts.every((p) => !p.active)).toBe(true);
   });
 });

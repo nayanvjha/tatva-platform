@@ -1,4 +1,5 @@
 import {
+  AiImageRun,
   ApproximateSceneCheck,
   ApproximateSceneResult,
   FromThisDesign,
@@ -35,6 +36,7 @@ import {
   type EditRegionRequest,
   type StartSegmentsRequest,
   type GenerateConceptsRequest,
+  type ImageConceptBody,
   type PatchWorkspaceReading,
   type PatchWorkspaceReference,
   type PromptAssistRequest,
@@ -98,7 +100,14 @@ export const ProjectPayload = z.preprocess((v) => {
   };
 }, WorkspaceProject) as unknown as z.ZodType<WorkspaceProject>;
 
-export const WS_SCREEN = { home: 'WS-1', project: 'WS-2', settings: 'WS-3', versions: 'WS-4.8' };
+export const WS_SCREEN = {
+  home: 'WS-1',
+  project: 'WS-2',
+  settings: 'WS-3',
+  versions: 'WS-4.8',
+  // AI3-07 "Start from an idea".
+  idea: 'WS-IDEA',
+};
 
 export type WsFailure = {
   ok: false;
@@ -130,6 +139,29 @@ async function call<T>(path: string, req: RequestOptions<T>): Promise<WsResult<T
 type Opts = { signal?: AbortSignal };
 
 export const workspaceApi = {
+  /**
+   * AI3-07 "Start from an idea" (`POST /ai/images/concepts`): one idempotency key per press,
+   * released after success, so a retry after a lost answer is the same run.
+   */
+  startConcept: async (body: ImageConceptBody, pressId: string) => {
+    const action = `ws-idea:${pressId}`;
+    const r = await call('/ai/images/concepts', {
+      method: 'POST',
+      body,
+      schema: AiImageRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.idea,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  /** AI3-07: one image run of the caller's (404 for anyone else's). */
+  imageRun: (runId: string, o: Opts = {}) =>
+    call(`/ai/images/runs/${enc(runId)}`, {
+      schema: AiImageRun,
+      screenId: WS_SCREEN.idea,
+      signal: o.signal,
+    }),
   list: (before?: string | null, o: Opts = {}) =>
     call(`/workspace/projects${before ? `?before=${enc(before)}` : ''}`, {
       schema: WorkspaceProjectList,

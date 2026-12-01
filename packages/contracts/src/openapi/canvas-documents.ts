@@ -3,6 +3,8 @@ import {
   BoardBriefList,
   BoardBriefPatch,
   BoardBriefStarted,
+  BoardPlanStartBody,
+  BoardPlanStartResult,
   BoardRoomImageList,
   BoardRoomImageStart,
   BoardRoomImageStarted,
@@ -157,6 +159,28 @@ export function registerCanvasDocuments(
     },
     responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
   });
+  // Scenario 2 W2.04: Plan this.
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/to-plan',
+    operationId: 'startCanvasBoardPlan',
+    summary:
+      'Plan this: the missing measurements, or a plan saved in the home project from an approved board brief (W2.04)',
+    tags,
+    security,
+    request: { params: one, body: json(BoardPlanStartBody) },
+    responses: {
+      200: ok(
+        'Needs measurements, or ready',
+        registry.register('BoardPlanStartResult', BoardPlanStartResult),
+      ),
+      400: error('VALIDATION_FAILED (sizes out of range)'),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      404: error('NOT_FOUND, AI_RUN_NOT_FOUND'),
+      409: error('BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT'),
+    },
+  });
+
   // Scenario 2 W2.03: Show me this room (a Tatva AI room picture from an approved board brief).
   registry.registerPath({
     method: 'post',

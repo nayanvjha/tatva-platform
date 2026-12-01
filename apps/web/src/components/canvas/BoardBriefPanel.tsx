@@ -6,6 +6,7 @@ import {
   GENERATED_PICTURE_LABEL,
   type BoardBrief,
   type BoardBriefField,
+  type BoardPlanStartResult,
   type BoardRoomImage,
   type CanvasImport,
 } from '@tatva/contracts';
@@ -16,6 +17,7 @@ import {
   interpretBoard,
   listBoardBriefs,
   listRoomImages,
+  planFromBoard,
   patchBoardBrief,
   startRoomImage,
 } from './canvas-client';
@@ -64,6 +66,30 @@ export const ROOM_WORDS = {
     `${n} picture${n === 1 ? '' : 's'} will go as words only, because ${n === 1 ? 'it is' : 'they are'} your own or ${n === 1 ? 'its' : 'their'} rights do not allow Tatva AI use.`,
 } as const;
 
+export const PLAN_WORDS = {
+  title: 'Plan this',
+  whole: 'The whole home',
+  one: 'Just one room',
+  intro:
+    'Tatva uses only sizes you or your project already have. Anything missing is asked for, never guessed.',
+  make: 'Start the plan',
+  making: 'Starting your plan',
+  needs: 'We need a few sizes first',
+  ready: 'Your plan is ready in Plan Studio. Room sizes are marked as typed by you.',
+  open: 'Open in Plan Studio',
+  failed: 'The plan could not be started. Try again.',
+} as const;
+
+const ROOM_CHOICES: readonly [string, string][] = [
+  ['living', 'Living room'],
+  ['bedroom', 'Bedroom'],
+  ['master_bedroom', 'Main bedroom'],
+  ['kids_bedroom', "Children's bedroom"],
+  ['kitchen', 'Kitchen'],
+  ['dining', 'Dining'],
+  ['study', 'Study'],
+];
+
 const ACTIVE: ReadonlySet<BoardRoomImage['status']> = new Set(['queued', 'running', 'partial']);
 type RoomPhase = 'idle' | 'waiting' | 'making' | 'done' | 'failed' | 'off' | 'cancelled';
 
@@ -82,6 +108,7 @@ export function BoardBriefPanel({
   onHighlight,
   onClose,
   roomImage = false,
+  planThis = false,
   place,
   where = () => ({ x: 0, y: 0 }),
   pollMs = 3000,
@@ -94,6 +121,8 @@ export function BoardBriefPanel({
   onClose: () => void;
   /** W2.03: `features.image_generate`; off hides Show me this room. */
   roomImage?: boolean;
+  /** W2.04: `features.plan_studio`; off hides Plan this. */
+  planThis?: boolean;
   /** Places an import on the canvas (the editor's import path, one undo step). */
   place?: (body: CanvasImport) => Promise<boolean>;
   where?: () => { x: number; y: number };
@@ -197,6 +226,148 @@ export function BoardBriefPanel({
         (r.code === 'AI_DISABLED' && r.details.reason !== 'provider_unavailable')
         ? 'off'
         : 'failed',
+    );
+  };
+
+  const [planMode, setPlanMode] = useState<'whole_home' | 'one_room'>('whole_home');
+  const [sizes, setSizes] = useState<Record<string, string>>({ room_type: 'living' });
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planResult, setPlanResult] = useState<BoardPlanStartResult | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
+
+  const mm = (k: string) => {
+    const n = Number(sizes[k]);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
+  };
+  const startPlan = async () => {
+    if (!brief) return;
+    setPlanBusy(true);
+    setPlanFailed(false);
+    const measurements =
+      planMode === 'one_room'
+        ? mm('room_length_mm') && mm('room_width_mm')
+          ? {
+              room: {
+                type: (sizes.room_type ?? 'living') as never,
+                length_mm: mm('room_length_mm')!,
+                width_mm: mm('room_width_mm')!,
+              },
+            }
+          : undefined
+        : mm('plot_width_mm') && mm('plot_depth_mm')
+          ? { plot_width_mm: mm('plot_width_mm')!, plot_depth_mm: mm('plot_depth_mm')! }
+          : undefined;
+    const r = await planFromBoard(docId, {
+      brief_run_id: brief.run_id,
+      mode: planMode,
+      ...(measurements ? { measurements } : {}),
+    });
+    setPlanBusy(false);
+    if (r.ok) setPlanResult(r.data);
+    else setPlanFailed(true);
+  };
+
+  const sizeField = (key: string, label: string) => (
+    <p key={key}>
+      <label htmlFor={`plan-${key}`}>{label} (mm)</label>{' '}
+      <input
+        id={`plan-${key}`}
+        className={styles.commentInput}
+        inputMode="numeric"
+        value={sizes[key] ?? ''}
+        onChange={(e) => setSizes((s) => ({ ...s, [key]: e.target.value.replace(/[^0-9]/g, '') }))}
+        data-testid={`plan-${key}`}
+      />
+    </p>
+  );
+
+  const planSection = () => {
+    const missing = planResult?.status === 'needs_measurements' ? planResult.missing : [];
+    return (
+      <section aria-label={PLAN_WORDS.title} data-testid="plan-section">
+        <h3 className={styles.panelTitle}>{PLAN_WORDS.title}</h3>
+        <p className={styles.muted}>{PLAN_WORDS.intro}</p>
+        <fieldset>
+          <legend className="visually-hidden">{PLAN_WORDS.title}</legend>
+          {(
+            [
+              ['whole_home', PLAN_WORDS.whole],
+              ['one_room', PLAN_WORDS.one],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="plan-mode"
+                value={value}
+                checked={planMode === value}
+                onChange={() => setPlanMode(value)}
+              />{' '}
+              {label}{' '}
+            </label>
+          ))}
+        </fieldset>
+        {planMode === 'one_room' ? (
+          <>
+            <p>
+              <label htmlFor="plan-room_type">Which room</label>{' '}
+              <select
+                id="plan-room_type"
+                value={sizes.room_type}
+                onChange={(e) => setSizes((s) => ({ ...s, room_type: e.target.value }))}
+              >
+                {ROOM_CHOICES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </p>
+            {sizeField('room_length_mm', 'Inside length')}
+            {sizeField('room_width_mm', 'Inside width')}
+          </>
+        ) : (
+          <>
+            {sizeField('plot_width_mm', 'Plot width')}
+            {sizeField('plot_depth_mm', 'Plot depth')}
+          </>
+        )}
+        <button
+          type="button"
+          className={styles.primary}
+          onClick={fire(startPlan)}
+          disabled={planBusy}
+          data-testid="plan-start"
+        >
+          {planBusy ? PLAN_WORDS.making : PLAN_WORDS.make}
+        </button>
+        <div aria-live="polite" data-testid="plan-status">
+          {planFailed ? <p role="alert">{PLAN_WORDS.failed}</p> : null}
+          {missing.length > 0 ? (
+            <>
+              <p role="alert">{PLAN_WORDS.needs}</p>
+              <ul>
+                {missing.map((m) => (
+                  <li key={m.field}>{m.reason}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {planResult?.status === 'ready' ? (
+            <>
+              <p>{PLAN_WORDS.ready}</p>
+              {planResult.left_out.map((l) => (
+                <p key={l.words} className={styles.muted}>
+                  {l.words}: {l.reason}
+                </p>
+              ))}
+              <a href={`/studio/plan?plan=${encodeURIComponent(planResult.plan_id)}`}>
+                {PLAN_WORDS.open}
+              </a>
+            </>
+          ) : null}
+        </div>
+      </section>
     );
   };
 
@@ -527,6 +698,7 @@ export function BoardBriefPanel({
           ) : null}
           {brief.used ? <p className={styles.muted}>{BRIEF_WORDS.used}</p> : null}
           {roomImage && approved ? roomSection(brief) : null}
+          {planThis && approved && canEdit ? planSection() : null}
         </>
       ) : null}
       {roomImage && rooms.length > 0 ? madeList() : null}

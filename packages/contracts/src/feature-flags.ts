@@ -834,7 +834,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai'],
     needs: ['ai_key'],
     testingDefault: false,
-    note: 'G-11: text to image (POST /ai/images/generate). Needs ai.capabilities.image_generate and an adapter that documents text to image; none is enabled yet (the vendor fields are not verified), so it answers not set up yet outside local and test.',
+    note: 'G-11 and AI3-07: text to image (POST /ai/images/generate) and Start from an idea (POST /ai/images/concepts: furniture, ceiling, wall and exterior concepts). No route is seeded: seed 102 records why (Gemini text to image not yet confirmed from vendor docs); staff add the route (gemini, fallback openai-image) after a staging check. It also needs ai.capabilities.image_generate and an image key, and stays off by seed until the founder switches it on.',
   },
   // G-11: seeded off (seed 073); the stored switch decides (no testingDefault would turn on spend).
   // The route also checks ai.capabilities.<capability> through the gateway (a backing would OR them).

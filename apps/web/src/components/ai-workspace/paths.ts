@@ -7,3 +7,8 @@ export const workspaceSamplePath = (file: string) =>
   `${WORKSPACE_PATH}?sample=${encodeURIComponent(file)}`;
 /** Where a guest's settings and chosen sample wait while they sign in (session storage only). */
 export const DRAFT_KEY = 'tatva:workspace-draft';
+/** AI3-07: "Start from an idea" (a picture with no photo) and its results. */
+export const IDEA_PATH = `${WORKSPACE_PATH}/idea`;
+export const ideaPath = (category?: string) =>
+  category ? `${IDEA_PATH}?category=${encodeURIComponent(category)}` : IDEA_PATH;
+export const ideaRunPath = (runId: string) => `${IDEA_PATH}/${encodeURIComponent(runId)}`;

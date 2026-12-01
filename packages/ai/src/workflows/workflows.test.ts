@@ -32,7 +32,7 @@ import { WORKFLOWS, stepForCapability } from './registry';
 import { WORKFLOW_IDS, isProviderStep, type WorkflowId } from './types';
 
 describe('AI3-05 workflow registry', () => {
-  it('has the six workflows with the executors in the spec order', () => {
+  it("has the six workflows (and AI3-07's three idea workflows) with the executors in the spec order", () => {
     const shape = Object.fromEntries(
       WORKFLOW_IDS.map((id) => [id, WORKFLOWS[id].steps.map((s) => `${s.id}:${s.executor}`)]),
     );
@@ -55,6 +55,10 @@ describe('AI3-05 workflow registry', () => {
       spatial_plan: ['requirements:claude', 'scene:engine', 'explain:claude', 'concept:gemini'],
       moodboard: ['brief:claude', 'board:claude', 'products:retrieval', 'compose:engine'],
       project_question: ['knowledge:retrieval', 'answer:claude'],
+      // AI3-07: "Start from an idea" (furniture uses furniture_concept above).
+      ceiling_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
+      wall_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
+      exterior_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
     });
   });
 

@@ -254,6 +254,7 @@ describe('seeds', () => {
     // AI3-05 adds `ai.workflows.context` (seed 100).
     // W2.02 adds `features.board_brief` and `ai.photos_abroad_allowed` (seed 101).
     // AI3-06 adds `features.ai_project_chat` (seed 104).
+    // AI3-07's seed 102 adds prompt rows only (no settings row, no route).
     // AI3-08 adds `features.design_spec` (seed 105).
     expect(settingsCount?.n).toBe(167);
     expect(noticeCount?.n).toBe(3);
@@ -262,6 +263,29 @@ describe('seeds', () => {
     expect(categories).toEqual({ active: 15, total: 16 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
+  });
+
+  it('AI3-07 seed 102: the four concept prompts, inactive; image_generate stays unrouted and off', async () => {
+    await seed(temp.sql);
+    const rows = await temp.sql<{ key: string; value: unknown }[]>`
+      SELECT key, value FROM settings
+       WHERE key IN ('ai.routes', 'features.image_generate', 'ai.capabilities')`;
+    const by = Object.fromEntries(
+      rows.map((r) => [r.key, typeof r.value === 'string' ? JSON.parse(r.value) : r.value]),
+    ) as Record<string, Record<string, unknown>>;
+    // Seed 073's reason still applies to Gemini text to image (seed 102 header), so no route.
+    expect(by['ai.routes']?.image_generate).toBeUndefined();
+    expect(by['features.image_generate']).toEqual({ enabled: false });
+    expect(by['ai.capabilities']?.image_generate).toBe(false);
+    const prompts = await temp.sql<{ version: string; active: boolean }[]>`
+      SELECT version, active FROM ai_prompts
+       WHERE capability = 'image_generate' AND version LIKE '%\\_concept.p1' ORDER BY version`;
+    expect(prompts).toEqual([
+      { version: 'ceiling_concept.p1', active: false },
+      { version: 'exterior_concept.p1', active: false },
+      { version: 'furniture_concept.p1', active: false },
+      { version: 'wall_concept.p1', active: false },
+    ]);
   });
 
   it('seeds vocabulary v1: 67 active tags in six kinds, with synonyms (MB-2)', async () => {
