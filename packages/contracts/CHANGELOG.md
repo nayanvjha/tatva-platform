@@ -23,6 +23,13 @@ Records every contract change with date and reason (08 §1.18).
 - `AdminAiSettings` gains optional `workflow_context` (replaces the setting whole, audited as
   `ai.settings_update`); `AdminAiSettingsView` gains optional `workflow_context`.
 
+## Unreleased (30 November 2026, Scenario 2 W1.10, requirement tracking; version bump at merge)
+
+- `requirement-status.ts` (new): `RequirementStatus` (met, open, conflict) and labels, `RequirementEvidence` (a check
+  on a version, or a person's confirmation on a version), `RequirementRow`, `RequirementList`,
+  `RequirementConfirmation`, `ConfirmRequirement`, and `wishKey` (a stable key from a wish's words). Statuses are
+  computed on read; no Tatva AI contract carries one.
+
 ## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
 
 - `output-level.ts` (new): `OutputLevel` (1 to 5), `OUTPUT_LEVEL_LABELS` ("Level 1: Visual idea only" to
@@ -70,6 +77,13 @@ Records every contract change with date and reason (08 §1.18).
 - `errors.ts`: `PLAN_LOCKED` (409, `details.breaches`), `PLAN_LOCK_NOT_ALLOWED` (403), `PLAN_LOCK_EXISTS` (409).
 - `plan-site.ts`: `SiteVisitSubmitted.lock_notices` optional. The server does not send it yet: installed phones
   parse this response strictly; it is sent once an app build that reads it has shipped.
+
+## Unreleased (30 November 2026, Scenario 2 W2.01, reliable canvas; version bump at merge)
+
+- `canvas-documents.ts`: `CanvasDocumentPatch` takes `title` and `home_project_id`, both optional (at least one).
+  The phone sends only `title`, which stays valid.
+- `canvas-collab.ts`: `CanvasExportCreate.paper` optional (`A4-portrait`, `A4-landscape`, `A3-portrait`,
+  `A3-landscape`); PDFs write words as selectable text.
 
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 

@@ -5,6 +5,7 @@ import {
   NEVER_SERVED_PURPOSES,
   type CanvasDocument,
   type CanvasDocumentCreate,
+  type CanvasDocumentPatch,
   type CanvasDocumentFull,
   type CanvasElementNotice,
   type CanvasDocumentList,
@@ -255,16 +256,64 @@ export class CanvasDocumentsService {
     };
   }
 
-  async rename(actor: UserActor, id: string, title: string): Promise<CanvasDocument> {
+  /**
+   * Rename, and (Scenario 2 W2.01) move a canvas into a home project in one transaction. Moving needs
+   * the canvas owner who may edit the project (403 otherwise; 404 for a project that is not there,
+   * 409 for an archived one). The move lists the canvas in the project's assets and, with
+   * provenance `canvas_import`, every catalogue product already placed on it (AC-12).
+   */
+  async patch(actor: UserActor, id: string, body: CanvasDocumentPatch): Promise<CanvasDocument> {
     await this.assertOn();
+    const me = actor.userId;
     return this.db.transaction(async (tx) => {
-      await this.access(tx, actor.userId, id, 'edit', true);
-      await tx.execute(sql`UPDATE canvas_documents SET title = ${title} WHERE id = ${id}`);
-      await tx.execute(
-        sql`UPDATE project_assets SET title = ${title} WHERE canvas_document_id = ${id} AND deleted_at IS NULL`,
-      );
-      const { doc, role } = await this.access(tx, actor.userId, id, 'view');
-      return this.view(doc, role);
+      const { doc } = await this.access(tx, me, id, 'edit', true);
+      if (body.home_project_id && body.home_project_id !== doc.project_id) {
+        if (doc.owner_user_id !== me) throw new ApiError('FORBIDDEN');
+        const [exists] = (await tx.execute(sql`
+          SELECT id FROM home_projects WHERE id = ${body.home_project_id} AND deleted_at IS NULL`)) as unknown as {
+          id: string;
+        }[];
+        if (!exists) throw new ApiError('NOT_FOUND');
+        let head: Awaited<ReturnType<typeof projectAccess>>;
+        try {
+          head = await projectAccess(tx, me, body.home_project_id, 'view', { lock: true });
+        } catch {
+          throw new ApiError('NOT_FOUND');
+        }
+        if (head.role !== 'owner' && head.role !== 'editor' && head.role !== 'professional')
+          throw new ApiError('FORBIDDEN');
+        if (head.archived) throw new ApiError('PROJECT_ARCHIVED');
+        const title = body.title ?? doc.title;
+        await tx.execute(
+          sql`UPDATE canvas_documents SET project_id = ${body.home_project_id} WHERE id = ${id}`,
+        );
+        await tx.execute(sql`
+          UPDATE project_assets SET deleted_at = now()
+           WHERE canvas_document_id = ${id} AND deleted_at IS NULL AND project_id <> ${body.home_project_id}`);
+        await tx.execute(sql`
+          INSERT INTO project_assets (project_id, kind, canvas_document_id, title, source_kind, provenance, added_by)
+          VALUES (${body.home_project_id}, 'canvas_document', ${id}, ${title}, 'canvas',
+                  '{"origin":"canvas","linked_by":"member"}'::jsonb, ${me})
+          ON CONFLICT DO NOTHING`);
+        await tx.execute(sql`
+          INSERT INTO project_assets (project_id, kind, catalogue_product_id, source_kind, provenance, added_by)
+          SELECT DISTINCT ${body.home_project_id}::uuid, 'product', (e.props->>'product_id')::uuid, 'catalogue',
+                 ${JSON.stringify({ origin: 'canvas_import', canvas_document_id: id, linked_by: 'member' })}::jsonb,
+                 ${me}::uuid
+            FROM canvas_elements e
+            JOIN catalogue_products p ON p.id = (e.props->>'product_id')::uuid
+           WHERE e.document_id = ${id} AND e.deleted_at IS NULL
+             AND (e.props->>'product_id') ~ '^[0-9a-f-]{36}$'
+          ON CONFLICT DO NOTHING`);
+      }
+      if (body.title !== undefined) {
+        await tx.execute(sql`UPDATE canvas_documents SET title = ${body.title} WHERE id = ${id}`);
+        await tx.execute(
+          sql`UPDATE project_assets SET title = ${body.title} WHERE canvas_document_id = ${id} AND deleted_at IS NULL`,
+        );
+      }
+      const after = await this.access(tx, me, id, 'view');
+      return this.view(after.doc, after.role);
     });
   }
 

@@ -83,9 +83,10 @@ export class CanvasExportsService {
           issues: [{ path: '$.save_to_project', rule: 'no_project' }],
         });
       const [row] = (await tx.execute(sql`
-        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version)
+        INSERT INTO canvas_exports (document_id, requested_by, format, scope, scale, doc_version, paper)
         VALUES (${id}, ${actor.userId}, ${body.format},
-                ${JSON.stringify({ ...body.scope, save_to_project: body.save_to_project })}::jsonb, ${body.scale}, ${doc.version})
+                ${JSON.stringify({ ...body.scope, save_to_project: body.save_to_project })}::jsonb, ${body.scale}, ${doc.version},
+                ${body.format === 'pdf' ? (body.paper ?? null) : null})
         RETURNING id`)) as unknown as { id: string }[];
       return row!.id;
     });

@@ -22,6 +22,7 @@ import type {
 import { screenText } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
+import { pgArray } from '../ai/sql-values';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
@@ -214,21 +215,33 @@ export class CanvasCollabService {
           ),
         ),
       );
-      // Parents first, so every parent row exists before its children.
-      const ordered = [...snap].sort((a, b) => depth(snap, a) - depth(snap, b));
-      for (const e of ordered) {
-        const fileOk = e.file_id
+      // Parents first, so every parent row exists before its children. Scenario 2 W2.01 (AC-08): the
+      // depths are worked out once, the files checked in one query and the rows written in batches, so
+      // a large canvas restores in linear time.
+      const depths = depthsOf(snap);
+      const ordered = [...snap].sort((a, b) => depths.get(a.id)! - depths.get(b.id)!);
+      const fileIds = [...new Set(snap.flatMap((e) => (e.file_id ? [e.file_id] : [])))];
+      const present = new Set(
+        fileIds.length
           ? (
               (await tx.execute(
-                sql`SELECT 1 FROM files WHERE id = ${e.file_id}`,
-              )) as unknown as unknown[]
-            ).length > 0
-          : false;
+                sql`SELECT id FROM files WHERE id = ANY(${pgArray(fileIds)}::uuid[])`,
+              )) as unknown as { id: string }[]
+            ).map((r) => r.id)
+          : [],
+      );
+      for (let i = 0; i < ordered.length; i += RESTORE_BATCH) {
+        const rows = ordered.slice(i, i + RESTORE_BATCH).map(
+          (
+            e,
+          ) => sql`(${ids.get(e.id)!}, ${id}, ${e.parent_id ? (ids.get(e.parent_id) ?? null) : null}, ${e.type},
+                      ${e.z}, ${e.x}, ${e.y}, ${e.w}, ${e.h}, ${e.rotation}, ${JSON.stringify(e.props)}::jsonb,
+                      ${e.file_id && present.has(e.file_id) ? e.file_id : null}, ${e.locked},
+                      ${e.hidden === true}, ${fv}::jsonb, ${actor.userId})`,
+        );
         await tx.execute(sql`
           INSERT INTO canvas_elements (id, document_id, parent_id, type, z, x, y, w, h, rotation, props, file_id, locked, hidden, field_versions, created_by)
-          VALUES (${ids.get(e.id)!}, ${id}, ${e.parent_id ? (ids.get(e.parent_id) ?? null) : null}, ${e.type}, ${e.z}, ${e.x}, ${e.y},
-                  ${e.w}, ${e.h}, ${e.rotation}, ${JSON.stringify(e.props)}::jsonb, ${fileOk ? e.file_id : null}, ${e.locked},
-                  ${e.hidden === true}, ${fv}::jsonb, ${actor.userId})`);
+          VALUES ${sql.join(rows, sql`, `)}`);
       }
       await tx.execute(sql`UPDATE canvas_documents SET version = ${next} WHERE id = ${id}`);
       const saved = await this.saveSnapshot(tx, doc, actor.userId, null, number, next);
@@ -752,13 +765,21 @@ export class CanvasCollabService {
   }
 }
 
-function depth(all: readonly CanvasElement[], e: CanvasElement): number {
-  let d = 0;
-  let p = e.parent_id;
+/** Rows per INSERT when a version is restored. */
+const RESTORE_BATCH = 200;
+
+/** Each element's nesting depth, computed once with memoisation (a cycle stops at 50). */
+function depthsOf(all: readonly CanvasElement[]): Map<string, number> {
   const byId = new Map(all.map((x) => [x.id, x]));
-  while (p && d < 50) {
-    d += 1;
-    p = byId.get(p)?.parent_id ?? null;
-  }
-  return d;
+  const out = new Map<string, number>();
+  const walk = (e: CanvasElement, guard: number): number => {
+    const known = out.get(e.id);
+    if (known !== undefined) return known;
+    const parent = e.parent_id ? byId.get(e.parent_id) : undefined;
+    const d = parent && guard < 50 ? walk(parent, guard + 1) + 1 : 0;
+    out.set(e.id, d);
+    return d;
+  };
+  for (const e of all) walk(e, 0);
+  return out;
 }
