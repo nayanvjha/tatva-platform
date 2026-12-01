@@ -32,6 +32,7 @@ import { CapabilityOutputInvalid, CapabilityRun, estimateCall } from '../ai/call
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso } from '../ai/sql-values';
+import { WorkflowContextService } from '../ai/workflow-context.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -195,6 +196,7 @@ export class WorkspaceTurnsService {
     private readonly gateway: AiGatewayService,
     private readonly edits: WorkspaceEditsService,
     @Inject(VALKEY) private readonly valkey: Redis,
+    private readonly workflowContext: WorkflowContextService,
   ) {}
 
   async state(actor: UserActor): Promise<NonNullable<WorkspaceProject['chat_state']>> {
@@ -579,11 +581,16 @@ export class WorkspaceTurnsService {
     // The member's words are quoted between fixed markers, last, as data (security 1).
     const userText = turnUserText(promptRow.template, context, memberWords);
     const schema = (json<JsonSchema>(promptRow.schema) ?? TURN_STEP_JSON_SCHEMA) as JsonSchema;
+    // AI3-05: rules and knowledge after the stored system text when `ai.workflows.context` lists
+    // design_turn (off by seed: unchanged and nothing read). Not on a refused message.
+    const ctx = injection
+      ? { block: '', detail: null, startedAt: Date.now(), latencyMs: 0 }
+      : await this.workflowContext.build('design_turn', { text: memberWords });
     const req: StructuredRequest = {
       capability: 'design_turn',
       model_id: resolved.modelId,
       prompt_version: promptRow.version,
-      system: promptRow.system,
+      system: this.workflowContext.apply(promptRow.system, ctx),
       user_text: userText,
       images: [],
       schema,
@@ -812,6 +819,8 @@ export class WorkspaceTurnsService {
         await tx`UPDATE design_projects SET updated_at = now() WHERE id = ${project.id}`;
         return { memberId: memberTurn!.id, assistantId: assistantTurn!.id, runId };
       });
+      // After the commit, so a failed event write never undoes the turn (it never throws).
+      await this.workflowContext.record(written.runId, ctx);
       this.logger.log(
         JSON.stringify({
           event: 'workspace.turn',

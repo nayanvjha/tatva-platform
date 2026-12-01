@@ -2,6 +2,15 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (1 December 2026, AI3-05, the Tatva workflow router; version bump at merge)
+
+- Additive only; no existing field changed or removed.
+- `ai-workflows.ts` (new): `AiWorkflowContextCapability` (`design_turn`, `design_spec`, `moodboard`,
+  `design_brief`), `AiWorkflowsContextSetting` (`{ enabled, capabilities }`, strict) for the setting
+  `ai.workflows.context` (seed 100, off), and `AI_WORKFLOWS_CONTEXT_OFF`.
+- `AdminAiSettings` gains optional `workflow_context` (replaces the setting whole, audited as
+  `ai.settings_update`); `AdminAiSettingsView` gains optional `workflow_context`.
+
 ## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
 
 - `output-level.ts` (new): `OutputLevel` (1 to 5), `OUTPUT_LEVEL_LABELS` ("Level 1: Visual idea only" to
