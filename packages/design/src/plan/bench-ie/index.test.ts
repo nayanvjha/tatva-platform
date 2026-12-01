@@ -107,6 +107,18 @@ describe('IE-M1 bench-ie-v0', () => {
     expect(arms[2]!.summary.rooms_without_a_set.filter((x) => /bathroom/i.test(x))).toEqual([]);
   });
 
+  it('IE-M1g: every fitting kitchen layout gets an exact module grid or a stated reason', () => {
+    const r = runBenchIe();
+    expect(r.summary.kitchen_layouts_fitting).toBeGreaterThan(0);
+    for (const room of r.rooms)
+      for (const k of room.kitchens)
+        for (const l of k.layouts)
+          expect(l.exact || (l.reason ?? '').length > 10, `${room.id} ${l.kind}`).toBe(true);
+    expect(r.summary.kitchen_grids_exact + r.summary.kitchen_grids_refused.length).toBe(
+      r.summary.kitchen_layouts_fitting,
+    );
+  });
+
   it('writes the reports when asked (IE_BENCH_OUT)', async () => {
     const out = process.env.IE_BENCH_OUT;
     if (!out) return;
