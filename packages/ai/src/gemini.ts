@@ -6,6 +6,7 @@ import {
   type CostEstimate,
   type ImageConcept,
   type ImageEditRequest,
+  type ImageGenerateRequest,
   type ImageResult,
   type ImageRole,
   type ProviderFeatures,
@@ -56,13 +57,25 @@ export const GEMINI_SAFETY: ProviderSafety = {
 const GEMINI_ASPECTS = ['auto', '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16'];
 
 /**
+ * AI3-07 (1 Dec 2026): text to image is the same `generateContent` call with no room or base image:
+ * the parts are the optional references (each after its role line) and the instruction, and
+ * `generationConfig` is unchanged (`responseModalities: ['IMAGE']`, `imageConfig.aspectRatio` and
+ * `imageSize`). Read 1 Dec 2026: the `generateContent` reference
+ * (https://aistudio.google.com/api-reference/generate-content) lists `IMAGE` as a response modality
+ * ("Indicates the model should return images") but shows no text-only image example; the image guide
+ * (https://aistudio.google.com/docs/image-generation) now shows text to image on the Interactions
+ * API (`/v1beta/interactions`, `response_format`). This adapter keeps `generateContent`, which
+ * staging has run for edits on this model since 25 Nov; a text-only call is the same request
+ * without the image part. Because no vendor page shows that text-only call, seed 102 adds no route;
+ * a staging real-model check comes first (AI3-07 tracker row).
+ *
  * ARD 03B (D-ARD-08): what the Gemini adapter can do. No mask and no seed are documented on the
  * image guide (read 23 Nov 2026). Nano Banana 2.1 takes up to 10 object images and 4 character
  * images; 10 is the reference limit used. Long edge capped at 2048 for this series (4K postponed,
  * research overview item 10). Paid tier: "Used to improve our products" is "No" on the pricing page.
  */
 export const GEMINI_FEATURES: ProviderFeatures = {
-  ops: ['editImage'],
+  ops: ['editImage', 'generateImage'],
   mask: 'none',
   seed: false,
   max_refs: 10,
@@ -243,6 +256,59 @@ export class GeminiAdapter implements AiProvider {
       parts.push({ inline_data: { mime_type: img.mime, data } });
     }
     parts.push({ text: req.instruction.length > 0 ? req.instruction : 'Redesign this room.' });
+    return this.call(parts, req, notes, started);
+  }
+
+  /**
+   * AI3-07: a new picture from words, with optional style references (no room, no base, no mask).
+   * The same checks as an edit; the references go in role order before the instruction.
+   */
+  async generateImage(req: ImageGenerateRequest): Promise<ImageResult> {
+    const started = Date.now();
+    if (req.seed !== undefined) throw new AiProviderError('bad_request', 'seed_unsupported');
+    if (req.output?.long_edge && req.output.long_edge > GEMINI_FEATURES.max_long_edge)
+      throw new AiProviderError('bad_request', 'long_edge_unsupported');
+    const aspect = req.output?.aspect;
+    if (aspect && !GEMINI_ASPECTS.includes(aspect))
+      throw new AiProviderError('bad_request', 'aspect_unsupported');
+    const notes: string[] = [];
+    const refs = (req.references ?? []).filter(
+      (img) => img.role !== 'guide' && img.role !== 'room' && img.role !== 'base',
+    );
+    if (refs.length < (req.references ?? []).length) notes.push('reference_dropped');
+    if (refs.length > GEMINI_FEATURES.max_refs)
+      throw new AiProviderError('bad_request', 'too_many_images');
+    const inputs = await Promise.all(
+      refs.map(async (img) =>
+        Buffer.from(await readSignedInput(img.url, this.fetchImpl)).toString('base64'),
+      ),
+    );
+    const parts: Record<string, unknown>[] = [];
+    refs
+      .map((img, i) => ({ img, data: inputs[i]! }))
+      .sort((x, y) => rank(x.img.role) - rank(y.img.role))
+      .forEach(({ img, data }) => {
+        const lead = ROLE_LEAD[img.role];
+        if (lead) parts.push({ text: lead });
+        parts.push({ inline_data: { mime_type: img.mime, data } });
+      });
+    // A documented negative field does not exist; fold it into the words.
+    const instruction = req.negative?.trim()
+      ? `${req.instruction} Do not show: ${req.negative.trim()}.`
+      : req.instruction;
+    if (req.negative?.trim()) notes.push('negative_folded');
+    parts.push({ text: instruction });
+    return this.call(parts, req, notes, started);
+  }
+
+  /** One `generateContent` call per concept; the shared tail of an edit and a generation. */
+  private async call(
+    parts: Record<string, unknown>[],
+    req: Pick<ImageEditRequest, 'model_id' | 'concepts' | 'output'>,
+    notes: string[],
+    started: number,
+  ): Promise<ImageResult> {
+    const aspect = req.output?.aspect;
     const imageConfig: Record<string, string> = {};
     if (aspect && aspect !== 'auto') imageConfig.aspectRatio = aspect;
     if (req.output?.long_edge && SIZE_MODELS(req.model_id))
@@ -316,10 +382,24 @@ export class GeminiAdapter implements AiProvider {
 
   estimate(
     op: AiOperation,
-    req: StructuredRequest | ImageEditRequest | SegmentRequest,
+    req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest,
   ): CostEstimate {
-    if (op !== 'editImage') return { paise: 0, basis: 'gemini: only image edits are routed here' };
-    const r = req as ImageEditRequest;
+    if (op !== 'editImage' && op !== 'generateImage')
+      return { paise: 0, basis: 'gemini: only image edits and generations are routed here' };
+    // A generation has `references` (optional) where an edit has `images`.
+    const r =
+      op === 'generateImage'
+        ? (() => {
+            const g = req as unknown as ImageGenerateRequest;
+            return {
+              model_id: g.model_id,
+              output: g.output,
+              concepts: g.concepts,
+              instruction: g.instruction,
+              images: g.references ?? [],
+            };
+          })()
+        : (req as ImageEditRequest);
     const price = IMAGE_PRICES[r.model_id] ?? IMAGE_PRICES[GEMINI_DEFAULT_IMAGE_MODEL]!;
     const line = sizeLine(r.output?.long_edge);
     const perImage = line === '1K' ? price.k1 : line === '2K' ? price.k2 : price.k4;

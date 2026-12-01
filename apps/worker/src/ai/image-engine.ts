@@ -39,7 +39,8 @@ import { readSetting } from './settings';
  * - `image_enhance`: tier `ai` is an edit call with the "improve, change nothing" template; tier
  *   `basic` is fixed (no provider): "Adjusted, no Tatva AI".
  * - `image_upscale`: fixed Lanczos only ("Enlarged, no detail added") until an adapter is chosen.
- * - `image_generate`: text to image through `generateImage` where the adapter has it.
+ * - `image_generate`: text to image through `generateImage` where the adapter has it (AI3-07: Gemini,
+ *   with the OpenAI image adapter as fallback; a concept run's words come compiled from the API).
  *
  * Port masks and padded bases are short-lived private objects signed for longer than the capability
  * timeout (TD-24) and deleted when the run ends. No URL is logged.
@@ -345,7 +346,9 @@ function describeRegion(mask: RawMask): string {
 export async function runProviderImage(ctx: ProviderContext) {
   const written: string[] = [];
   let used: AiProvider = ctx.route.primary;
-  const cost = 0;
+  // AI3-07: text to image adds each call's estimate in paise (the adapter's price lines); the other
+  // provider capabilities here still record 0 and rely on the gateway's reservation.
+  let cost = 0;
   let tokensIn = 0;
   let stored = 0;
   const runNotes: string[] = [];
@@ -383,6 +386,12 @@ export async function runProviderImage(ctx: ProviderContext) {
 
     if (ctx.cap === 'image_generate') {
       const n = Math.min(4, Math.max(1, Number(ctx.params.concepts ?? 1) || 1));
+      // AI3-07: a "Start from an idea" run already carries its own category prompt (compiled by the
+      // API), so the generic `image_generate` template is not put in front of it.
+      const generateWords =
+        ctx.params.concept && typeof ctx.params.concept === 'object'
+          ? userInstruction
+          : `${ctx.promptTemplate} ${userInstruction}`.trim();
       for (let i = 0; i < n; i++) {
         const [c] = await ctx.sql<
           { cancel_requested_at: unknown }[]
@@ -397,14 +406,16 @@ export async function runProviderImage(ctx: ProviderContext) {
             capability: ctx.cap,
             model_id: ctx.modelFor(p),
             prompt_version: ctx.run.prompt_version,
-            instruction: fold(`${ctx.promptTemplate} ${userInstruction}`.trim()),
+            instruction: fold(generateWords),
             concepts: 1,
             ...(typeof ctx.params.aspect === 'string' && ctx.params.aspect in ASPECTS
               ? { output: { aspect: ctx.params.aspect as never } }
               : {}),
             ...(ctx.test ? { test: ctx.test } : {}),
           };
-          return p.generateImage(req);
+          const made = await p.generateImage(req);
+          cost += Math.max(0, p.estimate('generateImage', req).paise);
+          return made;
         });
         used = provider;
         tokensIn += result.usage.tokens_in;

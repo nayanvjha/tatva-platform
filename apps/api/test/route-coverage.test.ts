@@ -549,6 +549,7 @@ describe('route coverage', () => {
       'POST /api/v1/ai/images/:outputId/enhance session',
       'POST /api/v1/ai/images/:outputId/outpaint session',
       'POST /api/v1/ai/images/:outputId/upscale session',
+      'POST /api/v1/ai/images/concepts session',
       'POST /api/v1/ai/images/generate session',
       'POST /api/v1/ai/moodboards session',
       'POST /api/v1/ai/moodboards/:runId/save-as-board session',

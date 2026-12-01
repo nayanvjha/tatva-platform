@@ -10,7 +10,7 @@
 import type { WorkspaceProjectSummary } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { signInHref } from '@/components/sharing/return-path';
 import { buttonClass } from '@/components/ui/button-class';
 import { Button } from '@/components/ui/Button';
@@ -88,7 +88,7 @@ type Load =
   | { k: 'failed' }
   | { k: 'ready'; items: WorkspaceProjectSummary[]; next: string | null };
 
-export function WorkspaceHome() {
+export function WorkspaceHome({ idea = null }: { idea?: ReactNode } = {}) {
   const toast = useToast();
   const online = useOnline();
   const [load, setLoad] = useState<Load>({ k: 'loading' });
@@ -140,6 +140,7 @@ export function WorkspaceHome() {
     <div className={styles.home} data-tatva-theme="workspace">
       <Header guest={false} />
       {!online ? <Banner tone="neutral" title={t('ws.state.offline')} /> : null}
+      {idea}
       <section className={styles.dialogFields} aria-labelledby="ws-recent">
         <h2 id="ws-recent" className="t-title-3">
           {t('ws.home.recent')}

@@ -4,6 +4,7 @@ import {
   FileStatus,
   WorkspaceEditView,
   type EnhanceBody,
+  type ImageConceptBody,
   type OutpaintBody,
   type UpscaleBody,
   type WorkspaceEditCreate,
@@ -99,3 +100,5 @@ export const startEnhance = (outputId: string, body: EnhanceBody) =>
   spend(`/ai/images/${enc(outputId)}/enhance`, body);
 export const startUpscale = (outputId: string, body: UpscaleBody) =>
   spend(`/ai/images/${enc(outputId)}/upscale`, body);
+/** AI3-07: "Start from an idea" (`POST /ai/images/concepts`), one fresh Idempotency-Key per start. */
+export const startConcept = (body: ImageConceptBody) => spend('/ai/images/concepts', body);

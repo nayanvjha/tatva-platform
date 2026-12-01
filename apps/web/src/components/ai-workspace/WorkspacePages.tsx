@@ -80,6 +80,7 @@ import {
 } from './useWorkspaceData';
 import { WORKSPACE_PATH, workspacePath, workspaceSamplePath } from './paths';
 import { WorkspaceFrame, type WorkspaceCtx } from './WorkspaceFrame';
+import { IdeaEntry } from './IdeaStudio';
 import { GuestHome, WorkspaceHome } from './WorkspaceHome';
 import { NARROW_QUERY, WorkspaceShell, useMedia } from './WorkspaceShell';
 import { HomeProjectPicker, newProjectBody, pickableProjects } from './HomeProjectPicker';
@@ -172,7 +173,8 @@ export function WorkspaceHomePage({ sample, fresh }: { sample: string | null; fr
             <GuestHome />
           );
         if (valid || fresh) return <StartWorkspace ctx={ctx} sample={valid} />;
-        return <WorkspaceHome />;
+        // AI3-07: "Start from an idea" sits above the member's designs while its flag is not off.
+        return <WorkspaceHome idea={<IdeaEntry features={ctx.features} />} />;
       }}
     </WorkspaceFrame>
   );
