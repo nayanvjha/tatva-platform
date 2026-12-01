@@ -13,8 +13,6 @@ import {
   type WorkspaceReading,
   type WorkspaceSceneProject,
   type WorkspaceSceneSizes,
-  type DesignOutputStatus,
-  type MeasurementState,
   type WorkspaceDesignStatuses,
   applyReadingEdits,
   deriveDesignStatus,
@@ -26,6 +24,7 @@ import {
   approximateSceneFromPhoto,
   clearanceLines,
   conceptPieces,
+  roomDesignStatus,
   type ConceptPiece,
 } from '@tatva/design';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -366,22 +365,8 @@ export class WorkspaceSceneService {
   }
 }
 
-/**
- * AI3-02: the status of one room made from a concept. The room's sizes (width, depth, ceiling and
- * every opening width) carry their own state; a piece placed from the concept picture
- * (`concept-<n>`) has an estimated size, as `check` labels it. So a room is "Design with sizes"
- * only when every typed size is measured on site and no concept piece is in it.
- */
-export function roomDesignStatus(scene: DesignSceneAny | null): DesignOutputStatus {
-  if (!scene) return deriveDesignStatus({ hasDesign: true, sizes: [] });
-  const room = scene.room;
-  const sizes: MeasurementState[] = [room.width, room.depth, room.ceiling_height]
-    .filter(Boolean)
-    .map((m) => m.state);
-  for (const o of room.openings ?? []) if (o.width) sizes.push(o.width.state);
-  for (const o of scene.objects ?? []) if (/^concept-\d{1,2}$/.test(o.id)) sizes.push('estimated');
-  return deriveDesignStatus({ hasDesign: true, sizes });
-}
+/** AI3-02's room status now lives in `@tatva/design` (AI3-08 builds the spec on it). */
+export { roomDesignStatus };
 
 /** The concept's pieces for a room type (the same every time, so the check matches the scene). */
 function piecesOf(concept: SceneConcept, roomType: RoomType): ConceptPiece[] {

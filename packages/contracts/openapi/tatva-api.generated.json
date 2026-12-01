@@ -1910,6 +1910,34 @@
                   "missing"
                 ]
               },
+              "design_spec": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2801,6 +2829,7 @@
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
                     "ai_project_chat",
+                    "design_spec",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2911,6 +2940,7 @@
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
                     "ai_project_chat",
+                    "design_spec",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3000,6 +3030,7 @@
                       "ai_workspace_segmentation",
                       "ai_workspace_scene",
                       "ai_project_chat",
+                      "design_spec",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -62446,6 +62477,627 @@
         "required": [
           "concepts",
           "rooms"
+        ],
+        "additionalProperties": false
+      },
+      "DesignSpec": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "concept": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "output_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "output_id",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "room": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "design_project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "width": {
+                "type": "object",
+                "properties": {
+                  "value_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "estimated",
+                      "calibrated",
+                      "site_verified"
+                    ]
+                  }
+                },
+                "required": [
+                  "value_mm",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              "depth": {
+                "type": "object",
+                "properties": {
+                  "value_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "estimated",
+                      "calibrated",
+                      "site_verified"
+                    ]
+                  }
+                },
+                "required": [
+                  "value_mm",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              "ceiling_height": {
+                "type": "object",
+                "properties": {
+                  "value_mm": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "estimated",
+                      "calibrated",
+                      "site_verified"
+                    ]
+                  }
+                },
+                "required": [
+                  "value_mm",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              "openings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "door",
+                        "window"
+                      ]
+                    },
+                    "wall": {
+                      "type": "string",
+                      "enum": [
+                        "north",
+                        "east",
+                        "south",
+                        "west"
+                      ]
+                    },
+                    "width": {
+                      "type": "object",
+                      "properties": {
+                        "value_mm": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "estimated",
+                            "calibrated",
+                            "site_verified"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value_mm",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "wall",
+                    "width",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "design_project_id",
+              "title",
+              "width",
+              "depth",
+              "ceiling_height",
+              "openings"
+            ],
+            "additionalProperties": false
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    null
+                  ]
+                },
+                "size": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "width_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "required": [
+                    "width_mm",
+                    "depth_mm",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "measured",
+                    "catalogue",
+                    "template_estimate",
+                    null
+                  ]
+                },
+                "source_note": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "product": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "brand": {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "brand"
+                  ],
+                  "additionalProperties": false
+                },
+                "placed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ref",
+                "name",
+                "category",
+                "size",
+                "source",
+                "source_note",
+                "product",
+                "placed"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "surface": {
+                  "type": "string",
+                  "enum": [
+                    "floor",
+                    "walls",
+                    "ceiling",
+                    "furniture",
+                    "not_set"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "material_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "room",
+                    "concept"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "knowledge_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 240
+                    }
+                  },
+                  "required": [
+                    "knowledge_id",
+                    "title",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "surface",
+                "name",
+                "material_id",
+                "source",
+                "note"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "lighting_points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "switch_board"
+                  ]
+                },
+                "wall": {
+                  "type": "string",
+                  "enum": [
+                    "north",
+                    "east",
+                    "south",
+                    "west"
+                  ]
+                },
+                "position": {
+                  "type": "object",
+                  "properties": {
+                    "value_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "estimated",
+                        "calibrated",
+                        "site_verified"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "value_mm",
+                    "state"
+                  ],
+                  "additionalProperties": false
+                },
+                "height_mm": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "wall",
+                "position",
+                "height_mm"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "lighting_ideas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 3
+          },
+          "open_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "no_concept",
+                    "no_room",
+                    "room_not_measured",
+                    "piece_no_size",
+                    "piece_estimated"
+                  ]
+                },
+                "ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "kind",
+                "ref",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
+          }
+        },
+        "required": [
+          "project_id",
+          "concept",
+          "room",
+          "pieces",
+          "materials",
+          "lighting_points",
+          "lighting_ideas",
+          "open_items",
+          "design_status"
+        ],
+        "additionalProperties": false
+      },
+      "DesignSpecExport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "spec_pdf"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "preparing",
+              "ready",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "reading_image",
+              "adding_mark",
+              "writing_file",
+              "ready",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "byte_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "file_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "render",
+              "design_gone",
+              "cancelled",
+              null
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "kind",
+          "status",
+          "stage",
+          "byte_size",
+          "file_name",
+          "url",
+          "url_expires_at",
+          "failure_reason",
+          "created_at"
         ],
         "additionalProperties": false
       },
@@ -128553,6 +129205,449 @@
           },
           "503": {
             "description": "SERVICE_UNAVAILABLE (no realtime service configured)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/spec": {
+      "get": {
+        "operationId": "getWorkspaceDesignSpec",
+        "summary": "The dimensioned design specification: pieces with size and size source, materials by surface, switch boards, open items and the design status (AI3-08)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The design specification",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSpec"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the route takes no query)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or the design spec is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/spec/exports": {
+      "post": {
+        "operationId": "createWorkspaceDesignSpecExport",
+        "summary": "Make the design specification as a PDF through the J-41 export job (AI3-08)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The spec PDF export already being made",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSpecExport"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new spec PDF export, queued",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSpecExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the body takes no keys)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or the design spec is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_STATE (the project has no version yet)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/spec/exports/{exportId}": {
+      "get": {
+        "operationId": "getWorkspaceDesignSpecExport",
+        "summary": "One spec PDF export, with a short-lived signed link once ready (AI3-08)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSpecExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the workspace or the design spec is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

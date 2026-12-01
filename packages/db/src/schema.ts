@@ -3651,6 +3651,8 @@ export const redesignExports = pgTable('redesign_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
   outputLevel: smallint('output_level'),
+  /** 0105 (AI3-08): the design specification a `spec_pdf` export prints (null for other kinds). */
+  spec: jsonb('spec').$type<Record<string, unknown>>(),
 });
 
 // ---------------------------------------------------------------------------------------------
