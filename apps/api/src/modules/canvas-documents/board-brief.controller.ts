@@ -1,7 +1,20 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   BoardBriefPatch,
+  BoardRoomImageStart,
   InterpretBoard,
+  type BoardRoomImageList,
+  type BoardRoomImageStarted,
   type BoardBrief,
   type BoardBriefList,
   type BoardBriefStarted,
@@ -13,6 +26,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardBriefService } from './board-brief.service';
+import { BoardRoomImageService } from './board-room-image.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 /** Targets set at build: a brief is one model call (10 a minute); reads and edits 60 a minute. */
@@ -26,7 +40,34 @@ const L_BRIEF = { id: 'canvas.brief', limit: 60, windowS: 60, key: 'user' } as c
 @Controller('canvas/documents')
 @WebSession()
 export class BoardBriefController {
-  constructor(private readonly briefs: BoardBriefService) {}
+  constructor(
+    private readonly briefs: BoardBriefService,
+    private readonly rooms: BoardRoomImageService,
+  ) {}
+
+  /** Scenario 2 W2.03: Show me this room (owner or editor; an Idempotency-Key header is required). */
+  @Post(':id/room-image')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_INTERPRET)
+  @HttpCode(200)
+  roomImage(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(BoardRoomImageStart)) body: BoardRoomImageStart,
+    @Headers('idempotency-key') key: string | undefined,
+  ): Promise<BoardRoomImageStarted> {
+    return this.rooms.start(actor, id, body, key);
+  }
+
+  @Get(':id/room-images')
+  @Access(MEMBER_READ)
+  @RateLimit(L_BRIEF)
+  roomImages(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<BoardRoomImageList> {
+    return this.rooms.list(actor, id);
+  }
 
   @Post(':id/interpret')
   @Access(MEMBER_WRITE)

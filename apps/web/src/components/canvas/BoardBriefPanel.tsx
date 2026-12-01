@@ -1,8 +1,24 @@
 'use client';
 
-import { BOARD_BRIEF_KIND_LABELS, type BoardBrief, type BoardBriefField } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
-import { interpretBoard, listBoardBriefs, patchBoardBrief } from './canvas-client';
+import {
+  BOARD_BRIEF_KIND_LABELS,
+  COPIED_REFERENCE_WARNING,
+  GENERATED_PICTURE_LABEL,
+  type BoardBrief,
+  type BoardBriefField,
+  type BoardRoomImage,
+  type CanvasImport,
+} from '@tatva/contracts';
+import { OutputLevelBadge } from '@tatva/ui-web';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  cancelRoomImage,
+  interpretBoard,
+  listBoardBriefs,
+  listRoomImages,
+  patchBoardBrief,
+  startRoomImage,
+} from './canvas-client';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -28,6 +44,29 @@ export const BRIEF_WORDS = {
   none: 'No brief yet.',
 } as const;
 
+/** W2.03: the words on a Tatva AI room picture and its frame, and the copy check warning. */
+export const GENERATED_LABEL = GENERATED_PICTURE_LABEL;
+export const COPIED_WARNING = COPIED_REFERENCE_WARNING;
+
+export const ROOM_WORDS = {
+  show: 'Show me this room',
+  inputs: 'What Tatva AI will use',
+  waiting: 'Waiting to start',
+  making: 'Making your picture',
+  done: `Your picture is on the canvas in a frame marked ${GENERATED_LABEL}.`,
+  failed: 'The picture could not be made. Try again.',
+  off: 'Not set up yet',
+  cancel: 'Cancel',
+  cancelled: 'Cancelled. Nothing more will be made.',
+  copied: `${COPIED_WARNING}. It is shown with this warning.`,
+  made: 'Pictures made from this board',
+  wordsOnly: (n: number) =>
+    `${n} picture${n === 1 ? '' : 's'} will go as words only, because ${n === 1 ? 'it is' : 'they are'} your own or ${n === 1 ? 'its' : 'their'} rights do not allow Tatva AI use.`,
+} as const;
+
+const ACTIVE: ReadonlySet<BoardRoomImage['status']> = new Set(['queued', 'running', 'partial']);
+type RoomPhase = 'idle' | 'waiting' | 'making' | 'done' | 'failed' | 'off' | 'cancelled';
+
 type Phase = 'idle' | 'reading' | 'off' | 'failed' | 'not_in_project';
 
 /**
@@ -42,6 +81,10 @@ export function BoardBriefPanel({
   names,
   onHighlight,
   onClose,
+  roomImage = false,
+  place,
+  where = () => ({ x: 0, y: 0 }),
+  pollMs = 3000,
 }: {
   docId: string;
   canEdit: boolean;
@@ -49,6 +92,12 @@ export function BoardBriefPanel({
   names: ReadonlyMap<string, string>;
   onHighlight: (ids: string[]) => void;
   onClose: () => void;
+  /** W2.03: `features.image_generate`; off hides Show me this room. */
+  roomImage?: boolean;
+  /** Places an import on the canvas (the editor's import path, one undo step). */
+  place?: (body: CanvasImport) => Promise<boolean>;
+  where?: () => { x: number; y: number };
+  pollMs?: number;
 }) {
   const [brief, setBrief] = useState<BoardBrief | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -56,6 +105,106 @@ export function BoardBriefPanel({
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [rooms, setRooms] = useState<BoardRoomImage[]>([]);
+  const [roomPhase, setRoomPhase] = useState<RoomPhase>('idle');
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  const [current, setCurrent] = useState<string | null>(null);
+  const placing = useRef(new Set<string>());
+  // The editor makes new functions on each render; read the latest without re-running the loaders.
+  const placeRef = useRef(place);
+  const whereRef = useRef(where);
+  useEffect(() => {
+    placeRef.current = place;
+    whereRef.current = where;
+  });
+
+  /** Places my finished pictures that are not on the canvas yet (once each; the server refuses repeats). */
+  const placeNew = useCallback(
+    async (items: BoardRoomImage[]) => {
+      const put = placeRef.current;
+      if (!put || !canEdit) return;
+      let i = 0;
+      const at = whereRef.current();
+      for (const r of items) {
+        if (!r.mine) continue;
+        for (const o of r.outputs) {
+          if (o.placed || placing.current.has(o.output_id)) continue;
+          placing.current.add(o.output_id);
+          await put({
+            source: 'ai_output',
+            output_id: o.output_id,
+            x: at.x + i * 40,
+            y: at.y + i * 40,
+          });
+          i += 1;
+        }
+      }
+    },
+    [canEdit],
+  );
+
+  const loadRooms = useCallback(async () => {
+    const r = await listRoomImages(docId);
+    if (!r.ok) return null;
+    setRooms(r.data.items);
+    await placeNew(r.data.items);
+    return r.data.items;
+  }, [docId, placeNew]);
+
+  useEffect(() => {
+    if (!roomImage) return;
+    let live = true;
+    void listRoomImages(docId).then(async (r) => {
+      if (!live || !r.ok) return;
+      setRooms(r.data.items);
+      await placeNew(r.data.items);
+    });
+    return () => {
+      live = false;
+    };
+  }, [roomImage, docId, placeNew]);
+
+  // While my run is going, read it again every few seconds until it ends.
+  useEffect(() => {
+    if (!current || (roomPhase !== 'waiting' && roomPhase !== 'making')) return;
+    const t = setTimeout(() => {
+      void loadRooms().then((items) => {
+        const run = items?.find((x) => x.run_id === current);
+        if (!run) return;
+        if (run.status === 'queued') setRoomPhase('waiting');
+        else if (ACTIVE.has(run.status)) setRoomPhase('making');
+        else if (run.status === 'done') setRoomPhase('done');
+        else if (run.status === 'cancelled') setRoomPhase('cancelled');
+        else setRoomPhase('failed');
+      });
+    }, pollMs);
+    return () => clearTimeout(t);
+  }, [current, roomPhase, loadRooms, pollMs, rooms]);
+
+  const showRoom = async () => {
+    if (!brief) return;
+    setRoomPhase('waiting');
+    const r = await startRoomImage(docId, {
+      brief_run_id: brief.run_id,
+      ...(leftOut.size ? { exclude_element_ids: [...leftOut] } : {}),
+    });
+    if (r.ok) {
+      setCurrent(r.data.run_id);
+      return;
+    }
+    setRoomPhase(
+      r.code === 'FEATURE_OFF' ||
+        (r.code === 'AI_DISABLED' && r.details.reason !== 'provider_unavailable')
+        ? 'off'
+        : 'failed',
+    );
+  };
+
+  const cancelRoom = async () => {
+    if (!current) return;
+    await cancelRoomImage(current);
+    setRoomPhase('cancelled');
+  };
 
   useEffect(() => {
     let live = true;
@@ -192,6 +341,129 @@ export function BoardBriefPanel({
     </li>
   );
 
+  const roomSection = (b: BoardBrief) => {
+    const cited = [...new Set(b.fields.filter((f) => f.kept).flatMap((f) => f.source_ids))];
+    const busy = roomPhase === 'waiting' || roomPhase === 'making';
+    const latest = rooms.find((r) => r.run_id === current);
+    return (
+      <section aria-label={ROOM_WORDS.show} data-testid="room-section">
+        <h3 className={styles.panelTitle}>{ROOM_WORDS.inputs}</h3>
+        <p className={styles.muted}>
+          Brief version {b.version}, {b.fields.filter((f) => f.kept).length} kept lines.
+        </p>
+        {b.words_only_ids.length > 0 ? (
+          <p className={styles.muted}>{ROOM_WORDS.wordsOnly(b.words_only_ids.length)}</p>
+        ) : null}
+        <ul className={styles.threadList}>
+          {cited.map((id) => (
+            <li key={id} data-left-out={leftOut.has(id) ? 'true' : 'false'}>
+              <span style={leftOut.has(id) ? { textDecoration: 'line-through' } : undefined}>
+                {names.get(id) ?? 'Removed item'}
+              </span>{' '}
+              {canEdit ? (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  disabled={busy}
+                  onClick={() =>
+                    setLeftOut((s) => {
+                      const next = new Set(s);
+                      if (next.has(id)) next.delete(id);
+                      else next.add(id);
+                      return next;
+                    })
+                  }
+                >
+                  {leftOut.has(id) ? 'Put back' : 'Leave out'}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {canEdit ? (
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={fire(showRoom)}
+            disabled={busy}
+            data-testid="room-show"
+          >
+            {ROOM_WORDS.show}
+          </button>
+        ) : null}
+        {canEdit && busy && current ? (
+          <button
+            type="button"
+            className={styles.textButton}
+            onClick={fire(cancelRoom)}
+            data-testid="room-cancel"
+          >
+            {ROOM_WORDS.cancel}
+          </button>
+        ) : null}
+        <p className={styles.muted} aria-live="polite" data-testid="room-status">
+          {roomPhase === 'waiting'
+            ? ROOM_WORDS.waiting
+            : roomPhase === 'making'
+              ? ROOM_WORDS.making
+              : roomPhase === 'done'
+                ? ROOM_WORDS.done
+                : roomPhase === 'failed'
+                  ? ROOM_WORDS.failed
+                  : roomPhase === 'off'
+                    ? ROOM_WORDS.off
+                    : roomPhase === 'cancelled'
+                      ? ROOM_WORDS.cancelled
+                      : ''}
+        </p>
+        {latest?.outputs.some((o) => o.copied_reference) ? (
+          <p className={styles.muted} role="alert">
+            {ROOM_WORDS.copied}
+          </p>
+        ) : null}
+      </section>
+    );
+  };
+
+  /** The inputs sheet: each picture made from this board, with the brief and items it came from. */
+  const madeList = () => (
+    <section aria-label={ROOM_WORDS.made} data-testid="room-made">
+      <h3 className={styles.panelTitle}>{ROOM_WORDS.made}</h3>
+      <OutputLevelBadge level={1} />
+      <ol className={styles.threadList}>
+        {rooms.map((r) => (
+          <li key={r.run_id} data-testid="room-run">
+            <p>
+              {GENERATED_LABEL}, from brief version {r.brief_version}
+              {r.outputs.length
+                ? `, ${r.outputs.length} picture${r.outputs.length === 1 ? '' : 's'}`
+                : ''}
+            </p>
+            <p className={styles.muted}>
+              Made from:{' '}
+              {r.element_ids.map((id) => names.get(id) ?? 'Removed item').join(', ') ||
+                'the brief only'}
+            </p>
+            {r.words_only_ids.length > 0 ? (
+              <p className={styles.muted}>{ROOM_WORDS.wordsOnly(r.words_only_ids.length)}</p>
+            ) : null}
+            {r.outputs.some((o) => o.copied_reference) ? (
+              <p className={styles.muted}>{ROOM_WORDS.copied}</p>
+            ) : null}
+            {r.status === 'failed' ? <p className={styles.muted}>{ROOM_WORDS.failed}</p> : null}
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => onHighlight(r.element_ids)}
+            >
+              Show the items it came from
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+
   return (
     <aside className={styles.outline} aria-label={BRIEF_WORDS.title} data-testid="brief-panel">
       <div className={styles.panelHead}>
@@ -254,8 +526,10 @@ export function BoardBriefPanel({
             </button>
           ) : null}
           {brief.used ? <p className={styles.muted}>{BRIEF_WORDS.used}</p> : null}
+          {roomImage && approved ? roomSection(brief) : null}
         </>
       ) : null}
+      {roomImage && rooms.length > 0 ? madeList() : null}
     </aside>
   );
 }

@@ -213,6 +213,8 @@ describe('openapi', () => {
       '/canvas/documents/{id}/interpret',
       '/canvas/documents/{id}/ops',
       '/canvas/documents/{id}/people',
+      '/canvas/documents/{id}/room-image',
+      '/canvas/documents/{id}/room-images',
       '/canvas/documents/{id}/shares',
       '/canvas/documents/{id}/threads',
       '/canvas/documents/{id}/threads/read',

@@ -24,7 +24,7 @@ import {
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
-import { BoardBriefPanel } from './BoardBriefPanel';
+import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -160,6 +160,8 @@ export interface CanvasFeatures {
   realtime?: boolean;
   /** Scenario 2 W2.02: Make a brief from a project canvas. */
   boardBrief?: boolean;
+  /** Scenario 2 W2.03: Show me this room on an approved brief (`features.image_generate`). */
+  roomImage?: boolean;
 }
 
 export function CanvasEditor({
@@ -515,18 +517,26 @@ export function CanvasEditor({
         g.clipFunc((ctx) => ctx.rect(0, 0, e.w, e.h));
       const p = e.props;
       if (e.type === 'frame') {
+        // W2.03: a Tatva AI room picture's frame is dashed and names its level, so it never looks
+        // like a reference picture's frame.
+        const made = !!p.generated;
         g.add(
           new K.Rect({
             width: e.w,
             height: e.h,
             fill: colour(p.fill, 'white'),
-            stroke: colour('muted', 'muted'),
-            strokeWidth: 1,
+            stroke: colour(made ? 'ink' : 'muted', 'muted'),
+            strokeWidth: made ? 2 : 1,
+            ...(made ? { dash: [8, 4] } : {}),
           }),
         );
         g.add(
           new K.Text({
-            text: typeof p.name === 'string' ? p.name : 'Frame',
+            text: made
+              ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
+              : typeof p.name === 'string'
+                ? p.name
+                : 'Frame',
             y: -18,
             fontSize: typePx(TYPE.caption, TYPE.body),
             fill: colour('muted', 'muted'),
@@ -715,14 +725,28 @@ export function CanvasEditor({
           tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
           tag.add(
             new K.Text({
-              // W1.01: the level words with the mark, as in the exports and share pages.
-              text: `Made with Tatva AI\n${OUTPUT_LEVEL_LABELS[1]}`,
+              // W1.01: the level words with the mark, as in the exports and share pages; W2.03: a room
+              // picture from the board brief says Tatva AI concept.
+              text: `${p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}\n${OUTPUT_LEVEL_LABELS[1]}`,
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
             }),
           );
           g.add(tag);
+        }
+        if ((p.generated as { copied_reference?: boolean } | undefined)?.copied_reference) {
+          const warn = new K.Label({ x: 8, y: Math.max(8, e.h - 40) });
+          warn.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+          warn.add(
+            new K.Text({
+              text: COPIED_WARNING,
+              fontSize: typePx(TYPE.caption, TYPE.body),
+              padding: parseFloat(tok('--tv-space-4')) || 0,
+              fill: colour('onInverse', 'onInverse'),
+            }),
+          );
+          g.add(warn);
         }
       }
       g.setAttr('width', e.w);
@@ -1046,7 +1070,7 @@ export function CanvasEditor({
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           setAnnounce(
-            `${el.type}${el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1858,6 +1882,9 @@ export function CanvasEditor({
             names={briefNames(doc?.scene)}
             onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
             onClose={() => setSide(null)}
+            roomImage={!!features.roomImage}
+            place={place}
+            where={middle}
           />
         ) : adding && canEdit ? (
           <ImportPanel
