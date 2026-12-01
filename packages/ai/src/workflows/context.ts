@@ -9,6 +9,7 @@ import {
   knowledgeContextBlock,
   type KnowledgeContextItem,
 } from '../knowledge/context-block';
+import { relationsContextBlock, type RelationContextItem } from '../knowledge/relations-block';
 import { WORKFLOWS, stepForCapability } from './registry';
 import type { WorkflowId } from './types';
 
@@ -42,9 +43,20 @@ export interface InstructionRule {
 
 export type KnowledgeHit = KnowledgeContextItem & { score: number };
 
+/** IE-M4: a relation subject, `material/oak` or `style/japandi`. */
+export interface RelationSubject {
+  kind: 'material' | 'style';
+  key: string;
+}
+
 export interface WorkflowContextLoader {
   instructions(domains: readonly AiRuleDomain[]): Promise<InstructionRule[]>;
   knowledge(query: KnowledgeSearchQuery): Promise<KnowledgeHit[]>;
+  /**
+   * IE-M4: the approved, `ai_retrieval` relations of these subjects. Optional, so a loader without
+   * it simply adds no relations.
+   */
+  relations?(subjects: readonly RelationSubject[]): Promise<RelationContextItem[]>;
 }
 
 /** What the request is about, for retrieval. Member words must be redacted before they come here. */
@@ -63,6 +75,8 @@ export interface WorkflowContextDetail {
   context_added: boolean;
   rules: number;
   knowledge: number;
+  /** IE-M4: relation lines added; present only when the relations field of the switch is on. */
+  relations?: number;
   outcome: 'ok' | 'error';
 }
 
@@ -197,6 +211,45 @@ export function anyWordQuery(text: string): string {
   return out.join(' or ');
 }
 
+export const RELATION_SUBJECTS_MAX = 8;
+
+/**
+ * IE-M4: the subjects whose relations to read: the request's style and materials, then the style
+ * and material knowledge items chosen for the block. Deduplicated, sorted, at most
+ * `RELATION_SUBJECTS_MAX`.
+ */
+export function relationSubjects(
+  query: { style?: string; materials?: readonly string[] },
+  items: readonly KnowledgeContextItem[],
+): RelationSubject[] {
+  const out = new Map<string, RelationSubject>();
+  const add = (kind: RelationSubject['kind'], key: string | undefined) => {
+    if (key && TAG.test(key) && key.length <= 80) out.set(`${kind}/${key}`, { kind, key });
+  };
+  add('style', query.style);
+  for (const m of query.materials ?? []) add('material', m);
+  for (const i of items) if (i.kind === 'style' || i.kind === 'material') add(i.kind, i.key);
+  return [...out.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, RELATION_SUBJECTS_MAX)
+    .map(([, v]) => v);
+}
+
+/**
+ * IE-M4: the relations worth showing. A `suits_room` relation is kept only for the request's own
+ * room (matching the workspace or the general room type), and dropped when no room is known.
+ */
+export function pickRelations(
+  relations: readonly RelationContextItem[],
+  roomType: string | undefined,
+): RelationContextItem[] {
+  return relations.filter(
+    (r) =>
+      r.predicate !== 'suits_room' ||
+      (!!roomType && (r.object_key === roomType || r.maps_to_key === roomType)),
+  );
+}
+
 /** The system text with the block in its fixed place (after the stored system prompt). */
 export function appendWorkflowContext(system: string, block: string): string {
   return block ? `${system}\n\n${block}` : system;
@@ -240,7 +293,21 @@ export async function buildWorkflowContext(
     const rulesBlock = rulesContextBlock(rules);
     const items = topKnowledge(hits, workflow.knowledgeKinds);
     const knowledgeBlock = knowledgeContextBlock(items);
-    const block = [rulesBlock, knowledgeBlock].filter(Boolean).join('\n\n');
+    // IE-M4: relations are read on their own, so a relation failure never removes rules or knowledge.
+    let relationsBlock = '';
+    const relationsOn = input.setting?.relations === true;
+    if (relationsOn && loader.relations) {
+      const subjects = relationSubjects(search, knowledgeBlock ? items : []);
+      if (subjects.length) {
+        try {
+          const rels = pickRelations(await loader.relations(subjects), search.room_type);
+          relationsBlock = relationsContextBlock(rels);
+        } catch {
+          relationsBlock = '';
+        }
+      }
+    }
+    const block = [rulesBlock, knowledgeBlock, relationsBlock].filter(Boolean).join('\n\n');
     const ruleCount = rulesBlock
       ? rulesBlock.split('\n').filter((l) => l.startsWith('- [')).length
       : 0;
@@ -252,6 +319,13 @@ export async function buildWorkflowContext(
         context_added: block.length > 0,
         rules: ruleCount,
         knowledge: knowledgeBlock ? items.length : 0,
+        ...(relationsOn
+          ? {
+              relations: relationsBlock
+                ? relationsBlock.split('\n').filter((l) => l.startsWith('- [')).length
+                : 0,
+            }
+          : {}),
         outcome: 'ok',
       },
     };
@@ -264,6 +338,7 @@ export async function buildWorkflowContext(
         context_added: false,
         rules: 0,
         knowledge: 0,
+        ...(input.setting?.relations === true ? { relations: 0 } : {}),
         outcome: 'error',
       },
     };
