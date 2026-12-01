@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH_IE_ROOMS, buildBenchPlan, runBenchIe, runBenchRoom, sweepInsideRoom } from './index';
+import {
+  BENCH_IE_HOME,
+  BENCH_IE_ROOMS,
+  buildBenchPlan,
+  runBenchIe,
+  runBenchRoom,
+  sweepInsideRoom,
+} from './index';
 
 describe('IE-M1 bench-ie-v0', () => {
   it('has the ten room classes of the brief', () => {
@@ -62,6 +69,44 @@ describe('IE-M1 bench-ie-v0', () => {
     expect(warn(arm)).toBeLessThanOrEqual(warn(base));
   });
 
+  it('IE-M1d/e: free-standing tables and the bathroom set never lose a piece or add hard findings', () => {
+    const c = runBenchIe(BENCH_IE_ROOMS, { preferClearance: true });
+    const full = runBenchIe(BENCH_IE_ROOMS, {
+      preferClearance: true,
+      freeStanding: true,
+      sanitary: true,
+    });
+    expect(full.summary.pieces_placed).toBeGreaterThanOrEqual(c.summary.pieces_placed);
+    for (const k of Object.keys(full.summary.findings_after_furnish_total))
+      expect(k.startsWith('PL-FURN-04'), k).toBe(true);
+    const warn = (r: typeof c) => r.summary.findings_after_furnish_total['PL-FURN-04 warning'] ?? 0;
+    expect(warn(full)).toBeLessThanOrEqual(warn(c));
+    expect(full.summary.rooms_without_a_set).toEqual([]);
+  });
+
+  it('Q-IE-05: the D-RM-05 home is a generated 30 x 40 ft 2BHK, run in all three arms', () => {
+    const plan = buildBenchPlan(BENCH_IE_HOME);
+    expect(buildBenchPlan(BENCH_IE_HOME)).toEqual(plan);
+    const types = plan.rooms.map((r) => r.type);
+    expect(types.filter((t) => t === 'bedroom' || t === 'master_bedroom')).toHaveLength(2);
+    expect(types).toContain('living');
+    expect(types).toContain('kitchen');
+    const arms = [
+      runBenchIe([BENCH_IE_HOME]),
+      runBenchIe([BENCH_IE_HOME], { preferClearance: true }),
+      runBenchIe([BENCH_IE_HOME], { preferClearance: true, freeStanding: true, sanitary: true }),
+    ];
+    for (const r of arms) {
+      expect(r.summary.pieces_placed).toBeGreaterThan(0);
+      for (const f of r.rooms[0]!.furnish)
+        for (const u of f.unplaced) expect(u.reason.length).toBeGreaterThan(10);
+    }
+    expect(arms[2]!.summary.pieces_placed).toBeGreaterThanOrEqual(arms[1]!.summary.pieces_placed);
+    for (const k of Object.keys(arms[2]!.summary.findings_after_furnish_total))
+      expect(k.startsWith('PL-FURN-04'), k).toBe(true);
+    expect(arms[2]!.summary.rooms_without_a_set.filter((x) => /bathroom/i.test(x))).toEqual([]);
+  });
+
   it('writes the reports when asked (IE_BENCH_OUT)', async () => {
     const out = process.env.IE_BENCH_OUT;
     if (!out) return;
@@ -70,6 +115,27 @@ describe('IE-M1 bench-ie-v0', () => {
     writeFileSync(
       out.replace(/\.json$/, '-prefer-clearance.json'),
       JSON.stringify(runBenchIe(BENCH_IE_ROOMS, { preferClearance: true }), null, 2),
+    );
+    const arms = [
+      ['default', {}],
+      ['prefer-clearance', { preferClearance: true }],
+      ['full-engine', { preferClearance: true, freeStanding: true, sanitary: true }],
+    ] as const;
+    writeFileSync(
+      out.replace(/\.json$/, '-drm05-home.json'),
+      JSON.stringify(
+        Object.fromEntries(arms.map(([k, a]) => [k, runBenchIe([BENCH_IE_HOME], a)])),
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      out.replace(/\.json$/, '-full-engine.json'),
+      JSON.stringify(
+        runBenchIe(BENCH_IE_ROOMS, { preferClearance: true, freeStanding: true, sanitary: true }),
+        null,
+        2,
+      ),
     );
   });
 });

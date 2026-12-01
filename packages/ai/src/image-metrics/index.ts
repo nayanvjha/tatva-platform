@@ -7,6 +7,7 @@ import { centreCrop, type GreyRaster, type RegionMask } from './raster';
 
 export * from './edge';
 export * from './framing';
+export * from './line-alignment';
 export * from './orientation';
 export * from './outside-mask';
 export * from './phash';

@@ -390,9 +390,65 @@ export const GENERIC_FURNITURE: readonly GenericFurnitureItem[] = [
   },
 ];
 
-/** The piece with this key, or undefined. */
+/**
+ * IE-M1e: sanitary fixtures for a bathroom set. Kept apart from `GENERIC_FURNITURE` on purpose:
+ * that list must match the closed key list Tatva AI's tools may name (`PlanGenericFurnitureKey`
+ * in contracts), and the picker offers it. These are placed only by `furnishRoom` with
+ * `sanitary: true`. No read source gives these sizes, so every one is a Tatva estimate.
+ * No walking-space rule exists for them yet (`rules.ts`), so PL-FURN-04 does not check them.
+ */
+export const SANITARY_FURNITURE: readonly GenericFurnitureItem[] = [
+  {
+    key: 'shower',
+    category: 'shower',
+    label: 'Shower area',
+    room_types: ['bathroom'],
+    width_mm: 900,
+    depth_mm: 900,
+    height_mm: 50,
+    front_access: 'none',
+    basis: est('a square shower tray or wet area of about 3 ft'),
+  },
+  {
+    key: 'wc',
+    category: 'wc',
+    label: 'WC',
+    room_types: ['bathroom'],
+    width_mm: 400,
+    depth_mm: 700,
+    height_mm: 400,
+    front_access: 'none',
+    basis: est('a floor-mounted western WC with its cistern, front facing into the room'),
+  },
+  {
+    key: 'vanity',
+    category: 'vanity',
+    label: 'Vanity with basin',
+    room_types: ['bathroom'],
+    width_mm: 600,
+    depth_mm: 480,
+    height_mm: 850,
+    front_access: 'hinged_doors',
+    basis: est('a small floor-standing vanity cabinet with a basin on top'),
+  },
+  {
+    key: 'basin',
+    category: 'vanity',
+    label: 'Wash basin',
+    room_types: ['bathroom'],
+    width_mm: 500,
+    depth_mm: 400,
+    height_mm: 850,
+    front_access: 'none',
+    basis: est('a wall-hung wash basin, for a bathroom too small for a vanity'),
+  },
+];
+
+/** The piece with this key, or undefined (generic pieces first, then sanitary fixtures). */
 export function genericFurniture(key: string): GenericFurnitureItem | undefined {
-  return GENERIC_FURNITURE.find((f) => f.key === key);
+  return (
+    GENERIC_FURNITURE.find((f) => f.key === key) ?? SANITARY_FURNITURE.find((f) => f.key === key)
+  );
 }
 
 /** True when the size has no read source and must show `GENERIC_ESTIMATE_LABEL`. */

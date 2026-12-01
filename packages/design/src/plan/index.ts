@@ -74,6 +74,7 @@ export * from './estimate';
 export * from './rule-set-view';
 export * from './furniture';
 export * from './view-presets';
+export * from './scene-lines';
 export * from './walk';
 export * from './finishes';
 export * from './surfaces';

@@ -2,6 +2,7 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   KITCHEN_FIGURES,
   kitchenLayoutCandidates,
+  kitchenModuleGrid,
   type KitchenLayoutKind,
   type PlanAnalysis,
   sourceRef,
@@ -106,6 +107,22 @@ export function KitchenLayoutCards({
                           : 'No work triangle'}
                         <br />
                         <span className={styles.caption}>{`Source: ${NKBA}`}</span>
+                        {(() => {
+                          const g = kitchenModuleGrid(c);
+                          if (g.reason) return null;
+                          const n = g.modules.filter((m) => m.kind !== 'filler').length;
+                          return (
+                            <>
+                              <br />
+                              {`${n} base modules, filler ${len(g.filler_mm, units)}`}
+                              <span className={styles.caption}>
+                                {
+                                  ' (standard widths, an estimate; real modules come from the catalogue)'
+                                }
+                              </span>
+                            </>
+                          );
+                        })()}
                       </>
                     ) : (
                       <span className={styles.caption}>{c.reason}</span>

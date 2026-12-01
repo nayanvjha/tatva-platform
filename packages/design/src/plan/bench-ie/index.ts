@@ -4,8 +4,10 @@ import { applyPlanCommand, applyPlanCommands } from '../commands';
 import { pointInPolygon } from '../../geometry';
 import { doorSweeps, furnitureFindings } from '../furniture/clearance';
 import { type FurnitureCommand, genericPiece, placeFurniture } from '../furniture/commands';
-import { furnishRoom } from '../furniture/furnish';
+import { FREE_STANDING_CATEGORIES, furnishRoom } from '../furniture/furnish';
 import { genericFurniture, type GenericFurnitureItem } from '../furniture/generic';
+import { regressionCases } from '../benchmark/regression';
+import { generateHome } from '../generate-home';
 import { placeDoorBetween } from '../language';
 import { createBlankPlan } from '../model';
 
@@ -49,6 +51,8 @@ export interface BenchRoomSpec {
   product: TestProduct;
   /** Set only where arithmetic settles it. */
   expect_product_fits?: false;
+  /** A whole generated plan instead of `rooms` and doors (the D-RM-05 home). */
+  scene?: () => PlanScene;
 }
 
 const testProduct = (
@@ -183,8 +187,37 @@ export function sweepInsideRoom(plan: PlanScene, doorId: string, roomId: string)
   return pointInPolygon(c, room.polygon);
 }
 
+/**
+ * Q-IE-05, D-RM-05 recorded "as proposed" (29 Nov 2026, decided on the founder's delegation): the
+ * benchmark home is a 30 x 40 ft plot with a 2BHK. Its plan is not drawn by hand: it is the first
+ * option Tatva's own home generator makes for the plan regression case `medium-30x40-north`
+ * (2BHK, 2 baths, road north), so no room size is invented here. It is kept beside the ten brief
+ * rooms, not in place of ie-09, so every earlier result stays comparable.
+ */
+export const BENCH_IE_HOME_CASE = 'medium-30x40-north' as const;
+
+export function benchHomeScene(): PlanScene {
+  const c = regressionCases().find((x) => x.id === BENCH_IE_HOME_CASE);
+  if (!c) throw new Error(`bench-ie: regression case ${BENCH_IE_HOME_CASE} is missing`);
+  const r = generateHome(c.brief, c.site, { strict: true });
+  if (!r.ok || r.options.length === 0)
+    throw new Error(`bench-ie: ${BENCH_IE_HOME_CASE} no longer generates a home`);
+  return r.options[0]!.scene;
+}
+
+export const BENCH_IE_HOME: BenchRoomSpec = {
+  id: 'ie-09-drm05-home',
+  room_class:
+    'Indian apartment layout: the D-RM-05 benchmark home (30 x 40 ft plot, 2BHK, generated)',
+  rooms: [],
+  scene: benchHomeScene,
+  product_room: 'Master bedroom',
+  product: testProduct('queen bed', 'bed', 1_620, 2_100, 900),
+};
+
 /** Builds the plan for a spec: rooms, doors between rooms, doors on outside walls. Deterministic. */
 export function buildBenchPlan(spec: BenchRoomSpec): PlanScene {
+  if (spec.scene) return spec.scene();
   let plan = createBlankPlan(spec.room_class);
   for (const r of spec.rooms)
     plan = applyPlanCommand(plan, {
@@ -274,6 +307,8 @@ export interface BenchRoomResult {
   }[];
   extra_generic: { key: string; placed: boolean; message: string | null }[];
   findings_after_furnish: Record<string, number>;
+  /** The pieces that still have a walking-space warning (PL-FURN-04), by label. */
+  clearance_pieces: string[];
   product: {
     label: string;
     width_mm: number;
@@ -312,6 +347,10 @@ function asGeneric(p: TestProduct): GenericFurnitureItem {
 /** Engine options compared by the benchmark: `preferClearance` is IE-M1c (opt-in). */
 export interface BenchArm {
   preferClearance?: boolean;
+  /** IE-M1d (opt-in): dining and coffee tables may stand away from the walls. Needs `preferClearance`. */
+  freeStanding?: boolean;
+  /** IE-M1e (opt-in): bathrooms get the bathroom set. */
+  sanitary?: boolean;
 }
 
 export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoomResult {
@@ -320,6 +359,8 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
   for (const r of plan.rooms) {
     const res = furnishRoom(plan, r.id, 'standard', undefined, {
       preferClearance: arm.preferClearance,
+      freeStanding: arm.freeStanding,
+      sanitary: arm.sanitary,
     });
     plan = applyPlanCommands(plan, res.commands);
     furnish.push({
@@ -343,7 +384,10 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
       room.id,
       undefined,
       arm.preferClearance
-        ? { preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot) }
+        ? {
+            preferClearance: (spot) => genericPiece(item, '__candidate', room.level_id, spot),
+            freeStanding: !!arm.freeStanding && FREE_STANDING_CATEGORIES.has(item.category),
+          }
         : {},
     );
     if (!at.ok) {
@@ -399,6 +443,10 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
     furnish,
     extra_generic: extra,
     findings_after_furnish: countByRule(findings),
+    clearance_pieces: findings
+      .filter((f) => f.rule_id === 'PL-FURN-04')
+      .flatMap((f) => f.element_ids)
+      .map((id) => plan.furniture.find((x) => x.id === id)?.item.label ?? id),
     product: {
       label: spec.product.label,
       width_mm: spec.product.width_mm,
