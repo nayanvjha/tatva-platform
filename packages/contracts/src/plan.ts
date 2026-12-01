@@ -1869,3 +1869,7 @@ export type PlanInputSetting = z.infer<typeof PlanInputSetting>;
  */
 export const PLAN_PRECISION_SENTENCE =
   'Tatva plans and 3D models are conceptual. They are not engineering-grade drawings, not structural or services designs, and not fit for approval or construction without a registered professional checking them.';
+
+/** Scenario 2 W2.05: `GET /plans/{id}/versions/{version}/views/elevation?room=&wall=` (SVG). */
+export const ElevationViewQuery = z.object({ room: PlanId, wall: PlanId }).strict();
+export type ElevationViewQuery = z.infer<typeof ElevationViewQuery>;

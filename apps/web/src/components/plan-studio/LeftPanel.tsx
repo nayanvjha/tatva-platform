@@ -27,13 +27,21 @@ import { askFrom, usePlanInterpretersContext } from './model-path';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
+import { ElevationsPanel } from './ElevationsPanel';
 import { PlanOutline } from './PlanOutline';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
 import { WhyButton, whyLabel } from './WhyPanel';
 
 export type LeftTab =
-  'assistant' | 'checks' | 'status' | 'quantities' | 'versions' | 'layers' | 'outline';
+  | 'assistant'
+  | 'checks'
+  | 'status'
+  | 'quantities'
+  | 'versions'
+  | 'layers'
+  | 'outline'
+  | 'elevations';
 
 const TABS: { id: LeftTab; label: string }[] = [
   { id: 'assistant', label: 'Assistant' },
@@ -44,6 +52,8 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'layers', label: 'Layers' },
   // DS-030: the plan as text.
   { id: 'outline', label: 'Plan list' },
+  // Scenario 2 W2.05: wall elevations from the plan.
+  { id: 'elevations', label: 'Elevations' },
 ];
 
 export function LeftPanel({
@@ -200,6 +210,7 @@ export function LeftPanel({
           <Versions planId={planId} plan={whole} onRestore={onRestore} />
         ) : null}
         {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
+        {tab === 'elevations' ? <ElevationsPanel plan={plan} /> : null}
         {tab === 'outline' ? (
           <PlanOutline
             plan={plan}
