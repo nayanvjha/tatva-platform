@@ -88,3 +88,4 @@ export * from './review-words';
 export * from './iso';
 export * from './room-apply';
 export * from './requirement-status';
+export * from './board-start';
