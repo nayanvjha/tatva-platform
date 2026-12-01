@@ -66,3 +66,6 @@ apps/web/next-env.d.ts
 backend.hcl
 crash.log
 eval-report-*.json
+
+# IE-M5 arm runner output (scripts/ie-m5-arms.mjs default --out)
+ie-m5-out/
