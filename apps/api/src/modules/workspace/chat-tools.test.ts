@@ -9,7 +9,13 @@ import {
   type ChatToolCall,
 } from '@tatva/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { FIGURES_REMOVED_REPLY, citeReply, type ChatToolResult } from './chat-figures';
+import { RESULTS_LINE_MAX, resultsLine } from './chat-engine-tools';
+import {
+  FIGURES_REMOVED_REPLY,
+  citeReply,
+  stripFigures,
+  type ChatToolResult,
+} from './chat-figures';
 import { createToolLoop, type StepOptions } from './chat-tools';
 import { TURN_PROMPT_T2, TURN_PROMPT_T3 } from './turn-prompt';
 import { TURN_GUARD_REPLY } from './turn-guard';
@@ -167,6 +173,57 @@ describe('AI3-06 tool loop', () => {
   });
 });
 
+describe('AI3-06 tool loop failures and the results line', () => {
+  it('a provider failure after a step keeps the usage and answers with that step', async () => {
+    let n = 0;
+    const loop = createToolLoop({
+      runTool: (c, id) => Promise.resolve(result(id, { tool: c.tool })),
+      callStep: () => {
+        n += 1;
+        if (n === 1)
+          return Promise.resolve(
+            answer(explain('Checking {r1.n1}.', [{ tool: 'check_clearances' }])),
+          );
+        return Promise.reject(new Error('provider down'));
+      },
+    });
+    const out = await loop.call(0);
+    expect(out.tokens_in).toBe(100);
+    expect(out.cost_paise).toBe(10);
+    expect(out.output).toMatchObject({ reply: 'Checking {r1.n1}.' });
+    expect(loop.state.limited).toBe(true);
+    // A failure on the first step is the turn's provider failure, as before.
+    const first = createToolLoop({
+      runTool: vi.fn(),
+      callStep: () => Promise.reject(new Error('provider down')),
+    });
+    await expect(first.call(0)).rejects.toThrow('provider down');
+  });
+
+  it('four full-size results always make one whole JSON line inside the limit', () => {
+    const big = (id: string): ChatToolResult => ({
+      id,
+      tool: 'lookup_knowledge',
+      status: 'ok',
+      numbers: Array.from({ length: 12 }, (_, i) => ({
+        ref: `${id}.n${i + 1}`,
+        value: 1234.5 + i,
+        unit: 'mm' as const,
+        label: `a long label for number ${i + 1} of this result, as the engine names it`,
+        basis: 'estimate' as const,
+      })),
+      facts: { items: [{ title: 'x'.repeat(120), text: 'y'.repeat(240) }] },
+    });
+    const line = resultsLine([big('r1'), big('r2'), big('r3'), big('r4')]);
+    expect(line.length).toBeLessThanOrEqual(RESULTS_LINE_MAX);
+    const parsed = JSON.parse(line) as { id: string; numbers: { cite: string }[] }[];
+    expect(parsed.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4']);
+    expect(parsed[0]!.numbers[0]!.cite).toBe('r1.n1');
+    // Small results go whole, facts included.
+    expect(JSON.parse(resultsLine([result('r1')]))[0]).toHaveProperty('facts');
+  });
+});
+
 describe('AI3-06 number guard', () => {
   it('writes cited figures from the tool result and tags them', () => {
     const c = citeReply('The bed side gap is about {r1.n1} mm. The floor is {r1.n2}.', [
@@ -270,6 +327,51 @@ describe('AI3-06 number guard', () => {
   });
 });
 
+describe('AI3-06 planned changes on a tool turn', () => {
+  it('takes figures out of a planned-change line', () => {
+    expect(stripFigures('Wardrobe: 1800 mm wide, oak')).toBe('Wardrobe: wide, oak');
+    expect(stripFigures('Bench: {r1.n2} long')).toBe('Bench: long');
+    expect(stripFigures('Designs: 3', [3])).toBe('Designs: 3');
+  });
+
+  it('the turn shows no figure in planned changes', async () => {
+    const out = await workspaceTurn({
+      facts: {
+        labels: ['sofa'],
+        segmentLabels: ['sofa'],
+        segmentation: true,
+        selection: false,
+        hasVersion: true,
+        activeImage: [],
+        allowedNumbers: [],
+      },
+      injection: false,
+      call: () =>
+        Promise.resolve(
+          answer({
+            reply: 'I plan to make the sofa beige.',
+            intent: {
+              kind: 'edit',
+              target: { label: 'sofa' },
+              change: 'beige',
+              edit_kind: 'colour',
+            },
+            planned_changes: ['Sofa: beige, {r1.n1} from the wall'],
+            keep: [],
+          }),
+        ),
+      tools: {
+        ...noTools(),
+        queue_edit: vi.fn(() =>
+          Promise.resolve({ ok: true as const, action: { kind: 'edit' as const } }),
+        ),
+      },
+      toolResults: [result('r1')],
+    });
+    expect(out.planned_changes).toEqual(['Sofa: beige, from the wall']);
+  });
+});
+
 describe('AI3-06 prompt t3 and seed 101', () => {
   it('seed 101 stores the t3 prompt, inactive, with the ProjectChatStep schema, and the flag off', () => {
     const seed = readFileSync(
@@ -289,20 +391,10 @@ describe('AI3-06 prompt t3 and seed 101', () => {
     expect(TURN_PROMPT_T3.system).not.toBe(TURN_PROMPT_T2.system);
   });
 
-  it('the step schema converts for native structured output as the t2 schema does', () => {
-    let t2Ok = true;
-    try {
-      toStrictSchema(TURN_STEP_JSON_SCHEMA);
-    } catch {
-      t2Ok = false;
-    }
-    if (t2Ok)
-      expect(() =>
-        toStrictSchema(PROJECT_CHAT_STEP_JSON_SCHEMA as Record<string, unknown>),
-      ).not.toThrow();
-    else
-      expect(() =>
-        toStrictSchema(PROJECT_CHAT_STEP_JSON_SCHEMA as Record<string, unknown>),
-      ).toThrow();
+  it('the t3 step schema converts for native structured output, as the t2 schema does', () => {
+    expect(() => toStrictSchema(TURN_STEP_JSON_SCHEMA as Record<string, unknown>)).not.toThrow();
+    expect(() =>
+      toStrictSchema(PROJECT_CHAT_STEP_JSON_SCHEMA as Record<string, unknown>),
+    ).not.toThrow();
   });
 });

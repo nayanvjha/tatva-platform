@@ -44,7 +44,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { LiveRulesService } from '../rulebook/live-rules.service';
 import type { ChatToolResult } from './chat-figures';
-import { modelView, runChatTool, sceneConfirmed } from './chat-engine-tools';
+import { resultsLine, runChatTool, sceneConfirmed } from './chat-engine-tools';
 import { createToolLoop, type ToolLoopState } from './chat-tools';
 import { keepFromMessages, mergeKeep } from './keep-list';
 import {
@@ -648,7 +648,7 @@ export class WorkspaceTurnsService {
     // The member's words are quoted between fixed markers, last, as data (security 1).
     const userText = turnUserText(promptRow.template, context, memberWords);
     const schema = (json<JsonSchema>(promptRow.schema) ??
-      (toolMode ? PROJECT_CHAT_STEP_JSON_SCHEMA : TURN_STEP_JSON_SCHEMA)) as JsonSchema;
+      (t3 ? PROJECT_CHAT_STEP_JSON_SCHEMA : TURN_STEP_JSON_SCHEMA)) as JsonSchema;
     // AI3-05: rules and knowledge after the stored system text when `ai.workflows.context` lists
     // design_turn (off by seed: unchanged and nothing read). Not on a refused message.
     const ctx = injection
@@ -695,7 +695,8 @@ export class WorkspaceTurnsService {
           timeoutMessage: 'design_turn_timeout',
           // The step contract; the turn's stricter retry still reads the answer.
           validate: (o) => {
-            if (toolMode) ProjectChatStep.parse(o);
+            // The step contract follows the prompt row: t3 answers a ProjectChatStep.
+            if (t3) ProjectChatStep.parse(o);
             else TurnStep.parse(o);
             return o;
           },
@@ -726,7 +727,9 @@ export class WorkspaceTurnsService {
     };
     const stricter = (attempt: number) => (attempt === 0 ? '' : TURN_STRICTER);
     let loop: { call: CallModel; state: ToolLoopState } | null = null;
-    if (toolMode) {
+    // AI3-06: t3 always answers through the loop; with the switch off or on a suspected injection
+    // its tool budget is 0, so it is one call and every citation it writes is removed.
+    if (t3) {
       // AI3-06: the engine tools over this project's newest room. No tools on a suspected injection.
       const toolCtx = {
         scene,
@@ -738,7 +741,7 @@ export class WorkspaceTurnsService {
           ),
       };
       loop = createToolLoop({
-        maxToolCalls: injection ? 0 : undefined,
+        maxToolCalls: injection || !toolMode ? 0 : undefined,
         timeLeft,
         runTool: async (c, id): Promise<ChatToolResult> => {
           try {
@@ -750,12 +753,9 @@ export class WorkspaceTurnsService {
         },
         callStep: (results, opts) => {
           const extra = [
-            ...(results.length
-              ? [
-                  `${WORKSPACE_TURN_TOOLS_MARKER}${JSON.stringify(results.map((x) => modelView(x)))}`,
-                ]
-              : []),
-            ...(opts.final
+            ...(results.length ? [`${WORKSPACE_TURN_TOOLS_MARKER}${resultsLine(results)}`] : []),
+            // Only after tools ran (a turn with no budget is told nothing new: its context is t3's).
+            ...(opts.final && results.length
               ? ['Tool budget: none left. Answer now with tool_calls as an empty list.']
               : []),
           ];

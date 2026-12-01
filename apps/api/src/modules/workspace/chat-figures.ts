@@ -138,3 +138,20 @@ export function citeReply(
     removed,
   };
 }
+
+/**
+ * AI3-06: a planned-change line on a tool turn may not carry a figure either (no citation is
+ * written into it): citations and numbers other than the allowed counts are taken out with the unit
+ * after them. Empty when nothing but the figure was there.
+ */
+export function stripFigures(line: string, allowed: readonly number[] = []): string {
+  const ok = new Set(allowed.map((n) => String(n)));
+  const UNIT =
+    '(?:\\s*(?:mm|millimet(?:re|er)s?|cm|m²|m2|sq\\.?\\s*m|square\\s+met(?:re|er)s?|met(?:re|er)s?|m|%|per\\s?cent|nos)(?![a-z0-9]))?';
+  return line
+    .replace(new RegExp(`\\{\\s*r[1-9]\\.n\\d{1,2}\\s*\\}${UNIT}`, 'gi'), '')
+    .replace(new RegExp(`\\d+(?:[.,]\\d+)?${UNIT}`, 'gi'), (m) => (ok.has(m.trim()) ? m : ''))
+    .replace(/\s+([,.:;])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

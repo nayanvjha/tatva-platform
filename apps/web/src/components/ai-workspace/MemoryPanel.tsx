@@ -33,10 +33,10 @@ const defaultApi: MemoryApi = {
   remove: (id, memoryId) => deleteMemory(id, memoryId),
 };
 
-/** Reads the list, again whenever `refreshKey` changes (the number of turns). */
+/** Reads the list, again whenever `refreshKey` changes (the newest turn id). */
 export function useProjectMemory(
   projectId: string,
-  refreshKey: number,
+  refreshKey: string | number,
   api: MemoryApi = defaultApi,
 ): MemoryState {
   const [items, setItems] = useState<ProjectMemoryItem[]>([]);
@@ -44,17 +44,21 @@ export function useProjectMemory(
   const [removing, setRemoving] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // A 404 means the switch is off: no more reads for this project.
+  const [gone, setGone] = useState(false);
   useEffect(() => {
+    if (gone) return;
     let live = true;
     void api.list(projectId).then((r) => {
       if (!live) return;
       setOn(r.ok);
       setItems(r.ok ? r.data.items : []);
+      if (!r.ok && r.status === 404) setGone(true);
     });
     return () => {
       live = false;
     };
-  }, [api, projectId, refreshKey]);
+  }, [api, gone, projectId, refreshKey]);
 
   const remove = useCallback(
     async (memoryId: string) => {

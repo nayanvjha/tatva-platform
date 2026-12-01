@@ -303,8 +303,16 @@ describe('AI3-06 tool turns', () => {
     const { assistant_turn } = CreateTurnResponse.parse(
       (await turn(ho, p.id, p.versionId, 'Is there enough walking space?').expect(200)).body,
     );
+    // t3 still answers through the loop, with no tool budget: one call, a done turn and run.
     expect(assistant_turn.figures).toBeUndefined();
-    expect((await runOf(assistant_turn.run_id!)).params).not.toHaveProperty('chat_tools');
+    expect(assistant_turn.status).toBe('done');
+    expect(assistant_turn.text).not.toMatch(/\{r\d/);
+    const [run] = await h.db.sql<{ status: string; params: Record<string, unknown> }[]>`
+      SELECT status::text AS status, params FROM ai_runs WHERE id = ${assistant_turn.run_id}`;
+    expect(run).toMatchObject({
+      status: 'done',
+      params: { chat_tools: [], chat_model_calls: 1, chat_tool_limit: true },
+    });
     expect(
       err((await api('get', `/workspace/projects/${p.id}/memory`, ho.token).expect(404)).body).code,
     ).toBe('NOT_FOUND');

@@ -51,20 +51,43 @@ const fromAssistant = (
   nums.map((n) => ({ value: n.value, unit: n.unit, label: n.source.slice(0, 80), basis }));
 
 /** The numbers as the model reads them: citation, label, value and unit (compact). */
-export function modelView(r: ChatToolResult): unknown {
+export function modelView(r: ChatToolResult, numbers = r.numbers, facts: unknown = r.facts) {
   return {
     id: r.id,
     tool: r.tool,
     status: r.status,
-    numbers: r.numbers.map((n) => ({
+    numbers: numbers.map((n) => ({
       cite: n.ref,
       label: n.label,
       value: n.value,
       unit: n.unit,
       basis: n.basis,
     })),
-    facts: r.facts,
+    ...(facts === undefined ? {} : { facts }),
   };
+}
+
+/** The tool results line after its marker; always whole JSON inside `RESULTS_LINE_MAX`. */
+export const RESULTS_LINE_MAX = 2_800;
+
+/**
+ * Each result gets an equal share of the line. A result over its share drops its facts, then its
+ * last numbers, until it fits, so the line is never cut mid-JSON (a number left out stays citable
+ * by code; the model only does not see it).
+ */
+export function resultsLine(results: readonly ChatToolResult[]): string {
+  const share = Math.floor((RESULTS_LINE_MAX - 2) / Math.max(1, results.length)) - 1;
+  const views = results.map((r) => {
+    const fit = (v: unknown) => JSON.stringify(v).length <= share;
+    let view: unknown = modelView(r);
+    if (fit(view)) return view;
+    for (let n = r.numbers.length; n >= 0; n -= 1) {
+      view = modelView(r, r.numbers.slice(0, n), undefined);
+      if (fit(view)) return view;
+    }
+    return { id: r.id, tool: r.tool, status: r.status, numbers: [] };
+  });
+  return JSON.stringify(views);
 }
 
 const NEEDS_ROOM = { message: 'No room with sizes exists for this project yet.' };
@@ -94,11 +117,21 @@ export async function runChatTool(
       if (out.status !== 'ok')
         return { id, tool: call.tool, status: 'needs_room', numbers: [], facts: NEEDS_ROOM };
       const p = out.result;
+      // The wall's own numbers, then the recommended option's, then the others (12 at most).
+      const rec = p.options.find((o) => o.recommended)?.key;
+      const isOption = (label: string) => /^bench [ABC] /.test(label);
+      const ordered = [
+        ...out.numbers.filter((n) => !isOption(n.source)),
+        ...out.numbers.filter((n) => rec !== undefined && n.source.startsWith(`bench ${rec} `)),
+        ...out.numbers.filter(
+          (n) => isOption(n.source) && !(rec !== undefined && n.source.startsWith(`bench ${rec} `)),
+        ),
+      ];
       return {
         id,
         tool: call.tool,
         status: 'ok',
-        numbers: numbered(id, fromAssistant(out.numbers, basis)),
+        numbers: numbered(id, fromAssistant(ordered, basis)),
         facts: {
           wall: p.wall,
           options: p.options.map((o) => ({

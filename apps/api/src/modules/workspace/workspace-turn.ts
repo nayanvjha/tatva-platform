@@ -18,7 +18,7 @@ import {
   WORKSPACE_TURN_MEMBER_END,
   WORKSPACE_TURN_MEMBER_MARKER,
 } from '@tatva/ai';
-import { citeReply, type ChatToolResult, type CitedReply } from './chat-figures';
+import { citeReply, stripFigures, type ChatToolResult, type CitedReply } from './chat-figures';
 import { keptTarget } from './keep-list';
 import { TURN_GUARD_REPLY, guardWorkspaceReply, type TurnGuardReason } from './turn-guard';
 
@@ -487,10 +487,14 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     }
   }
 
-  const planned =
+  const checked =
     intent.kind === 'generate' || intent.kind === 'set_controls' || intent.kind === 'edit'
       ? checkedPlannedChanges(intent, step.planned_changes, target)
       : [];
+  // AI3-06: on a tool turn a planned-change line shows no figure (the number guard covers it too).
+  const planned = cited
+    ? checked.map((l) => stripFigures(l, f.allowedNumbers)).filter((l) => /[a-z]/i.test(l))
+    : checked;
   if (intent.kind === 'explain' && intent.topic === 'limits' && blocked !== 'injection') {
     reply = TURN_LIMITS_REPLY;
   }

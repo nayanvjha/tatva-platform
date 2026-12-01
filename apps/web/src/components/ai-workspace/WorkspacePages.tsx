@@ -494,7 +494,7 @@ export function ProjectWorkspace({
   const toast = useToast();
   const ws = useWorkspaceProject(id);
   // AI3-06: "What Tatva remembers", read again after each new turn (a "remember this" reply).
-  const memory = useProjectMemory(id, ws.project?.turns.length ?? 0);
+  const memory = useProjectMemory(id, ws.project?.turns.at(-1)?.id ?? '');
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   // AI3-02: the honest status of each made concept, loaded again when the made concepts change.

@@ -68,14 +68,25 @@ export function createToolLoop(input: ToolLoopInput): { call: CallModel; state: 
 
   const call: CallModel = async (attempt) => {
     let sum: ModelCall | null = null;
+    let last: ProjectChatStep | null = null;
     for (;;) {
       const final = attempt > 0 || used >= maxTools || state.modelCalls + 1 >= maxModel;
-      const res = await input.callStep(state.results, { attempt, final });
+      let res: ModelCall;
+      try {
+        res = await input.callStep(state.results, { attempt, final });
+      } catch (err) {
+        // A later step failed: answer with the step this attempt already has, so the calls made
+        // so far keep their usage and cost. With none, the turn's provider failure path runs.
+        if (!last || !sum) throw err;
+        state.limited = true;
+        return { ...sum, output: strip(last) };
+      }
       state.modelCalls += 1;
       sum = add(sum, res);
       const parsed = ProjectChatStep.safeParse(res.output);
       // Outside the contract: the turn asks again with the stricter words (attempt 1, 2).
       if (!parsed.success) return { ...sum, output: res.output };
+      last = parsed.data;
       const asked = parsed.data.tool_calls;
       if (!asked.length) return { ...sum, output: strip(parsed.data) };
       if (final) {

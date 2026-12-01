@@ -388,6 +388,8 @@ export const SETTING = {
   aiFx: { key: 'ai.fx.inr_per_usd', schema: AiFxSetting },
   // G-26 (seed 089): console retry and discard of failed jobs; dead-letter retention.
   adminJobFailuresFeatures: { key: 'features.admin_job_failures', schema: FeatureSwitchSetting },
+  // AI3-06 (seed 101): the project-aware chat (engine tools, cited figures, project memory).
+  aiProjectChatFeatures: { key: 'features.ai_project_chat', schema: FeatureSwitchSetting },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },
