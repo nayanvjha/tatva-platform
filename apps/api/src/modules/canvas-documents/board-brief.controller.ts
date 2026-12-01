@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import {
   BoardBriefPatch,
+  BoardPlanStartBody,
+  type BoardPlanStartResult,
   BoardRoomImageStart,
   InterpretBoard,
   type BoardRoomImageList,
@@ -27,6 +29,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { BoardBriefService } from './board-brief.service';
 import { BoardRoomImageService } from './board-room-image.service';
+import { BoardToPlanService } from './board-to-plan.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 /** Targets set at build: a brief is one model call (10 a minute); reads and edits 60 a minute. */
@@ -43,7 +46,21 @@ export class BoardBriefController {
   constructor(
     private readonly briefs: BoardBriefService,
     private readonly rooms: BoardRoomImageService,
+    private readonly toPlan: BoardToPlanService,
   ) {}
+
+  /** Scenario 2 W2.04: Plan this (owner or editor): missing measurements, or a saved plan. */
+  @Post(':id/to-plan')
+  @Access(MEMBER_WRITE)
+  @RateLimit(L_BRIEF)
+  @HttpCode(200)
+  planThis(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(BoardPlanStartBody)) body: BoardPlanStartBody,
+  ): Promise<BoardPlanStartResult> {
+    return this.toPlan.start(actor, id, body);
+  }
 
   /** Scenario 2 W2.03: Show me this room (owner or editor; an Idempotency-Key header is required). */
   @Post(':id/room-image')

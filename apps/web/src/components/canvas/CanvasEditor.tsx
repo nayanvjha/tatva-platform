@@ -162,6 +162,8 @@ export interface CanvasFeatures {
   boardBrief?: boolean;
   /** Scenario 2 W2.03: Show me this room on an approved brief (`features.image_generate`). */
   roomImage?: boolean;
+  /** Scenario 2 W2.04: Plan this on an approved brief (`features.plan_studio`). */
+  planThis?: boolean;
 }
 
 export function CanvasEditor({
@@ -1883,6 +1885,7 @@ export function CanvasEditor({
             onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
             onClose={() => setSide(null)}
             roomImage={!!features.roomImage}
+            planThis={!!features.planThis}
             place={place}
             where={middle}
           />

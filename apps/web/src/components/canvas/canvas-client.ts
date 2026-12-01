@@ -2,6 +2,8 @@ import {
   BoardBrief,
   BoardBriefList,
   BoardBriefStarted,
+  BoardPlanStartResult,
+  type BoardPlanStartBody,
   BoardRoomImageList,
   BoardRoomImageStarted,
   type BoardRoomImageStart,
@@ -184,3 +186,10 @@ export const listRoomImages = (id: string) =>
   memberFetch(`/canvas/documents/${enc(id)}/room-images`, BoardRoomImageList);
 export const cancelRoomImage = (runId: string) =>
   memberFetch(`/ai/runs/${enc(runId)}/cancel`, null, { method: 'POST' });
+
+/** Scenario 2 W2.04: Plan this (the missing measurements, or a saved plan in the project). */
+export const planFromBoard = (id: string, body: BoardPlanStartBody) =>
+  memberFetch(`/canvas/documents/${enc(id)}/to-plan`, BoardPlanStartResult, {
+    method: 'POST',
+    body,
+  });

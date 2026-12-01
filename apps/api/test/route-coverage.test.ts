@@ -590,6 +590,7 @@ describe('route coverage', () => {
       'POST /api/v1/canvas/documents/:id/shares session',
       'POST /api/v1/canvas/documents/:id/threads session',
       'POST /api/v1/canvas/documents/:id/threads/read session',
+      'POST /api/v1/canvas/documents/:id/to-plan session',
       'POST /api/v1/canvas/documents/:id/versions session',
       'POST /api/v1/canvas/documents/:id/versions/:n/restore session',
       'POST /api/v1/canvas/exports/:id/cancel session',
