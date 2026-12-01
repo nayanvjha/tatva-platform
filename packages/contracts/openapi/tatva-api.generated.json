@@ -1879,6 +1879,34 @@
                   "missing"
                 ]
               },
+              "ai_project_chat": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2741,6 +2769,7 @@
                     "ai_workspace_chat",
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
+                    "ai_project_chat",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2849,6 +2878,7 @@
                     "ai_workspace_chat",
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
+                    "ai_project_chat",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2936,6 +2966,7 @@
                       "ai_workspace_chat",
                       "ai_workspace_segmentation",
                       "ai_workspace_scene",
+                      "ai_project_chat",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -52789,6 +52820,62 @@
                     "null"
                   ],
                   "format": "uuid"
+                },
+                "figures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "pattern": "^r[1-9]\\.n[0-9]{1,2}$"
+                      },
+                      "tool": {
+                        "type": "string",
+                        "enum": [
+                          "size_pieces",
+                          "check_clearances",
+                          "compute_quantities",
+                          "lookup_knowledge",
+                          "get_project_memory"
+                        ]
+                      },
+                      "value": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "mm",
+                          "m",
+                          "m2",
+                          "nos",
+                          "pct"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": [
+                          "estimate",
+                          "measured"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "tool",
+                      "value",
+                      "unit",
+                      "label",
+                      "basis"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 12
                 },
                 "created_at": {
                   "type": "string",
