@@ -1,4 +1,5 @@
 import { RoomType } from './portfolio';
+import { AiWorkflowsContextSetting } from './ai-workflows';
 import { ReportReason } from './safety';
 import { z } from './zod';
 
@@ -441,6 +442,8 @@ export const AdminAiSettings = z
       .object({ capability: AiCapability, version: z.string().min(1).max(40) })
       .strict()
       .optional(),
+    /** AI3-05: replaces `ai.workflows.context` (rules and knowledge in the listed capabilities). */
+    workflow_context: AiWorkflowsContextSetting.optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'empty_patch');
@@ -463,6 +466,8 @@ export const AdminAiSettingsView = z
     capabilities: z.partialRecord(AiCapability, z.boolean()),
     /** Active prompt version per capability (absent when none is active). */
     active_prompts: z.partialRecord(AiCapability, z.string()),
+    /** AI3-05: `ai.workflows.context` (absent before seed 095). */
+    workflow_context: AiWorkflowsContextSetting.optional(),
     /** The adapters this API could build from its own variables (the worker reads the same names). */
     adapters: z.array(AdminAiAdapterState),
     /** How soon a change reaches running services (the API cache and the worker's per-job read). */

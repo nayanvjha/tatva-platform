@@ -410,3 +410,22 @@ describe('GET /admin/ai/metrics', () => {
     expect(today.to).toBe(new Date().toISOString().slice(0, 10));
   });
 });
+
+describe('AI3-05 workflow context switch (ai.workflows.context)', () => {
+  it('shows the seeded switch off, replaces it with an audit row, and refuses a bad value', async () => {
+    const view = (await get(sup, '/settings').expect(200)).body as Record<string, unknown>;
+    expect(view.workflow_context).toEqual({ enabled: false, capabilities: [] });
+    const next = { enabled: true, capabilities: ['design_turn', 'moodboard'] };
+    await reason(post(sup, { workflow_context: next })).expect(204);
+    const [row] = await h.db.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'ai.workflows.context'`;
+    expect(row!.value).toEqual(next);
+    const audit = await lastAudit();
+    expect(audit.before['ai.workflows.context']).toEqual({ enabled: false, capabilities: [] });
+    expect(audit.after['ai.workflows.context']).toEqual(next);
+    await reason(
+      post(sup, { workflow_context: { enabled: true, capabilities: ['room_redesign'] } }),
+    ).expect(400);
+    await reason(post(sup, { workflow_context: { enabled: false, capabilities: [] } })).expect(204);
+  });
+});

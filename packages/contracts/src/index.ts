@@ -90,3 +90,4 @@ export * from './plan-locks';
 export * from './drawing-issues';
 export * from './requirement-status';
 export * from './board-brief';
+export * from './ai-workflows';

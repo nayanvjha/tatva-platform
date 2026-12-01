@@ -30,6 +30,7 @@ import {
   AiChecksSetting,
   AiMaxActiveRunsSetting,
   AiReaperSetting,
+  AiWorkflowsContextSetting,
   AiWorkspaceSettings,
   AiTimeoutsSetting,
   AppVersionsSetting,
@@ -252,6 +253,8 @@ export const SETTING = {
   aiWorkspace: { key: 'ai.workspace', schema: AiWorkspaceSettings },
   /** ARD 03A (seed 053, R-11): J-43 output quality checks, off until P12. */
   aiChecks: { key: 'ai.checks', schema: AiChecksSetting },
+  /** AI3-05 (seed 095): rules and knowledge in the listed Claude capabilities; off. */
+  aiWorkflowsContext: { key: 'ai.workflows.context', schema: AiWorkflowsContextSetting },
   /** MB-7: a filtered first page below this widens to the whole feed (seed 013, D-MB7-04). */
   ideasPrefsMinFirstPage: {
     key: 'ideas.prefs_min_first_page',
