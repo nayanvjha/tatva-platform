@@ -1867,6 +1867,9 @@ export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
 /** Scenario 2 W1.09 (0099): formal drawing issues and their files. */
 export const M53_DRAWING_ISSUE_TABLES = ['drawing_issues', 'drawing_issue_files'] as const;
 
+/** IE-M4 (0103): typed design relations between knowledge subjects. */
+export const IE_M4_RELATION_TABLES = ['knowledge_relations'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1932,6 +1935,7 @@ export const ALL_TABLES = [
   ...M51_SCORECARD_TABLES,
   ...M52_PLAN_LOCK_TABLES,
   ...M53_DRAWING_ISSUE_TABLES,
+  ...IE_M4_RELATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4396,6 +4400,33 @@ export const knowledgeItems = pgTable('knowledge_items', {
   tsv: tsvector('tsv').generatedAlwaysAs(
     sql`setweight(to_tsvector('english'::regconfig, title), 'A') || setweight(to_tsvector('english'::regconfig, body), 'B') || setweight(to_tsvector('english'::regconfig, knowledge_tags_text(tags)), 'C')`,
   ),
+});
+
+/**
+ * IE-M4 (0103): a typed design relation (`oak pairs_with cane`) with its source, knowledge type,
+ * explanation, use scope and review state. Only approved `ai_retrieval` rows enter a prompt.
+ */
+export const knowledgeRelations = pgTable('knowledge_relations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  subjectKind: text('subject_kind').notNull(),
+  subjectKey: text('subject_key').notNull(),
+  predicate: text('predicate').notNull(),
+  objectKind: text('object_kind'),
+  objectKey: text('object_key'),
+  objectText: text('object_text'),
+  mapsToKind: text('maps_to_kind'),
+  mapsToKey: text('maps_to_key'),
+  knowledgeType: text('knowledge_type').notNull(),
+  condition: text('condition'),
+  explanation: text('explanation').notNull(),
+  source: text('source').notNull(),
+  sourceKind: aiRuleSourceKind('source_kind').notNull().default('staff'),
+  useScope: text('use_scope').notNull().default('internal_reference'),
+  reviewState: text('review_state').notNull().default('unreviewed'),
+  reviewedBy: uuid('reviewed_by').references(() => staff.id, { onDelete: 'restrict' }),
+  reviewedAt: tstz('reviewed_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
 
 /**
