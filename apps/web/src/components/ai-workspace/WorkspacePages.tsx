@@ -44,6 +44,7 @@ import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
 import { useProjectMemory } from './MemoryPanel';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
+import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { useDesignStatuses } from './DesignStatusChip';
@@ -1282,7 +1283,15 @@ export function ProjectWorkspace({
             keptOf={(v) => versionKept(p, v)}
             history={featureState(features, 'studio_workspace_v2') === 'on'}
             editAction={editAction}
-            spec={spec.on ? <SpecPanel projectId={p.id} spec={spec} online={online} /> : null}
+            spec={
+              spec.on ? (
+                <>
+                  <SpecPanel projectId={p.id} spec={spec} online={online} />
+                  {/* AI3-09: furniture specs (hidden while their switch is off). */}
+                  <FurniturePanel projectId={p.id} online={online} />
+                </>
+              ) : null
+            }
             chat={
               chatOn ? (
                 <ChatPanel
