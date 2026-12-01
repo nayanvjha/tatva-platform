@@ -6,6 +6,8 @@ import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AdminAiEvalController } from './admin-ai-eval.controller';
 import { AdminAiEvalService } from './admin-ai-eval.service';
+import { ScorecardController } from './scorecard.controller';
+import { ScorecardService } from './scorecard.service';
 import { AdminAiReadService } from './admin-ai-read.service';
 import { AiMetricsService } from './metrics.service';
 import { AiController } from './ai.controller';
@@ -45,6 +47,7 @@ import { RoomPhotosService } from './rooms.service';
     AiController,
     AdminAiController,
     AdminAiEvalController,
+    ScorecardController,
     RoomsController,
     RoomRedesignController,
     RedesignVersionsController,
@@ -54,6 +57,7 @@ import { RoomPhotosService } from './rooms.service';
   providers: [
     AiGatewayService,
     AdminAiEvalService,
+    ScorecardService,
     AdminAiReadService,
     AiMetricsService,
     AiRunsService,

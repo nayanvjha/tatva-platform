@@ -122,7 +122,7 @@ export async function runRedesignExport(
     const [ok] = await sql<{ id: string }[]>`
       UPDATE redesign_exports SET status = 'ready', stage = 'ready', file_id = ${file!.id},
                                   width = ${png.width}, height = ${png.height},
-                                  byte_size = ${png.bytes.byteLength}, updated_at = now()
+                                  byte_size = ${png.bytes.byteLength}, output_level = 1, updated_at = now()
        WHERE id = ${row.id} AND status = 'preparing' RETURNING id`;
     if (!ok) {
       // Cancelled while writing: nothing is kept.

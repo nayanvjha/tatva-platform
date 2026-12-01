@@ -97,6 +97,8 @@ import {
 } from './content/project-spine-backfill';
 import { PROJECT_JOB_BACKFILL_JOB, runProjectJobBackfill } from './content/project-job-backfill';
 import { APPROVALS_BACKFILL_JOB, runApprovalsBackfill } from './content/approvals-backfill';
+import { PLAN_LOCKS_BACKFILL_JOB, runPlanLocksBackfill } from './content/plan-locks-backfill';
+import { runDrawingIssue } from './jobs/drawing-issue';
 import {
   CANVAS_BOARD_MIGRATION_JOB,
   runCanvasBoardMigration,
@@ -130,6 +132,8 @@ import {
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
+  DRAWING_ISSUE_JOB,
+  type DrawingIssueData,
   REDESIGN_EXPORT_JOB,
   type RedesignExportData,
   SPATIAL_SNAPSHOT_JOB,
@@ -257,6 +261,8 @@ async function main(): Promise<void> {
     [PROJECT_JOB_BACKFILL_JOB, SCHEDULE.daily],
     // W0.04: approvals rows for decisions made before the record (mode in ops.approvals_backfill).
     [APPROVALS_BACKFILL_JOB, SCHEDULE.daily],
+    // W1.07: project design locks onto their plans (dry_run until staff set live).
+    [PLAN_LOCKS_BACKFILL_JOB, SCHEDULE.daily],
     // G-13 J-56: A4 boards become canvas documents (only while features.canvas_web is on).
     [CANVAS_BOARD_MIGRATION_JOB, SCHEDULE.hourly],
     [LEAD_ERASURE_JOB, SCHEDULE.daily],
@@ -403,6 +409,11 @@ async function main(): Promise<void> {
           },
           'canvas board migration completed',
         );
+        return result;
+      }
+      if (job.name === PLAN_LOCKS_BACKFILL_JOB) {
+        const result = await runPlanLocksBackfill(db.sql);
+        log.info({ job: job.name, ...result }, 'plan locks backfill completed');
         return result;
       }
       if (job.name === APPROVALS_BACKFILL_JOB) {
@@ -828,6 +839,15 @@ async function main(): Promise<void> {
           export_id,
         );
         log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
+        return { outcome };
+      }
+      if (job.name === DRAWING_ISSUE_JOB) {
+        const data = job.data as DrawingIssueData;
+        const outcome = await runDrawingIssue({ sql: db.sql, storage }, data);
+        log.info(
+          { job: job.name, issueId: data.issue_id, stamped: Boolean(data.approval_id), outcome },
+          'drawing issue',
+        );
         return { outcome };
       }
       if (job.name === PLAN_SHEETS_JOB) {

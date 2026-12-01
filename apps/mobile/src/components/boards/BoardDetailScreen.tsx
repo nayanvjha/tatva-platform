@@ -1,6 +1,8 @@
 import { AITag } from '../ai/AITag';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { BoardMoodboardRow } from '../ai/BoardMoodboardRow';
 import {
+  AI_PICTURE_LEVEL,
   BoardList,
   type BoardCard as BoardCardData,
   type BoardDetail,
@@ -575,6 +577,10 @@ export function BoardDetailScreen({ id }: { id: string }) {
       ) : null}
       {/* TB-6 (D-TB-41): a board the AI made says so on its own screen. */}
       {board.tag === 'made_with_ai' ? <AITag /> : null}
+      {board.tag === 'made_with_ai' ? (
+        // W1.01: a board with a Tatva AI picture is a visual idea, level 1.
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+      ) : null}
       {/* T2-7d: the 3D rooms made from the same design as this moodboard (nothing when none). */}
       {board.tag === 'made_with_ai' && !readOnly ? (
         <FromThisDesignLinks by={{ board_id: board.id }} self={board.id} />

@@ -1,0 +1,87 @@
+{
+  "set_version": "benchmark-home-v1",
+  "findings": [
+    {
+      "rule_id": "PL-DOOR-01",
+      "severity": "warning",
+      "element_ids": ["door6"]
+    },
+    {
+      "rule_id": "PL-DOOR-01",
+      "severity": "warning",
+      "element_ids": ["door7"]
+    },
+    {
+      "rule_id": "PL-FURN-04",
+      "severity": "warning",
+      "element_ids": ["bm_bed"]
+    },
+    {
+      "rule_id": "PL-FURN-04",
+      "severity": "warning",
+      "element_ids": ["bm_kitchen_run_front"]
+    },
+    {
+      "rule_id": "PL-VENT-01",
+      "severity": "warning",
+      "element_ids": ["room6"]
+    },
+    {
+      "rule_id": "PL-VENT-01",
+      "severity": "warning",
+      "element_ids": ["room7"]
+    },
+    {
+      "rule_id": "PL-WET-01",
+      "severity": "warning",
+      "element_ids": ["room2"]
+    },
+    {
+      "rule_id": "PL-WET-02",
+      "severity": "info",
+      "element_ids": ["w15"]
+    },
+    {
+      "rule_id": "PL-WIN-01",
+      "severity": "warning",
+      "element_ids": ["room1"]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room1",
+      "type": "living",
+      "net_area_mm2": 17912725
+    },
+    {
+      "id": "room2",
+      "type": "kitchen",
+      "net_area_mm2": 11099725
+    },
+    {
+      "id": "room3",
+      "type": "other",
+      "net_area_mm2": 3781225
+    },
+    {
+      "id": "room4",
+      "type": "master_bedroom",
+      "net_area_mm2": 14236225
+    },
+    {
+      "id": "room5",
+      "type": "bedroom",
+      "net_area_mm2": 12145225
+    },
+    {
+      "id": "room6",
+      "type": "bathroom",
+      "net_area_mm2": 3850225
+    },
+    {
+      "id": "room7",
+      "type": "bathroom",
+      "net_area_mm2": 3344725
+    }
+  ]
+}

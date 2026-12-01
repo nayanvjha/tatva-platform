@@ -38,7 +38,7 @@ import { firstNameOf, reviewerEligible, reviewerRecord } from '../plan-reviews/e
 import { reviewEntriesFor } from '../plan-reviews/review-entries';
 import { planAccess } from '../plans/plan-access';
 import { ApprovalsService } from '../projects/approvals.service';
-import { insertVersionRow, preparePlan } from '../plans/plan-store';
+import { insertVersionRow, lockBreaches, preparePlan } from '../plans/plan-store';
 import { PlansService } from '../plans/plans.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -607,6 +607,19 @@ export class SiteVisitsService {
       );
       const next = v.version + 1;
       const ready = preparePlan(applied.plan, next, [], undefined, new Set(applied.verified));
+      // W1.07 (AC-07): a site visit is never refused; what it breaks is audited for the owner.
+      const notices = await lockBreaches(tx, v.plan_id, scene, ready.scene);
+      if (notices.length > 0)
+        await this.audit.write(tx, {
+          actor: { actorType: 'user', actorId: me },
+          action: 'plan.lock_notice',
+          entityType: 'home_plan',
+          entityId: v.plan_id,
+          after: {
+            version: next,
+            breaches: notices.map((n) => ({ lock_id: n.lock_id, kind: n.kind })),
+          },
+        });
       await insertVersionRow(tx, v.plan_id, next, ready, me, {
         kind: 'save',
         note: `Site visit by ${name}, ${day(new Date())}`.slice(0, 200),

@@ -5,11 +5,12 @@ import {
   PlanDetail,
   PlanVersionList,
   type PlanScene,
-  type PlanVersionSummary,
+  PlanVersionSummary,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { Modal } from '../Modal';
+import { DrawingIssues } from './DrawingIssues';
 import styles from '../studio.module.css';
 
 /** DS-011 with BF-081 item 7 (D-BF-0813) words. */
@@ -33,6 +34,14 @@ export const VERSION_COPY = {
   limit: 'This plan has 500 saved versions, the most allowed. Duplicate the plan to keep editing.',
   alt_done: (title: string) => `"${title}" was added to this project.`,
   close: 'Close',
+  // Scenario 2 W1.08: named checkpoints.
+  name_label: 'Name this point',
+  name_hint:
+    'Names the last saved version, for example "Layout the client signed off". Nothing is changed.',
+  name_button: 'Name it',
+  name_naming: 'Naming',
+  name_done: (label: string) => `Named "${label}".`,
+  name_invalid: 'A name is 1 to 80 characters.',
 } as const;
 
 const KIND_WORDS: Record<PlanVersionSummary['kind'], string> = {
@@ -42,6 +51,7 @@ const KIND_WORDS: Record<PlanVersionSummary['kind'], string> = {
   import: 'Imported',
   duplicate: 'Copied',
   alternative: 'Started as an option',
+  checkpoint: 'Named',
 };
 
 const when = (iso: string) =>
@@ -80,6 +90,7 @@ export function VersionHistory({
   const [comparison, setComparison] = useState<{ version: number; c: PlanComparison } | null>(null);
   // The plan's current version (autosaves may be hidden from the list, so it is read on open).
   const [current, setCurrent] = useState(0);
+  const [label, setLabel] = useState('');
 
   const load = useCallback(
     async (after: string | null) => {
@@ -159,6 +170,33 @@ export function VersionHistory({
     );
   };
 
+  const nameIt = async () => {
+    const trimmed = label.trim();
+    if (trimmed.length < 1 || trimmed.length > 80) {
+      setMessage(VERSION_COPY.name_invalid);
+      return;
+    }
+    setMessage(VERSION_COPY.name_naming);
+    const r = await memberFetch(`/plans/${accountPlanId}/checkpoints`, PlanVersionSummary, {
+      method: 'POST',
+      body: { base_version: current, label: trimmed },
+    });
+    if (r.ok) {
+      setLabel('');
+      setCurrent(r.data.version);
+      setMessage(VERSION_COPY.name_done(trimmed));
+      await load(null);
+      return;
+    }
+    setMessage(
+      r.code === 'DESIGN_VERSION_CONFLICT'
+        ? VERSION_COPY.conflict
+        : r.code === 'DESIGN_LIMIT_REACHED'
+          ? VERSION_COPY.limit
+          : VERSION_COPY.failed,
+    );
+  };
+
   const earlier = items.filter((v) => v.version !== current);
   const close = () => {
     setState('loading');
@@ -174,6 +212,29 @@ export function VersionHistory({
       title={simple ? VERSION_COPY.title : VERSION_COPY.advanced_title}
     >
       <div className={styles.column} data-testid="version-history">
+        <form
+          className={styles.column}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void nameIt();
+          }}
+        >
+          <label className={styles.column}>
+            {VERSION_COPY.name_label}
+            <input
+              value={label}
+              maxLength={80}
+              onChange={(e) => setLabel(e.target.value)}
+              aria-describedby="checkpoint-hint"
+            />
+          </label>
+          <p id="checkpoint-hint" className={styles.muted}>
+            {VERSION_COPY.name_hint}
+          </p>
+          <button type="submit" className={styles.btn} disabled={current === 0}>
+            {VERSION_COPY.name_button}
+          </button>
+        </form>
         {simple ? null : (
           <label className={styles.moveRow}>
             <input
@@ -204,6 +265,7 @@ export function VersionHistory({
               <span>
                 Version {v.version}, {when(v.created_at)}
                 {simple ? null : `, ${KIND_WORDS[v.kind]}, ${v.author.label}`}
+                {v.label ? `, "${v.label}"` : ''}
                 {v.note ? `: ${v.note}` : ''}
               </span>
               <span className={styles.row}>
@@ -258,6 +320,7 @@ export function VersionHistory({
         <button type="button" className={styles.btn} onClick={close}>
           {VERSION_COPY.close}
         </button>
+        {simple ? null : <DrawingIssues accountPlanId={accountPlanId} />}
       </div>
     </Modal>
   );

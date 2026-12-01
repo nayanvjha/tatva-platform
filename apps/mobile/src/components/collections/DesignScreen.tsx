@@ -1,4 +1,5 @@
-import type { CollectionItemDetail } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, type CollectionItemDetail } from '@tatva/contracts';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -113,10 +114,14 @@ export function DesignScreen({ id }: { id: string }) {
           {d.item.title}
         </Text>
         {d.item.made_with_ai ? (
-          <View style={styles.row} testID="made-with-ai">
-            <Icon name="ai" size={16} />
-            <Text variant="small">{COLLECTIONS.madeWithAi}</Text>
-          </View>
+          <>
+            <View style={styles.row} testID="made-with-ai">
+              <Icon name="ai" size={16} />
+              <Text variant="small">{COLLECTIONS.madeWithAi}</Text>
+            </View>
+            {/* W1.01: a Tatva AI concept is level 1. */}
+            <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+          </>
         ) : d.item.credit ? (
           <Text variant="small" tone="secondary">
             {d.item.credit}

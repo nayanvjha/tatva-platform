@@ -731,7 +731,7 @@ const CAPABILITY_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
  * quotation may cite a standard ("as per IS 303"). `client_update` reaches the homeowner, so it
  * keeps the guard.
  */
-const CERTIFICATION_EXEMPT: ReadonlySet<string> = new Set(['pro_brief', 'boq_draft']);
+export const CERTIFICATION_EXEMPT: ReadonlySet<string> = new Set(['pro_brief', 'boq_draft']);
 
 /**
  * Every member-facing text capability's hook, with the AI3-02 `certification_claim` rule. Image-only

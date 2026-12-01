@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PlanMemberRole, PlanMemberStatus } from './plan-share';
+import { OutputLevel } from './output-level';
 import { RedesignVersionKind } from './redesign-versions';
 
 /**
@@ -160,6 +161,12 @@ export const SharedRedesign = z
     created_at: isoInstant,
     /** True when the owner approved this version (their name is not shown to a link holder). */
     approved: z.boolean(),
+    /**
+     * Scenario 2 W1.01: the output level, derived on the server (`outputLevel`). 1 for a Tatva AI
+     * picture; null for the person's own photo, which is not a design. Read by the web only.
+     */
+    output_level: OutputLevel.nullable(),
+    output_level_reason: z.string().max(120).nullable(),
   })
   .strict();
 export type SharedRedesign = z.infer<typeof SharedRedesign>;

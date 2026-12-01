@@ -16,6 +16,8 @@ export const ApprovalSubjectKind = z.enum([
   'redesign',
   'plan_version',
   'design_version',
+  /** Scenario 2 W1.09: a formal drawing issue (subject_version is its plan version). */
+  'drawing_issue',
 ]);
 export type ApprovalSubjectKind = z.infer<typeof ApprovalSubjectKind>;
 export const ApprovalScope = z.enum(['commercial', 'design', 'execution']);
@@ -60,7 +62,8 @@ export type ApprovalList = z.infer<typeof ApprovalList>;
  */
 export const ApprovalCreate = z
   .object({
-    subject_kind: z.enum(['plan_version', 'design_version']),
+    /** W1.09: `drawing_issue` (the homeowner only; `version` is the issue's plan version). */
+    subject_kind: z.enum(['plan_version', 'design_version', 'drawing_issue']),
     subject_id: id,
     version: z.number().int().min(1),
     scope: z.literal('design'),

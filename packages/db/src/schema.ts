@@ -640,6 +640,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'canvas_export',
   // 0094 (Scenario 2 W0.06): a design asset file (3D model, texture, plan reference), server-only.
   'design_asset',
+  // 0099 (Scenario 2 W1.09): an issued or stamped drawing PDF, private.
+  'drawing_issue',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1406,6 +1408,8 @@ export const boardExports = pgTable('board_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /** Tables owned by batch M1, in creation order. Used by the schema drift test. */
@@ -1855,6 +1859,14 @@ export const M43_APPROVAL_TABLES = ['approvals'] as const;
 /** Scenario 2 W0.06 (0094): one record per design asset (models, materials, environments, plan references). */
 export const M50_DESIGN_ASSET_TABLES = ['design_assets'] as const;
 
+/** Scenario 2 W1.02 (0096): the Tatva AI release scorecard, append-only. */
+export const M51_SCORECARD_TABLES = ['scorecard_runs', 'scorecard_ratings'] as const;
+/** Scenario 2 W1.07 (0097): the locks a plan keeps, enforced by the server. */
+export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
+
+/** Scenario 2 W1.09 (0099): formal drawing issues and their files. */
+export const M53_DRAWING_ISSUE_TABLES = ['drawing_issues', 'drawing_issue_files'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1917,6 +1929,9 @@ export const ALL_TABLES = [
   'job_failures',
   ...M43_APPROVAL_TABLES,
   ...M50_DESIGN_ASSET_TABLES,
+  ...M51_SCORECARD_TABLES,
+  ...M52_PLAN_LOCK_TABLES,
+  ...M53_DRAWING_ISSUE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2443,6 +2458,10 @@ export const homePlanVersions = pgTable('home_plan_versions', {
   note: text('note'),
   kind: text('kind').notNull().default('save'),
   restoredFrom: integer('restored_from'),
+  /** 0097 (W1.07): the locks in force when this version was written. */
+  locks: jsonb('locks').notNull().default([]),
+  /** 0098 (W1.08): the name of a checkpoint version (1 to 80 characters). */
+  label: text('label'),
 });
 
 /** Drawing sheets made on the server by J-39 (migration 0043, DS-063, D-DS-252). */
@@ -2467,6 +2486,8 @@ export const planExports = pgTable('plan_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /**
@@ -3621,6 +3642,8 @@ export const redesignExports = pgTable('redesign_exports', {
   failureReason: text('failure_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -4142,6 +4165,8 @@ export const canvasExports = pgTable('canvas_exports', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   finishedAt: tstz('finished_at'),
+  /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
+  outputLevel: smallint('output_level'),
 });
 
 /** G-15 (0080): a view-only or comment-only link to a canvas (token stored as a hash). */
@@ -4414,4 +4439,96 @@ export const designAssets = pgTable('design_assets', {
   createdByUser: uuid('created_by_user').references(() => users.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.02 (0096): one scored run of a release against the benchmark home. Append-only. */
+export const scorecardRuns = pgTable('scorecard_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  release: text('release').notNull(),
+  setVersion: text('set_version').notNull(),
+  adapter: text('adapter').notNull(),
+  capabilities: text('capabilities').array().notNull(),
+  categoryScores: jsonb('category_scores').notNull().default({}),
+  cases: jsonb('cases').notNull().default([]),
+  weightedTotal: numeric('weighted_total', { precision: 4, scale: 2 }),
+  safetyFailures: text('safety_failures').array().notNull().default([]),
+  raterStaffIds: uuid('rater_staff_ids').array().notNull().default([]),
+  decision: text('decision').notNull().default('pending'),
+  evalRunIds: uuid('eval_run_ids').array().notNull().default([]),
+  supersedesId: uuid('supersedes_id').references((): AnyPgColumn => scorecardRuns.id, {
+    onDelete: 'restrict',
+  }),
+  createdByStaffId: uuid('created_by_staff_id').references(() => staff.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.02 (0096): one rater's scores for a scorecard run. Append-only. */
+export const scorecardRatings = pgTable('scorecard_ratings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id')
+    .notNull()
+    .references(() => scorecardRuns.id, { onDelete: 'restrict' }),
+  raterStaffId: uuid('rater_staff_id')
+    .notNull()
+    .references(() => staff.id, { onDelete: 'restrict' }),
+  scores: jsonb('scores').notNull(),
+  safetyFailures: text('safety_failures').array().notNull().default([]),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.07 (0097): one lock a plan keeps; stopped by `removed_at`, never deleted. */
+export const planLocks = pgTable('plan_locks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  lockId: text('lock_id').notNull(),
+  lock: jsonb('lock').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdByNameSnapshot: text('created_by_name_snapshot'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  removedBy: uuid('removed_by').references(() => users.id, { onDelete: 'set null' }),
+  removedAt: tstz('removed_at'),
+});
+
+/** Scenario 2 W1.09 (0099): one formal issue of a saved plan version (revision A, B, ...). */
+export const drawingIssues = pgTable('drawing_issues', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id').notNull(),
+  version: integer('version').notNull(),
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'set null',
+  }),
+  sequence: integer('sequence').notNull(),
+  revision: text('revision').notNull(),
+  purpose: text('purpose').notNull(),
+  note: text('note'),
+  paper: text('paper').notNull(),
+  options: jsonb('options').notNull().default({}),
+  lintSummary: jsonb('lint_summary').notNull(),
+  statusAtIssue: text('status_at_issue').notNull(),
+  issuedBy: uuid('issued_by').references(() => users.id, { onDelete: 'set null' }),
+  issuedByNameSnapshot: text('issued_by_name_snapshot'),
+  renderStatus: text('render_status').notNull().default('queued'),
+  failureReason: text('failure_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W1.09 (0099): the issued file and the stamped files of an issue; insert-only. */
+export const drawingIssueFiles = pgTable('drawing_issue_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  issueId: uuid('issue_id')
+    .notNull()
+    .references(() => drawingIssues.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  approvalId: uuid('approval_id').references(() => approvals.id, { onDelete: 'restrict' }),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  pageCount: integer('page_count').notNull(),
+  byteSize: integer('byte_size').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

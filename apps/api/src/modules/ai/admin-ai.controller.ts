@@ -27,6 +27,7 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AdminAiReadService, jsonOf } from './admin-ai-read.service';
 import { AiMetricsService } from './metrics.service';
+import { ScorecardService } from './scorecard.service';
 import { AiRunsService } from './runs.service';
 
 /** Staff AI reads: Ops and Super admin. */
@@ -51,6 +52,7 @@ export class AdminAiController {
     private readonly audit: AuditService,
     private readonly reads: AdminAiReadService,
     private readonly metricsService: AiMetricsService,
+    private readonly scorecard: ScorecardService,
   ) {}
 
   @Get('runs')
@@ -150,6 +152,31 @@ export class AdminAiController {
     }
     for (const name of Object.keys(body.providers ?? {}))
       if (!known.has(name)) refuse(`providers.${name}`, 'unknown_provider');
+
+    // W1.02 (AC-05): a capability switched on (unpaused, or its flag set true) is refused while its
+    // latest decided scorecard run says reject or do not use; the refusal is audited.
+    const turningOn = new Set<string>(
+      Object.entries(body.capabilities ?? {})
+        .filter(([, on]) => on === true)
+        .map(([cap]) => cap),
+    );
+    if (body.paused_capabilities !== undefined) {
+      const was = await this.settings.getOptional(SETTING.aiPaused.key, SETTING.aiPaused.schema);
+      for (const cap of was ?? []) if (!body.paused_capabilities.includes(cap)) turningOn.add(cap);
+    }
+    const blocked = await this.scorecard.blocked([...turningOn]);
+    if (blocked.length > 0) {
+      await this.db.db.transaction((tx) =>
+        this.audit.write(tx, {
+          actor: { actorType: 'staff', actorId: staff.staffId, reason },
+          action: 'ai.settings_refused',
+          entityType: 'settings',
+          entityId: null,
+          after: { blocked },
+        }),
+      );
+      throw new ApiError('SCORECARD_BLOCKED', { capabilities: blocked });
+    }
 
     const touched = new Set<string>();
     await this.db.db.transaction(async (tx) => {

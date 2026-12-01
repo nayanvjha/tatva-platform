@@ -228,6 +228,13 @@
                   "PLAN_QUOTE_STATE",
                   "PLAN_QUOTE_LINKED",
                   "QUOTE_STALE",
+                  "RATERS_MISSING",
+                  "SCORECARD_BLOCKED",
+                  "PLAN_LOCKED",
+                  "PLAN_LOCK_NOT_ALLOWED",
+                  "PLAN_LOCK_EXISTS",
+                  "ISSUE_PURPOSE_NOT_ALLOWED",
+                  "ISSUE_NOT_FAILED",
                   "PLAN_REVIEW_NOT_ELIGIBLE",
                   "PLAN_REVIEW_DUPLICATE",
                   "PLAN_REVIEW_STATE",
@@ -21920,6 +21927,50 @@
           },
           "approved": {
             "type": "boolean"
+          },
+          "output_level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_level_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
           }
         },
         "required": [
@@ -21931,7 +21982,9 @@
           "before_url",
           "urls_expire_at",
           "created_at",
-          "approved"
+          "approved",
+          "output_level",
+          "output_level_reason"
         ],
         "additionalProperties": false
       },
@@ -21980,6 +22033,50 @@
           "approved": {
             "type": "boolean"
           },
+          "output_level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  4
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  5
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_level_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
           "homeowner_first_name": {
             "type": [
               "string",
@@ -22002,6 +22099,8 @@
           "urls_expire_at",
           "created_at",
           "approved",
+          "output_level",
+          "output_level_reason",
           "homeowner_first_name",
           "sent_at"
         ],
@@ -59220,7 +59319,8 @@
                     "execution",
                     "redesign",
                     "plan_version",
-                    "design_version"
+                    "design_version",
+                    "drawing_issue"
                   ]
                 },
                 "subject_id": {
@@ -59330,7 +59430,8 @@
               "execution",
               "redesign",
               "plan_version",
-              "design_version"
+              "design_version",
+              "drawing_issue"
             ]
           },
           "subject_id": {
@@ -121581,7 +121682,8 @@
                     "type": "string",
                     "enum": [
                       "plan_version",
-                      "design_version"
+                      "design_version",
+                      "drawing_issue"
                     ]
                   },
                   "subject_id": {

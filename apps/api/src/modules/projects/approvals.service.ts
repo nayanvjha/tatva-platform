@@ -17,7 +17,9 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
-import { DB } from '../../infra/infra.module';
+import { DB, EXPORT_JOBS } from '../../infra/infra.module';
+import { DRAWING_ISSUE_JOB, type DrawingIssueData } from '@tatva/storage';
+import type { Queue } from 'bullmq';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess } from './project-access';
 
@@ -104,6 +106,7 @@ export class ApprovalsService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
+    @Inject(EXPORT_JOBS) private readonly exportJobs: Queue,
   ) {}
 
   /**
@@ -318,18 +321,27 @@ export class ApprovalsService {
         fields: [{ field: 'wording_version', rule: 'unknown' }],
       });
     const me = actor.userId;
-    return this.handle.db.transaction(async (tx) => {
+    const made = await this.handle.db.transaction(async (tx) => {
       const head = await projectAccess(tx, me, projectId, 'view', { lock: true });
       const role: ApproverRole | null =
         head.role === 'owner' ? 'homeowner' : head.role === 'professional' ? 'professional' : null;
       if (!role) throw new ApiError('PROJECT_NOT_FOUND');
+      // W1.09: only the homeowner approves a drawing issue; its version is fixed at issue.
+      if (body.subject_kind === 'drawing_issue' && role !== 'homeowner')
+        throw new ApiError('NOT_FOUND');
       const [subject] = (await tx.execute(
-        body.subject_kind === 'plan_version'
+        body.subject_kind === 'drawing_issue'
           ? sql`
+            SELECT i.id, 'Drawings revision ' || i.revision AS title, i.version AS current_version
+              FROM drawing_issues i JOIN home_plans p ON p.id = i.plan_id AND p.deleted_at IS NULL
+             WHERE i.id = ${body.subject_id} AND p.project_id = ${projectId} AND i.render_status = 'ready'
+             FOR UPDATE OF i`
+          : body.subject_kind === 'plan_version'
+            ? sql`
             SELECT id, title, current_version FROM home_plans
              WHERE id = ${body.subject_id} AND project_id = ${projectId} AND deleted_at IS NULL
              FOR UPDATE`
-          : sql`
+            : sql`
             SELECT id, title, current_version FROM design_projects
              WHERE id = ${body.subject_id} AND home_project_id = ${projectId} AND deleted_at IS NULL
              FOR UPDATE`,
@@ -362,5 +374,13 @@ export class ApprovalsService {
           FROM approvals WHERE id = ${id}`)) as unknown as ApprovalRow[];
       return this.toApproval(row!);
     });
+    // W1.09 (AC-04): an approved issue gets a stamped copy; the issued file is never touched.
+    if (made.subject_kind === 'drawing_issue' && made.decision === 'approved') {
+      const data: DrawingIssueData = { issue_id: made.subject_id, approval_id: made.id };
+      await this.exportJobs.add(DRAWING_ISSUE_JOB, data, {
+        jobId: `drawing-issue-${made.subject_id}-${made.id}`,
+      });
+    }
+    return made;
   }
 }

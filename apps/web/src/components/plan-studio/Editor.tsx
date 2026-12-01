@@ -1,6 +1,11 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import {
+  OUTPUT_LEVEL_HINTS,
+  OUTPUT_LEVEL_LABELS,
+  outputLevel,
+  type PlanScene,
+} from '@tatva/contracts';
 import {
   addToSelection,
   checksView,
@@ -607,6 +612,7 @@ export function Editor({
     [activeLevel],
   );
   const status = currentStatus(ladder);
+  const planLevel = outputLevel({ planStatus: status }).output_level;
   // The same array until the lines or the threshold change, so the canvas can skip work.
   const shownDetected = useMemo(
     () => detected?.filter((d) => d.confidence >= minConfidence) ?? null,
@@ -858,6 +864,16 @@ export function Editor({
     requirements,
     savedOnDevice: !saveFailed && saved !== 'Saving',
     onReplaceScene: (scene) => setHistory((h) => pushDesign(h, scene, h.present.locks)),
+    // W1.07: a lock kept on the server (another person or device) joins every step of this
+    // editor's history, so undo never drops it and the editor's own check obeys it.
+    onServerLocks: (fresh) =>
+      setHistory((h) => {
+        const add = (e: typeof h.present) => ({
+          ...e,
+          locks: [...e.locks, ...fresh.filter((l) => !e.locks.some((x) => x.id === l.id))],
+        });
+        return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
+      }),
   });
   // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
   useServerCapture({
@@ -2196,6 +2212,14 @@ export function Editor({
           title="Status ladder: see the Status tab"
         >
           {STEP_LABEL[status]}
+        </span>
+        {/* W1.01: the plan's own level. Without the approval record here it is never shown above 3. */}
+        <span
+          className={styles.badge}
+          data-output-level={planLevel}
+          title={OUTPUT_LEVEL_HINTS[planLevel]}
+        >
+          {OUTPUT_LEVEL_LABELS[planLevel]}
         </span>
         <span className={styles.saved} role="status" title={SAVE_COPY['save.explain']}>
           {account.saveText ?? saved}

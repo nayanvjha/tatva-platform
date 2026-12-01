@@ -5,7 +5,9 @@ import {
   type PlanDetail,
   type PlanFinding,
   type PlanStatusStep,
-  type PlanVersionDetail,
+  type CreatePlanCheckpoint,
+  type Lock,
+  type PlanVersionDetailWithLocks,
   type PlanVersionKind,
   type PlanVersionList,
   type PlanVersionListQuery,
@@ -22,7 +24,7 @@ import type { Runner } from '../conversations/conversation-views';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess, type PlanNeed } from './plan-access';
-import { insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
+import { assertLocksKept, insertVersionRow, preparePlan, readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
 interface VersionRow {
@@ -35,6 +37,8 @@ interface VersionRow {
   created_by: string;
   created_at: string | Date;
   restored_from: number | null;
+  /** W1.08: the checkpoint's name. */
+  label?: string | null;
   /** BF-140 / DS-059 item 11: the author's name, for "first name" labels on shared plans. */
   author_name?: string | null;
   author_gone?: boolean | null;
@@ -99,6 +103,7 @@ export class PlanVersionsService {
       },
       created_at: iso(r.created_at),
       restored_from: r.restored_from,
+      label: r.label ?? null,
     };
   }
 
@@ -106,10 +111,10 @@ export class PlanVersionsService {
     runner: Runner,
     planId: string,
     version: number,
-  ): Promise<VersionRow & { scene: unknown; findings: PlanFinding[] }> {
+  ): Promise<VersionRow & { scene: unknown; findings: PlanFinding[]; locks?: unknown }> {
     const rows = (await runner.execute(sql`
       SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
-             v.restored_from, v.scene, v.findings, u.name AS author_name,
+             v.restored_from, v.label, v.scene, v.findings, v.locks, u.name AS author_name,
              (u.deleted_at IS NOT NULL) AS author_gone
         FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
        WHERE v.plan_id = ${planId} AND v.version = ${version}`)) as unknown as (VersionRow & {
@@ -134,7 +139,7 @@ export class PlanVersionsService {
       throw new ApiError('INVALID_CURSOR');
     const rows = (await this.db.execute(sql`
       SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
-             v.restored_from, u.name AS author_name, (u.deleted_at IS NOT NULL) AS author_gone
+             v.restored_from, v.label, u.name AS author_name, (u.deleted_at IS NOT NULL) AS author_gone
         FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
        WHERE v.plan_id = ${planId}
          ${before !== null ? sql`AND v.version < ${before}` : sql``}
@@ -149,7 +154,11 @@ export class PlanVersionsService {
     };
   }
 
-  async get(actor: UserActor, planId: string, version: number): Promise<PlanVersionDetail> {
+  async get(
+    actor: UserActor,
+    planId: string,
+    version: number,
+  ): Promise<PlanVersionDetailWithLocks> {
     await this.plans.assertOn();
     // A viewer reads the current version only; any other version needs `history`.
     const head = await this.plan(this.db, actor.userId, planId, 'read');
@@ -162,6 +171,8 @@ export class PlanVersionsService {
       scene,
       findings,
       ladder: statusLadder(scene, findings, row.version),
+      // W1.07: the locks in force when this version was written.
+      locks: (typeof row.locks === 'string' ? JSON.parse(row.locks) : (row.locks ?? [])) as Lock[],
     };
   }
 
@@ -177,6 +188,65 @@ export class PlanVersionsService {
       vb.findings ?? [],
       { before: va.status, after: vb.status },
     );
+  }
+
+  /**
+   * W1.08: names the current saved state. A new version (`checkpoint`) copies the current scene
+   * with the label; nothing older changes. Owner or editor; base_version must be current.
+   */
+  async checkpoint(
+    actor: UserActor,
+    planId: string,
+    body: CreatePlanCheckpoint,
+  ): Promise<PlanVersionSummary> {
+    await this.plans.assertOn();
+    const me = actor.userId;
+    const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
+    return this.db.transaction(async (tx) => {
+      const head = await this.plan(tx, me, planId, 'write', true);
+      if (head.project_archived) throw new ApiError('PROJECT_ARCHIVED');
+      if (head.current_version !== body.base_version)
+        throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: head.current_version });
+      if (head.current_version >= limits.versions_per_plan)
+        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_plan });
+      const current = await this.stored(tx, planId, head.current_version);
+      const scene = readStoredPlan(planId, current.scene);
+      const next = head.current_version + 1;
+      const ready = preparePlan(scene, next, scene.reviews);
+      await insertVersionRow(tx, planId, next, ready, me, {
+        kind: 'checkpoint',
+        label: body.label,
+      });
+      await tx.execute(sql`UPDATE home_plans SET current_version = ${next} WHERE id = ${planId}`);
+      return this.summary(await this.stored(tx, planId, next), me);
+    });
+  }
+
+  /** W1.08: the named points of a plan, newest first (anyone with history). */
+  async checkpoints(
+    actor: UserActor,
+    planId: string,
+    query: PlanVersionListQuery,
+  ): Promise<PlanVersionList> {
+    await this.plans.assertOn();
+    await this.plan(this.db, actor.userId, planId, 'history');
+    const limit = query.limit ?? 20;
+    const before = query.cursor ? Number(query.cursor) : null;
+    if (before !== null && (!Number.isInteger(before) || before < 1))
+      throw new ApiError('INVALID_CURSOR');
+    const rows = (await this.db.execute(sql`
+      SELECT v.version, v.kind, v.note, v.status, v.errors, v.warnings, v.created_by, v.created_at,
+             v.restored_from, v.label, u.name AS author_name, (u.deleted_at IS NOT NULL) AS author_gone
+        FROM home_plan_versions v LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.plan_id = ${planId} AND v.label IS NOT NULL
+         ${before !== null ? sql`AND v.version < ${before}` : sql``}
+       ORDER BY v.version DESC
+       LIMIT ${limit + 1}`)) as unknown as VersionRow[];
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map((r) => this.summary(r, actor.userId)),
+      next_cursor: rows.length > limit && page.length ? String(page.at(-1)!.version) : null,
+    };
   }
 
   /** Writes version `current + 1` from an old one; nothing is changed or deleted. */
@@ -201,9 +271,16 @@ export class PlanVersionsService {
       const kept = readStoredPlan(planId, current.scene).reviews;
       const next = head.current_version + 1;
       const ready = preparePlan(readStoredPlan(planId, source.scene), next, kept);
+      // W1.07 (AC-03): a restore is refused when it would undo a kept lock.
+      await assertLocksKept(tx, planId, readStoredPlan(planId, current.scene), ready.scene);
       await insertVersionRow(tx, planId, next, ready, me, {
         kind: 'restore',
-        note: body.note ?? `Restored from version ${version}`,
+        // W1.08 (AC-05): a checkpoint's restore names it.
+        note:
+          body.note ??
+          (source.label
+            ? `Restored from checkpoint ${source.label}`.slice(0, 200)
+            : `Restored from version ${version}`),
         restoredFrom: version,
       });
       await tx.execute(sql`

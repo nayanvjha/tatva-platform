@@ -195,6 +195,16 @@ export interface BoardExportData {
  * J-39 (DS-063, D-DS-254): one plan's drawing sheets as a PDF, on the same `exports` queue. The API
  * produces it with jobId `j39-{export_id}`; the worker routes by name, so J-25 is unchanged.
  */
+/**
+ * Scenario 2 W1.09: renders one drawing issue on the `exports` queue: the issued file
+ * (`approval_id` absent) or a stamped copy for one approval. jobId `drawing-issue-{issue_id}` or
+ * `drawing-issue-{issue_id}-{approval_id}`.
+ */
+export const DRAWING_ISSUE_JOB = 'drawing-issue-render';
+export interface DrawingIssueData {
+  issue_id: string;
+  approval_id?: string;
+}
 export const PLAN_SHEETS_JOB = 'j39-plan-sheets';
 export interface PlanSheetsData {
   export_id: string;

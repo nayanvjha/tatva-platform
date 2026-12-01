@@ -1451,6 +1451,8 @@ export const PlanVersionKind = z.enum([
   'import',
   'duplicate',
   'alternative',
+  /** Scenario 2 W1.08: a named point ("Client approved layout") copying the saved scene. */
+  'checkpoint',
 ]);
 export type PlanVersionKind = z.infer<typeof PlanVersionKind>;
 export const PlanVersionNote = z.string().trim().min(1).max(200);
@@ -1480,9 +1482,18 @@ export const PlanVersionSummary = z
     author: z.object({ id: z.uuid(), label: z.string() }).strict(),
     created_at: isoInstant,
     restored_from: z.number().int().nullable(),
+    /** Scenario 2 W1.08: the checkpoint's name; null for every other version. */
+    label: z.string().max(80).nullable(),
   })
   .strict();
 export type PlanVersionSummary = z.infer<typeof PlanVersionSummary>;
+
+/** Scenario 2 W1.08: `POST /plans/{id}/checkpoints`. */
+export const PlanCheckpointLabel = z.string().trim().min(1).max(80);
+export const CreatePlanCheckpoint = z
+  .object({ base_version: z.number().int().min(1), label: PlanCheckpointLabel })
+  .strict();
+export type CreatePlanCheckpoint = z.infer<typeof CreatePlanCheckpoint>;
 
 export const PlanVersionList = z
   .object({ items: z.array(PlanVersionSummary), next_cursor: z.string().nullable() })

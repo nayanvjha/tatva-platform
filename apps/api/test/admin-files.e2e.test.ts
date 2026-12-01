@@ -139,6 +139,8 @@ describe('image review queue (D-RW-04)', () => {
     );
     const ids = res.data.map((i) => i.file_id);
     expect(ids).toContain(waiting);
+    // W1.03: the queue's age is the oldest waiting item's arrival.
+    expect(res.oldest_waiting_at).toBe(res.data[0]!.created_at);
     expect(ids).toContain(flagged);
     expect(ids.indexOf(waiting)).toBeLessThan(ids.indexOf(flagged));
     expect(res.data.every((i) => i.purpose !== ('verification' as string))).toBe(true);

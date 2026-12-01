@@ -91,9 +91,13 @@ const textBlock = (
     )
     .join('');
 
+/** W1.01: the level words every Tatva AI picture carries (OUTPUT_LEVEL_LABELS[1] in contracts). */
+export const AI_PICTURE_LEVEL_LABEL = 'Level 1: Visual idea only';
+
 const badge = (x: number, y: number) =>
-  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 7.4}" height="${CAPTION * 1.9}" rx="4" fill="${P.badgeBg}"/>` +
-  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text></g>`;
+  `<g><rect x="${x + 8}" y="${y + 8}" width="${CAPTION * 10.6}" height="${CAPTION * 3.2}" rx="4" fill="${P.badgeBg}"/>` +
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 1.35}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">Made with Tatva AI</text>` +
+  `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
 /** One element at absolute position (`a`), as SVG. */
 function elementSvg(e: CanvasElement, a: Rect, images: ReadonlyMap<string, string | null>): string {

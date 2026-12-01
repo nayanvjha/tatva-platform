@@ -1,5 +1,7 @@
 import { AITag } from '../ai/AITag';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import {
+  AI_PICTURE_LEVEL,
   BoardList,
   SharedBoardDetail,
   type BoardDetail,
@@ -276,6 +278,10 @@ export function SharedBoardScreen({
       ) : null}
       {/* TB-6 (D-TB-41): the person it was shared with sees that the AI made it. */}
       {board.tag === 'made_with_ai' ? <AITag /> : null}
+      {board.tag === 'made_with_ai' ? (
+        // W1.01: a board with a Tatva AI picture is a visual idea, level 1.
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
+      ) : null}
       {ownerName ? (
         <Text variant="small" tone="secondary">
           {BOARDS.sharedBy(ownerName)}
