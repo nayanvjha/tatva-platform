@@ -145,7 +145,7 @@ export function BoardBriefPanel({
                 display: 'inline-block',
                 width: 12,
                 height: 12,
-                marginRight: 6,
+                marginRight: 'var(--tv-space-4)',
                 background: f.hex,
                 border: '1px solid currentColor',
               }}
