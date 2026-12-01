@@ -25,6 +25,7 @@ import { applyLevelCommand, type LevelCommand } from './levels';
 import { applySiteCommand, type SiteCommand } from './site';
 import { applyStairCommand, type StairCommand } from './stairs';
 import { applyVoidCommand, type VoidCommand } from './voids';
+import { applySectionLineCommand, type SectionLineCommand } from './section-lines';
 import {
   duplicateElements,
   moveElements,
@@ -181,6 +182,7 @@ export type PlanCommand =
   | StairCommand
   /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
   | VoidCommand
+  | SectionLineCommand
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
   | SiteCommand
   /** BF-090: add, move, turn and remove generic furniture (`furniture/commands.ts`). */
@@ -951,6 +953,10 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'update_void':
     case 'remove_void':
       return applyVoidCommand(plan, c);
+    case 'add_section_line':
+    case 'update_section_line':
+    case 'remove_section_line':
+      return applySectionLineCommand(plan, c);
     case 'set_site':
     case 'update_site_edge':
     case 'set_road_edge':

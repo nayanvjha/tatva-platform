@@ -305,6 +305,7 @@ describe('route coverage', () => {
       'GET /api/v1/plans/:id/versions/:version session',
       'GET /api/v1/plans/:id/versions/:version/finish-schedule session',
       'GET /api/v1/plans/:id/versions/:version/views/elevation session',
+      'GET /api/v1/plans/:id/versions/:version/views/section session',
       'GET /api/v1/plans/ai/status session',
       'GET /api/v1/plans/by-conversation/:conversationId/:planId session',
       'GET /api/v1/plans/compare session',
