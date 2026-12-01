@@ -46,6 +46,8 @@ export interface KitchenModuleGrid {
   filler_mm: number;
   /** Work modules slid off a corner or another module, and by how much (mm). */
   moved: { kind: KitchenModuleKind; run: number; moved_mm: number }[];
+  /** Work modules moved to another counter because theirs was too short (to its far end). */
+  relocated: { kind: KitchenModuleKind; from_run: number; to_run: number }[];
   /** Why the grid could not be made (null when it was). */
   reason: string | null;
 }
@@ -106,6 +108,7 @@ export function kitchenModuleGrid(candidate: KitchenCandidate): KitchenModuleGri
     runs: [],
     filler_mm: 0,
     moved: [],
+    relocated: [],
     reason,
   });
   if (!candidate.fits || candidate.runs.length === 0)
@@ -129,23 +132,55 @@ export function kitchenModuleGrid(candidate: KitchenCandidate): KitchenModuleGri
   const moved: KitchenModuleGrid['moved'] = [];
   const runs: KitchenModuleGrid['runs'] = [];
   let filler = 0;
+
+  // Which counter each work point is on (wall runs: at the counter front; an island: its face).
+  const assigned = candidate.points.flatMap((p) => {
+    for (let i = 0; i < ax.length; i++) {
+      const a = ax[i]!;
+      const front = candidate.runs[i]!.wall_id === null ? 0 : D;
+      const t = (p.at.x - a.o.x) * a.dir.x + (p.at.y - a.o.y) * a.dir.y;
+      const n = (p.at.x - a.o.x) * a.inward.x + (p.at.y - a.o.y) * a.inward.y;
+      if (t >= 0 && t <= a.len && Math.abs(n - front) <= 1) return [{ kind: p.kind, run: i, t }];
+    }
+    return [];
+  });
+  // A counter too short for its work modules gives up the fridge (else its last module) to the
+  // wall counter with the most room, at that counter's far end; the move is recorded.
+  const cap = ax.map((a, i) => a.len - D * ((corner[i]!.start ? 1 : 0) + (corner[i]!.end ? 1 : 0)));
+  const demand = (i: number) =>
+    assigned.filter((x) => x.run === i).reduce((s, x) => s + WIDTH[x.kind], 0);
+  const relocated: KitchenModuleGrid['relocated'] = [];
+  for (let i = 0; i < ax.length; i++) {
+    while (demand(i) > cap[i]!) {
+      const mine = assigned.filter((x) => x.run === i);
+      const give = mine.find((x) => x.kind === 'fridge') ?? mine.at(-1);
+      if (!give) break;
+      const w = WIDTH[give.kind];
+      let best = -1;
+      for (let j = 0; j < ax.length; j++) {
+        if (j === i || candidate.runs[j]!.wall_id === null) continue;
+        const spare = cap[j]! - demand(j);
+        if (spare >= w && (best === -1 || spare > cap[best]! - demand(best))) best = j;
+      }
+      if (best === -1) break;
+      relocated.push({ kind: KIND[give.kind], from_run: i, to_run: best });
+      give.run = best;
+      give.t = ax[best]!.len - (corner[best]!.end ? D : 0) - w / 2;
+    }
+  }
+
   for (let i = 0; i < ax.length; i++) {
     const a = ax[i]!;
     const lo = 0;
     const hi = a.len;
-    // Work points sit at the counter front of a wall run, and on the outer face of an island.
-    const front = candidate.runs[i]!.wall_id === null ? 0 : D;
     const fixed: KitchenModule[] = [];
     if (corner[i]!.start)
       fixed.push({ kind: 'corner_blind', run: i, start_mm: Math.round(lo), width_mm: D });
     if (corner[i]!.end)
       fixed.push({ kind: 'corner_blind', run: i, start_mm: Math.round(hi - D), width_mm: D });
-    for (const p of candidate.points) {
-      const t = (p.at.x - a.o.x) * a.dir.x + (p.at.y - a.o.y) * a.dir.y;
-      const n = (p.at.x - a.o.x) * a.inward.x + (p.at.y - a.o.y) * a.inward.y;
-      if (t < lo || t > hi || Math.abs(n - front) > 1) continue;
+    for (const p of assigned.filter((x) => x.run === i)) {
       const w = WIDTH[p.kind];
-      const s = Math.min(Math.max(t - w / 2, lo), hi - w);
+      const s = Math.min(Math.max(p.t - w / 2, lo), hi - w);
       fixed.push({ kind: KIND[p.kind], run: i, start_mm: Math.round(s), width_mm: w });
     }
     fixed.sort((x, y) => x.start_mm - y.start_mm);
@@ -192,7 +227,7 @@ export function kitchenModuleGrid(candidate: KitchenCandidate): KitchenModuleGri
       modules_mm: out.reduce((s, m) => s + m.width_mm, 0),
     });
   }
-  return { modules, runs, filler_mm: filler, moved, reason: null };
+  return { modules, runs, filler_mm: filler, moved, relocated, reason: null };
 }
 
 // Wall cabinets
