@@ -18,6 +18,8 @@ import {
   WorkspaceRun,
   ConceptDesignReport,
   WorkspaceDesignStatuses,
+  DesignSpec,
+  DesignSpecExport,
   ConceptSimilarProducts,
   SavedMoodboardBoard,
   WorkspaceRoomOptions,
@@ -249,6 +251,33 @@ export const workspaceApi = {
   designStatus: (id: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/design-status`, {
       schema: WorkspaceDesignStatuses,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-08: the dimensioned design specification (404 while the switch is off). */
+  spec: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/spec`, {
+      schema: DesignSpec,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-08: ask for the spec as a PDF (J-41); 201 new, 200 the one already being made. */
+  createSpecExport: async (id: string, pressId: string) => {
+    const action = `ws-spec-pdf:${id}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/spec/exports`, {
+      method: 'POST',
+      body: {},
+      schema: DesignSpecExport,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  /** AI3-08: one spec PDF export, with a short-lived link once ready. */
+  specExport: (id: string, exportId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/spec/exports/${enc(exportId)}`, {
+      schema: DesignSpecExport,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),

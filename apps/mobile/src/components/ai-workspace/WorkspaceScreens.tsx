@@ -52,6 +52,7 @@ import { sceneReading, sceneVersionId } from './approximate-model';
 import { prefilledSizes } from './plan3d-model';
 import { ChatComposer, ChatPanel, ChatThread, useChat } from './ChatPanel';
 import { useProjectMemory } from './MemoryList';
+import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { chatFirst } from './chat-model';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
@@ -546,7 +547,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
-  const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | null>(null);
+  const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -631,6 +632,13 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   });
   // AI3-06: "What Tatva remembers", read again after each new turn (a "remember this" reply).
   const memory = useProjectMemory(projectId, ws.project?.turns.at(-1)?.id ?? '');
+  // AI3-08: the Spec tab (hidden while the switch is off), read again when a design is made or
+  // kept and each time the tab opens (a room made in the room designer changes it too).
+  const specTabOpen = tabChoice === 'spec';
+  const spec = useDesignSpec(
+    projectId,
+    `${(ws.project?.runs ?? []).flatMap((r) => madeConcepts(r).map((x) => x.output_id)).join(',')}:${ws.project?.current_version_id ?? ''}:${specTabOpen}`,
+  );
 
   // RR-8: the budget band and the wall's direction (a new route; the payload is unchanged). Loaded
   // again when the saved Vastu switch, room type or Vastu lines change.
@@ -1167,18 +1175,22 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             editPieces.settings(openFull)
           ) : (
             <>
-              {chatShown ? (
+              {chatShown || spec.on ? (
                 <View style={st.tabs}>
                   <WsSegmented
                     label={t('ws.shell.context')}
                     options={[
-                      { value: 'settings', label: t('ws.shell.settings') },
-                      { value: 'chat', label: t('ws.chat.title') },
+                      { value: 'settings' as const, label: t('ws.shell.settings') },
+                      ...(chatShown ? [{ value: 'chat' as const, label: t('ws.chat.title') }] : []),
+                      ...(spec.on ? [{ value: 'spec' as const, label: t('ws.spec.tab') }] : []),
                     ]}
                     value={sheetTab}
                     onChange={setSheetTab}
                   />
                 </View>
+              ) : null}
+              {sheetTab === 'spec' && spec.on ? (
+                <SpecPanel projectId={p.id} spec={spec} offline={readOnly} />
               ) : null}
               {chatFooter ? (
                 <ChatThread
@@ -1212,7 +1224,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   />
                 </View>
               ) : null}
-              {chatShown && sheetTab === 'chat' ? null : (
+              {(chatShown && sheetTab === 'chat') || (sheetTab === 'spec' && spec.on) ? null : (
                 <>
                   {conceptSelected ? (
                     <>
