@@ -3,6 +3,7 @@ import {
   TURN_MAX_IMAGE_ACTIONS,
   TURN_MAX_TOOL_CALLS,
   TurnStep,
+  type ChatFigure,
   type TurnAction,
   type TurnControlsPatch,
   type TurnIntent,
@@ -17,6 +18,7 @@ import {
   WORKSPACE_TURN_MEMBER_END,
   WORKSPACE_TURN_MEMBER_MARKER,
 } from '@tatva/ai';
+import { citeReply, type ChatToolResult, type CitedReply } from './chat-figures';
 import { keptTarget } from './keep-list';
 import { TURN_GUARD_REPLY, guardWorkspaceReply, type TurnGuardReason } from './turn-guard';
 
@@ -42,12 +44,24 @@ export function turnInjectionSuspected(words: string): boolean {
   return INJECTION_RE.test(words) || WORKSPACE_INJECTION_RE.test(words);
 }
 
-/** The planner's user text: template, one context line, then the member's words quoted, last. */
-export function turnUserText(template: string, context: unknown, memberWords: string): string {
-  const head = [template, `${WORKSPACE_TURN_CONTEXT_MARKER}${JSON.stringify(context)}`]
-    .filter(Boolean)
-    .join('\n')
-    .slice(0, 10_000);
+/**
+ * The planner's user text: template, one context line, then the member's words quoted, last. AI3-06:
+ * `extra` lines (the tool results) follow the context; each part is cut on its own so a long context
+ * never cuts the results line, and without `extra` the text is exactly as before.
+ */
+export function turnUserText(
+  template: string,
+  context: unknown,
+  memberWords: string,
+  extra: readonly string[] = [],
+): string {
+  const contextLine = `${WORKSPACE_TURN_CONTEXT_MARKER}${JSON.stringify(context)}`;
+  const head = extra.length
+    ? [template, contextLine.slice(0, 7_000), ...extra.map((l) => l.slice(0, 2_900))]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 10_000)
+    : [template, contextLine].filter(Boolean).join('\n').slice(0, 10_000);
   return `${head}\n${WORKSPACE_TURN_MEMBER_MARKER}${memberWords}${WORKSPACE_TURN_MEMBER_END}`;
 }
 export const TURN_STRICTER =
@@ -180,6 +194,11 @@ export interface WorkspaceTurnInput {
   memberWords?: string;
   call: CallModel;
   tools: TurnTools;
+  /**
+   * AI3-06: the engine tool results of this turn (filled while `call` runs). Present only on a tool
+   * turn: then every number in the reply must cite one of them, or its sentence is removed.
+   */
+  toolResults?: readonly ChatToolResult[];
 }
 
 export interface WorkspaceTurnOutcome {
@@ -201,6 +220,8 @@ export interface WorkspaceTurnOutcome {
   provider: string | null;
   model_id: string | null;
   region: string | null;
+  /** AI3-06: the cited engine figures the reply shows (empty outside a tool turn). */
+  figures: ChatFigure[];
 }
 
 class ToolCap extends Error {}
@@ -335,7 +356,7 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     else issues = parsed.error.issues.slice(0, 5).map((i) => `schema:${i.path.join('.')}`);
   }
 
-  const base = { calls, usage, provider, model_id: modelId, region };
+  const base = { calls, usage, provider, model_id: modelId, region, figures: [] as ChatFigure[] };
   const none: TurnAction = { kind: 'none' };
 
   if (!step) {
@@ -379,11 +400,19 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
   }
 
   const f = input.facts;
-  let reply = step.reply;
   let intent: TurnIntent = step.intent;
   let keep = step.keep;
   let blocked: WorkspaceTurnOutcome['blocked'] = null;
   const detail: string[] = [];
+  // AI3-06: on a tool turn every figure in the model's words is checked against the tool results.
+  // The guards below read the kept words with each figure as plain words (`guardText`); when every
+  // sentence was removed the reply is the fixed copy, which is code-owned and not guarded.
+  const cited: CitedReply | null = input.toolResults
+    ? citeReply(step.reply, input.toolResults, f.allowedNumbers)
+    : null;
+  if (cited?.removed) detail.push(`figures_removed:${cited.removed}`);
+  const modelReply = cited ? cited.guardText : step.reply;
+  let reply = cited && !cited.guardText ? cited.text : modelReply;
 
   // Security 1: on suspected injection only `ask_user` or `explain_from_spec` may run.
   if (input.injection && intent.kind !== 'ask' && intent.kind !== 'explain') {
@@ -467,7 +496,9 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
   }
 
   // Security 2: the reply guard over everything the member will see from the model.
-  const modelWords = reply === step.reply;
+  const modelWords = cited
+    ? Boolean(cited.guardText) && reply === modelReply
+    : reply === step.reply;
   const shown = [
     modelWords ? reply : '',
     intent.kind === 'ask' && intent.question === (step.intent as { question?: string }).question
@@ -577,8 +608,16 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
               : TURN_ACTION_FAILED_REPLY;
   }
 
+  // AI3-06: the checked words become the member's reply, with the engine's values written in.
+  let figures: ChatFigure[] = [];
+  if (cited && cited.guardText && reply === modelReply && guard.ok) {
+    reply = cited.text;
+    figures = cited.figures;
+  }
+
   return {
     ...base,
+    figures,
     step,
     reply,
     intent,

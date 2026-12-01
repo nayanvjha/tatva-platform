@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
+import { WORKSPACE_TURN_TOOLS_MARKER, stripPii, type AiRegistry, type JsonSchema } from '@tatva/ai';
 import {
+  AiProviderError,
   CHAT_CONTEXT_TURNS,
+  ChatFigure,
   CreateTurnRequest,
+  PROJECT_CHAT_MAX_MODEL_CALLS,
+  PROJECT_CHAT_STEP_JSON_SCHEMA,
+  ProjectChatStep,
   TURN_PAGE_MAX,
   TURN_STEP_JSON_SCHEMA,
   TurnAction,
@@ -12,6 +17,7 @@ import {
   WorkspaceSettings,
   WorkspaceTurnListQuery,
   type CreateTurnResponse,
+  type DesignSceneAny,
   type GenerateConceptsRequest,
   type RedesignVersion,
   type StructuredRequest,
@@ -21,7 +27,7 @@ import {
   type WorkspaceTurn,
   type WorkspaceTurnList,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { searchKnowledge, type DbHandle } from '@tatva/db';
 import type { Redis } from 'ioredis';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -36,7 +42,19 @@ import { WorkflowContextService } from '../ai/workflow-context.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { LiveRulesService } from '../rulebook/live-rules.service';
+import type { ChatToolResult } from './chat-figures';
+import { modelView, runChatTool, sceneConfirmed } from './chat-engine-tools';
+import { createToolLoop, type ToolLoopState } from './chat-tools';
 import { keepFromMessages, mergeKeep } from './keep-list';
+import {
+  MEMORY_FULL_REPLY,
+  MEMORY_SAVED_REPLY,
+  addMemory,
+  approvedMemory,
+  cleanMemoryText,
+  rememberRequest,
+} from './project-memory';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import {
   TURN_STRICTER,
@@ -45,6 +63,7 @@ import {
   workspaceTurn,
   type CallModel,
   type EditTarget,
+  type ModelCall,
   type ToolFailure,
   type ToolResult,
   type TurnFacts,
@@ -59,6 +78,14 @@ export const TURN_PROMPT_VERSION = 't1';
  * the image step. With t1 active the context and the image steps are exactly as before.
  */
 export const TURN_PROMPT_VERSION_T2 = 't2';
+/**
+ * AI3-06: while `design_turn t3` (seed 101) is the active row and `features.ai_project_chat` is on,
+ * the turn may run engine tools, cites their figures and reads and writes project memory. t3 keeps
+ * every t2 behaviour (the keep list and the version brief). Otherwise the turn is exactly as before.
+ */
+export const TURN_PROMPT_VERSION_T3 = 't3';
+/** AI3-06: a tool turn's model calls and tools all finish inside this (ESTIMATE; under the nonce claim). */
+export const TOOL_TURN_BUDGET_MS = 45_000;
 /** One planning call never waits longer than this (ESTIMATE, as the other inline steps). */
 export const TURN_TIMEOUT_MS = 25_000;
 /** RR-9: how often a repeated turn request checks whether the first one has been answered. */
@@ -197,7 +224,22 @@ export class WorkspaceTurnsService {
     private readonly edits: WorkspaceEditsService,
     @Inject(VALKEY) private readonly valkey: Redis,
     private readonly workflowContext: WorkflowContextService,
+    private readonly live: LiveRulesService,
   ) {}
+
+  /** AI3-06: the newest room designer scene made from this workspace project (as `sizes`). */
+  private async latestScene(userId: string, projectId: string): Promise<DesignSceneAny | null> {
+    const [row] = await this.db.sql<{ scene: unknown }[]>`
+      SELECT v.scene
+        FROM design_projects p
+        JOIN design_versions v ON v.project_id = p.id AND v.version = p.current_version
+       WHERE p.source_workspace_project_id = ${projectId} AND p.owner_user_id = ${userId}
+         AND p.kind = 'design' AND p.deleted_at IS NULL
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 1`;
+    const scene = json<DesignSceneAny>(row?.scene);
+    return scene?.room?.width && scene.room.depth && scene.room.ceiling_height ? scene : null;
+  }
 
   async state(actor: UserActor): Promise<NonNullable<WorkspaceProject['chat_state']>> {
     if (!(await this.features.isOn('ai_workspace_chat'))) return 'off';
@@ -243,7 +285,14 @@ export class WorkspaceTurnsService {
       ? (stored.keep as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 8)
       : [];
     // RR-5: `keep_list` is the conversation's keep list, stored for the next turn, not shown.
-    const { keep: _k, keep_list: _kl, ...actionRaw } = stored ?? {};
+    // AI3-06: `figures` are the reply's cited engine figures, shown beside the reply.
+    const { keep: _k, keep_list: _kl, figures: rawFigures, ...actionRaw } = stored ?? {};
+    const figures = Array.isArray(rawFigures)
+      ? rawFigures.flatMap((f) => {
+          const p = ChatFigure.safeParse(f);
+          return p.success ? [p.data] : [];
+        })
+      : [];
     const parsedAction = stored ? TurnAction.safeParse(actionRaw) : null;
     let action = parsedAction?.success ? parsedAction.data : null;
     let status = r.status as WorkspaceTurn['status'];
@@ -277,6 +326,8 @@ export class WorkspaceTurnsService {
       ...(r.role === 'assistant' ? { keep, action } : {}),
       status,
       run_id: r.run_id,
+      // Only when there are figures, so a turn reads exactly as before for clients without them.
+      ...(r.role === 'assistant' && figures.length ? { figures } : {}),
       created_at: iso(r.created_at),
     };
   }
@@ -449,7 +500,16 @@ export class WorkspaceTurnsService {
       throw new ApiError('AI_DISABLED', { reason: 'no_adapter' });
     }
     const contextTurns = workspace?.chat_context_turns ?? CHAT_CONTEXT_TURNS;
-    const t2 = promptRow.version === TURN_PROMPT_VERSION_T2;
+    // AI3-06: t3 is t2 plus the tools, so every t2 behaviour stays on with it.
+    const t3 = promptRow.version === TURN_PROMPT_VERSION_T3;
+    const t2 = promptRow.version === TURN_PROMPT_VERSION_T2 || t3;
+    const toolMode = t3 && (await this.features.isOn('ai_project_chat'));
+    const [memory, scene] = toolMode
+      ? await Promise.all([
+          approvedMemory(this.db.sql, project.id),
+          this.latestScene(me, project.id).catch(() => null),
+        ])
+      : [[] as string[], null];
     const v3 = reading?.v3 ?? null;
     const labels = [...new Set([...segmentLabels(v3), 'walls'])];
     const segLabels =
@@ -577,10 +637,18 @@ export class WorkspaceTurnsService {
             keep_list: keepList,
           }
         : {}),
+      // AI3-06 (tool turns only): approved memory lines and whether a room with sizes exists.
+      ...(toolMode
+        ? {
+            project_memory: memory,
+            room_model: { exists: scene !== null, confirmed_on_site: sceneConfirmed(scene) },
+          }
+        : {}),
     };
     // The member's words are quoted between fixed markers, last, as data (security 1).
     const userText = turnUserText(promptRow.template, context, memberWords);
-    const schema = (json<JsonSchema>(promptRow.schema) ?? TURN_STEP_JSON_SCHEMA) as JsonSchema;
+    const schema = (json<JsonSchema>(promptRow.schema) ??
+      (toolMode ? PROJECT_CHAT_STEP_JSON_SCHEMA : TURN_STEP_JSON_SCHEMA)) as JsonSchema;
     // AI3-05: rules and knowledge after the stored system text when `ai.workflows.context` lists
     // design_turn (off by seed: unchanged and nothing read). Not on a refused message.
     const ctx = injection
@@ -606,22 +674,29 @@ export class WorkspaceTurnsService {
         inputHash: AiGatewayService.inputHash([], { project_id: project.id }, memberWords),
         consentVersion,
         route,
-        estimatePaise: estimateCall(resolved, 'generateText', req),
+        // AI3-06: a tool turn reserves for every model call it may make.
+        estimatePaise:
+          estimateCall(resolved, 'generateText', req) *
+          (toolMode ? PROJECT_CHAT_MAX_MODEL_CALLS : 1),
       },
     );
     let answeredModel: string | null = null;
-    const call: CallModel = async (attempt) => {
-      const r = attempt === 0 ? req : { ...req, system: `${req.system}${TURN_STRICTER}` };
+    const turnStarted = Date.now();
+    const timeLeft = () => turnStarted + TOOL_TURN_BUDGET_MS - Date.now();
+    const callOnce = async (r: StructuredRequest): Promise<ModelCall> => {
+      const timeoutMs = toolMode ? Math.min(TURN_TIMEOUT_MS, timeLeft()) : TURN_TIMEOUT_MS;
+      if (timeoutMs < 1_000) throw new AiProviderError('timeout', 'design_turn_timeout');
       try {
         const res = await run.call({
           resolved,
           op: 'generateText',
           req: r,
-          timeoutMs: TURN_TIMEOUT_MS,
+          timeoutMs,
           timeoutMessage: 'design_turn_timeout',
           // The step contract; the turn's stricter retry still reads the answer.
           validate: (o) => {
-            TurnStep.parse(o);
+            if (toolMode) ProjectChatStep.parse(o);
+            else TurnStep.parse(o);
             return o;
           },
         });
@@ -649,6 +724,52 @@ export class WorkspaceTurnsService {
         };
       }
     };
+    const stricter = (attempt: number) => (attempt === 0 ? '' : TURN_STRICTER);
+    let loop: { call: CallModel; state: ToolLoopState } | null = null;
+    if (toolMode) {
+      // AI3-06: the engine tools over this project's newest room. No tools on a suspected injection.
+      const toolCtx = {
+        scene,
+        rules: this.live.base(),
+        memory,
+        searchKnowledge: async (query: string) =>
+          (await searchKnowledge(this.db.sql, { text: stripPii(query).text, limit: 3 })).map(
+            (h) => ({ title: h.title, body: h.body }),
+          ),
+      };
+      loop = createToolLoop({
+        maxToolCalls: injection ? 0 : undefined,
+        timeLeft,
+        runTool: async (c, id): Promise<ChatToolResult> => {
+          try {
+            return await runChatTool(c, id, toolCtx);
+          } catch (err) {
+            this.logger.warn(`chat tool ${c.tool} failed: ${(err as Error).message}`);
+            return { id, tool: c.tool, status: 'refused', numbers: [], facts: {} };
+          }
+        },
+        callStep: (results, opts) => {
+          const extra = [
+            ...(results.length
+              ? [
+                  `${WORKSPACE_TURN_TOOLS_MARKER}${JSON.stringify(results.map((x) => modelView(x)))}`,
+                ]
+              : []),
+            ...(opts.final
+              ? ['Tool budget: none left. Answer now with tool_calls as an empty list.']
+              : []),
+          ];
+          return callOnce({
+            ...req,
+            system: `${req.system}${stricter(opts.attempt)}`,
+            user_text: turnUserText(promptRow.template, context, memberWords, extra),
+          });
+        },
+      });
+    }
+    const call: CallModel = loop
+      ? loop.call
+      : (attempt) => callOnce({ ...req, system: `${req.system}${stricter(attempt)}` });
 
     try {
       const started = Date.now();
@@ -756,7 +877,16 @@ export class WorkspaceTurnsService {
         call,
         tools,
         memberWords,
+        ...(loop ? { toolResults: loop.state.results } : {}),
       });
+      // AI3-06: "remember this" in the member's own words (never on a suspected injection). The line
+      // is the words after it, or the member's previous message when there are none.
+      const remember = toolMode && !injection ? rememberRequest(memberWords) : null;
+      const rememberText = remember
+        ? cleanMemoryText(
+            remember.text ?? stripPii(history.find((t) => t.role === 'member')?.text ?? '').text,
+          )
+        : null;
 
       // ---- one short write after every provider call has returned (no transaction spans a call) ----
       const params = {
@@ -769,6 +899,18 @@ export class WorkspaceTurnsService {
         detail: outcome.detail.slice(0, 10),
         intent_kind: outcome.intent.kind,
         user_text: memberWords,
+        ...(loop
+          ? {
+              chat_tools: loop.state.results.map((r) => ({
+                id: r.id,
+                tool: r.tool,
+                status: r.status,
+              })),
+              chat_model_calls: loop.state.modelCalls,
+              chat_tool_limit: loop.state.limited,
+              figures: outcome.figures.map((f) => f.ref),
+            }
+          : {}),
       };
       const hash = AiGatewayService.inputHash([], { project_id: project.id }, memberWords);
       const now = new Date();
@@ -777,6 +919,18 @@ export class WorkspaceTurnsService {
         INSERT INTO workspace_turns (project_id, user_id, role, text, status)
         VALUES (${project.id}, ${me}, 'member', ${body.text.slice(0, 2000)}, 'done')
         RETURNING id`;
+        let reply = outcome.reply;
+        if (rememberText) {
+          const saved = await addMemory(tx, {
+            projectId: project.id,
+            userId: me,
+            kind: 'requirement',
+            text: rememberText,
+            sourceTurnId: memberTurn!.id,
+            approved: true,
+          });
+          reply = `${reply} ${saved === 'full' ? MEMORY_FULL_REPLY : MEMORY_SAVED_REPLY}`;
+        }
         const runId = await run.finish(tx as unknown as Sql, {
           status: outcome.run_status,
           provider: outcome.provider ?? route.primary,
@@ -796,9 +950,14 @@ export class WorkspaceTurnsService {
         const [assistantTurn] = await tx<{ id: string }[]>`
         INSERT INTO workspace_turns (project_id, user_id, role, text, intent, planned_changes, action, status, run_id,
                                      created_at)
-        VALUES (${project.id}, ${me}, 'assistant', ${outcome.reply.slice(0, 2000)},
+        VALUES (${project.id}, ${me}, 'assistant', ${reply.slice(0, 2000)},
                 ${JSON.stringify(outcome.intent)}::jsonb, ${JSON.stringify(outcome.planned_changes)}::jsonb,
-                ${JSON.stringify({ ...outcome.action, keep: outcome.keep, keep_list: keepList })}::jsonb, ${outcome.status},
+                ${JSON.stringify({
+                  ...outcome.action,
+                  keep: outcome.keep,
+                  keep_list: keepList,
+                  ...(outcome.figures.length ? { figures: outcome.figures } : {}),
+                })}::jsonb, ${outcome.status},
                 ${runId}, clock_timestamp())
         RETURNING id`;
         // Fair use of the planning step (`ai.limits.design_turn`); never a picture use (D-ARD-12).

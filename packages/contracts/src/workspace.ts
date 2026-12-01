@@ -1157,6 +1157,110 @@ export const TurnAction = z
   .strict();
 export type TurnAction = z.infer<typeof TurnAction>;
 
+// ---- AI3-06: project-aware chat with engine tools ------------------------------------------------
+
+/** AI3-06: engine tool calls one chat turn may make (all rounds together). */
+export const PROJECT_CHAT_MAX_TOOL_CALLS = 4;
+/** AI3-06: model calls one tool turn may make before it must answer (the first plus tool rounds). */
+export const PROJECT_CHAT_MAX_MODEL_CALLS = 5;
+/** AI3-06: figures one reply may show. */
+export const PROJECT_CHAT_MAX_FIGURES = 12;
+/** AI3-06: remembered lines one project keeps, and the lines the chat reads. */
+export const PROJECT_MEMORY_MAX = 30;
+export const PROJECT_MEMORY_CONTEXT = 12;
+export const PROJECT_MEMORY_TEXT_MAX = 300;
+
+/** AI3-06: the closed list of engine tools a chat step may name. Code runs them; none changes data. */
+export const ChatToolName = z.enum([
+  'size_pieces',
+  'check_clearances',
+  'compute_quantities',
+  'lookup_knowledge',
+  'get_project_memory',
+]);
+export type ChatToolName = z.infer<typeof ChatToolName>;
+
+/** AI3-06: one engine tool call named by the model, with its arguments. */
+export const ChatToolCall = z.discriminatedUnion('tool', [
+  z
+    .object({
+      tool: z.literal('size_pieces'),
+      wall: z.enum(['north', 'east', 'south', 'west']),
+      people: z.number().int().min(1).max(6).optional(),
+      storage: z.boolean().optional(),
+    })
+    .strict(),
+  z.object({ tool: z.literal('check_clearances') }).strict(),
+  z.object({ tool: z.literal('compute_quantities') }).strict(),
+  z.object({ tool: z.literal('lookup_knowledge'), query: NoMarkup(120) }).strict(),
+  z.object({ tool: z.literal('get_project_memory') }).strict(),
+]);
+export type ChatToolCall = z.infer<typeof ChatToolCall>;
+
+/**
+ * AI3-06: what the model returns for one step of a tool turn (`ai_prompts ('design_turn','t3')`).
+ * The `TurnStep` fields plus `tool_calls`: a non-empty list asks code to run those tools and send
+ * the results back; an empty list is the answer. A figure in `reply` is written only as a citation
+ * `{r1.n2}` (tool result r1, its number n2); code writes the value and unit, and a sentence with any
+ * other number is removed.
+ */
+export const ProjectChatStep = z
+  .object({
+    reply: NoMarkup(600),
+    intent: TurnIntent,
+    planned_changes: z.array(NoMarkup(120)).max(5),
+    keep: z.array(NoMarkup(60)).max(8),
+    tool_calls: z.array(ChatToolCall).max(PROJECT_CHAT_MAX_TOOL_CALLS),
+  })
+  .strict();
+export type ProjectChatStep = z.infer<typeof ProjectChatStep>;
+/** The JSON schema stored with the `design_turn t3` prompt (seed 101; tests keep them equal). */
+export const PROJECT_CHAT_STEP_JSON_SCHEMA = z.toJSONSchema(ProjectChatStep);
+
+/** AI3-06: whether a figure rests on sizes confirmed on site (measured) or not (estimate). */
+export const FigureBasis = z.enum(['estimate', 'measured']);
+export type FigureBasis = z.infer<typeof FigureBasis>;
+
+/** AI3-06: one number in a reply, computed by an engine tool (never typed by the model). */
+export const ChatFigure = z
+  .object({
+    /** The citation it replaced, such as `r1.n2`. */
+    ref: z.string().regex(/^r[1-9]\.n[0-9]{1,2}$/),
+    tool: ChatToolName,
+    value: z.number(),
+    unit: z.enum(['mm', 'm', 'm2', 'nos', 'pct']),
+    label: z.string().max(80),
+    basis: FigureBasis,
+  })
+  .strict();
+export type ChatFigure = z.infer<typeof ChatFigure>;
+
+/** AI3-06: one line in "What Tatva remembers". */
+export const ProjectMemoryKind = z.enum(['requirement', 'decision', 'rejected']);
+export type ProjectMemoryKind = z.infer<typeof ProjectMemoryKind>;
+export const ProjectMemoryItem = z
+  .object({
+    id,
+    kind: ProjectMemoryKind,
+    text: z.string().max(PROJECT_MEMORY_TEXT_MAX),
+    source_turn_id: id.nullable(),
+    approved_by_member: z.boolean(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type ProjectMemoryItem = z.infer<typeof ProjectMemoryItem>;
+/** AI3-06: `GET /workspace/projects/:id/memory`, newest first. */
+export const ProjectMemoryList = z.object({ items: z.array(ProjectMemoryItem) }).strict();
+export type ProjectMemoryList = z.infer<typeof ProjectMemoryList>;
+/** AI3-06: `POST /workspace/projects/:id/memory`: the member adds a line themselves. */
+export const CreateProjectMemoryRequest = z
+  .object({
+    kind: ProjectMemoryKind.default('requirement'),
+    text: NoMarkup(PROJECT_MEMORY_TEXT_MAX),
+  })
+  .strict();
+export type CreateProjectMemoryRequest = z.input<typeof CreateProjectMemoryRequest>;
+
 export const TURN_STATUSES = ['planned', 'queued', 'done', 'failed', 'blocked'] as const;
 
 /** Read from `workspace_turns` (ARD 10). Member turns carry only `text`. */
@@ -1173,6 +1277,8 @@ export const WorkspaceTurn = z
     status: z.enum(TURN_STATUSES),
     /** The planning run (`design_turn`) of an assistant turn. */
     run_id: id.nullable(),
+    /** AI3-06: the engine figures in the reply, each tagged estimate or measured (absent: none). */
+    figures: z.array(ChatFigure).max(PROJECT_CHAT_MAX_FIGURES).optional(),
     created_at: isoInstant,
   })
   .strict();
