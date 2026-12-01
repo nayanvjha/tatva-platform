@@ -3,6 +3,9 @@ import {
   BoardBriefList,
   BoardBriefPatch,
   BoardBriefStarted,
+  BoardRoomImageList,
+  BoardRoomImageStart,
+  BoardRoomImageStarted,
   InterpretBoard,
 } from '../board-brief';
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
@@ -154,6 +157,41 @@ export function registerCanvasDocuments(
     },
     responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
   });
+  // Scenario 2 W2.03: Show me this room (a Tatva AI room picture from an approved board brief).
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/room-image',
+    operationId: 'startCanvasRoomImage',
+    summary:
+      'Start a Tatva AI room picture from an approved board brief (owner or editor; Idempotency-Key required) (W2.03)',
+    tags,
+    security,
+    request: { params: one, body: json(BoardRoomImageStart) },
+    responses: {
+      200: ok('Run started', registry.register('BoardRoomImageStarted', BoardRoomImageStarted)),
+      400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      404: error('NOT_FOUND, FEATURE_OFF, AI_RUN_NOT_FOUND'),
+      409: error('BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT'),
+      429: error('AI_LIMIT_REACHED, spend envelope or rate limited'),
+      503: error('AI_DISABLED (capability_off, not_set_up)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/room-images',
+    operationId: 'listCanvasRoomImages',
+    summary:
+      'The room picture runs of a canvas with their outputs and whether each is placed (W2.03)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('Runs', registry.register('BoardRoomImageList', BoardRoomImageList)),
+      404: missing,
+    },
+  });
+
   // Scenario 2 W2.02: Make a brief from a project canvas.
   const brief = registry.register('BoardBrief', BoardBrief);
   const briefParams = z.object({ id: z.uuid(), runId: z.uuid() });

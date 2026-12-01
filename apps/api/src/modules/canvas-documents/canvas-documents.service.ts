@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { scene } from '@tatva/core';
 import {
+  CanvasGenerated,
   CANVAS_PROPS,
   NEVER_SERVED_PURPOSES,
   type CanvasDocument,
@@ -42,6 +43,8 @@ import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
+/** W2.03: the parent of an imported picture is the frame imported with it (the first element). */
+const IMPORT_FRAME = 'import:frame';
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 
 export interface DocRow {
@@ -483,6 +486,7 @@ export class CanvasDocumentsService {
           issues: [{ path: '$.ops', rule: 'element_exists' }],
         });
       this.checkProps(e.type, e.props, maxBytes);
+      if (e.props.generated !== undefined) await this.checkGenerated(tx, doc, e.props);
       await parentOk(e.parent_id);
       const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
       if (fileId) await this.checkFile(tx, me, doc, fileId, trusted);
@@ -517,6 +521,11 @@ export class CanvasDocumentsService {
         await this.checkFile(tx, me, doc, fileId, trusted);
       // G-14: an imported credit is locked; the picture's owner keeps their name on it.
       const op = json<Record<string, unknown>>(row.props) ?? {};
+      // W2.03: the generated marker cannot be set, changed or cleared by an edit.
+      if (JSON.stringify(np.generated ?? null) !== JSON.stringify(op.generated ?? null))
+        throw new ApiError('VALIDATION_FAILED', {
+          issues: [{ path: '$.ops', rule: 'generated_locked' }],
+        });
       if (
         op.credit_locked === true &&
         (np.credit !== op.credit ||
@@ -567,6 +576,57 @@ export class CanvasDocumentsService {
     )) as unknown as { width: number | null; height: number | null }[];
     if (!f) throw new ApiError('NOT_FOUND');
     return { w: f.width ?? 400, h: f.height ?? 300 };
+  }
+
+  /**
+   * Scenario 2 W2.03: the generated marker of a room picture output, from the run's own facts: the
+   * output belongs to a `board_room_image` run for this document and has a file. Null otherwise.
+   */
+  private async generatedMarker(
+    exec: Pick<Tx, 'execute'>,
+    documentId: string,
+    outputId: string,
+  ): Promise<{ marker: CanvasGenerated; file_id: string } | null> {
+    const [r] = (await exec.execute(sql`
+      SELECT o.id, o.file_id, o.checks, r.id AS run_id, r.params
+        FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id
+       WHERE o.id = ${outputId} AND o.file_id IS NOT NULL AND r.deleted_at IS NULL
+         AND r.capability = 'image_generate'
+         AND r.params @> ${JSON.stringify({ kind: 'board_room_image', document_id: documentId })}::jsonb`)) as unknown as {
+      id: string;
+      file_id: string;
+      checks: unknown;
+      run_id: string;
+      params: unknown;
+    }[];
+    if (!r) return null;
+    const p = json<Record<string, unknown>>(r.params) ?? {};
+    const parsed = CanvasGenerated.safeParse({
+      ai_run_output_id: r.id,
+      run_id: r.run_id,
+      brief_run_id: p.brief_run_id,
+      brief_version: p.brief_version,
+      element_ids: Array.isArray(p.element_ids) ? p.element_ids.slice(0, 50) : [],
+      copied_reference: json<{ copied_reference?: boolean }>(r.checks)?.copied_reference === true,
+    });
+    return parsed.success ? { marker: parsed.data, file_id: r.file_id } : null;
+  }
+
+  /** A create carrying a generated marker (import, paste, duplicate) must match the run's facts. */
+  private async checkGenerated(tx: Tx, doc: DocRow, props: Record<string, unknown>): Promise<void> {
+    const claimed = props.generated as { ai_run_output_id?: unknown } | undefined;
+    const g =
+      typeof claimed?.ai_run_output_id === 'string'
+        ? await this.generatedMarker(tx, doc.id, claimed.ai_run_output_id)
+        : null;
+    if (
+      !g ||
+      JSON.stringify(g.marker) !== JSON.stringify(claimed) ||
+      (props.file_id !== undefined && props.file_id !== g.file_id)
+    )
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.ops', rule: 'generated_locked' }],
+      });
   }
 
   /**
@@ -646,6 +706,37 @@ export class CanvasDocumentsService {
             }),
           ],
           trusted: [a.file_id],
+        };
+      }
+      // Scenario 2 W2.03: a Tatva AI room picture from this canvas's board brief, in a new frame. The
+      // generated marker comes from the run's own facts; a picture already on the canvas is refused.
+      case 'ai_output': {
+        if (!doc.project_id) throw new ApiError('NOT_FOUND');
+        const g = await this.generatedMarker(this.db, doc.id, body.output_id);
+        if (!g) throw new ApiError('NOT_FOUND');
+        const [placed] = (await this.db.execute(sql`
+          SELECT 1 FROM canvas_elements WHERE document_id = ${doc.id} AND deleted_at IS NULL
+             AND props -> 'generated' ->> 'ai_run_output_id' = ${body.output_id}`)) as unknown as unknown[];
+        if (placed) throw new ApiError('INVALID_STATE', { reason: 'already_placed' });
+        const pic = await image(g.file_id, {
+          made_with_ai: true,
+          alt: 'Tatva AI concept: a visual idea of the room from your board brief',
+          generated: g.marker,
+        });
+        const pad = 24;
+        const head = 56;
+        return {
+          elements: [
+            {
+              ...at,
+              type: 'frame' as const,
+              w: pic.w + pad * 2,
+              h: pic.h + head + pad,
+              props: { name: 'Tatva AI concept', generated: g.marker },
+            },
+            { ...pic, x: pad, y: head, parent_id: IMPORT_FRAME },
+          ],
+          trusted: [g.file_id],
         };
       }
       default:
@@ -922,7 +1013,12 @@ export class CanvasDocumentsService {
         base_version: doc.version,
         ops: elements.map((e, i) => ({
           op: 'create' as const,
-          element: { ...e, id: idFor(i), z: z0 + 1 + i },
+          element: {
+            ...e,
+            ...(e.parent_id === IMPORT_FRAME ? { parent_id: idFor(0) } : {}),
+            id: idFor(i),
+            z: z0 + 1 + i,
+          },
         })),
       },
       new Set(trusted),

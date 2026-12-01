@@ -3,6 +3,7 @@ import { AiModule } from '../ai/ai.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { BoardBriefController } from './board-brief.controller';
 import { BoardBriefService } from './board-brief.service';
+import { BoardRoomImageService } from './board-room-image.service';
 import { CanvasCollabController } from './canvas-collab.controller';
 import { CanvasCollabService } from './canvas-collab.service';
 import { CanvasDocumentsController } from './canvas-documents.controller';
@@ -26,6 +27,7 @@ import { RealtimeService } from './realtime.service';
   ],
   providers: [
     BoardBriefService,
+    BoardRoomImageService,
     CanvasDocumentsService,
     CanvasCollabService,
     CanvasExportsService,

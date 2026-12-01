@@ -44,21 +44,32 @@ const client = vi.hoisted(() => ({
   listBoardBriefs: vi.fn(),
   interpretBoard: vi.fn(),
   patchBoardBrief: vi.fn(),
+  startRoomImage: vi.fn(),
+  listRoomImages: vi.fn(),
+  cancelRoomImage: vi.fn(),
 }));
 vi.mock('./canvas-client', () => client);
 
-import { BoardBriefPanel, BRIEF_WORDS } from './BoardBriefPanel';
+import { BoardBriefPanel, BRIEF_WORDS, ROOM_WORDS } from './BoardBriefPanel';
 
 let host: HTMLDivElement;
 let root: Root;
 const highlighted: string[][] = [];
 
-async function show(canEdit = true) {
+const placed: unknown[] = [];
+async function show(canEdit = true, roomImage = false) {
   await act(async () => {
     root.render(
       <BoardBriefPanel
         docId={DOC}
         canEdit={canEdit}
+        roomImage={roomImage}
+        pollMs={1}
+        place={(b) => {
+          placed.push(b);
+          return Promise.resolve(true);
+        }}
+        where={() => ({ x: 100, y: 50 })}
         names={
           new Map([
             [A, 'Living room picture'],
@@ -86,7 +97,9 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   highlighted.length = 0;
+  placed.length = 0;
   client.listBoardBriefs.mockResolvedValue({ ok: true, status: 200, data: { items: [] } });
+  client.listRoomImages.mockResolvedValue({ ok: true, status: 200, data: { items: [] } });
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -181,5 +194,122 @@ describe('BoardBriefPanel', () => {
     expect(host.querySelector('[data-testid="brief-use"]')).toBeNull();
     expect(button('Remove')).toBeUndefined();
     expect(host.textContent).toContain('Warm modern');
+  });
+});
+
+const ROOM_RUN = '55555555-5555-4555-8555-555555555555';
+const OUT = '66666666-6666-4666-8666-666666666666';
+const room = (o: Record<string, unknown> = {}) => ({
+  run_id: ROOM_RUN,
+  status: 'done',
+  error_code: null,
+  mode: 'text',
+  brief_run_id: RUN,
+  brief_version: 3,
+  element_ids: [A, B],
+  picture_ids: [],
+  words_only_ids: [A],
+  notes: [],
+  outputs: [{ output_id: OUT, file_id: OUT, placed: false, copied_reference: false }],
+  mine: true,
+  created_at: '2026-12-01T10:00:00.000Z',
+  ...o,
+});
+const wait = async (n = 5) => {
+  for (let i = 0; i < n; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+    });
+};
+
+describe('BoardBriefPanel: Show me this room (W2.03)', () => {
+  const approved = () =>
+    client.listBoardBriefs.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { items: [brief({ state: 'approved', version: 3 })] },
+    });
+
+  it('is hidden when the image switch is off', async () => {
+    approved();
+    await show(true, false);
+    expect(host.querySelector('[data-testid="room-show"]')).toBeNull();
+  });
+
+  it('lists the inputs, leaves an item out, starts once and places the finished picture', async () => {
+    approved();
+    client.startRoomImage.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { run_id: ROOM_RUN, mode: 'text', replayed: false },
+    });
+    await show(true, true);
+    expect(host.textContent).toContain('Brief version 3');
+    expect(host.textContent).toContain(ROOM_WORDS.wordsOnly(1));
+    const leave = [...host.querySelectorAll('[data-testid="room-section"] button')].find(
+      (b) => b.textContent === 'Leave out',
+    )!;
+    await click(leave);
+    client.listRoomImages
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { items: [room({ status: 'running', outputs: [] })] },
+      })
+      .mockResolvedValue({ ok: true, status: 200, data: { items: [room()] } });
+    await click(host.querySelector('[data-testid="room-show"]')!);
+    expect(client.startRoomImage).toHaveBeenCalledTimes(1);
+    expect(client.startRoomImage).toHaveBeenCalledWith(DOC, {
+      brief_run_id: RUN,
+      exclude_element_ids: [A],
+    });
+    expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.waiting);
+    await wait();
+    expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.done);
+    expect(placed).toEqual([{ source: 'ai_output', output_id: OUT, x: 100, y: 50 }]);
+    // The inputs sheet names the level and the items the picture came from.
+    expect(host.querySelector('[data-testid="room-made"]')!.textContent).toContain(
+      'Level 1: Visual idea only',
+    );
+    expect(host.textContent).toContain('Made from: Living room picture, Brass lamp');
+  });
+
+  it('says Not set up yet when the image route is off, and shows the copy warning', async () => {
+    approved();
+    client.startRoomImage.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'FEATURE_OFF',
+      details: {},
+    });
+    client.listRoomImages.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        items: [
+          room({
+            outputs: [{ output_id: OUT, file_id: OUT, placed: true, copied_reference: true }],
+          }),
+        ],
+      },
+    });
+    await show(true, true);
+    await click(host.querySelector('[data-testid="room-show"]')!);
+    expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.off);
+    expect(host.textContent).toContain(ROOM_WORDS.copied);
+    expect(placed).toEqual([]);
+  });
+
+  it('a viewer sees the pictures made but cannot start one', async () => {
+    approved();
+    client.listRoomImages.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { items: [room({ mine: false })] },
+    });
+    await show(false, true);
+    expect(host.querySelector('[data-testid="room-show"]')).toBeNull();
+    expect(host.querySelector('[data-testid="room-run"]')).not.toBeNull();
+    expect(placed).toEqual([]);
   });
 });

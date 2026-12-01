@@ -158,6 +158,9 @@ export function sanitiseBoardBrief(
  * pictures whose rights allow Tatva AI use may go as pictures (three at most), the rest as words.
  */
 export const BOARD_ROOM_IMAGE_MAX_REFS = 3;
+/** The words on a room picture and its frame (web and phone), and the copy check warning. */
+export const GENERATED_PICTURE_LABEL = 'Tatva AI concept';
+export const COPIED_REFERENCE_WARNING = 'Too close to one of your reference pictures';
 export const BOARD_ROOM_IMAGE_MAX_COUNT = 4;
 
 /** The kinds in the order the instruction states them. */

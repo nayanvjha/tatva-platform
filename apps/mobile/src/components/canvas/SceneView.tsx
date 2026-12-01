@@ -1,5 +1,9 @@
 import { scene } from '@tatva/core';
-import { OUTPUT_LEVEL_LABELS } from '@tatva/contracts';
+import {
+  COPIED_REFERENCE_WARNING as COPIED_WARNING,
+  GENERATED_PICTURE_LABEL as GENERATED_LABEL,
+  OUTPUT_LEVEL_LABELS,
+} from '@tatva/contracts';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
@@ -35,7 +39,11 @@ export function describe(e: scene.SceneElement, parentName?: string): string {
   const parts = [
     kind,
     name,
-    p.made_with_ai ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : '',
+    p.generated
+      ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
+      : p.made_with_ai
+        ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
+        : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
     parentName ? `in frame ${parentName}` : '',
   ];
@@ -80,10 +88,21 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
               backgroundColor: canvasColour(p.fill, 'white'),
               overflow: p.clip === false ? 'visible' : 'hidden',
             },
+            // W2.03: a Tatva AI room picture's frame is dashed, never like a reference picture's.
+            p.generated
+              ? { borderStyle: 'dashed', borderWidth: 2, borderColor: canvasColour('ink', 'ink') }
+              : null,
           ]}
           accessibilityLabel={label}
           testID={`el-${e.id}`}
         >
+          {p.generated ? (
+            <View style={styles.badge}>
+              <Text variant="caption" style={{ color: BADGE_FG }}>
+                {`${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`}
+              </Text>
+            </View>
+          ) : null}
           {children.map((c) => (
             <Node key={c.id} e={c} {...props} />
           ))}
@@ -232,12 +251,17 @@ function Node({ e, ...props }: SceneViewProps & { e: scene.SceneElement }) {
           {p.made_with_ai === true ? (
             <View style={styles.badge}>
               <Text variant="caption" style={{ color: BADGE_FG }}>
-                Made with Tatva AI
+                {p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}
               </Text>
               {/* W1.01: the level words with the mark, as in exports and share pages. */}
               <Text variant="caption" style={{ color: BADGE_FG }}>
                 {OUTPUT_LEVEL_LABELS[1]}
               </Text>
+              {(p.generated as { copied_reference?: boolean } | undefined)?.copied_reference ? (
+                <Text variant="caption" style={{ color: BADGE_FG }}>
+                  {COPIED_WARNING}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </View>
