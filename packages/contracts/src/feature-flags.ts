@@ -83,6 +83,8 @@ export const FeatureFlagId = z.enum([
   'ai_workspace_chat',
   'ai_workspace_segmentation',
   'ai_workspace_scene',
+  // AI3-06: the project-aware chat (engine tools, cited figures, "What Tatva remembers").
+  'ai_project_chat',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -707,6 +709,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [],
     requires: ['ai_workspace', 'design_canvas'],
     note: 'Make an approximate room in the room designer from the photo reading and sizes the member types (ARD 11). No Tatva AI call; labelled "Approximate layout from a photo" until the sizes are confirmed on site.',
+  },
+  {
+    id: 'ai_project_chat',
+    title: 'Project-aware chat',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('ai_project_chat')],
+    requires: ['ai_workspace_chat'],
+    note: 'AI3-06: the workspace chat may name engine tools (size_pieces, check_clearances, compute_quantities, lookup_knowledge, get_project_memory) from a closed list; code runs them, at most four a turn, and every figure in the reply cites a tool result or is removed. "What Tatva remembers" lists the lines the member asked Tatva AI to keep. The tool loop also needs the design_turn t3 prompt row active (seed 104 stores it inactive), so switching this on alone leaves the planner as it is.',
   },
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every
   // environment (testingDefault false) so staging never renders dark before the founder says so.

@@ -396,6 +396,8 @@ export const SETTING = {
   adminJobFailuresFeatures: { key: 'features.admin_job_failures', schema: FeatureSwitchSetting },
   // Scenario 2 W2.02: Make a brief from a board.
   boardBriefFeatures: { key: 'features.board_brief', schema: FeatureSwitchSetting },
+  // AI3-06 (seed 104): the project-aware chat (engine tools, cited figures, project memory).
+  aiProjectChatFeatures: { key: 'features.ai_project_chat', schema: FeatureSwitchSetting },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },

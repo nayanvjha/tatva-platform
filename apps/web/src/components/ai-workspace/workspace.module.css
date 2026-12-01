@@ -1773,6 +1773,38 @@ span.readingChip {
   padding-inline-start: var(--tv-space-20);
 }
 
+/* AI3-06: engine figures in a reply, and "What Tatva remembers". Existing tokens only. */
+.chatFigures {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+
+.figureRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memoryBox {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  border-radius: var(--tv-radius-tile);
+  background: var(--tv-bg-subtle);
+}
+
+.memoryList {
+  display: grid;
+  gap: var(--tv-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .chat .chips {
   margin: 0;
   padding: 0;

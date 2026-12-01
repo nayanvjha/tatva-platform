@@ -486,6 +486,17 @@ export const WS = {
   'ws.chat.use_selection': 'Use my selection',
   'ws.chat.what_changes': 'What will change',
   'ws.chat.what_stays': 'What stays',
+  // AI3-06: engine figures in a reply and "What Tatva remembers".
+  'ws.chat.figures': 'Figures from your room',
+  'ws.chat.figure_estimate': 'Estimate',
+  'ws.chat.figure_measured': 'Measured',
+  'ws.chat.figure_line': '{label}: {value}',
+  'ws.memory.title': 'What Tatva remembers',
+  'ws.memory.note':
+    'Tatva AI reads these lines in this project. Say "remember this" in the chat to add one.',
+  'ws.memory.remove': 'Remove',
+  'ws.memory.remove_label': 'Remove "{text}"',
+  'ws.memory.remove_failed': 'That line could not be removed. Please try again.',
   'ws.chat.action_edit': 'Making version {number}: about the {name} only',
   'ws.chat.action_edit_selection': 'Making version {number}: about your selection only',
   'ws.chat.action_edit_whole': 'Making version {number}: the whole picture',
