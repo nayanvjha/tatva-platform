@@ -331,6 +331,7 @@ export interface BenchRoomResult {
       wall_units: number;
       filler_mm: number;
       moved: number;
+      relocated: number;
       exact: boolean;
       reason: string | null;
     }[];
@@ -468,6 +469,7 @@ export function runBenchRoom(spec: BenchRoomSpec, arm: BenchArm = {}): BenchRoom
             wall_units: w.modules.filter((m) => m.kind === 'wall_unit').length,
             filler_mm: g.filler_mm,
             moved: g.moved.length,
+            relocated: g.relocated.length,
             exact:
               !g.reason &&
               g.runs.every((x) => x.modules_mm === x.length_mm) &&
