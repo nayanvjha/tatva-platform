@@ -98,7 +98,8 @@ export class AiMetricsService {
                   AND (EXISTS (SELECT 1 FROM design_projects p WHERE p.current_redesign_version_id = v.id)
                     OR EXISTS (SELECT 1 FROM workspace_edits e WHERE e.base_version_id = v.id)
                     OR EXISTS (SELECT 1 FROM ai_runs b WHERE b.base_version_id = v.id)
-                    OR EXISTS (SELECT 1 FROM redesign_exports x WHERE x.version_id = v.id))))::int AS accepted
+                    OR EXISTS (SELECT 1 FROM redesign_exports x WHERE x.version_id = v.id
+                                         AND x.kind <> 'spec_pdf'))))::int AS accepted
         FROM ai_runs r JOIN ai_run_outputs o ON o.run_id = r.id AND o.file_id IS NOT NULL
        WHERE ${imageScope}`;
     const [spend, envelope] = await Promise.all([

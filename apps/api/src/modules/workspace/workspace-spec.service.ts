@@ -293,14 +293,16 @@ export class WorkspaceSpecService {
   ): Promise<{ status: number; body: DesignSpecExport }> {
     const project = await this.own(actor, projectId);
     new ZodPipe(CreateDesignSpecExport).transform(body ?? {});
-    const [version] = await this.db.sql<{ id: string }[]>`
-      SELECT v.id FROM redesign_versions v
-       WHERE v.project_id = ${project.id}
-       ORDER BY (v.id = ${project.current_version_id}::uuid) DESC NULLS LAST, v.number DESC
-       LIMIT 1`;
-    if (!version) throw new ApiError('INVALID_STATE', { reason: 'no_version' });
     const spec = await this.build(actor.userId, project);
     const created = await this.db.sql.begin(async (tx) => {
+      // The version row is locked, so two presses at once give one export (as J-41's image route).
+      const [version] = await tx<{ id: string }[]>`
+        SELECT v.id FROM redesign_versions v
+         WHERE v.project_id = ${project.id}
+         ORDER BY (v.id = ${project.current_version_id}::uuid) DESC NULLS LAST, v.number DESC
+         LIMIT 1
+           FOR UPDATE OF v`;
+      if (!version) throw new ApiError('INVALID_STATE', { reason: 'no_version' });
       const [active] = await tx<{ id: string }[]>`
         SELECT id FROM redesign_exports
          WHERE version_id = ${version.id} AND kind = 'spec_pdf' AND status IN ('queued', 'preparing')`;

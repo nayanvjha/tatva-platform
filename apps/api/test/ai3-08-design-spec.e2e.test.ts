@@ -350,6 +350,40 @@ describe('AI3-08: the design specification', () => {
     await api('get', `/rooms/exports/${first.id}`, ho.token).expect(404);
   });
 
+  it("follows the current version's concept when the member kept one (rule 1)", async () => {
+    const p = await project(ho, false);
+    const older = await concept(ho, p.id, JAPANDI);
+    const newer = await concept(ho, p.id, ['solid wood centre table with rounded edges']);
+    // Without a kept design the newest concept is followed (rule 3).
+    expect((await specOf(ho.token, p.id)).concept?.output_id).toBe(newer);
+    // Keep the older concept as the current version, as the keep route stores it (same run, same image).
+    const [o] = await h.db.sql<{ run_id: string; file_id: string }[]>`
+      SELECT run_id, file_id FROM ai_run_outputs WHERE id = ${older}`;
+    const [v] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                     made_with_ai, run_id)
+      SELECT ${p.id}, ${ho.userId}, 2, 'ai_redesign', ${o!.file_id}, original_file_id, true, ${o!.run_id}
+        FROM redesign_versions WHERE id = ${p.versionId}
+      RETURNING id`;
+    await h.db
+      .sql`UPDATE design_projects SET current_redesign_version_id = ${v!.id} WHERE id = ${p.id}`;
+    const spec = await specOf(ho.token, p.id);
+    expect(spec.concept?.output_id).toBe(older);
+    expect(spec.pieces.some((x) => x.name.startsWith('Paper or slatted screens'))).toBe(true);
+  });
+
+  it('two PDF requests at once give one export', async () => {
+    const p = await project(ho, false);
+    await concept(ho, p.id, JAPANDI);
+    const path = `/workspace/projects/${p.id}/spec/exports`;
+    const [a, b] = await Promise.all([
+      api('post', path, ho.token).send({}),
+      api('post', path, ho.token).send({}),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(DesignSpecExport.parse(a.body).id).toBe(DesignSpecExport.parse(b.body).id);
+  });
+
   it('answers 409 INVALID_STATE for a PDF before the project has a version', async () => {
     const p = await project(ho, false);
     await h.db

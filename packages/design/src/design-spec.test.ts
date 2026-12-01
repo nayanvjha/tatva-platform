@@ -185,7 +185,10 @@ describe('buildDesignSpec without a room (AI3-08)', () => {
     expect(bench.source).toBe('catalogue');
     expect(bench.size).toEqual({ width_mm: 1100, depth_mm: 400, height_mm: 450 });
     expect(bench.product).toEqual({ id: PRODUCT, name: 'Test bench', brand: 'Test maker' });
-    expect(one.open_items.some((o) => o.ref === 'concept-1')).toBe(false);
+    // The member has not chosen that product, so its size stays an open item.
+    expect(one.open_items.find((o) => o.ref === 'concept-1')?.text).toMatch(
+      /similar product\. Confirm the product you choose/,
+    );
 
     const range = buildDesignSpec(
       input({

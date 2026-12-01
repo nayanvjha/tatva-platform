@@ -266,6 +266,13 @@ function openItems(
   for (const p of pieces) {
     if (!p.size) {
       out.push({ kind: 'piece_no_size', ref: p.ref, text: clip(`${p.name}: no size yet.`, 200) });
+    } else if (p.source === 'catalogue' && p.product) {
+      // A similar product's size: the member has not chosen that product.
+      out.push({
+        kind: 'piece_estimated',
+        ref: p.ref,
+        text: clip(`${p.name}: size of a similar product. Confirm the product you choose.`, 200),
+      });
     } else if (p.source === 'template_estimate') {
       out.push({
         kind: 'piece_estimated',
