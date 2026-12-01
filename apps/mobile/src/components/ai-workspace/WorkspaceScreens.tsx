@@ -53,6 +53,7 @@ import { prefilledSizes } from './plan3d-model';
 import { ChatComposer, ChatPanel, ChatThread, useChat } from './ChatPanel';
 import { useProjectMemory } from './MemoryList';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
+import { FurniturePanel } from './FurniturePanel';
 import { chatFirst } from './chat-model';
 import { ConceptStrip } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
@@ -1193,7 +1194,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 </View>
               ) : null}
               {sheetTab === 'spec' && spec.on ? (
-                <SpecPanel projectId={p.id} spec={spec} offline={readOnly} />
+                <>
+                  <SpecPanel projectId={p.id} spec={spec} offline={readOnly} />
+                  {/* AI3-09: furniture specs (hidden while their switch is off). */}
+                  <FurniturePanel projectId={p.id} offline={readOnly} />
+                </>
               ) : null}
               {chatFooter ? (
                 <ChatThread

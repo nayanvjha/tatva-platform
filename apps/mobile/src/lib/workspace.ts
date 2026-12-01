@@ -21,6 +21,10 @@ import {
   WorkspaceDesignStatuses,
   DesignSpec,
   DesignSpecExport,
+  FurnitureSpecList,
+  FurnitureSpecView,
+  type CreateFurnitureSpecInput,
+  type UpdateFurnitureSpec,
   ConceptSimilarProducts,
   SavedMoodboardBoard,
   WorkspaceRoomOptions,
@@ -310,6 +314,42 @@ export const workspaceApi = {
   specExport: (id: string, exportId: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/spec/exports/${enc(exportId)}`, {
       schema: DesignSpecExport,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-09: the project's furniture specs (404 while the switch is off). */
+  furnitureSpecs: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/furniture-specs`, {
+      schema: FurnitureSpecList,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-09: one Tatva AI call, then code decides; one key per press, released after success. */
+  createFurnitureSpec: async (id: string, body: CreateFurnitureSpecInput, pressId: string) => {
+    const action = `ws-furniture:${id}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/furniture-specs`, {
+      method: 'POST',
+      body,
+      schema: FurnitureSpecView,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
+  /** AI3-09: the member sets or clears values (409 when the spec changed since it was read). */
+  updateFurnitureSpec: (id: string, specId: string, body: UpdateFurnitureSpec, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/furniture-specs/${enc(specId)}`, {
+      method: 'PATCH',
+      body,
+      schema: FurnitureSpecView,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  removeFurnitureSpec: (id: string, specId: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/furniture-specs/${enc(specId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
