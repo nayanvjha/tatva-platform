@@ -582,16 +582,26 @@ export class BoardBriefService {
 /** The words Tatva AI reads for one item (notes quoted as data, instructions refused), or null. */
 function wordsFor(e: BoardEl): string | null {
   const p = json<Record<string, unknown> | null>(e.props) ?? {};
-  const str = (k: string) => (typeof p[k] === 'string' ? (p[k]).trim() : '');
+  const str = (k: string) => (typeof p[k] === 'string' ? p[k].trim() : '');
   const clean = (t: string, max = 300) =>
     stripPii(t).text.replace(/\s+/g, ' ').trim().slice(0, max);
   switch (e.type) {
     case 'image':
       return str('alt') ? clean(str('alt')) : null;
     case 'product':
-      return [str('name'), str('maker')].filter(Boolean).map((t) => clean(t)).join(', ') || null;
+      return (
+        [str('name'), str('maker')]
+          .filter(Boolean)
+          .map((t) => clean(t))
+          .join(', ') || null
+      );
     case 'swatch':
-      return [str('name'), str('family')].filter(Boolean).map((t) => clean(t)).join(', ') || null;
+      return (
+        [str('name'), str('family')]
+          .filter(Boolean)
+          .map((t) => clean(t))
+          .join(', ') || null
+      );
     case 'sticky':
     case 'text': {
       const t = clean(str('text'), 2000).replace(/[«»]/g, '');
