@@ -39,6 +39,20 @@ export const CALL_RETRY_PAUSE_MS = 250;
 
 const RETRYABLE = new Set(['rate_limited', 'unavailable']);
 const FAIL_OVER = new Set(['rate_limited', 'unavailable', 'timeout', 'malformed']);
+/**
+ * PR #26 review: failed attempts the provider has already worked on, so they may be billed. A
+ * timeout does not abort the request, and a malformed, refused or policy answer was generated. A
+ * rate limit, an outage and a rejected request are refused before any work and cost nothing.
+ */
+const BILLED_FAILURES = new Set(['timeout', 'malformed', 'refused', 'policy']);
+
+/** The paise of every billed attempt a failed `callCapability` made (0 when none was billed). */
+const SPENT = Symbol('capability_spent_paise');
+export function spentOf(err: unknown): number {
+  const v =
+    typeof err === 'object' && err !== null ? (err as { [SPENT]?: number })[SPENT] : undefined;
+  return typeof v === 'number' ? v : 0;
+}
 
 /** An answer that failed its contract on every route; carries the last output for the path's own mapping. */
 export class CapabilityOutputInvalid extends AiProviderError {
@@ -79,7 +93,10 @@ export interface CapabilityAnswer<T> {
   output: T;
   raw: unknown;
   usage: { tokens_in: number; tokens_out: number };
-  /** The estimate of the answering adapter for the answering request. */
+  /**
+   * The adapter estimate of every attempt that may be billed: the answer, plus any earlier attempt
+   * that timed out, came back malformed, failed `validate` or was refused (PR #26 review).
+   */
   cost_paise: number;
   provider: string;
   model_id: string;
@@ -140,6 +157,11 @@ export async function callCapability<T = unknown>(
   const sleep = input.sleep ?? defaultSleep;
   let last: unknown = new AiProviderError('unavailable', 'no_route');
   let calls = 0;
+  let spent = 0;
+  const fail = (err: unknown): unknown => {
+    if (typeof err === 'object' && err !== null) (err as { [SPENT]?: number })[SPENT] = spent;
+    return err;
+  };
   for (const route of routesOf(input.resolved)) {
     const req = { ...input.req, model_id: route.modelId };
     for (let i = 0; i <= 1; i++) {
@@ -155,17 +177,20 @@ export async function callCapability<T = unknown>(
         );
       } catch (err) {
         last = err;
-        if (!(err instanceof AiProviderError)) throw err;
+        if (!(err instanceof AiProviderError)) throw fail(err);
+        if (BILLED_FAILURES.has(err.kind))
+          spent += Math.max(0, route.adapter.estimate(input.op, req).paise);
         if (RETRYABLE.has(err.kind) && i === 0) {
           await sleep(CALL_RETRY_PAUSE_MS);
           continue;
         }
         if (FAIL_OVER.has(err.kind)) break;
-        throw err;
+        throw fail(err);
       }
+      spent += Math.max(0, route.adapter.estimate(input.op, req).paise);
       const answered = {
         usage: { tokens_in: res.usage.tokens_in, tokens_out: res.usage.tokens_out },
-        cost_paise: Math.max(0, route.adapter.estimate(input.op, req).paise),
+        cost_paise: spent,
         provider: res.provider,
         model_id: res.model_id,
         region: res.region,
@@ -186,7 +211,7 @@ export async function callCapability<T = unknown>(
       };
     }
   }
-  throw last;
+  throw fail(last);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -246,6 +271,8 @@ type Query = Pick<Sql, 'begin'> & Sql;
  */
 export class CapabilityRun {
   private called = false;
+  /** What the provider calls so far may have cost (kept by `settle` when `finish` never ran). */
+  private spent = 0;
 
   private constructor(
     readonly id: string,
@@ -292,7 +319,14 @@ export class CapabilityRun {
   /** `callCapability` for this run (marks that a provider call was made). */
   async call<T>(input: CallCapabilityInput<T>): Promise<CapabilityAnswer<T>> {
     this.called = true;
-    return callCapability(input);
+    try {
+      const answer = await callCapability(input);
+      this.spent += answer.cost_paise;
+      return answer;
+    } catch (err) {
+      this.spent += err instanceof CapabilityOutputInvalid ? err.answer.cost_paise : spentOf(err);
+      throw err;
+    }
   }
 
   /** The real outcome on the provisional row, inside the caller's final write transaction. */
@@ -321,7 +355,7 @@ export class CapabilityRun {
     await this.sql`
       UPDATE ai_runs
          SET status = ${this.called ? 'failed' : 'cancelled'}::ai_run_status,
-             cost_paise = CASE WHEN ${this.called} THEN cost_paise ELSE 0 END,
+             cost_paise = CASE WHEN ${this.called} THEN greatest(cost_paise, ${Math.round(this.spent)}) ELSE 0 END,
              error_code = CASE WHEN ${this.called} THEN 'PROVIDER_UNAVAILABLE' ELSE NULL END,
              finished_at = now()
        WHERE id = ${this.id} AND finished_at IS NULL`;

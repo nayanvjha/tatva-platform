@@ -2,7 +2,7 @@ import type { ResolvedRoute } from '@tatva/ai';
 import { AiProviderError, type AiProvider, type StructuredRequest } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { CapabilityOutputInvalid, callCapability, estimateCall } from './call-capability';
+import { CapabilityOutputInvalid, callCapability, estimateCall, spentOf } from './call-capability';
 
 /**
  * W0.05 Part B: the rules of the one Tatva AI call path, on stub adapters (no provider, no cost).
@@ -180,6 +180,52 @@ describe('callCapability (W0.05)', () => {
       generateText: () => Promise.reject(new TypeError('boom')),
     };
     await expect(callCapability({ ...base, resolved: route(p) })).rejects.toThrow('boom');
+  });
+
+  describe('cost of billed attempts (PR #26 review)', () => {
+    it('counts a timed-out and a malformed attempt with the answer that followed', async () => {
+      const p = adapter('p', [{ hang: true }], 5);
+      const f = adapter('f', [{ output: { ok: true } }], 3);
+      const res = await callCapability({ ...base, timeoutMs: 20, resolved: route(p, f) });
+      expect(res.cost_paise).toBe(8);
+      const q = adapter('q', [{ output: { ok: 'no' } }], 5);
+      const g = adapter('g', [{ output: { ok: true } }], 3);
+      const res2 = await callCapability({
+        ...base,
+        resolved: route(q, g),
+        validate: (o) => Answer.parse(o),
+      });
+      expect(res2.cost_paise).toBe(8);
+    });
+
+    it('does not charge an attempt refused before any work (rate limit, outage)', async () => {
+      const p = adapter('p', [{ fail: 'rate_limited' }, { fail: 'unavailable' }], 5);
+      const f = adapter('f', [{ output: { ok: true } }], 3);
+      const res = await callCapability({ ...base, resolved: route(p, f) });
+      expect(res.cost_paise).toBe(3);
+    });
+
+    it('a call that fails everywhere carries what its billed attempts cost', async () => {
+      const p = adapter('p', [{ fail: 'malformed' }], 5);
+      const f = adapter('f', [{ fail: 'timeout' }], 3);
+      const err = await callCapability({ ...base, resolved: route(p, f) }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AiProviderError);
+      expect(spentOf(err)).toBe(8);
+      const q = adapter('q', [{ output: { ok: 'no' } }], 5);
+      const g = adapter('g', [{ output: { ok: 'no' } }], 3);
+      const bad = await callCapability({
+        ...base,
+        resolved: route(q, g),
+        validate: (o) => Answer.parse(o),
+      }).catch((e: unknown) => e);
+      expect(bad).toBeInstanceOf(CapabilityOutputInvalid);
+      expect((bad as CapabilityOutputInvalid).answer.cost_paise).toBe(8);
+      const none = await callCapability({
+        ...base,
+        resolved: route(adapter('u', [{ fail: 'unavailable' }, { fail: 'unavailable' }])),
+      }).catch((e: unknown) => e);
+      expect(spentOf(none)).toBe(0);
+    });
   });
 
   it('the reserve estimate prices the primary route with its model', () => {

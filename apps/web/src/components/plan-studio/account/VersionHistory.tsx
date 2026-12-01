@@ -37,7 +37,7 @@ export const VERSION_COPY = {
   // Scenario 2 W1.08: named checkpoints.
   name_label: 'Name this point',
   name_hint:
-    'Names the last saved version, for example "Client approved layout". Nothing is changed.',
+    'Names the last saved version, for example "Layout the client signed off". Nothing is changed.',
   name_button: 'Name it',
   name_naming: 'Naming',
   name_done: (label: string) => `Named "${label}".`,

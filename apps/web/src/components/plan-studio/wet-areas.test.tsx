@@ -102,6 +102,12 @@ describe('DS-052 Wet areas overlay', () => {
     const k = p.rooms.find((r) => r.type === 'kitchen')!.id;
     const withPick = wetDrawing(p, an, false, { roomId: k, kind: 'l_shape' })!;
     expect(withPick.kitchen?.points.map((x) => x.kind).sort()).toEqual(['fridge', 'hob', 'sink']);
+    // IE-M1g: the picked layout carries its base-module footprints (or none when refused).
+    const mods = withPick.kitchen!.modules;
+    if (mods.length) {
+      expect(mods.filter((m) => m.kind === 'sink_base')).toHaveLength(1);
+      for (const m of mods) expect(m.poly).toHaveLength(4);
+    }
   });
 });
 
@@ -135,6 +141,7 @@ describe('DS-052 kitchen inspector', () => {
     expect(l.textContent).toMatch(/Counter run/);
     expect(l.textContent).toMatch(/Tatva guide/);
     expect(l.textContent).toMatch(/Kitchen Planning Guidelines/);
+    expect(l.textContent).toMatch(/base modules, filler|Counter run/);
     act(() => l.click());
     expect(onPick).toHaveBeenCalledWith('l_shape');
   });

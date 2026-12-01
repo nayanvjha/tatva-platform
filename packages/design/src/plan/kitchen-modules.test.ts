@@ -3,7 +3,13 @@ import { analysePlan } from './analyse';
 import { blank, opening, rect } from './fixtures/wet-plans';
 import { KITCHEN_FIGURES } from './india';
 import { kitchenLayoutCandidates } from './kitchen';
-import { KITCHEN_MODULE_FIGURES, kitchenModuleGrid, kitchenWallModules } from './kitchen-modules';
+import { pointInPolygon } from '../geometry';
+import {
+  KITCHEN_MODULE_FIGURES,
+  kitchenModuleFootprints,
+  kitchenModuleGrid,
+  kitchenWallModules,
+} from './kitchen-modules';
 
 const candidates = (w: number, h: number) => {
   const p = rect(blank(), 0, 0, w, h, 'Kitchen', 'kitchen');
@@ -139,5 +145,22 @@ describe('IE-M1g wall cabinets', () => {
     const base = kitchenModuleGrid(l);
     if (!base.reason) return;
     expect(kitchenWallModules(l, base, an).reason).toBe(base.reason);
+  });
+});
+
+describe('IE-M1g module footprints', () => {
+  it('one footprint per base module, each inside its counter run', () => {
+    for (const c of candidates(4_800, 4_800).filter((x) => x.fits)) {
+      const g = kitchenModuleGrid(c);
+      const f = kitchenModuleFootprints(c, g);
+      expect(f).toHaveLength(g.modules.length);
+      for (const m of f) {
+        const cx = m.poly.reduce((s, p) => s + p.x, 0) / 4;
+        const cy = m.poly.reduce((s, p) => s + p.y, 0) / 4;
+        expect(pointInPolygon({ x: cx, y: cy }, c.runs[m.run]!.poly), `${c.kind} ${m.kind}`).toBe(
+          true,
+        );
+      }
+    }
   });
 });

@@ -69,6 +69,9 @@ const roomBody = {
   urls_expire_at: new Date(Date.now() + 600_000).toISOString(),
   created_at: NOW,
   approved: false,
+  // W1.01: the server's level on every shared room picture (a Tatva AI picture is level 1).
+  output_level: 1,
+  output_level_reason: 'Made with Tatva AI',
 };
 
 function planBody() {

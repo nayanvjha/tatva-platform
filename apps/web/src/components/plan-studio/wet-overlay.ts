@@ -2,6 +2,9 @@ import type { PlanScene } from '@tatva/contracts';
 import {
   floorOutline,
   kitchenLayoutCandidates,
+  kitchenModuleFootprints,
+  kitchenModuleGrid,
+  type KitchenModuleKind,
   type KitchenLayoutKind,
   type PlanAnalysis,
   wetClusters,
@@ -20,7 +23,13 @@ type Pt = { x: number; y: number };
 export interface WetDrawing {
   rooms: { id: string; poly: Pt[] }[];
   walls: { id: string; a: Pt; b: Pt }[];
-  kitchen: { kind: KitchenLayoutKind; runs: Pt[][]; points: WorkPoint[] } | null;
+  kitchen: {
+    kind: KitchenLayoutKind;
+    runs: Pt[][];
+    points: WorkPoint[];
+    /** IE-M1g: the base-module footprints of the picked layout (empty when the grid is refused). */
+    modules: { kind: KitchenModuleKind; poly: Pt[] }[];
+  } | null;
 }
 
 export interface KitchenPick {
@@ -39,7 +48,16 @@ export function wetDrawing(
     const c = kitchenLayoutCandidates(plan, analysis, pick.roomId).candidates.find(
       (x) => x.kind === pick.kind && x.fits,
     );
-    if (c) kitchen = { kind: c.kind, runs: c.runs.map((r) => r.poly), points: c.points };
+    if (c)
+      kitchen = {
+        kind: c.kind,
+        runs: c.runs.map((r) => r.poly),
+        points: c.points,
+        modules: kitchenModuleFootprints(c, kitchenModuleGrid(c)).map((m) => ({
+          kind: m.kind,
+          poly: m.poly,
+        })),
+      };
   }
   if (!show && !kitchen) return null;
   if (!show) return { rooms: [], walls: [], kitchen };

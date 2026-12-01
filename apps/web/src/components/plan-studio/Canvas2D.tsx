@@ -2185,6 +2185,14 @@ export function Canvas2D(props: CanvasProps) {
                     points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
                   />
                 ))}
+                {props.wetDrawing.kitchen.modules.map((m, i) => (
+                  <polygon
+                    key={`m${i}`}
+                    data-module={m.kind}
+                    className={m.kind === 'filler' ? styles.kitchenFiller : styles.kitchenModule}
+                    points={m.poly.map((q) => `${q.x},${q.y}`).join(' ')}
+                  />
+                ))}
                 {props.wetDrawing.kitchen.points.map((pt) => (
                   <g key={pt.kind}>
                     <circle

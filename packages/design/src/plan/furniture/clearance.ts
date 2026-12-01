@@ -312,6 +312,67 @@ export function furnitureClearDepth(
   return clear;
 }
 
+/** PL-FURN-04 for one floor-standing piece: each walking or opening space shorter than its rule. */
+function clearanceShortfalls(
+  p: { f: PlanFurniture; poly: Polygon },
+  room: RoomGeom,
+  others: readonly { f: PlanFurniture; poly: Polygon }[],
+  rules: RuleSet,
+): { z: ClearanceZone; clear: number }[] {
+  const zones = clearanceZones(p.f, rules);
+  const short: { z: ClearanceZone; clear: number }[] = [];
+  const groups = new Map<string, { z: ClearanceZone; clear: number }[]>();
+  for (const z of zones) {
+    const clear = furnitureClearDepth(p.f, z, room, others);
+    if (z.group) groups.set(z.group, [...(groups.get(z.group) ?? []), { z, clear }]);
+    else if (clear < z.need_mm) short.push({ z, clear });
+  }
+  for (const list of groups.values()) {
+    const best = list.reduce((x, y) => (y.clear > x.clear ? y : x));
+    if (best.clear < best.z.need_mm) short.push(best);
+  }
+  // LIV-01: a sofa with a coffee table in front sits at least the rule's gap from it.
+  if (p.f.category === 'sofa') {
+    const tables = others.filter((o) => o.f.category === 'coffee_table');
+    const z: ClearanceZone = { rule: rules.sofa_table_min, side: 'front', need_mm: 1_500 };
+    const hits = tables.filter((t) => overlaps(zonePolygon(p.f, z), t.poly));
+    if (hits.length) {
+      let gap = 0;
+      for (let d = FURNITURE_CLEARANCE_STEP_MM; d <= z.need_mm; d += FURNITURE_CLEARANCE_STEP_MM) {
+        if (hits.some((t) => overlaps(zonePolygon(p.f, z, d), t.poly))) break;
+        gap = d;
+      }
+      if (gap < rules.sofa_table_min.value_mm)
+        short.push({ z: { ...z, need_mm: rules.sofa_table_min.value_mm }, clear: gap });
+    }
+  }
+  return short;
+}
+
+/**
+ * IE-M1c speed-up (29 Nov 2026): true when this one piece, standing in `scene` (it may or may not
+ * be in `scene.furniture`), has a walking-space shortfall of its own. The same answer as filtering
+ * `furnitureProblems` for PL-FURN-04 on this piece, without checking every other piece.
+ */
+export function pieceHasClearanceShortfall(
+  scene: PlanScene,
+  piece: PlanFurniture,
+  analysis?: PlanAnalysis,
+  rules: RuleSet = DEFAULT_RULES,
+): boolean {
+  if (!furnitureBlocksFloor(piece)) return false;
+  const an = analysis ?? analysePlan(scene, piece.level_id);
+  const room = roomAt(an, { x: piece.x_mm, y: piece.y_mm });
+  if (!room) return false;
+  const others = scene.furniture
+    .filter((f) => f.level_id === piece.level_id && f.id !== piece.id && furnitureBlocksFloor(f))
+    .map((f) => ({ f, poly: furnitureFootprint(f) }));
+  return (
+    clearanceShortfalls({ f: piece, poly: furnitureFootprint(piece) }, room, others, rules).length >
+    0
+  );
+}
+
 const mmText = (v: number) => Math.round(v).toLocaleString('en-IN');
 
 /**
@@ -378,37 +439,7 @@ export function furnitureProblems(
     const room = roomOf.get(p.f.id);
     if (!room) continue;
     const others = blocking.filter((o) => o.f.id !== p.f.id);
-    const zones = clearanceZones(p.f, rules);
-    const short: { z: ClearanceZone; clear: number }[] = [];
-    const groups = new Map<string, { z: ClearanceZone; clear: number }[]>();
-    for (const z of zones) {
-      const clear = furnitureClearDepth(p.f, z, room, others);
-      if (z.group) groups.set(z.group, [...(groups.get(z.group) ?? []), { z, clear }]);
-      else if (clear < z.need_mm) short.push({ z, clear });
-    }
-    for (const list of groups.values()) {
-      const best = list.reduce((x, y) => (y.clear > x.clear ? y : x));
-      if (best.clear < best.z.need_mm) short.push(best);
-    }
-    // LIV-01: a sofa with a coffee table in front sits at least the rule's gap from it.
-    if (p.f.category === 'sofa') {
-      const tables = others.filter((o) => o.f.category === 'coffee_table');
-      const z: ClearanceZone = { rule: rules.sofa_table_min, side: 'front', need_mm: 1_500 };
-      const hits = tables.filter((t) => overlaps(zonePolygon(p.f, z), t.poly));
-      if (hits.length) {
-        let gap = 0;
-        for (
-          let d = FURNITURE_CLEARANCE_STEP_MM;
-          d <= z.need_mm;
-          d += FURNITURE_CLEARANCE_STEP_MM
-        ) {
-          if (hits.some((t) => overlaps(zonePolygon(p.f, z, d), t.poly))) break;
-          gap = d;
-        }
-        if (gap < rules.sofa_table_min.value_mm)
-          short.push({ z: { ...z, need_mm: rules.sofa_table_min.value_mm }, clear: gap });
-      }
-    }
+    const short = clearanceShortfalls(p, room, others, rules);
     for (const { z, clear } of short)
       out.push({
         kind: 'clearance',

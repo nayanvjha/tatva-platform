@@ -231,11 +231,16 @@ export function storedDimensionLines(
     const g = dimensionGeom(view, d);
     if (!g || g.value_mm <= 0) continue;
     const nodeIds = [d.a, d.b].map((x) => (x.type === 'node' ? x.node_id : null));
+    const touching = [...an.walls.values()].filter(
+      (wg) => nodeIds.includes(wg.wall.a) || nodeIds.includes(wg.wall.b),
+    );
+    // PR #26 review: each end must be a wall corner. A node no wall reaches (a free point, or one
+    // whose walls were removed) is not measured, so its number is marked " est.".
+    const onWall = (id: string | null) =>
+      id !== null && touching.some((wg) => wg.wall.a === id || wg.wall.b === id);
     const measured =
-      nodeIds.every((id) => id !== null) &&
-      [...an.walls.values()]
-        .filter((wg) => nodeIds.includes(wg.wall.a) || nodeIds.includes(wg.wall.b))
-        .every((wg) => stateOfSource(wg.wall.length.source) !== 'estimated');
+      nodeIds.every(onWall) &&
+      touching.every((wg) => stateOfSource(wg.wall.length.source) !== 'estimated');
     out.push({ ...g, shown_mm: r(g.value_mm), estimated: !measured });
   }
   return out;
