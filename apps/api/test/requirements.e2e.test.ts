@@ -20,7 +20,6 @@ let h: Harness;
 const PREFIX = '97550';
 let owner: { token: string; userId: string };
 let commenter: { token: string; userId: string };
-const phoneOf = (seq: number) => `${PREFIX}${String(seq).padStart(5, '0')}`;
 const server = () => h.app.getHttpServer();
 const as = (t: string) => ({
   get: (p: string) => request(server()).get(p).set(bearer(t)),
