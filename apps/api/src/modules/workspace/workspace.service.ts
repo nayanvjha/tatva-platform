@@ -66,6 +66,9 @@ import {
   type CreateTurnResponse,
   type WorkspaceTurnList,
   type WorkspaceUses,
+  CreateProjectMemoryRequest,
+  type ProjectMemoryItem,
+  type ProjectMemoryList,
 } from '@tatva/contracts';
 import { type DbHandle } from '@tatva/db';
 import { sql as dsql } from 'drizzle-orm';
@@ -93,6 +96,7 @@ import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { bridgeInstruction } from './bridge-instruction';
 import { PromptAssistService } from './prompt-assist';
 import { WorkspaceTurnsService } from './workspace-turns.service';
+import { addMemory, cleanMemoryText, listMemory, removeMemory } from './project-memory';
 import { rememberKeep, storedPreferences, vastuPanel } from './preferences';
 import { ConceptProductsService } from './concept-products';
 import { ROOM_OPTION_KEYS, storedRoomOptions, wallGuidance, withBudgetWords } from './room-options';
@@ -921,6 +925,51 @@ export class WorkspaceService {
     await this.assertWorkspaceOn();
     await this.own(actor, projectId);
     return this.turns.page(projectId, query);
+  }
+
+  // ---- AI3-06: What Tatva remembers ---------------------------------------------------------------
+
+  /** 404 unless `ai_workspace` and `ai_project_chat` are on and the project is this member's. */
+  private async memoryProject(actor: UserActor, projectId: string): Promise<ProjectRow> {
+    await this.assertWorkspaceOn();
+    await this.features.assertOn('ai_project_chat');
+    return this.own(actor, projectId);
+  }
+
+  async listMemory(actor: UserActor, projectId: string): Promise<ProjectMemoryList> {
+    const row = await this.memoryProject(actor, projectId);
+    return { items: await listMemory(this.db.sql, row.id) };
+  }
+
+  /**
+   * The member adds a line themselves, so it is approved. 400 `VALIDATION_FAILED` when the words are
+   * empty after the personal-data strip or try to steer Tatva AI; 409 `LIMIT_REACHED` when the project
+   * already keeps `PROJECT_MEMORY_MAX` lines.
+   */
+  async addMemory(actor: UserActor, projectId: string, body: unknown): Promise<ProjectMemoryItem> {
+    const row = await this.memoryProject(actor, projectId);
+    const req = parseBody(CreateProjectMemoryRequest, body);
+    const text = cleanMemoryText(req.text);
+    if (!text)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.text', rule: 'not_allowed' }],
+      });
+    const saved = await addMemory(this.db.sql, {
+      projectId: row.id,
+      userId: actor.userId,
+      kind: req.kind,
+      text,
+      sourceTurnId: null,
+      approved: true,
+    });
+    if (saved === 'full') throw new ApiError('LIMIT_REACHED', { reason: 'memory_full' });
+    return saved;
+  }
+
+  /** Removes one line; 404 for a line that is not this project's or was already removed. */
+  async removeMemory(actor: UserActor, projectId: string, memoryId: string): Promise<void> {
+    const row = await this.memoryProject(actor, projectId);
+    if (!(await removeMemory(this.db.sql, row.id, memoryId))) throw new ApiError('NOT_FOUND');
   }
 
   // ---- helpers ---------------------------------------------------------------------------------

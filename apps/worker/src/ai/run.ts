@@ -836,6 +836,7 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
         callTimeoutMs: Math.max(1, deadline - Date.now()),
         test,
         promptTemplate: prompt?.template ?? '',
+        mapError: (err) => mapAndLog(err),
       });
     }
 

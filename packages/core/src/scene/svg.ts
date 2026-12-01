@@ -100,7 +100,12 @@ const badge = (x: number, y: number) =>
   `<text x="${x + 8 + CAPTION * 0.6}" y="${y + 8 + CAPTION * 2.65}" font-family="${FONT}" font-size="${CAPTION}" fill="${P.badgeFg}">${AI_PICTURE_LEVEL_LABEL}</text></g>`;
 
 /** One element at absolute position (`a`), as SVG. */
-function elementSvg(e: CanvasElement, a: Rect, images: ReadonlyMap<string, string | null>): string {
+function elementSvg(
+  e: CanvasElement,
+  a: Rect,
+  images: ReadonlyMap<string, string | null>,
+  noText = false,
+): string {
   const p = e.props;
   const { x, y, w, h } = a;
   const rot = e.rotation ? ` transform="rotate(${e.rotation} ${x} ${y})"` : '';
@@ -144,6 +149,8 @@ function elementSvg(e: CanvasElement, a: Rect, images: ReadonlyMap<string, strin
       parts.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${colour(p.colour ?? 'sand', 'sand')}"/>`,
       );
+      // W2.01: a vector PDF writes the words itself (selectable), so the picture layer leaves them out.
+      if (noText) break;
       parts.push(
         textBlock(
           wrap(typeof p.text === 'string' ? p.text : '', w - 16, BODY),
@@ -155,6 +162,7 @@ function elementSvg(e: CanvasElement, a: Rect, images: ReadonlyMap<string, strin
       );
       break;
     case 'text': {
+      if (noText) break;
       const size = p.size === 'l' ? 28 : p.size === 's' ? CAPTION : BODY;
       const anchor =
         p.align === 'right'
@@ -275,6 +283,8 @@ export function canvasSvg(
     images: ReadonlyMap<string, string | null>;
     only?: ReadonlySet<string>;
     palette: CanvasPalette;
+    /** W2.01: leave the words out (a vector PDF draws them as text). */
+    noText?: boolean;
   },
 ): string {
   P = opts.palette;
@@ -302,7 +312,7 @@ export function canvasSvg(
     if (!e || !a || !within(e.id) || !shown(e.id)) continue;
     if (a.x > rect.x + rect.w || a.y > rect.y + rect.h || a.x + a.w < rect.x || a.y + a.h < rect.y)
       continue;
-    body.push(elementSvg(e, a, opts.images));
+    body.push(elementSvg(e, a, opts.images, opts.noText === true));
   }
   const W = Math.max(1, Math.round(rect.w * opts.scale));
   const H = Math.max(1, Math.round(rect.h * opts.scale));
@@ -363,4 +373,79 @@ export function missingPageSvg(rect: ExportRect, scale: number, palette: CanvasP
     ) +
     '</svg>'
   );
+}
+
+/** Scenario 2 W2.01: one line of words on an export page, in canvas units; (x, y) is its baseline. */
+export interface TextRun {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  align: 'start' | 'middle' | 'end';
+  /** A canvas colour name (the PDF writer maps it). */
+  colour: string;
+}
+
+/**
+ * The words of the text and sticky elements on one export page, wrapped exactly as `canvasSvg`
+ * wraps them, so a vector PDF can write them as selectable text over a picture drawn with `noText`.
+ */
+export function textRuns(
+  elements: readonly CanvasElement[],
+  rect: ExportRect,
+  only?: ReadonlySet<string>,
+): TextRun[] {
+  const sc = sceneFrom(elements.map(({ file_id: _f, ...rest }) => rest));
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  const inside = (id: string): boolean => {
+    let shownSoFar = true;
+    let within = !only;
+    for (let cur: string | null = id; cur; cur = byId.get(cur)?.parent_id ?? null) {
+      if (byId.get(cur)?.hidden === true) shownSoFar = false;
+      if (only?.has(cur)) within = true;
+    }
+    return shownSoFar && within;
+  };
+  const out: TextRun[] = [];
+  for (const s of drawOrder(sc)) {
+    const e = byId.get(s.id);
+    const a = absoluteRect(sc, s.id);
+    if (!e || !a || !inside(e.id) || (e.type !== 'text' && e.type !== 'sticky')) continue;
+    if (a.x > rect.x + rect.w || a.y > rect.y + rect.h || a.x + a.w < rect.x || a.y + a.h < rect.y)
+      continue;
+    const p = e.props;
+    const words = typeof p.text === 'string' ? p.text : '';
+    if (e.type === 'sticky') {
+      wrap(words, a.w - 16, BODY).forEach((line, i) =>
+        out.push({
+          text: line,
+          x: a.x + 8,
+          y: a.y + 4 + BODY * (i + 1) * 1.25,
+          size: BODY,
+          align: 'start',
+          colour: 'ink',
+        }),
+      );
+      continue;
+    }
+    const size = p.size === 'l' ? 28 : p.size === 's' ? CAPTION : BODY;
+    const align =
+      p.align === 'right'
+        ? 'end'
+        : p.align === 'centre' || p.align === 'center'
+          ? 'middle'
+          : 'start';
+    const ax = align === 'end' ? a.x + a.w : align === 'middle' ? a.x + a.w / 2 : a.x;
+    wrap(words, a.w, size).forEach((line, i) =>
+      out.push({
+        text: line,
+        x: ax,
+        y: a.y - size * 0.25 + size * (i + 1) * 1.25,
+        size,
+        align,
+        colour: typeof p.colour === 'string' ? p.colour : 'ink',
+      }),
+    );
+  }
+  return out;
 }

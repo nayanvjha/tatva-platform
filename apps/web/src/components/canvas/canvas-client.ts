@@ -1,4 +1,10 @@
 import {
+  BoardBrief,
+  BoardBriefList,
+  BoardBriefStarted,
+  BoardRoomImageList,
+  BoardRoomImageStarted,
+  type BoardRoomImageStart,
   CanvasDocument,
   CanvasDocumentFull,
   CanvasDocumentList,
@@ -22,6 +28,7 @@ import {
   type CanvasShareRole,
   type CanvasThreadCreate,
   type CanvasOp,
+  type BoardBriefPatch,
 } from '@tatva/contracts';
 import { sha256Hex } from '@/components/ai-helpers/ai-client';
 import { memberFetch } from '@/lib/member-api';
@@ -147,3 +154,33 @@ export async function uploadCanvasAsset(file: Blob): Promise<string | null> {
   });
   return done.ok ? created.data.file_id : null;
 }
+
+/** Scenario 2 W2.02: Make a brief from the board, and edit, approve or use it. */
+export const interpretBoard = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/interpret`, BoardBriefStarted, {
+    method: 'POST',
+    body: {},
+  });
+export const listBoardBriefs = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/briefs`, BoardBriefList);
+export const patchBoardBrief = (id: string, runId: string, body: BoardBriefPatch) =>
+  memberFetch(`/canvas/documents/${enc(id)}/brief/${enc(runId)}`, BoardBrief, {
+    method: 'PATCH',
+    body,
+  });
+
+/** Scenario 2 W2.03: Show me this room (one run per tap; the key stops a double tap making two). */
+export const startRoomImage = (
+  id: string,
+  body: BoardRoomImageStart,
+  key: string = crypto.randomUUID(),
+) =>
+  memberFetch(`/canvas/documents/${enc(id)}/room-image`, BoardRoomImageStarted, {
+    method: 'POST',
+    body,
+    headers: { 'idempotency-key': key },
+  });
+export const listRoomImages = (id: string) =>
+  memberFetch(`/canvas/documents/${enc(id)}/room-images`, BoardRoomImageList);
+export const cancelRoomImage = (runId: string) =>
+  memberFetch(`/ai/runs/${enc(runId)}/cancel`, null, { method: 'POST' });

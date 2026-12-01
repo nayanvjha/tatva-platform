@@ -15,6 +15,25 @@ Records every contract change with date and reason (08 §1.18).
 - `ImageGenerateRequest.references` widened from at most 3 to at most 10; each adapter still refuses more
   than its own `features.max_refs` (Gemini 10, OpenAI image 4).
 - `feature-flags.ts`: the `image_generate` note now names the concepts route and why seed 102 adds no route.
+## Unreleased (1 December 2026, AI3-06, project-aware chat with engine tools; version bump at merge)
+
+- Additive only; no existing field changed or removed. `TurnStep` and `TURN_STEP_JSON_SCHEMA` are
+  unchanged (seeds 067 and 079 still equal them).
+- `workspace.ts`: `ChatToolName` (`size_pieces`, `check_clearances`, `compute_quantities`,
+  `lookup_knowledge`, `get_project_memory`), `ChatToolCall` (strict, discriminated on `tool`),
+  `ProjectChatStep` (the `TurnStep` fields plus `tool_calls`, at most four) and
+  `PROJECT_CHAT_STEP_JSON_SCHEMA` (stored with `ai_prompts ('design_turn','t3')`, seed 104).
+- `ChatFigure` (`ref`, `tool`, `value`, `unit`, `label`, `basis`) and `FigureBasis`
+  (`estimate` | `measured`); `WorkspaceTurn` gains optional `figures` (sent only when a reply cites
+  engine figures, so older clients never see the key otherwise).
+- `ProjectMemoryKind` (`requirement` | `decision` | `rejected`), `ProjectMemoryItem`,
+  `ProjectMemoryList`, `CreateProjectMemoryRequest` for `GET`, `POST /workspace/projects/:id/memory`
+  and `DELETE /workspace/projects/:id/memory/:memoryId` (table `design_project_memory`, migration 0104).
+- Limits: `PROJECT_CHAT_MAX_TOOL_CALLS` 4, `PROJECT_CHAT_MAX_MODEL_CALLS` 5,
+  `PROJECT_CHAT_MAX_FIGURES` 12, `PROJECT_MEMORY_MAX` 30, `PROJECT_MEMORY_CONTEXT` 12,
+  `PROJECT_MEMORY_TEXT_MAX` 300.
+- `feature-flags.ts`: `ai_project_chat` (backed by `features.ai_project_chat`, seed 104 off; requires
+  `ai_workspace_chat`).
 ## Unreleased (1 December 2026, IE-M4 table half, Tatva design relations; version bump at merge)
 
 - Additive only; no existing field changed or removed.
@@ -35,6 +54,13 @@ Records every contract change with date and reason (08 §1.18).
   `ai.workflows.context` (seed 100, off), and `AI_WORKFLOWS_CONTEXT_OFF`.
 - `AdminAiSettings` gains optional `workflow_context` (replaces the setting whole, audited as
   `ai.settings_update`); `AdminAiSettingsView` gains optional `workflow_context`.
+
+## Unreleased (30 November 2026, Scenario 2 W1.10, requirement tracking; version bump at merge)
+
+- `requirement-status.ts` (new): `RequirementStatus` (met, open, conflict) and labels, `RequirementEvidence` (a check
+  on a version, or a person's confirmation on a version), `RequirementRow`, `RequirementList`,
+  `RequirementConfirmation`, `ConfirmRequirement`, and `wishKey` (a stable key from a wish's words). Statuses are
+  computed on read; no Tatva AI contract carries one.
 
 ## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
 
@@ -84,6 +110,13 @@ Records every contract change with date and reason (08 §1.18).
 - `plan-site.ts`: `SiteVisitSubmitted.lock_notices` optional. The server does not send it yet: installed phones
   parse this response strictly; it is sent once an app build that reads it has shipped.
 
+## Unreleased (30 November 2026, Scenario 2 W2.01, reliable canvas; version bump at merge)
+
+- `canvas-documents.ts`: `CanvasDocumentPatch` takes `title` and `home_project_id`, both optional (at least one).
+  The phone sends only `title`, which stays valid.
+- `canvas-collab.ts`: `CanvasExportCreate.paper` optional (`A4-portrait`, `A4-landscape`, `A3-portrait`,
+  `A3-landscape`); PDFs write words as selectable text.
+
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 
 One version for the Scenario 2 merge. Additive only. Besides the entries below: `approvals` (W0.04), the home project
@@ -94,6 +127,7 @@ fields (W0.03), the design asset and rights shapes (W0.06) and the finish schedu
 - `errors.ts`: new `QUOTE_STALE` (409) with `details.quote_version` and `details.current_version`, answered by
   `POST /plans/:id/quotes/:linkId/accept` when the quote was linked to a plan version that is no longer
   current; nothing is accepted. Additive: older clients see an unknown 409 and show their generic message.
+
 ### W0.05, merge of ai3/foundation: AI3-01 to AI3-04
 
 - Follows 0.165.0. One entry for the merge of the Tatva AI 3 foundation branch. The branch numbered these
@@ -464,6 +498,7 @@ fields (W0.03), the design asset and rights shapes (W0.06) and the finish schedu
   data assembly (`assembleSnapshotReport`) is in `@tatva/design`.
 - `feature-flags.ts`: `spatial_report` flag (not built, off; PDF render/export UI not built yet).
 - No change to any existing shape.
+
 ## 0.122.0 (23 November 2026, SI-005 recommendations and rescore)
 
 - `spatial-index.ts` (additive): `SpatialRecommendation`, `SpatialRecommendationKind`,
@@ -471,7 +506,6 @@ fields (W0.03), the design asset and rights shapes (W0.06) and the finish schedu
   (`recommendationsForIndex`, `rescore`) is in `@tatva/design`.
 - `feature-flags.ts`: `spatial_recommendations` flag (not built, off; Canvas loop UI not built yet).
 - No change to any existing shape.
-
 
 ## 0.121.0 (23 November 2026, SI-004 findings)
 
@@ -1693,7 +1727,7 @@ at merge. No existing response shape changes (D-FO-06).
 - Error codes `ROOM_NOT_PROJECTABLE` (422) and `ROOM_ALREADY_LINKED` (409).
 - Path `GET /design/projects/{id}/plan-link` (the phone's read, so the strict project responses do
   not change). The plan routes (`POST /plans/{id}/rooms/{roomId}/design-project`, `GET
-  /plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
+/plans/{id}/room-links`, differences, reviewed, unlink) are not in the OpenAPI document, as no
   `/plans` route is. Additive.
 
 ## 0.99.0 (16 November 2026, BF-160 architect pack; reserved as 0.98.0, took 0.99.0 at merge because EC-012 took 0.98.0)
@@ -1745,7 +1779,6 @@ at merge. No existing response shape changes (D-FO-06).
   `/plans/{id}/quotes...`) sit with the other plans routes, outside the document.
 - Errors `RATE_CARD_INVALID` (422), `RATE_CARD_STATE` (409), `PLAN_ESTIMATE_NO_CARD` (422),
   `PLAN_QUOTE_STATE` (409), `PLAN_QUOTE_LINKED` (409). Additive.
-
 
 ## 0.102.0 (19 November 2026, EC-012 stage 3 editor polish; built as 0.99.0, took 0.102.0 at merge because BF-160, BF-140 and BF-131 took 0.99.0 to 0.101.0)
 
@@ -1879,7 +1912,6 @@ at merge. No existing response shape changes (D-FO-06).
 - Errors `REDESIGN_SHARE_LIMIT_REACHED` (429), `REDESIGN_SEND_TARGET_INVALID` (422).
 - `MessageKind` is unchanged: `redesign` messages reach every client as `text` with the plain line.
 - `feature-flags.ts`: the `sharing` note describes the redesign sharing and approval.
-
 
 ## Unreleased (21 November 2026, EC-022 release readiness; version set at merge)
 

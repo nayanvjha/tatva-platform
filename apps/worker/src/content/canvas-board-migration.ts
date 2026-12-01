@@ -88,6 +88,15 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
         ON CONFLICT (source_board_id) WHERE source_board_id IS NOT NULL DO NOTHING
         RETURNING id`;
       if (!d) return;
+      // Scenario 2 W2.01: the canvas is listed in its board's project, with where it came from.
+      if (b.project_id)
+        await tx`
+          INSERT INTO project_assets (project_id, kind, canvas_document_id, title, source_kind, provenance, added_by)
+          SELECT ${b.project_id}, 'canvas_document', ${d.id}, ${b.name.slice(0, 120)}, 'canvas',
+                 '{"origin":"board","linked_by":"backfill"}'::jsonb, ${b.owner_user_id}
+           WHERE NOT EXISTS (SELECT 1 FROM project_assets a
+                              WHERE a.project_id = ${b.project_id} AND a.canvas_document_id = ${d.id}
+                                AND a.deleted_at IS NULL)`;
       for (const e of elements) {
         const fileId = typeof e.props.file_id === 'string' ? e.props.file_id : null;
         await tx`
