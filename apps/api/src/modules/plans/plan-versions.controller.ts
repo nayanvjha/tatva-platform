@@ -1,4 +1,5 @@
 import {
+  Header,
   HttpCode,
   Body,
   Controller,
@@ -15,6 +16,7 @@ import {
   PlanCompareQuery,
   PlanPairCompareQuery,
   PlanVersionListQuery,
+  ElevationViewQuery,
   RestorePlanVersion,
   type PlanComparison,
   type PlanDetail,
@@ -27,6 +29,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { elevationOf, elevationSvg } from '@tatva/design';
 import { PlanVersionsService } from './plan-versions.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -108,6 +111,27 @@ export class PlanVersionsController {
   ): Promise<PlanVersionDetailWithLocks> {
     if (version < 1) throw new ApiError('NOT_FOUND');
     return this.versions.get(actor, id, version);
+  }
+
+  /**
+   * Scenario 2 W2.05: one wall elevation of a saved version, seen from the room, as SVG. Computed from
+   * the stored scene on every read (never stored); the same access as the version read.
+   */
+  @Get(':id/versions/:version/views/elevation')
+  @Access(READ)
+  @Header('Content-Type', 'image/svg+xml; charset=utf-8')
+  @Header('Cache-Control', 'private, no-store')
+  async elevation(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('version', int) version: number,
+    @Query(new ZodPipe(ElevationViewQuery)) q: ElevationViewQuery,
+  ): Promise<string> {
+    if (version < 1) throw new ApiError('NOT_FOUND');
+    const v = await this.versions.get(actor, id, version);
+    const d = elevationOf(v.scene, q.room, q.wall);
+    if (!d) throw new ApiError('NOT_FOUND');
+    return elevationSvg(d);
   }
 
   @Get(':id/compare')
