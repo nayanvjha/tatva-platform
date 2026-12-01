@@ -5,6 +5,9 @@ import {
   type AiRuleDomain,
   type KnowledgeItem,
   type KnowledgeKind,
+  type KnowledgeRelationEndKind,
+  type KnowledgeRelationPredicate,
+  type KnowledgeRelationType,
   type KnowledgeSearchHit,
 } from '@tatva/contracts';
 import type { Sql } from 'postgres';
@@ -149,11 +152,52 @@ export async function activeInstructionRules(
   });
 }
 
+/** IE-M4: a relation as the context helper reads it (`relationsContextBlock` in `@tatva/ai`). */
+export interface PromptRelation {
+  subject_kind: KnowledgeRelationEndKind;
+  subject_key: string;
+  predicate: KnowledgeRelationPredicate;
+  object_kind: KnowledgeRelationEndKind | null;
+  object_key: string | null;
+  object_text: string | null;
+  maps_to_key: string | null;
+  knowledge_type: KnowledgeRelationType;
+  explanation: string;
+  source: string;
+}
+
+/** Rows read per call at most (the block shows far fewer). */
+export const PROMPT_RELATIONS_MAX = 200;
+
+/**
+ * IE-M4: the relations of the given subjects that may enter a prompt: `approved`, use scope
+ * `ai_retrieval`, with an explanation. Exact subject match, sorted, capped.
+ */
+export async function promptRelations(
+  sql: Sql,
+  subjects: readonly { kind: string; key: string }[],
+): Promise<PromptRelation[]> {
+  if (!subjects.length) return [];
+  const refs = subjects.map((s) => `${s.kind}/${s.key}`);
+  return sql<PromptRelation[]>`
+    SELECT subject_kind, subject_key, predicate, object_kind, object_key, object_text, maps_to_key,
+           knowledge_type, explanation, source
+      FROM knowledge_relations
+     WHERE review_state = 'approved' AND use_scope = 'ai_retrieval'
+       AND length(btrim(explanation)) > 0
+       AND subject_kind || '/' || subject_key = ANY(${refs}::text[])
+     ORDER BY subject_kind, subject_key, predicate, object_kind NULLS LAST, object_key NULLS LAST,
+              object_text NULLS LAST
+     LIMIT ${PROMPT_RELATIONS_MAX}`.then((rows) => [...rows]);
+}
+
 /** The loader `buildWorkflowContext` takes, over one connection. */
 export function sqlWorkflowContextLoader(sql: Sql) {
   return {
     instructions: (domains: readonly AiRuleDomain[]) => activeInstructionRules(sql, domains),
     knowledge: (query: KnowledgeSearchQuery) => searchKnowledge(sql, query),
+    relations: (subjects: readonly { kind: string; key: string }[]) =>
+      promptRelations(sql, subjects),
   };
 }
 

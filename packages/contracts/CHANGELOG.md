@@ -21,6 +21,17 @@ Records every contract change with date and reason (08 §1.18).
   `PROJECT_MEMORY_TEXT_MAX` 300.
 - `feature-flags.ts`: `ai_project_chat` (backed by `features.ai_project_chat`, seed 101 off; requires
   `ai_workspace_chat`).
+## Unreleased (1 December 2026, IE-M4 table half, Tatva design relations; version bump at merge)
+
+- Additive only; no existing field changed or removed.
+- `knowledge-relations.ts` (new): `KnowledgeRelationPredicate` (nine predicates from the material cards and
+  style specs), `KnowledgeRelationEndKind`, `KnowledgeRelationType` (`design_recommendation`,
+  `style_preference`), `KnowledgeRelationReview` (`unreviewed`, `approved`, `rejected`),
+  `KnowledgeRelationUseScope` (`ai_retrieval`, `internal_reference`), `AdminKnowledgeRelation`,
+  `AdminKnowledgeRelationList`, `AdminKnowledgeRelationQuery` and `KnowledgeRelationReviewRequest` for the staff
+  routes `GET /admin/ai/knowledge/relations` and `POST /admin/ai/knowledge/relations/:id/review`.
+- `AiWorkflowsContextSetting` gains optional `relations` (boolean). Absent or false means off; seed 100 has no
+  field, so nothing changes until staff set it.
 
 ## Unreleased (1 December 2026, AI3-05, the Tatva workflow router; version bump at merge)
 

@@ -26,3 +26,17 @@ The Tatva knowledge engine: structured, sourced design knowledge that AI workflo
 | `POST /admin/ai/knowledge/:kind/:key/versions` | as above; `X-Action-Reason` | a new draft version |
 | `PATCH /admin/ai/knowledge/items/:id` | as above; reason | edits a draft; 409 `INVALID_STATE` past draft |
 | `POST /admin/ai/knowledge/items/:id/status` | `tested`: ops and super admin; the rest super admin; reason | one step; approving names the reviewer; activating retires the old active version |
+| `GET /admin/ai/knowledge/relations` | staff `ops`, `super_admin` | IE-M4 design relations; `subject_kind`, `subject_key`, `predicate`, `review_state`; at most 500 rows |
+| `POST /admin/ai/knowledge/relations/:id/review` | super admin; `X-Action-Reason` | `to`: `approved`, `rejected` or `unreviewed`; audited as `ai.knowledge_relation_review`; an `internal_reference` row cannot be approved |
+
+## Design relations (IE-M4 table half)
+
+- Data: migration `0103_knowledge_relations.sql` (`knowledge_relations`: subject, predicate, a linked
+  object or free text, knowledge type, explanation, source, use scope, review state). Seed 103 is
+  printed by `packages/db/scripts/gen-ie-m4-relations-seed.mjs` from `RELATION_SEED_ITEMS` in
+  `packages/ai` (material cards and style specs only, 393 rows, all `unreviewed`); a test keeps the
+  seed equal to the code.
+- Only `approved` rows with use scope `ai_retrieval` (a CHECK allows that scope only for a
+  `packages/` source, so the Drive material library can never be retrieved) are read into a prompt,
+  and only while `ai.workflows.context` has `relations: true` (absent means off). Each one enters
+  as its explanation inside `<tatva_relations>`, after the knowledge block.

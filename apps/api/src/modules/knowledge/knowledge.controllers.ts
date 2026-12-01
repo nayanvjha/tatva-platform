@@ -1,6 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   AdminKnowledgeQuery,
+  AdminKnowledgeRelationQuery,
+  KnowledgeRelationReviewRequest,
+  type AdminKnowledgeRelation,
+  type AdminKnowledgeRelationList,
   CreateKnowledgeDraft,
   KnowledgeKey,
   KnowledgeKind,
@@ -19,6 +23,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { ActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { KnowledgeAdminService } from './knowledge-admin.service';
+import { KnowledgeRelationsAdminService } from './knowledge-relations-admin.service';
 import { KnowledgeService } from './knowledge.service';
 
 const kindPipe = new ZodPipe(KnowledgeKind);
@@ -41,6 +46,37 @@ const AdminSearchQuery = z
 
 /** Ops and Super admin read, draft, edit and mark tested; approve, activate and retire are Super admin. */
 const READ = { realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] } as const;
+
+/**
+ * IE-M4 design relations for staff: read (Ops and Super admin) and review (Super admin). A review
+ * writes an `audit_log` row in its transaction. Registered before `AdminKnowledgeController` so
+ * its fixed `relations` paths are matched first.
+ */
+@Controller('admin/ai/knowledge/relations')
+export class AdminKnowledgeRelationsController {
+  constructor(private readonly relations: KnowledgeRelationsAdminService) {}
+
+  @Get()
+  @Access(READ)
+  list(
+    @Query(new ZodPipe(AdminKnowledgeRelationQuery)) q: AdminKnowledgeRelationQuery,
+  ): Promise<AdminKnowledgeRelationList> {
+    return this.relations.list(q);
+  }
+
+  @Post(':id/review')
+  @Access(READ)
+  @HttpCode(200)
+  review(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', idPipe) id: string,
+    @Body(new ZodPipe(KnowledgeRelationReviewRequest)) body: KnowledgeRelationReviewRequest,
+    @ActionReason('C1') reason: string,
+  ): Promise<AdminKnowledgeRelation> {
+    if (staff.role !== 'super_admin') throw new ApiError('STAFF_ROLE_REQUIRED');
+    return this.relations.review({ staffId: staff.staffId, reason }, id, body);
+  }
+}
 
 /**
  * AI3-04 staff knowledge console (`/console/ai/knowledge`). Every write takes an `X-Action-Reason`
