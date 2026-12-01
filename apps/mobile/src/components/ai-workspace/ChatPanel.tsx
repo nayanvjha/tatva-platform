@@ -47,6 +47,7 @@ import {
   type ChatRefusal,
 } from './chat-model';
 import { editStageLine } from './edit-model';
+import { FigureList, MemoryList, type MemoryState } from './MemoryList';
 import { StageIndicator } from './StageIndicator';
 import { t } from './workspace-copy';
 import { WsButton, WsNote, WsText } from './ws-kit';
@@ -67,6 +68,8 @@ export interface ChatPanelProps {
   /** Opens the AI consent sheet; `run` goes after "Agree and continue". */
   askConsent: (run: () => void, onCancel?: () => void) => void;
   onFocus?: () => void;
+  /** AI3-06: "What Tatva remembers" (shown above the messages when it has lines). */
+  memory?: MemoryState;
 }
 
 /** Where a send goes: the version on screen and the drawn area, read at send time. */
@@ -205,6 +208,7 @@ export function ChatPanel({
   onSelect,
   askConsent,
   onFocus,
+  memory,
 }: ChatPanelProps) {
   const chat = useChat({ project: p, offline, send, loadEarlier, askConsent });
   const target = { versionId, selection };
@@ -220,6 +224,7 @@ export function ChatPanel({
         onSeeVersion={onSeeVersion}
         onSeeDesigns={onSeeDesigns}
         onSelect={onSelect}
+        {...(memory ? { memory } : {})}
       />
       <ChatComposer chat={chat} target={target} onFocus={onFocus} />
     </View>
@@ -235,6 +240,7 @@ export function ChatThread({
   onSeeDesigns,
   onSelect,
   refine = false,
+  memory,
 }: {
   chat: ChatState;
   project: WorkspaceProject;
@@ -244,11 +250,14 @@ export function ChatThread({
   onSelect?: (s: Selection) => void;
   /** Chat first (a result exists): the empty line says the chat improves this design. */
   refine?: boolean;
+  /** AI3-06: "What Tatva remembers". */
+  memory?: MemoryState;
 }) {
   const { turns, pending, refusal, offline } = chat;
   const working = workingTurnId(turns, p);
   return (
     <View style={s.wrap} testID="ws-chat-thread">
+      {memory ? <MemoryList memory={memory} /> : null}
       {chat.showEarlier ? (
         <WsButton
           testID="ws-chat-earlier"
@@ -495,6 +504,7 @@ function AssistantReply({
         {t('ws.chat.assistant')}
       </WsText>
       <WsText variant="body">{turn.text}</WsText>
+      {turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
       {changes.length > 0 ? (
         <View style={s.points} testID="ws-chat-changes">
           <WsText variant="label">{t('ws.chat.what_changes')}</WsText>
