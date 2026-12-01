@@ -6,6 +6,7 @@ import {
 import { promptRelations } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WorkflowContextService } from '../src/modules/ai/workflow-context.service';
 import { createHarness, type Harness } from './harness';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
@@ -117,6 +118,44 @@ describe('IE-M4 /admin/ai/knowledge/relations', () => {
       'ai.knowledge_relation_review',
     ]);
     expect(audit.every((a) => a.reason === REASON && a.entity_id === target!.id)).toBe(true);
+  });
+
+  it('switch on end to end: an approved relation reaches the context block with its explanation', async () => {
+    const ctx = h.app.get(WorkflowContextService);
+    const query = { text: 'teak cabinet', materials: ['teak'] };
+    const [target] = AdminKnowledgeRelationList.parse(
+      (
+        await admin(ops, 'get', '?subject_kind=material&subject_key=teak&predicate=finish').expect(
+          200,
+        )
+      ).body,
+    ).data;
+    await h.db.sql`
+      UPDATE settings SET value = '{"enabled":true,"capabilities":["design_turn"]}'::jsonb
+       WHERE key = 'ai.workflows.context'`;
+    try {
+      // Switch on without `relations`: no relations block.
+      expect((await ctx.build('design_turn', query)).block).not.toContain('<tatva_relations>');
+      await h.db.sql`
+        UPDATE settings SET value = '{"enabled":true,"capabilities":["design_turn"],"relations":true}'::jsonb
+         WHERE key = 'ai.workflows.context'`;
+      // On, but nothing approved: still no block.
+      const none = await ctx.build('design_turn', query);
+      expect(none.block).not.toContain('<tatva_relations>');
+      expect(none.detail).toMatchObject({ relations: 0 });
+      await admin(sup, 'post', `/${target!.id}/review`).send({ to: 'approved' }).expect(200);
+      const on = await ctx.build('design_turn', query);
+      expect(on.block).toContain('<tatva_relations>');
+      expect(on.block).toContain(target!.explanation);
+      expect(on.detail).toMatchObject({ relations: 1, outcome: 'ok' });
+    } finally {
+      await h.db.sql`
+        UPDATE settings SET value = '{"enabled":false,"capabilities":[]}'::jsonb
+         WHERE key = 'ai.workflows.context'`;
+      await h.db.sql`
+        UPDATE knowledge_relations SET review_state = 'unreviewed', reviewed_by = NULL, reviewed_at = NULL
+         WHERE id = ${target!.id}`;
+    }
   });
 
   it('returns 404 for an unknown relation', async () => {
