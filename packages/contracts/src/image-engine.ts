@@ -1,4 +1,5 @@
 import { AiCapability, AiRunErrorCode, AiRunStatus, ImageAspect } from './ai';
+import { DesignOutputStatus } from './design-status';
 import { z } from './zod';
 
 const isoInstant = z.iso.datetime({ offset: false });
@@ -82,6 +83,65 @@ export const ImageGenerateBody = z
   .strict();
 export type ImageGenerateBody = z.infer<typeof ImageGenerateBody>;
 
+/**
+ * AI3-07: "Start from an idea". A picture with no source photo, in one of four categories. The
+ * member fills a short structured brief; the API compiles it with the category's stored prompt
+ * (`ai_prompts`, capability `image_generate`, version `<category>_concept.p1`) and the active
+ * instruction rules of the category's workflow, and starts an `image_generate` run. Every result
+ * is a `visual_concept` (a picture to explore a look; sizes and safety are not checked).
+ */
+export const CONCEPT_CATEGORIES = ['furniture', 'ceiling', 'wall', 'exterior'] as const;
+export const ConceptCategory = z.enum(CONCEPT_CATEGORIES);
+export type ConceptCategory = z.infer<typeof ConceptCategory>;
+
+/** What each category is about: a closed list per category (the brief's `subject`). */
+export const CONCEPT_SUBJECTS: Readonly<Record<ConceptCategory, readonly string[]>> = {
+  furniture: [
+    'sofa',
+    'bed',
+    'wardrobe',
+    'dining_table',
+    'chair',
+    'tv_unit',
+    'study_desk',
+    'bookshelf',
+    'coffee_table',
+    'shoe_rack',
+    'pooja_unit',
+    'other',
+  ],
+  ceiling: ['living_room', 'bedroom', 'kitchen', 'dining', 'kids_room', 'pooja_room', 'other'],
+  wall: ['feature_wall', 'tv_wall', 'bed_back_wall', 'entrance_wall', 'pooja_wall', 'other'],
+  exterior: ['independent_house', 'villa', 'row_house', 'apartment_block', 'shop_front', 'other'],
+};
+
+export const ConceptBrief = z
+  .object({
+    category: ConceptCategory,
+    subject: z.string().min(1).max(40),
+    style: words(60).optional(),
+    materials: z.array(words(40)).max(5).optional(),
+    colours: z.array(words(40)).max(5).optional(),
+    notes: words(500).optional(),
+  })
+  .strict()
+  .superRefine((b, ctx) => {
+    if (!CONCEPT_SUBJECTS[b.category].includes(b.subject))
+      ctx.addIssue({ code: 'custom', path: ['subject'], message: 'subject_not_in_category' });
+  });
+export type ConceptBrief = z.infer<typeof ConceptBrief>;
+
+/** `POST /ai/images/concepts` (AI3-07): one to four pictures from a brief. 202 with the run. */
+export const ImageConceptBody = z
+  .object({
+    brief: ConceptBrief,
+    count: z.number().int().min(1).max(4),
+    aspect: ImageAspect.exclude(['auto']).optional(),
+    ...homeProject,
+  })
+  .strict();
+export type ImageConceptBody = z.infer<typeof ImageConceptBody>;
+
 /** `POST /ai/images/{outputId}/outpaint`: widen a picture to a new shape. */
 export const OutpaintBody = z
   .object({
@@ -128,6 +188,10 @@ export const AiImageRun = z
     notes: z.array(z.string()),
     home_project_id: id.nullable(),
     created_at: isoInstant,
+    /** AI3-07: on a "Start from an idea" run, its category; absent on other runs. */
+    concept_category: ConceptCategory.optional(),
+    /** AI3-07: `visual_concept` for a picture made from words (no design behind it). */
+    design_status: DesignOutputStatus.optional(),
   })
   .strict();
 export type AiImageRun = z.infer<typeof AiImageRun>;
@@ -152,6 +216,16 @@ export const ImageRunParams = {
       instruction: z.string(),
       concepts: z.number().int().min(1).max(4),
       aspect: z.string().optional(),
+      /** AI3-07: a "Start from an idea" run: the brief and the stored prompt version it used. */
+      concept: z
+        .object({
+          category: ConceptCategory,
+          brief: ConceptBrief,
+          prompt_version: z.string().min(1).max(60),
+          rules: z.number().int().min(0),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   image_outpaint: z

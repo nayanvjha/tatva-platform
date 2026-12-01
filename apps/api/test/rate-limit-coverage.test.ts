@@ -186,6 +186,7 @@ describe('Track C rate-limit coverage (D-TC-109)', () => {
       'POST /api/v1/ai/images/:outputId/enhance',
       'POST /api/v1/ai/images/:outputId/outpaint',
       'POST /api/v1/ai/images/:outputId/upscale',
+      'POST /api/v1/ai/images/concepts',
       'POST /api/v1/ai/images/generate',
       'POST /api/v1/workspace/projects/:id/masked-edits',
       'POST /api/v1/workspace/projects/:id/variations',

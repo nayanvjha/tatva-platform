@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   EnhanceBody,
+  ImageConceptBody,
   ImageGenerateBody,
   OutpaintBody,
   UpscaleBody,
@@ -122,6 +123,22 @@ export class ImageEngineController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AiImageRun> {
     const r = await this.engine.generate(actor, body, key);
+    if (r.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return r.run;
+  }
+
+  /** AI3-07: "Start from an idea" (furniture, ceiling, wall or exterior concept). */
+  @Post('ai/images/concepts')
+  @Access(HOMEOWNER)
+  @RateLimit(L_GENERATE)
+  @HttpCode(202)
+  async concept(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(ImageConceptBody)) body: ImageConceptBody,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AiImageRun> {
+    const r = await this.engine.concept(actor, body, key);
     if (r.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return r.run;
   }

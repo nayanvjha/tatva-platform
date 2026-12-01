@@ -2,7 +2,7 @@ import type { AiCapability } from '@tatva/contracts';
 import type { WorkflowDefinition, WorkflowId, WorkflowStep } from './types';
 
 /**
- * AI3-05: the six Tatva workflows (TATVA-AI-3-IMPLEMENTATION-PROMPTS.md, AI3-05). Steps run in the
+ * AI3-05: the six Tatva workflows (AI3-07 adds three "Start from an idea" workflows) (TATVA-AI-3-IMPLEMENTATION-PROMPTS.md, AI3-05). Steps run in the
  * order listed. Capabilities named here exist today; a step whose capability is built by a later
  * prompt (the furniture spec of AI3-09) names none yet and runs nowhere until it does.
  *
@@ -19,6 +19,33 @@ const DESIGN_KINDS = [
   'wall',
   'principle',
 ] as const;
+
+/**
+ * AI3-07: a "Start from an idea" picture with no photo: the member's structured brief (form fields,
+ * compiled in code with the stored category prompt), the active instruction rules of the domains,
+ * one `image_generate` call, then the member's review. The brief step is a Claude step that is
+ * optional: the form already gives the structure, so no Claude call is made today.
+ */
+function ideaSteps(): readonly WorkflowStep[] {
+  return [
+    { id: 'brief', executor: 'claude', optional: true, produces: 'concept_brief' },
+    {
+      id: 'rules',
+      executor: 'retrieval',
+      tool: 'instruction_rules',
+      optional: true,
+      produces: 'instruction_rules',
+    },
+    {
+      id: 'concept',
+      executor: 'gemini',
+      capability: 'image_generate',
+      optional: false,
+      produces: 'concept_image',
+    },
+    { id: 'review', executor: 'human', optional: false, produces: 'review_decision' },
+  ];
+}
 
 export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
   room_redesign: {
@@ -223,6 +250,27 @@ export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
         produces: 'reply',
       },
     ],
+  },
+  ceiling_concept: {
+    id: 'ceiling_concept',
+    title: 'Picture a ceiling idea',
+    domains: ['ceiling', 'interior', 'lighting', 'materials'],
+    knowledgeKinds: DESIGN_KINDS,
+    steps: ideaSteps(),
+  },
+  wall_concept: {
+    id: 'wall_concept',
+    title: 'Picture a wall idea',
+    domains: ['wall', 'interior', 'materials', 'decor'],
+    knowledgeKinds: DESIGN_KINDS,
+    steps: ideaSteps(),
+  },
+  exterior_concept: {
+    id: 'exterior_concept',
+    title: 'Picture an exterior facade idea',
+    domains: ['exterior', 'architecture', 'materials'],
+    knowledgeKinds: DESIGN_KINDS,
+    steps: ideaSteps(),
   },
 };
 

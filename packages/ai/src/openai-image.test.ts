@@ -214,7 +214,7 @@ describe('OpenAiImageAdapter (ARD 03B)', () => {
 
   it('publishes its features', () => {
     expect(ProviderFeatures.parse(new OpenAiImageAdapter(KEY).features)).toMatchObject({
-      ops: ['editImage'],
+      ops: ['editImage', 'generateImage'],
       mask: 'guidance',
       seed: false,
       max_refs: 4,

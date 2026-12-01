@@ -5,7 +5,9 @@ import type {
   AiRunErrorCode,
   AiRunStatus,
   EnhanceBody,
+  ConceptCategory,
   FeatureFlagId,
+  ImageConceptBody,
   ImageGenerateBody,
   ImageResultLabel,
   OutpaintBody,
@@ -14,7 +16,8 @@ import type {
   WorkspaceEditCreate,
   WorkspaceEditView,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { compileConceptInstruction, conceptDomains, conceptPromptVersion } from '@tatva/ai';
+import { activeInstructionRules, type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
@@ -242,6 +245,40 @@ export class ImageEngineService {
     });
   }
 
+  /**
+   * AI3-07 `POST /ai/images/concepts`: "Start from an idea". The same gates as `generate` (flag, then
+   * the gateway's preflight); then the category's stored prompt (seed 102, read by exact version; a
+   * missing row answers "not set up yet"), the active instruction rules of its domains, and the
+   * brief compiled into the run's words. The brief and the prompt version are kept on the run.
+   */
+  async concept(actor: UserActor, body: ImageConceptBody, key: string | undefined) {
+    await this.on('image_generate');
+    await this.gateway.preflight(actor, 'image_generate');
+    const category = body.brief.category;
+    const version = conceptPromptVersion(category);
+    const [prompt] = await this.db.sql<{ template: string }[]>`
+      SELECT template FROM ai_prompts
+       WHERE capability = 'image_generate'::ai_capability AND version = ${version}`;
+    if (!prompt) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    const rules = await activeInstructionRules(this.db.sql, conceptDomains(category));
+    const compiled = compileConceptInstruction({
+      template: prompt.template,
+      brief: body.brief,
+      rules,
+    });
+    return this.start(actor, 'image_generate', {
+      inputFileIds: [],
+      params: {
+        instruction: compiled.instruction,
+        concepts: body.count,
+        ...(body.aspect ? { aspect: body.aspect } : {}),
+        concept: { category, brief: body.brief, prompt_version: version, rules: compiled.rules },
+      },
+      key,
+      homeProjectId: body.home_project_id,
+    });
+  }
+
   async outpaint(actor: UserActor, outputId: string, body: OutpaintBody, key: string | undefined) {
     await this.on('image_outpaint');
     await this.gateway.preflight(actor, 'image_outpaint');
@@ -366,6 +403,23 @@ export class ImageEngineService {
       notes: out.notes ?? [],
       home_project_id: r.project_id,
       created_at: iso(r.created_at),
+      ...(r.capability === 'image_generate'
+        ? {
+            // AI3-07: a picture from words has no design behind it.
+            design_status: 'visual_concept' as const,
+            ...(conceptOf(params) ? { concept_category: conceptOf(params)! } : {}),
+          }
+        : {}),
     };
   }
+}
+
+const CATEGORIES: readonly string[] = ['furniture', 'ceiling', 'wall', 'exterior'];
+
+/** The category of a stored concept run, or null (an older or plain generate run). */
+function conceptOf(params: Record<string, unknown>): ConceptCategory | null {
+  const c = params.concept as { category?: unknown } | undefined;
+  return typeof c?.category === 'string' && CATEGORIES.includes(c.category)
+    ? (c.category as ConceptCategory)
+    : null;
 }

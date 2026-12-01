@@ -59946,6 +59946,26 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "concept_category": {
+            "type": "string",
+            "enum": [
+              "furniture",
+              "ceiling",
+              "wall",
+              "exterior"
+            ]
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
           }
         },
         "required": [

@@ -6,6 +6,7 @@ import {
   type CostEstimate,
   type ImageConcept,
   type ImageEditRequest,
+  type ImageGenerateRequest,
   type ImageResult,
   type ImageRole,
   type ProviderFeatures,
@@ -69,7 +70,8 @@ type SizeAspect = keyof typeof SIZES;
  * 23 Nov 2026).
  */
 export const OPENAI_IMAGE_FEATURES: ProviderFeatures = {
-  ops: ['editImage'],
+  // AI3-07: `generateImage` is the text-to-image fallback (`POST /v1/images/generations`).
+  ops: ['editImage', 'generateImage'],
   mask: 'guidance',
   seed: false,
   max_refs: 4,
@@ -242,13 +244,123 @@ export class OpenAiImageAdapter implements AiProvider {
     };
   }
 
+  /**
+   * AI3-07: the text-to-image fallback. `POST /v1/images/generations` as JSON with `model`, `prompt`,
+   * `n`, `size`, `quality`, `output_format` and `moderation`; the reply's `data[].b64_json` (image
+   * guide https://developers.openai.com/api/docs/guides/image-generation, read 1 Dec 2026: the curl
+   * example's path, "set the `n` parameter to generate multiple images at once", the recommended
+   * sizes 1024x1024, 1536x1024 and 1024x1536, quality `low`, `medium`, `high` for earlier models,
+   * `output_format` default png, `moderation` `auto` or `low`). References are not sent: the
+   * generations call takes no input image, so they are dropped with a note.
+   */
+  async generateImage(req: ImageGenerateRequest): Promise<ImageResult> {
+    const started = Date.now();
+    if (req.seed !== undefined) throw new AiProviderError('bad_request', 'seed_unsupported');
+    if (req.output?.long_edge && req.output.long_edge > OPENAI_IMAGE_FEATURES.max_long_edge)
+      throw new AiProviderError('bad_request', 'long_edge_unsupported');
+    const aspect = req.output?.aspect;
+    const notes: string[] = [];
+    // As a fallback it must answer any aspect the route's primary takes: an aspect without its own
+    // documented size goes to the nearest of the three, with a note (a 4:3 idea becomes 1536x1024).
+    let size: string;
+    if (aspect && aspect !== 'auto' && !(aspect in SIZES)) {
+      const [w, h] = aspect.split(':').map(Number) as [number, number];
+      if (!(w > 0 && h > 0)) throw new AiProviderError('bad_request', 'aspect_unsupported');
+      size = openAiSize(undefined, w, h);
+      notes.push(`aspect_fitted:${aspect}:${size}`);
+    } else size = openAiSize(aspect, 1, 1);
+    if ((req.references ?? []).length > 0) notes.push('reference_dropped');
+    const wanted = req.output?.format;
+    if (wanted && wanted !== 'png') notes.push(`format_ignored:${wanted}`);
+    const prompt = req.negative?.trim()
+      ? `${req.instruction} Do not show: ${req.negative.trim()}.`
+      : req.instruction;
+    if (req.negative?.trim()) notes.push('negative_folded');
+    const concepts: ImageConcept[] = [];
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let left = req.concepts;
+    while (left > 0) {
+      const n = Math.min(left, OPENAI_IMAGE_FEATURES.n_per_call);
+      const res = await safeFetch(
+        `${BASE_URL}/v1/images/generations`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${this.apiKey}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: req.model_id,
+            prompt,
+            n,
+            size,
+            quality: 'medium',
+            output_format: 'png',
+            moderation: 'auto',
+          }),
+        },
+        OPENAI_IMAGE_SAFETY,
+        this.fetchImpl,
+      );
+      const failed = statusError(res.status, res.body);
+      if (failed) throw failed;
+      let reply: OpenAiImageReply;
+      try {
+        reply = JSON.parse(new TextDecoder().decode(res.body)) as OpenAiImageReply;
+      } catch {
+        throw new AiProviderError('malformed', 'invalid_json');
+      }
+      const data = reply.data ?? [];
+      if (data.length === 0) throw new AiProviderError('malformed', 'no_image');
+      for (const d of data) {
+        if (!d.b64_json) throw new AiProviderError('malformed', 'no_image');
+        const bytes = new Uint8Array(Buffer.from(d.b64_json, 'base64'));
+        const dims = imageSize(bytes);
+        if (!dims) throw new AiProviderError('malformed', 'unreadable_image');
+        concepts.push({ bytes, mime: 'image/png', width: dims.width, height: dims.height });
+      }
+      tokensIn += reply.usage?.input_tokens ?? 0;
+      tokensOut += reply.usage?.output_tokens ?? 0;
+      left -= n;
+    }
+    return {
+      concepts: concepts.slice(0, req.concepts),
+      usage: {
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+        images_out: Math.min(concepts.length, req.concepts),
+      },
+      provider: OPENAI_IMAGE_ADAPTER,
+      model_id: req.model_id,
+      region: 'global',
+      latency_ms: Date.now() - started,
+      notes,
+      seed_used: null,
+    };
+  }
+
   estimate(
     op: AiOperation,
-    req: StructuredRequest | ImageEditRequest | SegmentRequest,
+    req: StructuredRequest | ImageEditRequest | SegmentRequest | ImageGenerateRequest,
   ): CostEstimate {
-    if (op !== 'editImage')
-      return { paise: 0, basis: 'openai-image: only image edits are routed here' };
-    const r = req as ImageEditRequest;
+    if (op !== 'editImage' && op !== 'generateImage')
+      return { paise: 0, basis: 'openai-image: only image edits and generations are routed here' };
+    // A generation sends no input image (references are dropped), so only output images are priced.
+    const r =
+      op === 'generateImage'
+        ? (() => {
+            const g = req as ImageGenerateRequest;
+            return {
+              model_id: g.model_id,
+              output: g.output,
+              concepts: g.concepts,
+              images: [],
+              mask: undefined,
+              options: undefined,
+            };
+          })()
+        : (req as ImageEditRequest);
     const base = r.images[0];
     const size = openAiSize(r.output?.aspect, base?.width ?? 1, base?.height ?? 1);
     const line = size === '1024x1024' ? PRICE.square : PRICE.wide;
