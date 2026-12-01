@@ -1,4 +1,4 @@
--- 0100 paper presets for canvas PDF exports (Scenario 2 W2.01).
+-- 0101 paper presets for canvas PDF exports (Scenario 2 W2.01).
 -- * `canvas_exports.paper`: the page a PDF export is fitted to: A4 or A3, portrait or landscape. Null
 --   keeps the existing behaviour (one page per frame at the frame's own size).
 -- * Additive, nullable. Rollback: drop the column.

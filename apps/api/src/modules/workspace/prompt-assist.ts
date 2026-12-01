@@ -23,6 +23,7 @@ import type { Sql } from 'postgres';
 import { CapabilityOutputInvalid, CapabilityRun, estimateCall } from '../ai/call-capability';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
+import { WorkflowContextService } from '../ai/workflow-context.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 
@@ -50,6 +51,7 @@ export class PromptAssistService {
     @Inject(AI_REGISTRY) private readonly registry: AiRegistry,
     private readonly settings: SettingsService,
     private readonly gateway: AiGatewayService,
+    private readonly workflowContext: WorkflowContextService,
   ) {}
 
   async improve(
@@ -90,11 +92,14 @@ export class PromptAssistService {
     const schema = (
       typeof prompt.schema === 'string' ? JSON.parse(prompt.schema) : prompt.schema
     ) as JsonSchema;
+    // AI3-05: rules and knowledge after the stored system text when `ai.workflows.context` lists
+    // design_spec (off by seed: the text is unchanged and nothing else is read).
+    const ctx = await this.workflowContext.build('design_spec', { text: words });
     const req: StructuredRequest = {
       capability: 'design_spec',
       model_id: resolved.modelId,
       prompt_version: PROMPT_ASSIST_VERSION,
-      system: prompt.system,
+      system: this.workflowContext.apply(prompt.system, ctx),
       user_text: [prompt.template, `Length limit: ${max} characters.`, `Words: ${words}`]
         .join('\n')
         .slice(0, 8000),
@@ -205,7 +210,7 @@ export class PromptAssistService {
         }
       }
 
-      await this.handle.sql.begin(async (tx) => {
+      const runId = await this.handle.sql.begin(async (tx) => {
         const runRowId = await run.finish(tx as unknown as Sql, {
           status: status as 'done' | 'failed' | 'blocked_policy',
           provider,
@@ -235,7 +240,10 @@ export class PromptAssistService {
         INSERT INTO ai_usage (user_id, capability, period_start, count)
         VALUES (${me}, 'design_spec', ${periodStart}::date, 1)
         ON CONFLICT (user_id, capability, period_start) DO UPDATE SET count = ai_usage.count + 1`;
+        return runRowId;
       });
+      // After the commit, so a failed event write can never undo the run (it never throws).
+      await this.workflowContext.record(runId, ctx);
 
       if (output) return { prompt: output.prompt.slice(0, max) };
       if (status === 'blocked_policy')

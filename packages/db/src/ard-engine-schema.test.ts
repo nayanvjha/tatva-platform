@@ -235,7 +235,8 @@ describe('worker insert grant (D-ARD-23)', () => {
       ['tatva_worker', 'design_projects', 'UPDATE', true],
       ['tatva_app', 'workspace_turns', 'INSERT', true],
       ['tatva_app', 'ai_run_events', 'SELECT', true],
-      ['tatva_app', 'ai_run_events', 'INSERT', false],
+      // AI3-05 (0100): the API writes `workflow_context` events for its inline runs.
+      ['tatva_app', 'ai_run_events', 'INSERT', true],
       ['tatva_app', 'ai_eval_ratings', 'SELECT', false],
       ['tatva_ai', 'workspace_specs', 'INSERT', true],
       ['tatva_ai', 'ai_run_events', 'INSERT', true],

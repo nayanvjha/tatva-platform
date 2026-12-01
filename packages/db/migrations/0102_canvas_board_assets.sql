@@ -1,4 +1,4 @@
--- 0101 project asset rows for canvases copied from A4 boards (Scenario 2 W2.01).
+-- 0102 project asset rows for canvases copied from A4 boards (Scenario 2 W2.01).
 -- * J-56 copied each A4 board into a canvas in the board's project but did not list the canvas in the
 --   project's assets. This adds the missing row once per canvas, with provenance origin `board`.
 -- * Idempotent: a canvas already listed in its project is skipped. No row is changed or removed.

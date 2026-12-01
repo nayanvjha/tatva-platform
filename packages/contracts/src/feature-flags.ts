@@ -1025,7 +1025,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('admin_job_failures')],
     note: 'G-26 (TD-13, TD-14): every worker queue writes its final failures to job_failures (ids only) and Sentry; the console Queues page lists them, and Ops retry or discard with a reason (audited job_failure.retry and job_failure.discard). The list reads with the switch off; retry and discard need it on.',
   },
-  // Scenario 2 W2.02: Make a brief from a board. Seeded off (seed 100).
+  // Scenario 2 W2.02: Make a brief from a board. Seeded off (seed 101).
   {
     id: 'board_brief',
     title: 'Board to brief',

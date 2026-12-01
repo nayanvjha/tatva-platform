@@ -180,6 +180,9 @@ export class AdminAiReadService {
       this.settings.getOptional(SETTING.aiCapabilities.key, SETTING.aiCapabilities.schema),
       this.gateway.monthSpend(),
     ]);
+    const workflowContext = await this.settings
+      .getOptional(SETTING.aiWorkflowsContext.key, SETTING.aiWorkflowsContext.schema)
+      .catch(() => undefined);
     const prompts = await this.db.sql<{ capability: AiCapability; version: string }[]>`
       SELECT capability::text AS capability, version FROM ai_prompts WHERE active ORDER BY capability`;
     const registered = new Set(this.registry.names());
@@ -192,6 +195,7 @@ export class AdminAiReadService {
       providers: providers ?? {},
       capabilities: caps ?? {},
       active_prompts: Object.fromEntries(prompts.map((p) => [p.capability, p.version])),
+      ...(workflowContext ? { workflow_context: workflowContext } : {}),
       adapters: this.knownAdapters()
         .filter((a) => AI_PROVIDER_NAME_PATTERN.test(a))
         .map((name) => ({ name, set_up: registered.has(name) })),
