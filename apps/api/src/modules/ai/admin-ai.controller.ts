@@ -246,6 +246,9 @@ export class AdminAiController {
           refuse('capabilities', 'invalid_capabilities');
         await put(SETTING.aiCapabilities.key, merged);
       }
+      // AI3-05: the workflow context switch, replaced whole (the schema checked it).
+      if (body.workflow_context !== undefined)
+        await put(SETTING.aiWorkflowsContext.key, body.workflow_context);
       if (body.prompt_activation) {
         const { capability, version } = body.prompt_activation;
         const found = await tx.execute<{ id: string }>(
