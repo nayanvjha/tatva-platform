@@ -23,6 +23,12 @@ export const AiWorkflowsContextSetting = z
     capabilities: z
       .array(AiWorkflowContextCapability)
       .max(AiWorkflowContextCapability.options.length),
+    /**
+     * IE-M4: also add the approved design relations (`knowledge_relations`) of the request's style,
+     * materials and room, each with its explanation. Absent or false means off (seed 100 has no
+     * field). Only applies to a capability the switch above already covers.
+     */
+    relations: z.boolean().optional(),
   })
   .strict();
 export type AiWorkflowsContextSetting = z.infer<typeof AiWorkflowsContextSetting>;
