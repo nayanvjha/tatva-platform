@@ -1,3 +1,15 @@
+import {
+  BoardBrief,
+  BoardBriefList,
+  BoardBriefPatch,
+  BoardBriefStarted,
+  BoardPlanStartBody,
+  BoardPlanStartResult,
+  BoardRoomImageList,
+  BoardRoomImageStart,
+  BoardRoomImageStarted,
+  InterpretBoard,
+} from '../board-brief';
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
   CanvasFileVariant,
@@ -146,5 +158,121 @@ export function registerCanvasDocuments(
       query: z.object({ variant: CanvasFileVariant }),
     },
     responses: { 302: { description: 'Redirect to a short-lived link' }, 404: missing },
+  });
+  // Scenario 2 W2.04: Plan this.
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/to-plan',
+    operationId: 'startCanvasBoardPlan',
+    summary:
+      'Plan this: the missing measurements, or a plan saved in the home project from an approved board brief (W2.04)',
+    tags,
+    security,
+    request: { params: one, body: json(BoardPlanStartBody) },
+    responses: {
+      200: ok(
+        'Needs measurements, or ready',
+        registry.register('BoardPlanStartResult', BoardPlanStartResult),
+      ),
+      400: error('VALIDATION_FAILED (sizes out of range)'),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      404: error('NOT_FOUND, AI_RUN_NOT_FOUND'),
+      409: error('BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT'),
+    },
+  });
+
+  // Scenario 2 W2.03: Show me this room (a Tatva AI room picture from an approved board brief).
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/room-image',
+    operationId: 'startCanvasRoomImage',
+    summary:
+      'Start a Tatva AI room picture from an approved board brief (owner or editor; Idempotency-Key required) (W2.03)',
+    tags,
+    security,
+    request: { params: one, body: json(BoardRoomImageStart) },
+    responses: {
+      200: ok('Run started', registry.register('BoardRoomImageStarted', BoardRoomImageStarted)),
+      400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      404: error('NOT_FOUND, FEATURE_OFF, AI_RUN_NOT_FOUND'),
+      409: error('BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT'),
+      429: error('AI_LIMIT_REACHED, spend envelope or rate limited'),
+      503: error('AI_DISABLED (capability_off, not_set_up)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/room-images',
+    operationId: 'listCanvasRoomImages',
+    summary:
+      'The room picture runs of a canvas with their outputs and whether each is placed (W2.03)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('Runs', registry.register('BoardRoomImageList', BoardRoomImageList)),
+      404: missing,
+    },
+  });
+
+  // Scenario 2 W2.02: Make a brief from a project canvas.
+  const brief = registry.register('BoardBrief', BoardBrief);
+  const briefParams = z.object({ id: z.uuid(), runId: z.uuid() });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/interpret',
+    operationId: 'interpretCanvasBoard',
+    summary: 'Make a brief: Tatva AI reads the visible board items once (owner or editor) (W2.02)',
+    tags,
+    security,
+    request: { params: one, body: json(InterpretBoard) },
+    responses: {
+      200: ok('Draft brief', registry.register('BoardBriefStarted', BoardBriefStarted)),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      404: missing,
+      409: error('CANVAS_NOT_IN_PROJECT'),
+      429: error('AI_LIMIT_REACHED or rate limited'),
+      503: error('AI_DISABLED (capability_off, not_set_up, provider_unavailable)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/briefs',
+    operationId: 'listCanvasBoardBriefs',
+    summary: 'The board briefs of a canvas, newest first; a viewer sees approved ones (W2.02)',
+    tags,
+    security,
+    request: { params: one },
+    responses: {
+      200: ok('Briefs', registry.register('BoardBriefList', BoardBriefList)),
+      404: missing,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/canvas/documents/{id}/brief/{runId}',
+    operationId: 'getCanvasBoardBrief',
+    summary: 'One board brief (W2.02)',
+    tags,
+    security,
+    request: { params: briefParams },
+    responses: { 200: ok('Brief', brief), 404: error('NOT_FOUND, AI_RUN_NOT_FOUND') },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/canvas/documents/{id}/brief/{runId}',
+    operationId: 'patchCanvasBoardBrief',
+    summary: 'Edit, approve or use a board brief (owner or editor) (W2.02)',
+    tags,
+    security,
+    request: { params: briefParams, body: json(BoardBriefPatch) },
+    responses: {
+      200: ok('Brief', brief),
+      400: error('VALIDATION_FAILED'),
+      403: error('FORBIDDEN'),
+      404: error('NOT_FOUND, AI_RUN_NOT_FOUND'),
+      409: error('BRIEF_APPROVED, INVALID_STATE (stale version or not approved)'),
+    },
   });
 }

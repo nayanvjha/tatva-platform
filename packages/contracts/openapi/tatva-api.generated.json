@@ -278,6 +278,9 @@
                   "MASK_SIZE",
                   "CANVAS_VERSION_CONFLICT",
                   "CANVAS_LIMIT_REACHED",
+                  "CANVAS_NOT_IN_PROJECT",
+                  "BRIEF_APPROVED",
+                  "BRIEF_NOT_APPROVED",
                   "CANVAS_EXPORT_ACTIVE",
                   "CANVAS_COMMENT_NOT_ALLOWED",
                   "CANVAS_SHARE_REVOKED",
@@ -1879,6 +1882,34 @@
                   "missing"
                 ]
               },
+              "ai_project_chat": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2662,6 +2693,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "board_brief": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -2741,6 +2800,7 @@
                     "ai_workspace_chat",
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
+                    "ai_project_chat",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2768,7 +2828,8 @@
                     "plan_export_ifc",
                     "plan_export_boq_xlsx",
                     "credits",
-                    "admin_job_failures"
+                    "admin_job_failures",
+                    "board_brief"
                   ]
                 },
                 "title": {
@@ -2849,6 +2910,7 @@
                     "ai_workspace_chat",
                     "ai_workspace_segmentation",
                     "ai_workspace_scene",
+                    "ai_project_chat",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2877,6 +2939,7 @@
                     "plan_export_boq_xlsx",
                     "credits",
                     "admin_job_failures",
+                    "board_brief",
                     null
                   ]
                 },
@@ -2936,6 +2999,7 @@
                       "ai_workspace_chat",
                       "ai_workspace_segmentation",
                       "ai_workspace_scene",
+                      "ai_project_chat",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -2963,7 +3027,8 @@
                       "plan_export_ifc",
                       "plan_export_boq_xlsx",
                       "credits",
-                      "admin_job_failures"
+                      "admin_job_failures",
+                      "board_brief"
                     ]
                   }
                 },
@@ -52790,6 +52855,62 @@
                   ],
                   "format": "uuid"
                 },
+                "figures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "pattern": "^r[1-9]\\.n[0-9]{1,2}$"
+                      },
+                      "tool": {
+                        "type": "string",
+                        "enum": [
+                          "size_pieces",
+                          "check_clearances",
+                          "compute_quantities",
+                          "lookup_knowledge",
+                          "get_project_memory"
+                        ]
+                      },
+                      "value": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "mm",
+                          "m",
+                          "m2",
+                          "nos",
+                          "pct"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": [
+                          "estimate",
+                          "measured"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "tool",
+                      "value",
+                      "unit",
+                      "label",
+                      "basis"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 12
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -59825,6 +59946,26 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "concept_category": {
+            "type": "string",
+            "enum": [
+              "furniture",
+              "ceiling",
+              "wall",
+              "exterior"
+            ]
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
           }
         },
         "required": [
@@ -60381,6 +60522,657 @@
         "required": [
           "document",
           "elements"
+        ],
+        "additionalProperties": false
+      },
+      "BoardPlanStartResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "needs_measurements"
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "enum": [
+                        "plot_width_mm",
+                        "plot_depth_mm",
+                        "room_type",
+                        "room_length_mm",
+                        "room_width_mm",
+                        "requirements"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 6
+              }
+            },
+            "required": [
+              "status",
+              "missing"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "whole_home",
+                  "one_room"
+                ]
+              },
+              "placed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "maxItems": 20
+              },
+              "left_out": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "words": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 300
+                    }
+                  },
+                  "required": [
+                    "words",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              },
+              "assumed": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "maxItems": 30
+              }
+            },
+            "required": [
+              "status",
+              "plan_id",
+              "mode",
+              "placed",
+              "left_out",
+              "assumed"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "BoardRoomImageStarted": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "text",
+              "photo"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "mode",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "BoardRoomImageList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "partial",
+                    "done",
+                    "failed",
+                    "cancelled",
+                    "blocked_policy"
+                  ]
+                },
+                "error_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 64
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "photo"
+                  ]
+                },
+                "brief_run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "brief_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 50
+                },
+                "picture_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 3
+                },
+                "words_only_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 50
+                },
+                "notes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "maxItems": 30
+                },
+                "outputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "file_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "placed": {
+                        "type": "boolean"
+                      },
+                      "copied_reference": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "output_id",
+                      "file_id",
+                      "placed",
+                      "copied_reference"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "run_id",
+                "status",
+                "error_code",
+                "mode",
+                "brief_run_id",
+                "brief_version",
+                "element_ids",
+                "picture_ids",
+                "words_only_ids",
+                "notes",
+                "outputs",
+                "mine",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "BoardBrief": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "edited",
+              "approved"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "style",
+                    "palette",
+                    "material",
+                    "furniture",
+                    "room"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "hex": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "style_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "source_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "minItems": 1,
+                  "maxItems": 20
+                },
+                "kept": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "text",
+                "hex",
+                "style_id",
+                "source_ids",
+                "kept"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 30
+          },
+          "words_only_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 200
+          },
+          "used": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "run_id",
+          "document_id",
+          "state",
+          "fields",
+          "words_only_ids",
+          "used",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "BoardBriefStarted": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done"
+            ]
+          },
+          "brief": {
+            "type": "object",
+            "properties": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "document_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "edited",
+                  "approved"
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "style",
+                        "palette",
+                        "material",
+                        "furniture",
+                        "room"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "hex": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "style_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "source_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "minItems": 1,
+                      "maxItems": 20
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "text",
+                    "hex",
+                    "style_id",
+                    "source_ids",
+                    "kept"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 30
+              },
+              "words_only_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maxItems": 200
+              },
+              "used": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "run_id",
+              "document_id",
+              "state",
+              "fields",
+              "words_only_ids",
+              "used",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "brief"
+        ],
+        "additionalProperties": false
+      },
+      "BoardBriefList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "document_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "edited",
+                    "approved"
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "style",
+                          "palette",
+                          "material",
+                          "furniture",
+                          "room"
+                        ]
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "hex": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "style_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "source_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "minItems": 1,
+                        "maxItems": 20
+                      },
+                      "kept": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "text",
+                      "hex",
+                      "style_id",
+                      "source_ids",
+                      "kept"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 30
+                },
+                "words_only_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 200
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "run_id",
+                "document_id",
+                "state",
+                "fields",
+                "words_only_ids",
+                "used",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
@@ -124125,11 +124917,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "home_project_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
-                "required": [
-                  "title"
-                ],
                 "additionalProperties": false
               }
             }
@@ -124903,6 +125696,41 @@
                       "source": {
                         "type": "string",
                         "enum": [
+                          "ai_output"
+                        ]
+                      },
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "parent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "output_id",
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
                           "palette"
                         ]
                       },
@@ -125205,6 +126033,919 @@
           },
           "404": {
             "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/to-plan": {
+      "post": {
+        "operationId": "startCanvasBoardPlan",
+        "summary": "Plan this: the missing measurements, or a plan saved in the home project from an approved board brief (W2.04)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brief_run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "whole_home",
+                      "one_room"
+                    ]
+                  },
+                  "measurements": {
+                    "type": "object",
+                    "properties": {
+                      "plot_width_mm": {
+                        "type": "integer",
+                        "minimum": 3000,
+                        "maximum": 60000
+                      },
+                      "plot_depth_mm": {
+                        "type": "integer",
+                        "minimum": 3000,
+                        "maximum": 60000
+                      },
+                      "room": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "living",
+                              "bedroom",
+                              "master_bedroom",
+                              "kids_bedroom",
+                              "kitchen",
+                              "dining",
+                              "bathroom",
+                              "balcony",
+                              "study",
+                              "pooja",
+                              "foyer",
+                              "utility",
+                              "other"
+                            ]
+                          },
+                          "length_mm": {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 60000
+                          },
+                          "width_mm": {
+                            "type": "integer",
+                            "minimum": 1000,
+                            "maximum": 60000
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "length_mm",
+                          "width_mm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "brief_run_id",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Needs measurements, or ready",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardPlanStartResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (sizes out of range)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, AI_RUN_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/room-image": {
+      "post": {
+        "operationId": "startCanvasRoomImage",
+        "summary": "Start a Tatva AI room picture from an approved board brief (owner or editor; Idempotency-Key required) (W2.03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brief_run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "exclude_element_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "brief_run_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Run started",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardRoomImageStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, FEATURE_OFF, AI_RUN_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BRIEF_NOT_APPROVED or CANVAS_NOT_IN_PROJECT",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_LIMIT_REACHED, spend envelope or rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (capability_off, not_set_up)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/room-images": {
+      "get": {
+        "operationId": "listCanvasRoomImages",
+        "summary": "The room picture runs of a canvas with their outputs and whether each is placed (W2.03)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardRoomImageList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/interpret": {
+      "post": {
+        "operationId": "interpretCanvasBoard",
+        "summary": "Make a brief: Tatva AI reads the visible board items once (owner or editor) (W2.02)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "include_notes": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft brief",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardBriefStarted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CANVAS_NOT_IN_PROJECT",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_LIMIT_REACHED or rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (capability_off, not_set_up, provider_unavailable)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/briefs": {
+      "get": {
+        "operationId": "listCanvasBoardBriefs",
+        "summary": "The board briefs of a canvas, newest first; a viewer sees approved ones (W2.02)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Briefs",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardBriefList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/brief/{runId}": {
+      "get": {
+        "operationId": "getCanvasBoardBrief",
+        "summary": "One board brief (W2.02)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brief",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardBrief"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, AI_RUN_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchCanvasBoardBrief",
+        "summary": "Edit, approve or use a board brief (owner or editor) (W2.02)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "kept": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 30
+                  },
+                  "approve": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "use": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Brief",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardBrief"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND, AI_RUN_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BRIEF_APPROVED, INVALID_STATE (stale version or not approved)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -126264,6 +128005,15 @@
                   "save_to_project": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "paper": {
+                    "type": "string",
+                    "enum": [
+                      "A4-portrait",
+                      "A4-landscape",
+                      "A3-portrait",
+                      "A3-landscape"
+                    ]
                   }
                 },
                 "required": [

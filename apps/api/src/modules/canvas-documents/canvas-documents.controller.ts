@@ -91,7 +91,7 @@ export class CanvasDocumentsController {
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(CanvasDocumentPatch)) body: CanvasDocumentPatch,
   ): Promise<CanvasDocument> {
-    return this.docs.rename(actor, id, body.title);
+    return this.docs.patch(actor, id, body);
   }
 
   @Delete(':id')

@@ -1,6 +1,7 @@
 import type {
   AiCapability,
   AiFileRef,
+  AiImageInput,
   AiProvider,
   AiRunErrorCode,
   AiRunStatus,
@@ -9,7 +10,7 @@ import type {
   ImageGenerateRequest,
   ImageResult,
 } from '@tatva/contracts';
-import { AiEditSetting, AiProviderError } from '@tatva/contracts';
+import { AiEditSetting, AiProviderError, AiWorkspaceSettings } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
 import sharp from 'sharp';
 import type { Sql } from 'postgres';
@@ -26,7 +27,8 @@ import {
   rawRgb,
   type RawMask,
 } from './mask';
-import { readSetting } from './settings';
+import { copiedReference, DEFAULT_REFERENCE_COPY_HAMMING, perceptualHash } from './output-checks';
+import { jsonValue, pgArray, readSetting } from './settings';
 
 /**
  * G-11: the image engine on the existing port (10_IMAGE_ENGINE). J-30 hands these capabilities here:
@@ -125,6 +127,8 @@ export interface ProviderContext extends EngineContext {
   callTimeoutMs: number;
   test?: ImageEditRequest['test'];
   promptTemplate: string;
+  /** How run.ts names an error; a text-to-image run that stored some pictures ends with it (W2.03 AC-08). */
+  mapError?: (err: unknown) => { code: AiRunErrorCode };
 }
 
 class EngineFailure extends Error {
@@ -195,6 +199,7 @@ async function linkToProject(
   title: string,
   model: string,
   aiMade: boolean,
+  extra: Record<string, unknown> = {},
 ) {
   if (!ctx.run.project_id) return;
   const provenance = {
@@ -203,6 +208,7 @@ async function linkToProject(
     ai_run_id: ctx.run.id,
     model: model.slice(0, 120),
     ...(ctx.run.data_left_india === null ? {} : { data_left_india: ctx.run.data_left_india }),
+    ...extra,
   };
   try {
     await ctx.sql`
@@ -386,65 +392,111 @@ export async function runProviderImage(ctx: ProviderContext) {
 
     if (ctx.cap === 'image_generate') {
       const n = Math.min(4, Math.max(1, Number(ctx.params.concepts ?? 1) || 1));
+      // Scenario 2 W2.03: a board room picture carries its brief's provenance and may send up to
+      // three board pictures whose rights allow Tatva AI use, re-checked here before the call.
+      const board = ctx.params.kind === 'board_room_image';
+      const refs = board
+        ? await boardPictures(ctx, sign)
+        : { inputs: [], hashes: [], hamming: 0, dropped: 0 };
+      const extra = board
+        ? {
+            origin: 'board_room_image',
+            document_id: ctx.params.document_id,
+            brief_run_id: ctx.params.brief_run_id,
+            brief_version: ctx.params.brief_version,
+            element_ids: ctx.params.element_ids,
+          }
+        : {};
+      if (board && refs.dropped > 0) runNotes.push('words_only');
       // AI3-07: a "Start from an idea" run already carries its own category prompt (compiled by the
       // API), so the generic `image_generate` template is not put in front of it.
       const generateWords =
         ctx.params.concept && typeof ctx.params.concept === 'object'
           ? userInstruction
           : `${ctx.promptTemplate} ${userInstruction}`.trim();
-      for (let i = 0; i < n; i++) {
-        const [c] = await ctx.sql<
-          { cancel_requested_at: unknown }[]
-        >`SELECT cancel_requested_at FROM ai_runs WHERE id = ${ctx.run.id}`;
-        if (c?.cancel_requested_at)
-          return await end({ status: 'cancelled', error_code: 'CANCELLED' });
-        await ctx.progress({ stage: 'concept', concept: i + 1, of: n });
-        const { result, provider } = await ctx.attempt(`provider_concept_${i + 1}`, async (p) => {
-          if (!p.generateImage || !p.features.ops.includes('generateImage'))
-            throw new AiProviderError('refused', 'unsupported_operation');
-          const req: ImageGenerateRequest = {
-            capability: ctx.cap,
-            model_id: ctx.modelFor(p),
-            prompt_version: ctx.run.prompt_version,
-            instruction: fold(generateWords),
-            concepts: 1,
-            ...(typeof ctx.params.aspect === 'string' && ctx.params.aspect in ASPECTS
-              ? { output: { aspect: ctx.params.aspect as never } }
-              : {}),
-            ...(ctx.test ? { test: ctx.test } : {}),
-          };
-          const made = await p.generateImage(req);
-          cost += Math.max(0, p.estimate('generateImage', req).paise);
-          return made;
-        });
-        used = provider;
-        tokensIn += result.usage.tokens_in;
-        runNotes.push(...result.notes);
-        const concept = result.concepts[0];
-        if (!concept) throw new EngineFailure('EMPTY_OUTPUT');
-        const s = await storeAiOutput(
-          { sql: ctx.sql, storage: ctx.storage },
-          {
-            runId: ctx.run.id,
-            ownerUserId: ctx.run.user_id,
-            variantIndex: i,
-            concept,
-            sourceFileId: null,
-            provider: provider.name,
-            model: result.model_id,
-          },
-        );
-        stored += 1;
-        await linkToProject(
-          ctx,
-          'ai_output',
-          s.outputId,
-          userInstruction || 'New picture',
-          result.model_id,
-          true,
-        );
-        if (stored < n)
-          await ctx.sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${ctx.run.id}`;
+      try {
+        for (let i = 0; i < n; i++) {
+          const [c] = await ctx.sql<
+            { cancel_requested_at: unknown }[]
+          >`SELECT cancel_requested_at FROM ai_runs WHERE id = ${ctx.run.id}`;
+          if (c?.cancel_requested_at)
+            return await end({ status: 'cancelled', error_code: 'CANCELLED' });
+          await ctx.progress({ stage: 'concept', concept: i + 1, of: n });
+          const { result, provider } = await ctx.attempt(`provider_concept_${i + 1}`, async (p) => {
+            if (!p.generateImage || !p.features.ops.includes('generateImage'))
+              throw new AiProviderError('refused', 'unsupported_operation');
+            // A reference goes as a picture only when the adapter takes references and never
+            // trains on inputs; otherwise the brief's words carry it (ARD 08 rule).
+            const pictures =
+              refs.inputs.length > 0 && p.features.max_refs > 0 && !p.features.trains_on_inputs
+                ? refs.inputs.slice(0, Math.min(3, p.features.max_refs))
+                : [];
+            if (refs.inputs.length > pictures.length) runNotes.push('words_only');
+            const req: ImageGenerateRequest = {
+              capability: ctx.cap,
+              model_id: ctx.modelFor(p),
+              prompt_version: ctx.run.prompt_version,
+              instruction: fold(generateWords),
+              concepts: 1,
+              ...(pictures.length ? { references: pictures } : {}),
+              ...(typeof ctx.params.aspect === 'string' && ctx.params.aspect in ASPECTS
+                ? { output: { aspect: ctx.params.aspect as never } }
+                : {}),
+              ...(ctx.test ? { test: ctx.test } : {}),
+            };
+            const made = await p.generateImage(req);
+            cost += Math.max(0, p.estimate('generateImage', req).paise);
+            return made;
+          });
+          used = provider;
+          tokensIn += result.usage.tokens_in;
+          runNotes.push(...result.notes);
+          const concept = result.concepts[0];
+          if (!concept) throw new EngineFailure('EMPTY_OUTPUT');
+          const s = await storeAiOutput(
+            { sql: ctx.sql, storage: ctx.storage },
+            {
+              runId: ctx.run.id,
+              ownerUserId: ctx.run.user_id,
+              variantIndex: i,
+              concept,
+              sourceFileId: null,
+              provider: provider.name,
+              model: result.model_id,
+            },
+          );
+          stored += 1;
+          if (refs.hashes.length > 0) {
+            // ARD 08 copy check: an output too close to a reference is kept and flagged, never hidden.
+            const copied = copiedReference(
+              await perceptualHash(concept.bytes).catch(() => null),
+              refs.hashes,
+              refs.hamming,
+            );
+            await ctx.sql`UPDATE ai_run_outputs SET checks = coalesce(checks, '{}'::jsonb) || ${JSON.stringify({ copied_reference: copied })}::jsonb WHERE id = ${s.outputId}`;
+            if (copied) {
+              runNotes.push('copied_reference');
+              await ctx.event(`check:${i + 1}`, Date.now(), 'copied_reference');
+            }
+          }
+          await linkToProject(
+            ctx,
+            'ai_output',
+            s.outputId,
+            board ? 'Tatva AI concept' : userInstruction || 'New picture',
+            result.model_id,
+            true,
+            extra,
+          );
+          if (stored < n)
+            await ctx.sql`UPDATE ai_runs SET status = 'partial' WHERE id = ${ctx.run.id}`;
+        }
+      } catch (err) {
+        // W2.03 AC-08: a provider failure after some pictures were stored keeps them; the run ends
+        // failed and is charged for the pictures it produced only.
+        if (stored > 0 && !(err instanceof EngineFailure) && ctx.mapError)
+          return await end({ status: 'failed', error_code: ctx.mapError(err).code });
+        throw err;
       }
       return await end({ status: 'done' });
     }
@@ -637,4 +689,79 @@ export async function runProviderImage(ctx: ProviderContext) {
   } finally {
     for (const key of written) await ctx.storage.remove(key).catch(() => undefined);
   }
+}
+
+/**
+ * Scenario 2 W2.03: the board pictures a room picture run may send (`params.board_pictures`, three at
+ * most). Each is checked again against `asset_rights_v` (Tatva AI use allowed and in force) and must
+ * be clean; one that no longer qualifies goes as words only (counted, with an event), never sent.
+ * Their perceptual hashes feed the copy check.
+ */
+async function boardPictures(
+  ctx: ProviderContext,
+  sign: (key: string, mime: string) => Promise<string>,
+): Promise<{ inputs: AiImageInput[]; hashes: bigint[]; hamming: number; dropped: number }> {
+  const asked = Array.isArray(ctx.params.board_pictures)
+    ? (ctx.params.board_pictures as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+  const ids = [...new Set(asked)].slice(0, 3);
+  const setting = await readSetting(ctx.sql, 'ai.workspace', AiWorkspaceSettings).catch(
+    () => undefined,
+  );
+  const hamming = setting?.reference_copy_hamming ?? DEFAULT_REFERENCE_COPY_HAMMING;
+  // Board pictures the API already sent as words (a member's own upload while D-RW-01 is not
+  // recorded, or rights that do not allow Tatva AI use): recorded with the same event.
+  const wordsFirst = Array.isArray(ctx.params.words_only_ids)
+    ? ctx.params.words_only_ids.length
+    : 0;
+  if (ids.length === 0) {
+    if (wordsFirst > 0)
+      await ctx.event('references', Date.now(), 'words_only', {
+        detail: { words_only: wordsFirst },
+      });
+    return { inputs: [], hashes: [], hamming, dropped: wordsFirst };
+  }
+  const rows = await ctx.sql<
+    {
+      id: string;
+      mime: string;
+      width: number | null;
+      height: number | null;
+      sha256: string | null;
+      storage_key: string;
+      variants: unknown;
+    }[]
+  >`
+    SELECT f.id, f.mime, f.width, f.height, f.sha256, f.storage_key, f.variants
+      FROM files f
+     WHERE f.id = ANY (${pgArray(ids)}::uuid[]) AND f.deleted_at IS NULL AND f.scan_status = 'clean'
+       AND EXISTS (SELECT 1 FROM asset_rights_v r WHERE r.file_id = f.id AND r.ai_use AND r.current)`;
+  const inputs: AiImageInput[] = [];
+  const hashes: bigint[] = [];
+  for (const id of ids) {
+    const f = rows.find((r) => r.id === id);
+    if (!f || !f.sha256 || !f.width || !f.height) continue;
+    const key = jsonValue<Record<string, string> | null>(f.variants)?.display ?? f.storage_key;
+    try {
+      const bytes = await ctx.storage.read(key, 30 * 1024 * 1024);
+      hashes.push(await perceptualHash(bytes));
+      inputs.push({
+        file_id: f.id,
+        url: await sign(key, f.mime),
+        mime: f.mime as AiImageInput['mime'],
+        width: f.width,
+        height: f.height,
+        sha256: f.sha256,
+        role: 'reference_style',
+      });
+    } catch {
+      ctx.log.warn({ run_id: ctx.run.id }, 'board picture not read');
+    }
+  }
+  const dropped = asked.length - inputs.length + wordsFirst;
+  if (dropped > 0)
+    await ctx.event('references', Date.now(), 'words_only', {
+      detail: { words_only: dropped },
+    });
+  return { inputs, hashes, hamming, dropped };
 }

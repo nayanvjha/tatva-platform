@@ -338,6 +338,10 @@ export const ERROR_STATUS = {
   // `base_version` (`details.conflicts`, `details.version`), and a document at `canvas.limits`.
   CANVAS_VERSION_CONFLICT: 409,
   CANVAS_LIMIT_REACHED: 422,
+  // Scenario 2 W2.02: Make a brief needs a canvas in a project; an approved board brief is read only.
+  CANVAS_NOT_IN_PROJECT: 409,
+  BRIEF_APPROVED: 409,
+  BRIEF_NOT_APPROVED: 409,
   // G-15: one export at a time per canvas; comments refused to a viewer; a revoked or expired link
   // (the same answer as an unknown one); a version number the canvas does not have.
   CANVAS_EXPORT_ACTIVE: 409,

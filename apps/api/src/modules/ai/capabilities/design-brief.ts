@@ -158,7 +158,9 @@ export class DesignBriefService {
     const [run] = await this.db.sql<(BriefRow & { capability: string })[]>`
       SELECT id, capability, status, params, output FROM ai_runs
        WHERE id = ${runId} AND user_id = ${actor.userId} AND deleted_at IS NULL`;
-    if (!run || run.capability !== 'design_brief') throw new ApiError('AI_RUN_NOT_FOUND');
+    // W2.02 (D-S2-2201): a board brief is a design_brief run with its own routes; never edited here.
+    if (!run || run.capability !== 'design_brief' || run.params?.kind === 'board_brief')
+      throw new ApiError('AI_RUN_NOT_FOUND');
     return run;
   }
 

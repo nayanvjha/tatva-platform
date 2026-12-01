@@ -24,6 +24,7 @@ import {
   uploadCanvasAsset,
 } from './canvas-client';
 import { CommentsPanel, type Anchor } from './CommentsPanel';
+import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
 import { ExportDialog } from './ExportDialog';
 import { ImportPanel } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
@@ -35,6 +36,7 @@ import {
   marqueeSelect,
   normRect,
   titleBlockOps,
+  snapTargets,
 } from './geometry';
 import { hiddenClosure, toggleHiddenOps, withoutHidden } from './layers';
 import { LayersPanel } from './LayersPanel';
@@ -52,8 +54,10 @@ import {
   change,
   conflicted,
   fromServer,
+  importStep,
   keepMine,
   keepTheirs,
+  liveSaveWords,
   redoStep,
   retryDelay,
   SAVE_DEBOUNCE_MS,
@@ -154,6 +158,12 @@ export interface CanvasFeatures {
   sharing?: boolean;
   /** G-16: live editing (needs the realtime service; without it the save path carries on). */
   realtime?: boolean;
+  /** Scenario 2 W2.02: Make a brief from a project canvas. */
+  boardBrief?: boolean;
+  /** Scenario 2 W2.03: Show me this room on an approved brief (`features.image_generate`). */
+  roomImage?: boolean;
+  /** Scenario 2 W2.04: Plan this on an approved brief (`features.plan_studio`). */
+  planThis?: boolean;
 }
 
 export function CanvasEditor({
@@ -194,7 +204,7 @@ export function CanvasEditor({
   const [announce, setAnnounce] = useState('');
   const [adding, setAdding] = useState(false);
   /** G-15: the right-hand panel (Add, Comments, Versions) and the dialogs. */
-  const [side, setSide] = useState<'comments' | 'versions' | null>(null);
+  const [side, setSide] = useState<'comments' | 'versions' | 'brief' | null>(null);
   const [dialog, setDialog] = useState<'export' | 'share' | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
   const [unread, setUnread] = useState(0);
@@ -327,7 +337,8 @@ export function CanvasEditor({
   useEffect(() => {
     if (!live || !doc?.pending.length || doc.sending.length) return;
     rt.send(doc.pending);
-    update((s) => ({ ...s, pending: [], status: 'saved', retries: 0 }));
+    // W2.01 (AC-04): sent, not saved; "Saved live" waits for the server's acknowledgement.
+    update((s) => ({ ...s, pending: [], status: 'saving', retries: 0 }));
   }, [live, doc, rt, update]);
   // Leaving live mode for the save path: what the server holds now, then send the difference (mine wins).
   const wasLive = useRef(false);
@@ -496,24 +507,38 @@ export function CanvasEditor({
         x: e.x,
         y: e.y,
         rotation: e.rotation,
-        draggable: canEdit && !e.locked && tool === 'select' && !e.parent_id,
+        // W2.01 (AC-01): an item inside a frame moves too; its x and y stay relative to the frame.
+        // A group's children still move with their group.
+        draggable:
+          canEdit &&
+          !e.locked &&
+          tool === 'select' &&
+          (!e.parent_id || drawn.get(e.parent_id)?.type === 'frame'),
       });
       if (e.type === 'frame' && e.props.clip !== false)
         g.clipFunc((ctx) => ctx.rect(0, 0, e.w, e.h));
       const p = e.props;
       if (e.type === 'frame') {
+        // W2.03: a Tatva AI room picture's frame is dashed and names its level, so it never looks
+        // like a reference picture's frame.
+        const made = !!p.generated;
         g.add(
           new K.Rect({
             width: e.w,
             height: e.h,
             fill: colour(p.fill, 'white'),
-            stroke: colour('muted', 'muted'),
-            strokeWidth: 1,
+            stroke: colour(made ? 'ink' : 'muted', 'muted'),
+            strokeWidth: made ? 2 : 1,
+            ...(made ? { dash: [8, 4] } : {}),
           }),
         );
         g.add(
           new K.Text({
-            text: typeof p.name === 'string' ? p.name : 'Frame',
+            text: made
+              ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
+              : typeof p.name === 'string'
+                ? p.name
+                : 'Frame',
             y: -18,
             fontSize: typePx(TYPE.caption, TYPE.body),
             fill: colour('muted', 'muted'),
@@ -702,14 +727,28 @@ export function CanvasEditor({
           tag.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
           tag.add(
             new K.Text({
-              // W1.01: the level words with the mark, as in the exports and share pages.
-              text: `Made with Tatva AI\n${OUTPUT_LEVEL_LABELS[1]}`,
+              // W1.01: the level words with the mark, as in the exports and share pages; W2.03: a room
+              // picture from the board brief says Tatva AI concept.
+              text: `${p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}\n${OUTPUT_LEVEL_LABELS[1]}`,
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
             }),
           );
           g.add(tag);
+        }
+        if ((p.generated as { copied_reference?: boolean } | undefined)?.copied_reference) {
+          const warn = new K.Label({ x: 8, y: Math.max(8, e.h - 40) });
+          warn.add(new K.Tag({ fill: colour('inverse', 'inverse'), cornerRadius: 4 }));
+          warn.add(
+            new K.Text({
+              text: COPIED_WARNING,
+              fontSize: typePx(TYPE.caption, TYPE.body),
+              padding: parseFloat(tok('--tv-space-4')) || 0,
+              fill: colour('onInverse', 'onInverse'),
+            }),
+          );
+          g.add(warn);
         }
       }
       g.setAttr('width', e.w);
@@ -733,9 +772,8 @@ export function CanvasEditor({
         const guides = guidesRef.current;
         if (!guides || !snapOn) return;
         guides.destroyChildren();
-        const others = [...drawn.values()]
-          .filter((o) => o.id !== e.id && !o.parent_id)
-          .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
+        // W2.01: snap to siblings in the same frame (or the page) and to the frame's own edges.
+        const others = snapTargets(drawn, e);
         const s = scene.snap({ x: g.x(), y: g.y(), w: e.w, h: e.h }, others, {
           zoom: stageRef.current?.scaleX() ?? 1,
           grid: grid ? GRID_STEP : null,
@@ -1034,7 +1072,7 @@ export function CanvasEditor({
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           setAnnounce(
-            `${el.type}${el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1177,7 +1215,13 @@ export function CanvasEditor({
           const { file_id: _f, ...rest } = e;
           next.set(e.id, rest);
         }
-        const merged = { ...s, scene: next, version: Math.max(s.version, r.data.version) };
+        // W2.01 (AC-07): the import is one undo step; undo deletes what it placed.
+        const merged = {
+          ...s,
+          scene: next,
+          version: Math.max(s.version, r.data.version),
+          history: scene.record(s.history, importStep(created)),
+        };
         // The server stacked the import over what it had saved; a local change not saved yet can sit at
         // the same height. Lift the new items above it (saved with the next batch, not an undo step).
         let top = Math.max(0, ...[...s.scene.values()].filter((e) => !e.parent_id).map((e) => e.z));
@@ -1614,6 +1658,17 @@ export function CanvasEditor({
               Comments{unread ? ` (${unread} new)` : ''}
             </button>
           ) : null}
+          {features.boardBrief && meta?.project_id ? (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={side === 'brief'}
+              onClick={() => setSide((v) => (v === 'brief' ? null : 'brief'))}
+              data-testid="canvas-brief"
+            >
+              Board brief
+            </button>
+          ) : null}
           {features.sharing ? (
             <button
               type="button"
@@ -1676,7 +1731,7 @@ export function CanvasEditor({
             </span>
           ) : null}
           <span className={styles.saveState} role="status">
-            {doc ? (live ? 'Saved live' : SAVE_WORDS[doc.status]) : 'Loading'}
+            {doc ? (live ? liveSaveWords(rt.unsynced) : SAVE_WORDS[doc.status]) : 'Loading'}
           </span>
         </div>
       </header>
@@ -1821,6 +1876,18 @@ export function CanvasEditor({
               loadThreads();
             }}
             onClose={() => setSide(null)}
+          />
+        ) : side === 'brief' && features.boardBrief ? (
+          <BoardBriefPanel
+            docId={id}
+            canEdit={!!canEdit}
+            names={briefNames(doc?.scene)}
+            onHighlight={(ids) => setSelected(ids.filter((x) => doc?.scene.has(x)))}
+            onClose={() => setSide(null)}
+            roomImage={!!features.roomImage}
+            planThis={!!features.planThis}
+            place={place}
+            where={middle}
           />
         ) : adding && canEdit ? (
           <ImportPanel
@@ -2105,4 +2172,20 @@ export type { CanvasOp };
 /** G-14 gap: the line a product card shows when its source changed after it was placed. */
 export function productNotice(reason: 'product_retired' | 'picture_withdrawn'): string {
   return reason === 'product_retired' ? 'No longer listed' : 'Picture no longer available';
+}
+
+/** W2.02: a short name per board item for the brief's source chips. */
+function briefNames(
+  sc: ReadonlyMap<string, { type: string; props: Record<string, unknown> }> | undefined,
+) {
+  const out = new Map<string, string>();
+  if (!sc) return out;
+  for (const [id, e] of sc) {
+    const p = e.props;
+    const words = [p.name, p.alt, p.text].find(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0,
+    );
+    out.set(id, words ? words.trim().slice(0, 40) : e.type === 'image' ? 'Picture' : e.type);
+  }
+  return out;
 }

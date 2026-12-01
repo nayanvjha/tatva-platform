@@ -55,6 +55,18 @@ function decode(token: string): z.infer<typeof Cursor> {
 }
 
 /** A stored jsonb value read with its contract, or null when it no longer parses. */
+/**
+ * W1.10: requirement confirmations sit beside the design in `home_projects.design.confirmations`;
+ * the design the editor reads and writes never carries them (its contract is strict).
+ */
+export function designOnly(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { confirmations: _kept, board_rows: _board, ...rest } = value as Record<string, unknown>;
+  void _kept;
+  void _board;
+  return rest;
+}
+
 function readJson<T>(schema: z.ZodType<T>, value: unknown): T | null {
   if (value === null || value === undefined) return null;
   const parsed = schema.safeParse(value);
@@ -183,7 +195,7 @@ export class HomeProjectsService {
       ...this.summary(r),
       brief: readJson(PlanBrief, r.brief),
       requirements: readJson(HomeRequirements, r.requirements),
-      design: readJson(HomeProjectDesign, r.design),
+      design: readJson(HomeProjectDesign, designOnly(r.design)),
       plans: await this.plans(runner, r.owner_user_id, id),
     };
   }
@@ -269,7 +281,16 @@ export class HomeProjectsService {
           name = ${body.name ?? row.name},
           brief = ${body.brief === undefined ? sql`brief` : sql`${set(body.brief)}::jsonb`},
           requirements = ${body.requirements === undefined ? sql`requirements` : sql`${set(body.requirements)}::jsonb`},
-          design = ${body.design === undefined ? sql`design` : sql`${set(body.design ? redactDesign(body.design) : null)}::jsonb`}
+          design = ${
+            body.design === undefined
+              ? sql`design`
+              : body.design
+                ? // W1.10: a design save keeps the requirement confirmations stored beside it.
+                  sql`${set(redactDesign(body.design))}::jsonb ||
+                      jsonb_build_object('confirmations', coalesce(design -> 'confirmations', '[]'::jsonb),
+                                         'board_rows', coalesce(design -> 'board_rows', '[]'::jsonb))`
+                : sql`NULL`
+          }
          WHERE id = ${id} AND owner_user_id = ${actor.userId}`);
       return this.detail(tx, actor.userId, id);
     });
@@ -316,7 +337,7 @@ export class HomeProjectsService {
         name,
         brief: readJson(PlanBrief, src.brief) ?? undefined,
         requirements: readJson(HomeRequirements, src.requirements) ?? undefined,
-        design: readJson(HomeProjectDesign, src.design) ?? undefined,
+        design: readJson(HomeProjectDesign, designOnly(src.design)) ?? undefined,
       });
       const [count] = (await tx.execute(sql`
         SELECT count(*)::int AS n FROM home_plans WHERE owner_user_id = ${me} AND deleted_at IS NULL`)) as unknown as {

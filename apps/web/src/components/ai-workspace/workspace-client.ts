@@ -1,4 +1,5 @@
 import {
+  ProjectMemoryList,
   ApproximateSceneResult,
   HEADER,
   RedesignExport,
@@ -163,6 +164,26 @@ export const patchReference = (
 export const deleteReference = (id: string, refId: string, o: Opts = {}) =>
   memberFetch(
     `/workspace/projects/${enc(id)}/references/${enc(refId)}`,
+    null,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
+// ---- AI3-06: What Tatva remembers ----------------------------------------------------------------
+
+/** The lines Tatva AI remembers for this project (404 while the switch is off). */
+export const listMemory = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/memory`,
+    ProjectMemoryList,
+    { signal: o.signal },
+    o.f,
+  );
+
+/** Removes one remembered line (204). */
+export const deleteMemory = (id: string, memoryId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/memory/${enc(memoryId)}`,
     null,
     { method: 'DELETE', signal: o.signal },
     o.f,

@@ -19,7 +19,11 @@ import {
   type RoomReadingV3,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
-import { WORKSPACE_TURN_MEMBER_END, fakeWorkspaceTurn } from './fake-workspace';
+import {
+  WORKSPACE_TURN_MEMBER_END,
+  fakeProjectChatStep,
+  fakeWorkspaceTurn,
+} from './fake-workspace';
 import {
   fakePlanBriefDraft,
   fakePlanEditStep,
@@ -509,7 +513,12 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
     (req.capability === 'moodboard' ? moodboard(req) : undefined) ??
     (req.capability === 'design_assistant' ? fakeAssistantStep(req.user_text) : undefined) ??
     // ARD 10: the workspace chat planner.
-    (req.capability === 'design_turn' ? fakeWorkspaceTurn(req.user_text) : undefined) ??
+    // AI3-06: the t3 planner answers a ProjectChatStep (engine tools, cited figures).
+    (req.capability === 'design_turn'
+      ? req.prompt_version === 't3'
+        ? fakeProjectChatStep(req.user_text)
+        : fakeWorkspaceTurn(req.user_text)
+      : undefined) ??
     (req.capability === 'pro_brief' ? fakeProBrief(req.user_text) : undefined) ??
     (req.capability === 'boq_draft' ? fakeQuotation(req.user_text) : undefined) ??
     (req.capability === 'client_update' ? fakeClientUpdate(req.user_text) : undefined) ??
@@ -521,6 +530,10 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
       : undefined) ??
     // SI-008: rewords nothing; echoes each engine explanation it was given, so it always passes the hook.
     (req.capability === 'spatial_explain' ? fakeSpatialExplanation(req.user_text) : undefined) ??
+    // Scenario 2 W2.02: the board brief (design_brief, prompt `board-1`), from the listed items.
+    (req.capability === 'design_brief' && req.prompt_version === 'board-1'
+      ? fakeBoardBrief(req.user_text)
+      : undefined) ??
     // ARD 06: the design brief (`p1`) and the Improve rewrite (`a1`).
     (req.capability === 'design_spec'
       ? req.prompt_version === 'a1'
@@ -639,6 +652,8 @@ export function fakePromptAssist(userText: string): Record<string, unknown> {
 function safeParse(text: string): unknown {
   let raw = text.split('[[fake:output]]')[1];
   if (raw === undefined) return undefined;
+  // Scenario 2 W2.02: a plant inside quoted text (a board note) ends at `[[/fake]]`.
+  if (raw.includes('[[/fake]]')) raw = raw.split('[[/fake]]')[0]!;
   // ARD 10: the workspace chat quotes the member's words between markers; the plant ends at the end marker.
   if (raw.endsWith(WORKSPACE_TURN_MEMBER_END))
     raw = raw.slice(0, -WORKSPACE_TURN_MEMBER_END.length);
@@ -963,4 +978,30 @@ export class FakeAdapter implements AiProvider {
   health(): Promise<{ ok: boolean; latency_ms: number }> {
     return Promise.resolve({ ok: true, latency_ms: 0 });
   }
+}
+
+/**
+ * Scenario 2 W2.02: a board brief from the request's item lines ("item <id> <type>: <words>"). Each
+ * item gives one field that cites it: a picture a style, a swatch the colours, a product furniture, a
+ * note a room wish. Deterministic, so the tests and the eval read the same answer every time.
+ */
+export function fakeBoardBrief(userText: string): {
+  items: { kind: string; text: string; source_ids: string[] }[];
+} {
+  const items: { kind: string; text: string; source_ids: string[] }[] = [];
+  for (const m of userText.matchAll(/^item ([0-9a-f-]{36}) (\w+): (.*)$/gm)) {
+    const [, id, type, words] = m as unknown as [string, string, string, string];
+    const text = words.trim().slice(0, 120) || 'From the board';
+    const kind =
+      type === 'image'
+        ? 'style'
+        : type === 'swatch'
+          ? 'palette'
+          : type === 'product'
+            ? 'furniture'
+            : 'room';
+    items.push({ kind, text: kind === 'style' ? `A look like ${text}` : text, source_ids: [id] });
+    if (items.length >= 12) break;
+  }
+  return { items };
 }

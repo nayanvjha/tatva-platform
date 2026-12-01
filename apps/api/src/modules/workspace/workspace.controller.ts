@@ -30,6 +30,8 @@ import type {
   StartSegmentsResponse,
   WorkspaceStyleList,
   CreateTurnResponse,
+  ProjectMemoryItem,
+  ProjectMemoryList,
   WorkspaceTurnList,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -391,6 +393,49 @@ export class WorkspaceController {
     res.setHeader('Location', `/api/v1/workspace/projects/${id}`);
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return run;
+  }
+
+  /**
+   * AI3-06: "What Tatva remembers" for this project, newest first. 404 while `ai_project_chat` is
+   * off or for a foreign project.
+   */
+  @Get('projects/:id/memory')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_READ)
+  listMemory(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ProjectMemoryList> {
+    return this.workspace.listMemory(actor, id);
+  }
+
+  /** AI3-06: the member adds a line. 201; 400 `VALIDATION_FAILED`; 409 `LIMIT_REACHED`; 404. */
+  @Post('projects/:id/memory')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(201)
+  addMemory(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ): Promise<ProjectMemoryItem> {
+    return this.workspace.addMemory(actor, id, body);
+  }
+
+  /** AI3-06: remove one remembered line. 204; 404 for a line that is not this project's. */
+  @Delete('projects/:id/memory/:memoryId')
+  @Access(HOMEOWNER)
+  @WebSession()
+  @RateLimit(AI_WRITE)
+  @HttpCode(204)
+  async removeMemory(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('memoryId', uuid) memoryId: string,
+  ): Promise<void> {
+    await this.workspace.removeMemory(actor, id, memoryId);
   }
 
   /** ARD 10: earlier chat turns, newest first (`before` cursor, `limit` up to 50). */

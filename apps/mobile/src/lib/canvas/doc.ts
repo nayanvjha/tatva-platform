@@ -66,13 +66,14 @@ export function change(s: PhoneDoc, ops: scene.SceneOp[], record = true): PhoneD
   };
 }
 
+/** W2.01: a step whose targets are gone applies what still can and never throws (AC-02). */
 export function undo(s: PhoneDoc): PhoneDoc {
   const u = scene.undo(s.history);
-  return u ? { ...change(s, u.ops, false), history: u.history } : s;
+  return u ? { ...change(s, scene.playable(s.scene, u.ops), false), history: u.history } : s;
 }
 export function redo(s: PhoneDoc): PhoneDoc {
   const r = scene.redo(s.history);
-  return r ? { ...change(s, r.ops, false), history: r.history } : s;
+  return r ? { ...change(s, scene.playable(s.scene, r.ops), false), history: r.history } : s;
 }
 
 export function beginSave(s: PhoneDoc): {

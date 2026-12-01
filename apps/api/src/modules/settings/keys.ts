@@ -227,6 +227,12 @@ export const SETTING = {
   planSheets: { key: 'features.plan_sheets', schema: PlanSheetsSetting },
   aiRoutes: { key: 'ai.routes', schema: AiRoutesSetting },
   aiLimits: { key: 'ai.limits', schema: AiLimitsSetting },
+  /**
+   * Scenario 2 W2.02 (gate D-RW-01): member photos may go to a Tatva AI provider outside India only
+   * when this is true. False (or missing) until the founder records D-RW-01; member pictures then go
+   * as words only.
+   */
+  aiPhotosAbroad: { key: 'ai.photos_abroad_allowed', schema: FeatureSwitchSetting },
   aiEnvelope: { key: 'ai.envelope_paise_month', schema: AiEnvelopeSetting },
   aiKillSwitch: { key: 'ai.kill_switch', schema: AiKillSwitchSetting },
   aiPaused: { key: 'ai.paused_capabilities', schema: AiPausedCapabilitiesSetting },
@@ -388,6 +394,10 @@ export const SETTING = {
   aiFx: { key: 'ai.fx.inr_per_usd', schema: AiFxSetting },
   // G-26 (seed 089): console retry and discard of failed jobs; dead-letter retention.
   adminJobFailuresFeatures: { key: 'features.admin_job_failures', schema: FeatureSwitchSetting },
+  // Scenario 2 W2.02: Make a brief from a board.
+  boardBriefFeatures: { key: 'features.board_brief', schema: FeatureSwitchSetting },
+  // AI3-06 (seed 104): the project-aware chat (engine tools, cited figures, project memory).
+  aiProjectChatFeatures: { key: 'features.ai_project_chat', schema: FeatureSwitchSetting },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },

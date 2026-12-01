@@ -210,3 +210,20 @@ export function titleBlockOps(
     }),
   ];
 }
+
+/**
+ * Scenario 2 W2.01: what a dragged item snaps to. Its siblings (items with the same parent), and for an
+ * item inside a frame the frame's own box in the frame's coordinates, so a photo lines up with the
+ * frame's edges. Coordinates are the item's own space (relative to its frame).
+ */
+export function snapTargets(
+  drawn: ReadonlyMap<string, scene.SceneElement>,
+  e: scene.SceneElement,
+): scene.Rect[] {
+  const out: scene.Rect[] = [...drawn.values()]
+    .filter((o) => o.id !== e.id && o.parent_id === e.parent_id)
+    .map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }));
+  const parent = e.parent_id ? drawn.get(e.parent_id) : undefined;
+  if (parent?.type === 'frame') out.push({ x: 0, y: 0, w: parent.w, h: parent.h });
+  return out;
+}
