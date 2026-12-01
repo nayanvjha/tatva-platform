@@ -8,7 +8,7 @@ import type {
 } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeAdapter } from '../fake';
-import { GEMINI_FEATURES } from '../gemini';
+import { GeminiAdapter, GEMINI_FEATURES } from '../gemini';
 import { OPENAI_IMAGE_FEATURES } from '../openai-image';
 import { decodePng, encodePng } from '../png';
 import { rasteriseLines, type ReferenceLine } from '../image-metrics/line-alignment';
@@ -102,6 +102,13 @@ describe('IE-M5 step 2: the guided request and its switch', () => {
     expect(guidedImageSwitch({})).toEqual({ on: false, reason: 'switch_off' });
     expect(guidedImageSwitch({ [IE_GUIDED_IMAGE_FLAG]: 'yes' }).on).toBe(false);
     expect(guidedImageSwitch(ON)).toEqual({ on: true });
+    expect(guidedImageSwitch({ ...ON, APP_ENV: 'staging' })).toEqual({ on: true });
+    // Staging only: the flag with no APP_ENV, or an unknown one, stays off.
+    expect(guidedImageSwitch({ [IE_GUIDED_IMAGE_FLAG]: 'on' })).toEqual({
+      on: false,
+      reason: 'environment_not_allowed',
+    });
+    expect(guidedImageSwitch({ ...ON, APP_ENV: 'preview' }).on).toBe(false);
     expect(guidedImageSwitch({ ...ON, APP_ENV: 'production' })).toEqual({
       on: false,
       reason: 'production_refused',
@@ -141,6 +148,51 @@ describe('IE-M5 step 2: the guided request and its switch', () => {
     expect((await f(`${GUIDE_INPUT_ORIGIN}/${'0'.repeat(64)}.png`, {})).status).toBe(404);
     await f('https://example.test/x', {});
     expect(seen).toEqual(['https://example.test/x']);
+  });
+});
+
+describe('IE-M5 step 2: the guide on the wire (Gemini adapter, stub network, no spend)', () => {
+  it('puts the guide PNG in the generateContent body as the edit image', async () => {
+    const guide = guideImage(boxDrawing, GEMINI_FEATURES);
+    const bodies: string[] = [];
+    const reply = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'image/png',
+                  data: Buffer.from(guide.png).toString('base64'),
+                },
+              },
+            ],
+          },
+          finishReason: 'STOP',
+        },
+      ],
+    };
+    const net = (_url: string, init: RequestInit) => {
+      bodies.push(typeof init.body === 'string' ? init.body : '');
+      return Promise.resolve(
+        new Response(JSON.stringify(reply), { headers: { 'content-type': 'application/json' } }),
+      );
+    };
+    const gemini = new GeminiAdapter(
+      'test-key',
+      guideFetch(new Map([[guide.sha256, guide.png]]), net),
+    );
+    const c = guidedRequest(guidedImageSwitch(ON), {
+      model_id: 'gemini-nano-banana-2.1',
+      instruction: 'Words.',
+      guide,
+      long_edge: 1024,
+    });
+    const res = await gemini.editImage(c.req as ImageEditRequest);
+    expect(res.notes).not.toContain('guide_dropped');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain(Buffer.from(guide.png).toString('base64'));
+    expect(bodies[0]).toContain('Keep every wall');
   });
 });
 

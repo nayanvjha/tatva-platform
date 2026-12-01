@@ -7,9 +7,11 @@ import type { GuideImage } from './guide-image';
  * IE-M5 step 2: the geometry-guided image request, behind an off switch.
  *
  * The switch is an environment flag, `TATVA_IE_GUIDED_IMAGE=on`, read only by the IE-M5 arm runner.
- * It is off unless set, and refused outright when `APP_ENV` is `production`. Nothing in the API, the
- * worker, the web or the phone app calls this module: it is not member-facing, and adding it to a
- * member route needs its own prompt, the founder's step 4 decision and a stored switch.
+ * It is off unless set, works only when `APP_ENV` is `local`, `test` or `staging` (an allow-list:
+ * unset or unknown keeps it off), and is refused outright when `APP_ENV` is `production`. Nothing in
+ * the API, the worker, the web or the phone app calls this module: it is not member-facing, and
+ * adding it to a member route needs its own prompt, the founder's step 4 decision and a stored
+ * switch.
  *
  * How the guide reaches the model. Both image adapters drop an input with the role `guide` (neither
  * vendor documents one), and the OpenAI generations call drops every reference. The one path that
@@ -21,13 +23,19 @@ import type { GuideImage } from './guide-image';
 export const IE_GUIDED_IMAGE_FLAG = 'TATVA_IE_GUIDED_IMAGE';
 
 export type GuidedSwitch =
-  { on: true } | { on: false; reason: 'switch_off' | 'production_refused' };
+  | { on: true }
+  | { on: false; reason: 'switch_off' | 'production_refused' | 'environment_not_allowed' };
+
+/** The only environments the switch can be on in (staging, plus local and test for the fake). */
+export const GUIDED_IMAGE_ENVIRONMENTS: readonly string[] = ['local', 'test', 'staging'];
 
 /** The switch state for an environment (pass `process.env`). Off unless the flag is exactly `on`. */
 export function guidedImageSwitch(env: Readonly<Record<string, string | undefined>>): GuidedSwitch {
-  if ((env.APP_ENV ?? '').toLowerCase() === 'production')
-    return { on: false, reason: 'production_refused' };
+  const appEnv = (env.APP_ENV ?? '').toLowerCase();
+  if (appEnv === 'production') return { on: false, reason: 'production_refused' };
   if (env[IE_GUIDED_IMAGE_FLAG] !== 'on') return { on: false, reason: 'switch_off' };
+  if (!GUIDED_IMAGE_ENVIRONMENTS.includes(appEnv))
+    return { on: false, reason: 'environment_not_allowed' };
   return { on: true };
 }
 

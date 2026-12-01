@@ -11,11 +11,12 @@
 //   TATVA_IE_GUIDED_IMAGE=on APP_ENV=staging GEMINI_API_KEY=... \
 //     node scripts/ie-m5-arms.mjs --provider gemini --real --max-paise 5000 [--samples 1]
 // Options: --provider fake|gemini|openai-image  --model <id>  --rooms id,id  --arms A,B,C,E,F
-//          --samples n  --out <dir>  --save-pictures
+//          --samples n  --out <dir>  --save-pictures (always on with --real: a paid picture is never lost)
 // The key is read from the environment only (GEMINI_API_KEY or OPENAI_API_KEY).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ai from '../packages/ai/dist/index.js';
 import bench from '../packages/design/dist/plan/bench-ie/index.js';
 import benchGuide from '../packages/design/dist/plan/bench-ie/guide.js';
@@ -88,12 +89,16 @@ if (args.provider === 'fake') {
 
 // PNG is read in @tatva/ai; a JPEG or WebP answer is read with the repo's existing sharp (from
 // packages/db), if it loads, so no new dependency is added.
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let sharp = null;
 try {
-  sharp = createRequire(resolve('packages/db/package.json'))('sharp');
+  sharp = createRequire(join(repoRoot, 'packages/db/package.json'))('sharp');
 } catch {
   sharp = null;
 }
+console.log(
+  `IE-M5 arms: JPEG and WebP decoder ${sharp ? 'loaded (sharp)' : 'NOT loaded: such pictures are saved but not scored'}`,
+);
 async function decode(concept) {
   const png = decodeConceptGrey(concept);
   if (png || !sharp) return png;
@@ -128,12 +133,13 @@ const report = await runArms({
   decode,
   set: BENCH_IE_SET,
   label: BENCH_IE_LABEL,
-  onPicture: args.savePictures
-    ? ({ room_id, arm, index, concept }) => {
-        const ext = concept.mime.split('/')[1];
-        writeFileSync(join(outDir, `${room_id}-${arm}-${index}.${ext}`), concept.bytes);
-      }
-    : undefined,
+  onPicture:
+    args.savePictures || args.real
+      ? ({ room_id, arm, index, concept }) => {
+          const ext = concept.mime.split('/')[1];
+          writeFileSync(join(outDir, `${room_id}-${arm}-${index}.${ext}`), concept.bytes);
+        }
+      : undefined,
 });
 for (const [sha, png] of guides) {
   const room = report.rooms.find((r) => r.guide_sha256 === sha);

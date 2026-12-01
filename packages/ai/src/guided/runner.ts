@@ -278,6 +278,8 @@ export async function runArms(opts: ArmRunOptions): Promise<ArmReport> {
           const res = await call(provider, p.call);
           const concept = res.concepts[0];
           const notes = [...res.notes];
+          // Every returned picture is handed over first, so a paid one is kept even if not scored.
+          if (concept) opts.onPicture?.({ room_id: room.id, arm: p.spec.id, index: i, concept });
           if (
             p.spec.guide &&
             notes.some((n) => n === 'guide_dropped' || n === 'reference_dropped')
@@ -289,7 +291,6 @@ export async function runArms(opts: ArmRunOptions): Promise<ArmReport> {
             pictures.push({ index: i, status: 'not_scored', reason: 'no_picture', notes });
             continue;
           }
-          opts.onPicture?.({ room_id: room.id, arm: p.spec.id, index: i, concept });
           const grey = await decode(concept);
           if (!grey) {
             pictures.push({
