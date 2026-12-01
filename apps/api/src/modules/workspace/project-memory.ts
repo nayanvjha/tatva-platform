@@ -11,7 +11,7 @@ import { iso } from '../ai/sql-values';
 import { turnInjectionSuspected } from './workspace-turn';
 
 /**
- * AI3-06: "What Tatva remembers" (`design_project_memory`, migration 0101). Plain functions over a
+ * AI3-06: "What Tatva remembers" (`design_project_memory`, migration 0104). Plain functions over a
  * pool or a transaction, so the chat writes its row in the same transaction as its turns. A row is
  * approved only by a member action: their own "remember this" message or the list's add button.
  * The chat reads approved rows that were not removed.

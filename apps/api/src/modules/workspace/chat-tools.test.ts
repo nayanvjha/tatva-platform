@@ -372,10 +372,10 @@ describe('AI3-06 planned changes on a tool turn', () => {
   });
 });
 
-describe('AI3-06 prompt t3 and seed 101', () => {
-  it('seed 101 stores the t3 prompt, inactive, with the ProjectChatStep schema, and the flag off', () => {
+describe('AI3-06 prompt t3 and seed 104', () => {
+  it('seed 104 stores the t3 prompt, inactive, with the ProjectChatStep schema, and the flag off', () => {
     const seed = readFileSync(
-      join(__dirname, '../../../../../packages/db/seeds/101_ai3_project_chat.sql'),
+      join(__dirname, '../../../../../packages/db/seeds/104_ai3_project_chat.sql'),
       'utf8',
     );
     const q = (s: string) => s.replace(/'/g, "''");

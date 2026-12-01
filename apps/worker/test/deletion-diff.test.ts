@@ -433,7 +433,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${project!.id}, ${erased}, ${version!.id}, 'colour', 'whole', 'Warmer walls')`;
   await sql`INSERT INTO workspace_turns (project_id, user_id, role, text)
             VALUES (${project!.id}, ${erased}, 'member', 'Make it warmer')`;
-  // AI3-06 (0101): a remembered line of the person's project.
+  // AI3-06 (0104): a remembered line of the person's project.
   await sql`INSERT INTO design_project_memory (project_id, user_id, kind, text, approved_by_member)
             VALUES (${project!.id}, ${erased}, 'requirement', 'Keep the pooja corner', true)`;
   await sql`INSERT INTO ai_run_events (run_id, step, started_at) VALUES (${aiRun!.id}, 'resolve_inputs', now())`;

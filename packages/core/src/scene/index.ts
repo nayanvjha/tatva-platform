@@ -409,6 +409,25 @@ export function record(h: History, step: HistoryStep): History {
   return { past: [...h.past, step].slice(-UNDO_CAP), future: [] };
 }
 
+/**
+ * Scenario 2 W2.01 (AC-02): the ops of an undo or redo step that still apply to `scene`, in order.
+ * An op whose target a collaborator deleted (or that would now clash) is skipped, never thrown, so
+ * the step and the next one still work.
+ */
+export function playable(scene: Scene, ops: readonly SceneOp[]): SceneOp[] {
+  const out: SceneOp[] = [];
+  let working: Scene = scene;
+  for (const o of ops) {
+    try {
+      working = applyOps(working, [o]);
+      out.push(o);
+    } catch (e) {
+      if (!(e instanceof SceneOpError)) throw e;
+    }
+  }
+  return out;
+}
+
 export function undo(h: History): { history: History; ops: SceneOp[] } | null {
   const step = h.past.at(-1);
   if (!step) return null;

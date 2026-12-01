@@ -1,4 +1,4 @@
--- 0101 design project memory (AI3-06 project-aware chat with engine tools,
+-- 0104 design project memory (AI3-06 project-aware chat with engine tools,
 -- TATVA-DOCS/43-TATVA-AI-3/TATVA-AI-3-IMPLEMENTATION-PROMPTS.md).
 --
 -- `design_project_memory`: what Tatva AI remembers about one workspace project, so the chat keeps

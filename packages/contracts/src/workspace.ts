@@ -1214,7 +1214,7 @@ export const ProjectChatStep = z
   })
   .strict();
 export type ProjectChatStep = z.infer<typeof ProjectChatStep>;
-/** The JSON schema stored with the `design_turn t3` prompt (seed 101; tests keep them equal). */
+/** The JSON schema stored with the `design_turn t3` prompt (seed 104; tests keep them equal). */
 export const PROJECT_CHAT_STEP_JSON_SCHEMA = z.toJSONSchema(ProjectChatStep);
 
 /** AI3-06: whether a figure rests on sizes confirmed on site (measured) or not (estimate). */

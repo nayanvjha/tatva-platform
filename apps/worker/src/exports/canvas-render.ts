@@ -17,7 +17,7 @@ export const EXPORT_PALETTE: scene.CanvasPalette = {
   badgeBg: C['ink-1'],
   badgeFg: C.white,
 };
-export const { wrap, exportPages } = scene;
+export const { wrap, exportPages, textRuns } = scene;
 type SvgOpts = Omit<Parameters<typeof scene.canvasSvg>[2], 'palette'>;
 export const canvasSvg = (
   els: Parameters<typeof scene.canvasSvg>[0],

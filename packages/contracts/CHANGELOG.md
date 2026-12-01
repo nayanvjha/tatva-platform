@@ -9,17 +9,17 @@ Records every contract change with date and reason (08 §1.18).
 - `workspace.ts`: `ChatToolName` (`size_pieces`, `check_clearances`, `compute_quantities`,
   `lookup_knowledge`, `get_project_memory`), `ChatToolCall` (strict, discriminated on `tool`),
   `ProjectChatStep` (the `TurnStep` fields plus `tool_calls`, at most four) and
-  `PROJECT_CHAT_STEP_JSON_SCHEMA` (stored with `ai_prompts ('design_turn','t3')`, seed 101).
+  `PROJECT_CHAT_STEP_JSON_SCHEMA` (stored with `ai_prompts ('design_turn','t3')`, seed 104).
 - `ChatFigure` (`ref`, `tool`, `value`, `unit`, `label`, `basis`) and `FigureBasis`
   (`estimate` | `measured`); `WorkspaceTurn` gains optional `figures` (sent only when a reply cites
   engine figures, so older clients never see the key otherwise).
 - `ProjectMemoryKind` (`requirement` | `decision` | `rejected`), `ProjectMemoryItem`,
   `ProjectMemoryList`, `CreateProjectMemoryRequest` for `GET`, `POST /workspace/projects/:id/memory`
-  and `DELETE /workspace/projects/:id/memory/:memoryId` (table `design_project_memory`, migration 0101).
+  and `DELETE /workspace/projects/:id/memory/:memoryId` (table `design_project_memory`, migration 0104).
 - Limits: `PROJECT_CHAT_MAX_TOOL_CALLS` 4, `PROJECT_CHAT_MAX_MODEL_CALLS` 5,
   `PROJECT_CHAT_MAX_FIGURES` 12, `PROJECT_MEMORY_MAX` 30, `PROJECT_MEMORY_CONTEXT` 12,
   `PROJECT_MEMORY_TEXT_MAX` 300.
-- `feature-flags.ts`: `ai_project_chat` (backed by `features.ai_project_chat`, seed 101 off; requires
+- `feature-flags.ts`: `ai_project_chat` (backed by `features.ai_project_chat`, seed 104 off; requires
   `ai_workspace_chat`).
 ## Unreleased (1 December 2026, IE-M4 table half, Tatva design relations; version bump at merge)
 
@@ -41,6 +41,13 @@ Records every contract change with date and reason (08 §1.18).
   `ai.workflows.context` (seed 100, off), and `AI_WORKFLOWS_CONTEXT_OFF`.
 - `AdminAiSettings` gains optional `workflow_context` (replaces the setting whole, audited as
   `ai.settings_update`); `AdminAiSettingsView` gains optional `workflow_context`.
+
+## Unreleased (30 November 2026, Scenario 2 W1.10, requirement tracking; version bump at merge)
+
+- `requirement-status.ts` (new): `RequirementStatus` (met, open, conflict) and labels, `RequirementEvidence` (a check
+  on a version, or a person's confirmation on a version), `RequirementRow`, `RequirementList`,
+  `RequirementConfirmation`, `ConfirmRequirement`, and `wishKey` (a stable key from a wish's words). Statuses are
+  computed on read; no Tatva AI contract carries one.
 
 ## Unreleased (30 November 2026, Scenario 2 W1.01, output level labels; version bump at merge)
 
@@ -89,6 +96,13 @@ Records every contract change with date and reason (08 §1.18).
 - `errors.ts`: `PLAN_LOCKED` (409, `details.breaches`), `PLAN_LOCK_NOT_ALLOWED` (403), `PLAN_LOCK_EXISTS` (409).
 - `plan-site.ts`: `SiteVisitSubmitted.lock_notices` optional. The server does not send it yet: installed phones
   parse this response strictly; it is sent once an app build that reads it has shipped.
+
+## Unreleased (30 November 2026, Scenario 2 W2.01, reliable canvas; version bump at merge)
+
+- `canvas-documents.ts`: `CanvasDocumentPatch` takes `title` and `home_project_id`, both optional (at least one).
+  The phone sends only `title`, which stays valid.
+- `canvas-collab.ts`: `CanvasExportCreate.paper` optional (`A4-portrait`, `A4-landscape`, `A3-portrait`,
+  `A3-landscape`); PDFs write words as selectable text.
 
 ## 0.166.0 (30 November 2026, Scenario 2 W0.01 to W0.07, W1.04 to W1.06 and W2.08 merged to main)
 

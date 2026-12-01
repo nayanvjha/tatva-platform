@@ -22,10 +22,10 @@ export const TURN_PROMPT_T2 = {
 } as const;
 
 /**
- * AI3-06: the `design_turn` prompt `t3` as seed 101 stores it (a test keeps them equal). t2 plus the
+ * AI3-06: the `design_turn` prompt `t3` as seed 104 stores it (a test keeps them equal). t2 plus the
  * engine tools and project memory: a step may name tools from a closed list (code runs them and
  * sends the results back), and every figure in the reply is a citation of a tool result that code
- * turns into the value. Seed 101 inserts it INACTIVE; the tool loop runs only while this row is the
+ * turns into the value. Seed 104 inserts it INACTIVE; the tool loop runs only while this row is the
  * active `design_turn` prompt and `features.ai_project_chat` is on.
  */
 export const TURN_PROMPT_T3 = {

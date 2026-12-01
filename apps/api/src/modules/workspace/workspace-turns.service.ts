@@ -79,7 +79,7 @@ export const TURN_PROMPT_VERSION = 't1';
  */
 export const TURN_PROMPT_VERSION_T2 = 't2';
 /**
- * AI3-06: while `design_turn t3` (seed 101) is the active row and `features.ai_project_chat` is on,
+ * AI3-06: while `design_turn t3` (seed 104) is the active row and `features.ai_project_chat` is on,
  * the turn may run engine tools, cites their figures and reads and writes project memory. t3 keeps
  * every t2 behaviour (the keep list and the version brief). Otherwise the turn is exactly as before.
  */

@@ -1866,7 +1866,7 @@ export const M52_PLAN_LOCK_TABLES = ['plan_locks'] as const;
 
 /** Scenario 2 W1.09 (0099): formal drawing issues and their files. */
 export const M53_DRAWING_ISSUE_TABLES = ['drawing_issues', 'drawing_issue_files'] as const;
-/** AI3-06 (0101): what Tatva AI remembers about one workspace project. */
+/** AI3-06 (0104): what Tatva AI remembers about one workspace project. */
 export const M54_PROJECT_MEMORY_TABLES = ['design_project_memory'] as const;
 
 /** IE-M4 (0103): typed design relations between knowledge subjects. */
@@ -4163,6 +4163,8 @@ export const canvasExports = pgTable('canvas_exports', {
   scope: jsonb('scope').notNull(),
   scale: smallint('scale').notNull().default(1),
   docVersion: integer('doc_version').notNull(),
+  /** 0100 (W2.01): the paper a PDF is fitted to (A4 or A3, portrait or landscape); null: frame size. */
+  paper: text('paper'),
   status: text('status').notNull().default('queued'),
   stage: text('stage'),
   progress: smallint('progress').notNull().default(0),
@@ -4567,7 +4569,7 @@ export const drawingIssueFiles = pgTable('drawing_issue_files', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
-/** AI3-06 (0101): one remembered line of a workspace project (the chat reads approved rows). */
+/** AI3-06 (0104): one remembered line of a workspace project (the chat reads approved rows). */
 export const designProjectMemory = pgTable('design_project_memory', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id')
