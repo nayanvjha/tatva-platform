@@ -38,7 +38,7 @@ const ListQuery = z.object({ plan_id: z.uuid().optional() }).strict();
 /** Scenario 2 W1.10: the requirement list with Met, Open and Conflict, and confirmations. */
 @Controller('home-projects')
 @WebSession()
-export class RequirementsController {
+export class ProjectRequirementsController {
   constructor(private readonly requirements: RequirementsService) {}
 
   @Get(':id/requirements')
