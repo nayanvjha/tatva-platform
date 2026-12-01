@@ -280,3 +280,59 @@ export function fakeWorkspaceTurn(userText: string): Json {
     'Restyle the whole room',
   ]);
 }
+
+/** AI3-06: the tool results line of a `design_turn t3` step (after the context line). */
+export const WORKSPACE_TURN_TOOLS_MARKER = 'Tool results: ';
+
+interface FakeToolResult {
+  id: string;
+  tool: string;
+  status: string;
+  numbers?: { cite: string; label: string }[];
+}
+
+function toolResults(text: string): FakeToolResult[] | null {
+  for (const l of text.split('\n')) {
+    if (!l.startsWith(WORKSPACE_TURN_TOOLS_MARKER)) continue;
+    try {
+      return JSON.parse(l.slice(WORKSPACE_TURN_TOOLS_MARKER.length)) as FakeToolResult[];
+    } catch {
+      return [];
+    }
+  }
+  return null;
+}
+
+/**
+ * AI3-06: one `ProjectChatStep` for the `t3` prompt. A question about gaps, space, quantities or a
+ * bench names the matching engine tool first; with the results it answers with one citation per
+ * result (never a typed digit). Every other message is the `t1` step with no tools.
+ */
+export function fakeProjectChatStep(userText: string): Json {
+  const words = member(userText).toLowerCase();
+  const results = toolResults(userText);
+  if (results) {
+    const cited = results.filter((r) => r.status === 'ok' && r.numbers?.length);
+    const reply = cited.length
+      ? cited.map((r) => `The ${r.numbers![0]!.label} is about {${r.numbers![0]!.cite}}.`).join(' ')
+      : 'Make a room with sizes from this photo first, then Tatva AI can work out the figures.';
+    return {
+      ...step(reply.slice(0, 600), { kind: 'explain', topic: 'design' }),
+      tool_calls: [],
+    };
+  }
+  const calls: Json[] = [];
+  if (/\b(gap|gaps|space|clearance|walk|walking|tight)\b/.test(words))
+    calls.push({ tool: 'check_clearances' });
+  if (/\b(quantit(?:y|ies)|how much (?:paint|tile|flooring)|area)\b/.test(words))
+    calls.push({ tool: 'compute_quantities' });
+  const wall = /\b(north|east|south|west)\b/.exec(words)?.[1];
+  if (/\bbench\b/.test(words)) calls.push({ tool: 'size_pieces', wall: wall ?? 'north' });
+  if (calls.length) {
+    return {
+      ...step('Let me check that against your room.', { kind: 'explain', topic: 'design' }),
+      tool_calls: calls.slice(0, 4),
+    };
+  }
+  return { ...fakeWorkspaceTurn(userText), tool_calls: [] };
+}

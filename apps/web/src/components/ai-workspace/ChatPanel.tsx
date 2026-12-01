@@ -34,6 +34,7 @@ import {
   type ChatRefusal,
 } from './chat-model';
 import { editStageLine, newNonce } from './mask-model';
+import { FigureList, MemoryList, type MemoryState } from './MemoryPanel';
 import { StageIndicator } from './StageIndicator';
 import { t } from './workspace-copy';
 import styles from './workspace.module.css';
@@ -56,6 +57,8 @@ export interface ChatPanelProps {
   onConsentNeeded?: () => void;
   onSeeVersion: (versionId: string) => void;
   onSeeDesigns: () => void;
+  /** AI3-06: "What Tatva remembers" (shown above the messages when it has lines). */
+  memory?: MemoryState;
 }
 
 type Draft = Omit<CreateTurnRequest, 'nonce'>;
@@ -71,6 +74,7 @@ export function ChatPanel({
   onConsentNeeded,
   onSeeVersion,
   onSeeDesigns,
+  memory,
 }: ChatPanelProps) {
   const id = useId();
   const [text, setText] = useState('');
@@ -161,6 +165,7 @@ export function ChatPanel({
 
   return (
     <section className={styles.chat} aria-label={t('ws.chat.title')} data-chat="">
+      {memory ? <MemoryList memory={memory} /> : null}
       {canEarlier ? (
         <button
           type="button"
@@ -342,6 +347,7 @@ function TurnItem({
         {member ? t('ws.chat.you') : t('ws.chat.assistant')}
       </p>
       <p className={styles.chatText}>{turn.text}</p>
+      {!member && turn.figures?.length ? <FigureList figures={turn.figures} /> : null}
       {!member && planned.length > 0 ? (
         <div data-chat-changes="">
           <p className={styles.label}>{t('ws.chat.what_changes')}</p>

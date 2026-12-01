@@ -42,6 +42,7 @@ import { CompareSlider } from '@/components/wall-studio/CompareSlider';
 import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
+import { useProjectMemory } from './MemoryPanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { useDesignStatuses } from './DesignStatusChip';
@@ -492,6 +493,8 @@ export function ProjectWorkspace({
   const online = useOnline();
   const toast = useToast();
   const ws = useWorkspaceProject(id);
+  // AI3-06: "What Tatva remembers", read again after each new turn (a "remember this" reply).
+  const memory = useProjectMemory(id, ws.project?.turns.at(-1)?.id ?? '');
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   // AI3-02: the honest status of each made concept, loaded again when the made concepts change.
@@ -1280,6 +1283,7 @@ export function ProjectWorkspace({
                   online={online}
                   send={ws.sendTurn}
                   earlier={ws.earlierTurns}
+                  memory={memory}
                   withConsent={(go) => ai.withConsent(go)}
                   onConsentNeeded={ai.reloadStatus}
                   onSeeVersion={(versionId) => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FakeAdapter } from './fake';
 import {
+  WORKSPACE_TURN_TOOLS_MARKER,
+  fakeProjectChatStep,
   WORKSPACE_TURN_CONTEXT_MARKER,
   WORKSPACE_TURN_MEMBER_END,
   WORKSPACE_TURN_MEMBER_MARKER,
@@ -54,5 +56,31 @@ describe('fake design_turn (ARD 10)', () => {
       max_output_tokens: 100,
     });
     expect(res.output).toEqual(plant);
+  });
+});
+
+describe('fake design_turn t3 (AI3-06)', () => {
+  it('names the matching engine tool, then cites each result without a typed digit', () => {
+    const first = fakeProjectChatStep(text('is there enough walking space around the bed?'));
+    expect(first.tool_calls).toEqual([{ tool: 'check_clearances' }]);
+    const results = [
+      {
+        id: 'r1',
+        tool: 'check_clearances',
+        status: 'ok',
+        numbers: [{ cite: 'r1.n1', label: 'bed side gap' }],
+      },
+    ];
+    const second = fakeProjectChatStep(
+      `${text('is there enough walking space around the bed?')}\n${WORKSPACE_TURN_TOOLS_MARKER}${JSON.stringify(results)}`,
+    );
+    expect(second).toMatchObject({ reply: 'The bed side gap is about {r1.n1}.', tool_calls: [] });
+    expect(String(second.reply).replace(/\{r1\.n1\}/, '')).not.toMatch(/\d/);
+  });
+
+  it('a plain change is the t1 step with no tools', () => {
+    const out = fakeProjectChatStep(text('make the sofa beige'));
+    expect(out.tool_calls).toEqual([]);
+    expect(out).toMatchObject({ intent: { kind: 'edit' } });
   });
 });

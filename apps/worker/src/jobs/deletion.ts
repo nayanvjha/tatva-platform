@@ -336,6 +336,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // ARD 03A: the person's AI Redesign workspace rows go first (they also cascade with the projects
   // just below); an edit names the version it started from (RESTRICT), so edits go before versions.
   // Their run step events go with the runs further down (ON DELETE CASCADE).
+  // AI3-06 (0104): what Tatva AI remembers of the person's projects (the member's own words).
+  await tx`DELETE FROM design_project_memory WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_turns WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_edits WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_references WHERE user_id = ${userId}`;
