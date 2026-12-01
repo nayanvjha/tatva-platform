@@ -25,3 +25,4 @@ export * from './prompt-engine';
 export * from './image-metrics';
 export * from './room-check';
 export * from './knowledge';
+export * from './workflows';

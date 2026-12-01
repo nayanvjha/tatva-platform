@@ -1,4 +1,4 @@
--- Seed 100 (Scenario 2 W2.02, board to brief). Idempotent; new rows only.
+-- Seed 101 (Scenario 2 W2.02, board to brief). Idempotent; new rows only.
 -- * features.board_brief off in every environment until switched on.
 -- * The board brief prompt (design_brief, version board-1), stored inactive: the board brief route
 --   reads it by version, so the active design brief prompt is untouched (D-S2-2201).

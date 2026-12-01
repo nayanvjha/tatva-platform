@@ -19,6 +19,7 @@ import { MoodboardService } from './capabilities/moodboard';
 import { RoomAnalysisService } from './capabilities/room-analysis';
 import { AiContextService } from './context.service';
 import { AiGatewayService } from './gateway.service';
+import { WorkflowContextService } from './workflow-context.service';
 import { AI_REGISTRY, AiIntakeService } from './intake';
 import { AiRunsService } from './runs.service';
 import { RedesignExportsService } from './redesign-exports.service';
@@ -73,6 +74,8 @@ import { RoomPhotosService } from './rooms.service';
     DesignBriefService,
     MoodboardService,
     ImageEngineService,
+    // AI3-05: rules and knowledge for the inline Claude steps (design_turn, design_spec).
+    WorkflowContextService,
     // D-EC-02 (EC-003): the fake adapter is registered in local and test only; on staging and
     // production a route naming it answers "not set up", never a made-up result.
     {
@@ -95,6 +98,7 @@ import { RoomPhotosService } from './rooms.service';
     RoomPhotosService,
     // ARD 05: the workspace reading starts a reading from a lone photo through this service.
     RoomAnalysisService,
+    WorkflowContextService,
   ],
 })
 export class AiModule {}
