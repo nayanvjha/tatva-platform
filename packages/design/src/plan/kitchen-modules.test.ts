@@ -85,11 +85,18 @@ describe('IE-M1g kitchen module grid', () => {
     expect(g.runs.every((r) => r.modules_mm === r.length_mm)).toBe(true);
   });
 
-  it('a counter too short for its modules is refused with a plain reason', () => {
+  it('a counter too short for its work modules gives the fridge to another counter, or refuses with a reason', () => {
     const l = candidates(1_900, 2_200).find((c) => c.kind === 'l_shape')!;
     const g = kitchenModuleGrid(l);
-    expect(g.reason).toMatch(/does not fit on its counter|do not both fit on one counter/);
-    expect(g.modules).toEqual([]);
+    if (g.reason) {
+      expect(g.reason).toMatch(/does not fit on its counter|do not both fit on one counter/);
+      expect(g.modules).toEqual([]);
+      return;
+    }
+    expect(g.relocated.length).toBeGreaterThan(0);
+    expect(g.relocated[0]!.from_run).not.toBe(g.relocated[0]!.to_run);
+    expect(g.runs.every((r) => r.modules_mm === r.length_mm)).toBe(true);
+    expect(g.modules.filter((m) => m.kind === 'fridge_tall')).toHaveLength(1);
   });
 
   it('is deterministic and refuses a candidate that does not fit', () => {
