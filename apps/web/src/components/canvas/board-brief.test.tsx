@@ -47,23 +47,25 @@ const client = vi.hoisted(() => ({
   startRoomImage: vi.fn(),
   listRoomImages: vi.fn(),
   cancelRoomImage: vi.fn(),
+  planFromBoard: vi.fn(),
 }));
 vi.mock('./canvas-client', () => client);
 
-import { BoardBriefPanel, BRIEF_WORDS, ROOM_WORDS } from './BoardBriefPanel';
+import { BoardBriefPanel, BRIEF_WORDS, PLAN_WORDS, ROOM_WORDS } from './BoardBriefPanel';
 
 let host: HTMLDivElement;
 let root: Root;
 const highlighted: string[][] = [];
 
 const placed: unknown[] = [];
-async function show(canEdit = true, roomImage = false) {
+async function show(canEdit = true, roomImage = false, planThis = false) {
   await act(async () => {
     root.render(
       <BoardBriefPanel
         docId={DOC}
         canEdit={canEdit}
         roomImage={roomImage}
+        planThis={planThis}
         pollMs={1}
         place={(b) => {
           placed.push(b);
@@ -311,5 +313,82 @@ describe('BoardBriefPanel: Show me this room (W2.03)', () => {
     expect(host.querySelector('[data-testid="room-show"]')).toBeNull();
     expect(host.querySelector('[data-testid="room-run"]')).not.toBeNull();
     expect(placed).toEqual([]);
+  });
+});
+
+describe('BoardBriefPanel: Plan this (W2.04)', () => {
+  const approved = () =>
+    client.listBoardBriefs.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { items: [brief({ state: 'approved', version: 3 })] },
+    });
+  const type = async (id: string, value: string) => {
+    const input = host.querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
+    await act(async () => {
+      const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+      desc.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+    });
+  };
+
+  it('asks for missing sizes with their reasons and makes no plan', async () => {
+    approved();
+    client.planFromBoard.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        status: 'needs_measurements',
+        missing: [{ field: 'plot_width_mm', reason: 'The plot width is needed to fit the rooms.' }],
+      },
+    });
+    await show(true, false, true);
+    await click(host.querySelector('[data-testid="plan-start"]')!);
+    expect(client.planFromBoard).toHaveBeenCalledWith(DOC, {
+      brief_run_id: RUN,
+      mode: 'whole_home',
+    });
+    expect(host.textContent).toContain(PLAN_WORDS.needs);
+    expect(host.textContent).toContain('The plot width is needed to fit the rooms.');
+    expect(host.textContent).not.toContain(PLAN_WORDS.open);
+  });
+
+  it('just one room sends the typed sizes and links to Plan Studio', async () => {
+    approved();
+    const PLAN = '77777777-7777-4777-8777-777777777777';
+    client.planFromBoard.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        status: 'ready',
+        plan_id: PLAN,
+        mode: 'one_room',
+        placed: ['sofa_3seat'],
+        left_out: [],
+        assumed: [],
+      },
+    });
+    await show(true, false, true);
+    const one = host.querySelector('input[value="one_room"]') as HTMLInputElement;
+    await click(one);
+    await type('plan-room_length_mm', '3600');
+    await type('plan-room_width_mm', '4200');
+    await click(host.querySelector('[data-testid="plan-start"]')!);
+    expect(client.planFromBoard).toHaveBeenCalledWith(DOC, {
+      brief_run_id: RUN,
+      mode: 'one_room',
+      measurements: { room: { type: 'living', length_mm: 3600, width_mm: 4200 } },
+    });
+    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === PLAN_WORDS.open)!;
+    expect(link.getAttribute('href')).toBe(`/studio/plan?plan=${PLAN}`);
+  });
+
+  it('is hidden for a viewer and when Plan Studio is off', async () => {
+    approved();
+    await show(false, false, true);
+    expect(host.querySelector('[data-testid="plan-section"]')).toBeNull();
+    await show(true, false, false);
+    expect(host.querySelector('[data-testid="plan-section"]')).toBeNull();
   });
 });

@@ -25,6 +25,7 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
         realtime: on('canvas_realtime'),
         boardBrief: on('board_brief'),
         roomImage: on('image_generate'),
+        planThis: on('plan_studio'),
       }}
     />
   );
