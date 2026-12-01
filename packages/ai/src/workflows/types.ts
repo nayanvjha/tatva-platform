@@ -21,6 +21,11 @@ export const WORKFLOW_IDS = [
   'spatial_plan',
   'moodboard',
   'project_question',
+  // AI3-07: "Start from an idea" (text to image) for ceilings, walls and exteriors; furniture
+  // concepts use `furniture_concept` above.
+  'ceiling_concept',
+  'wall_concept',
+  'exterior_concept',
 ] as const;
 export type WorkflowId = (typeof WORKFLOW_IDS)[number];
 

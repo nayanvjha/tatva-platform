@@ -7,7 +7,18 @@ import { isProviderStep, type WorkflowId, type WorkflowStep } from './types';
  * workflow). Other entries name the studio flows that start without a chat turn.
  */
 export type WorkflowIntent =
-  'generate' | 'edit' | 'explain' | 'ask' | 'set_controls' | 'furniture' | 'spatial' | 'moodboard';
+  | 'generate'
+  | 'edit'
+  | 'explain'
+  | 'ask'
+  | 'set_controls'
+  | 'furniture'
+  | 'spatial'
+  | 'moodboard'
+  // AI3-07: "Start from an idea" categories other than furniture.
+  | 'ceiling'
+  | 'wall'
+  | 'exterior';
 
 export interface WorkflowProjectState {
   /** A room photo is on the project. */
@@ -42,6 +53,12 @@ export function pickWorkflow(
       return 'spatial_plan';
     case 'moodboard':
       return 'moodboard';
+    case 'ceiling':
+      return 'ceiling_concept';
+    case 'wall':
+      return 'wall_concept';
+    case 'exterior':
+      return 'exterior_concept';
     case 'set_controls':
       return null;
   }

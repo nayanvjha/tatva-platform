@@ -50,6 +50,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'ai/workspace': null,
   'ai/workspace/[projectId]': null,
   'ai/workspace/history/[projectId]': null,
+  'ai/workspace/idea': null,
+  'ai/workspace/idea/[runId]': null,
   // TB-11: AI-07, AI-08 or AI-09 by the tool in the route, recorded by the route itself.
   'pro-tools/[conversationId]/[tool]': 'self',
   'app/update': 'A-16',
