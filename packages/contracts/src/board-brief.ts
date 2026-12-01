@@ -151,3 +151,115 @@ export function sanitiseBoardBrief(
   });
   return { fields, dropped };
 }
+
+/**
+ * Scenario 2 W2.03: Show me this room. An approved board brief becomes a Tatva AI room picture
+ * (Level 1: visual idea only) on the `image_generate` path. The brief is the only text input; board
+ * pictures whose rights allow Tatva AI use may go as pictures (three at most), the rest as words.
+ */
+export const BOARD_ROOM_IMAGE_MAX_REFS = 3;
+export const BOARD_ROOM_IMAGE_MAX_COUNT = 4;
+
+/** The kinds in the order the instruction states them. */
+const INSTRUCTION_ORDER: readonly BoardBriefKind[] = [
+  'room',
+  'style',
+  'palette',
+  'material',
+  'furniture',
+];
+const INSTRUCTION_HEADS: Readonly<Record<BoardBriefKind, string>> = {
+  room: 'Room',
+  style: 'Style',
+  palette: 'Colours',
+  material: 'Materials',
+  furniture: 'Furniture',
+};
+
+/**
+ * The picture instruction from an approved brief: kept fields only, grouped by kind in a fixed order,
+ * every size cut out, the same words in the same order every time (stable for the dedupe hash). A
+ * palette line names its measured colour. Never a measurement, never a plan.
+ */
+export function boardRoomInstruction(
+  fields: readonly Pick<BoardBriefField, 'kind' | 'text' | 'hex' | 'kept'>[],
+): string {
+  const parts: string[] = [];
+  for (const kind of INSTRUCTION_ORDER) {
+    const words = fields
+      .filter((f) => f.kept && f.kind === kind)
+      .map((f) => {
+        const t = cutSizes(f.text.replace(/[«»]/g, '')).slice(0, 200);
+        return kind === 'palette' && f.hex ? `${t} (${f.hex.toLowerCase()})` : t;
+      })
+      .filter((t) => t.length > 0);
+    if (words.length) parts.push(`${INSTRUCTION_HEADS[kind]}: ${words.join('; ')}.`);
+  }
+  if (parts.length === 0) return '';
+  return [
+    'A photorealistic interior picture of one room, as a visual idea only.',
+    ...parts,
+    'Show no text, no labels, no measurements and no people.',
+  ]
+    .join(' ')
+    .slice(0, 3500);
+}
+
+export const BoardRoomImageStart = z
+  .object({
+    brief_run_id: z.uuid(),
+    exclude_element_ids: z.array(z.uuid()).max(50).optional(),
+    count: z.number().int().min(1).max(BOARD_ROOM_IMAGE_MAX_COUNT).optional(),
+  })
+  .strict();
+export type BoardRoomImageStart = z.infer<typeof BoardRoomImageStart>;
+
+/** `photo` waits on D-RW-01 (member room photos abroad); until then every run is `text`. */
+export const BoardRoomImageMode = z.enum(['text', 'photo']);
+export type BoardRoomImageMode = z.infer<typeof BoardRoomImageMode>;
+
+export const BoardRoomImageStarted = z
+  .object({ run_id: z.uuid(), mode: BoardRoomImageMode, replayed: z.boolean() })
+  .strict();
+export type BoardRoomImageStarted = z.infer<typeof BoardRoomImageStarted>;
+
+/** One room picture run for a canvas, for the editor, the inputs sheet and next-load placement. */
+export const BoardRoomImage = z
+  .object({
+    run_id: z.uuid(),
+    status: z.enum([
+      'queued',
+      'running',
+      'partial',
+      'done',
+      'failed',
+      'cancelled',
+      'blocked_policy',
+    ]),
+    error_code: z.string().max(64).nullable(),
+    mode: BoardRoomImageMode,
+    brief_run_id: z.uuid(),
+    brief_version: z.number().int().min(1),
+    element_ids: z.array(z.uuid()).max(50),
+    picture_ids: z.array(z.uuid()).max(BOARD_ROOM_IMAGE_MAX_REFS),
+    words_only_ids: z.array(z.uuid()).max(50),
+    notes: z.array(z.string().max(120)).max(30),
+    outputs: z
+      .array(
+        z
+          .object({
+            output_id: z.uuid(),
+            file_id: z.uuid().nullable(),
+            placed: z.boolean(),
+            copied_reference: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(BOARD_ROOM_IMAGE_MAX_COUNT),
+    mine: z.boolean(),
+    created_at: z.iso.datetime(),
+  })
+  .strict();
+export type BoardRoomImage = z.infer<typeof BoardRoomImage>;
+export const BoardRoomImageList = z.object({ items: z.array(BoardRoomImage).max(20) }).strict();
+export type BoardRoomImageList = z.infer<typeof BoardRoomImageList>;

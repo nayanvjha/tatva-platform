@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitiseBoardBrief } from './board-brief';
+import { boardRoomInstruction, sanitiseBoardBrief, type BoardBriefField } from './board-brief';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -38,5 +38,42 @@ describe('sanitiseBoardBrief (W2.02)', () => {
       'A reading nook, about high',
     ]);
     for (const f of r.fields) expect(f.text).not.toMatch(/\d/);
+  });
+});
+
+describe('W2.03 boardRoomInstruction', () => {
+  const f = (
+    kind: BoardBriefField['kind'],
+    text: string,
+    kept = true,
+    hex: string | null = null,
+  ) => ({ kind, text, kept, hex });
+
+  it('states kept fields only, grouped in a fixed order, with no sizes', () => {
+    const out = boardRoomInstruction([
+      f('material', 'Oak 2100 mm planks'),
+      f('style', 'Warm modern'),
+      f('furniture', 'Cane chair', false),
+      f('palette', 'Sage green', true, '#8A9A5B'),
+      f('room', 'Living room facing the garden'),
+    ]);
+    expect(out).toContain('Room: Living room facing the garden. Style: Warm modern.');
+    expect(out).toContain('Colours: Sage green (#8a9a5b).');
+    expect(out).toContain('Materials: Oak planks.');
+    expect(out).not.toContain('Cane');
+    expect(out).not.toMatch(/\d+\s*mm/);
+    expect(out.indexOf('Room:')).toBeLessThan(out.indexOf('Materials:'));
+  });
+
+  it('is stable: the same fields in any order give the same words', () => {
+    const a = [f('style', 'Japandi'), f('material', 'Cane'), f('material', 'Brass')];
+    const b = [a[1]!, a[0]!, a[2]!];
+    expect(boardRoomInstruction(a)).toBe(boardRoomInstruction(a));
+    expect(boardRoomInstruction(b)).toContain('Materials: Cane; Brass.');
+    expect(boardRoomInstruction(a)).toContain('Materials: Cane; Brass.');
+  });
+
+  it('is empty when nothing is kept', () => {
+    expect(boardRoomInstruction([f('style', 'Japandi', false)])).toBe('');
   });
 });

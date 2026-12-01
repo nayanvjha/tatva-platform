@@ -280,6 +280,7 @@
                   "CANVAS_LIMIT_REACHED",
                   "CANVAS_NOT_IN_PROJECT",
                   "BRIEF_APPROVED",
+                  "BRIEF_NOT_APPROVED",
                   "CANVAS_EXPORT_ACTIVE",
                   "CANVAS_COMMENT_NOT_ALLOWED",
                   "CANVAS_SHARE_REVOKED",
@@ -125290,6 +125291,41 @@
                       "source",
                       "plan_id",
                       "file_id",
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "ai_output"
+                        ]
+                      },
+                      "output_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "parent_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "output_id",
                       "x",
                       "y"
                     ],

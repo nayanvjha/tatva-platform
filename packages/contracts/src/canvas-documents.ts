@@ -63,6 +63,23 @@ export type CanvasSourceRef = z.infer<typeof CanvasSourceRef>;
 export const CanvasMatchLabel = z.enum(['exact', 'similar', 'ai_approximation', 'custom_concept']);
 export type CanvasMatchLabel = z.infer<typeof CanvasMatchLabel>;
 
+/**
+ * Scenario 2 W2.03: the marker on a Tatva AI room picture and its frame. The server writes it from the
+ * run's own facts on import and checks it on every create and change (a client cannot set, change or
+ * clear it); the editor renders it with the Tatva AI concept label and the Level 1 badge.
+ */
+export const CanvasGenerated = z
+  .object({
+    ai_run_output_id: id,
+    run_id: id,
+    brief_run_id: id,
+    brief_version: z.number().int().min(1),
+    element_ids: z.array(id).max(50),
+    copied_reference: z.boolean(),
+  })
+  .strict();
+export type CanvasGenerated = z.infer<typeof CanvasGenerated>;
+
 /** Props per element type (validated by the API; stored as `props` jsonb, 16 KB at most). */
 export const CANVAS_PROPS = {
   image: z
@@ -78,6 +95,7 @@ export const CANVAS_PROPS = {
       credit: text(300).optional(),
       credit_locked: z.boolean().optional(),
       source: CanvasSourceRef.optional(),
+      generated: CanvasGenerated.optional(),
     })
     .strict(),
   text: z
@@ -110,6 +128,7 @@ export const CANVAS_PROPS = {
       name: text(120).optional(),
       clip: z.boolean().optional(),
       fill: CanvasColour.optional(),
+      generated: CanvasGenerated.optional(),
     })
     .strict(),
   group: z.object({ name: text(120).optional() }).strict(),
@@ -356,6 +375,16 @@ export const CanvasImport = z.discriminatedUnion('source', [
       source: z.literal('plan_snapshot'),
       plan_id: id,
       file_id: id,
+      x: num,
+      y: num,
+      parent_id: id.nullable().optional(),
+    })
+    .strict(),
+  // Scenario 2 W2.03: a Tatva AI room picture from this canvas's board brief, placed in a new frame.
+  z
+    .object({
+      source: z.literal('ai_output'),
+      output_id: id,
       x: num,
       y: num,
       parent_id: id.nullable().optional(),
