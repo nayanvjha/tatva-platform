@@ -47,8 +47,18 @@ const as = (t: string) => ({
       .send(b),
   patch: (p: string, b: object) => request(server()).patch(`/api/v1${p}`).set(bearer(t)).send(b),
 });
+/**
+ * Ids with no runs of digits: the planted answer in a note passes through the personal-details filter,
+ * which would read a long run of digits in a random id as a phone number.
+ */
+const letterId = () => {
+  const c = [...randomUUID().replace(/[0-9]/g, (d) => 'abcdefabcd'[Number(d)]!)];
+  c[14] = '4';
+  c[19] = 'a';
+  return c.join('');
+};
 const el = (type: string, props: Record<string, unknown>, o: Record<string, unknown> = {}) => ({
-  id: randomUUID(),
+  id: letterId(),
   type,
   parent_id: null,
   z: 1,
@@ -209,7 +219,7 @@ describe('W2.02 board brief', () => {
     const res = await as(owner.token).post(`/canvas/documents/${doc}/interpret`, {});
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     brief = BoardBriefStarted.parse(res.body).brief;
-        const visible = new Set([picture, swatch.id, sofa.id, note.id]);
+    const visible = new Set([picture, swatch.id, sofa.id, note.id]);
     expect(brief.fields.length).toBeGreaterThan(0);
     for (const f of brief.fields) {
       expect(f.source_ids.length).toBeGreaterThan(0);
@@ -235,7 +245,9 @@ describe('W2.02 board brief', () => {
       data: { id: string }[];
     };
     expect(mine.data.map((x) => x.id)).not.toContain(brief.run_id);
-    await as(owner.token).patch(`/ai/briefs/${brief.run_id}`, { sections: { summary: 'x' } }).expect(404);
+    await as(owner.token)
+      .patch(`/ai/briefs/${brief.run_id}`, { sections: { summary: 'x' } })
+      .expect(404);
   });
 
   it('AC-02: a field citing an item not on the board, or a hidden one, is removed; styles map to the list', async () => {
@@ -244,7 +256,7 @@ describe('W2.02 board brief', () => {
         items: [
           { kind: 'style', text: 'Warm modern', source_ids: [swatch.id] },
           { kind: 'style', text: 'Moon base', source_ids: [swatch.id] },
-          { kind: 'material', text: 'Brass', source_ids: [randomUUID()] },
+          { kind: 'material', text: 'Brass', source_ids: [letterId()] },
           { kind: 'room', text: 'A secret', source_ids: [hidden.id] },
         ],
       })}[[/fake]]`,
