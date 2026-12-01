@@ -44,6 +44,7 @@ export function ContextPanel({
   chat = null,
   scene = null,
   history = false,
+  spec = null,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -71,10 +72,12 @@ export function ContextPanel({
   scene?: ReactNode;
   /** G-12 gap: the Versions tab shows each version's instruction summary and model. */
   history?: boolean;
+  /** AI3-08: the Spec tab's body (null: no Spec tab, as while the switch is off). */
+  spec?: ReactNode;
 }) {
   const prefix = useId();
-  const [chosen, setTab] = useState<'chat' | 'versions' | 'details'>('versions');
-  const tab = chosen === 'chat' && !chat ? 'versions' : chosen;
+  const [chosen, setTab] = useState<'chat' | 'versions' | 'details' | 'spec'>('versions');
+  const tab = (chosen === 'chat' && !chat) || (chosen === 'spec' && !spec) ? 'versions' : chosen;
   return (
     <div>
       {reading}
@@ -95,6 +98,7 @@ export function ContextPanel({
           ...(chat ? [{ key: 'chat' as const, label: t('ws.chat.title') }] : []),
           { key: 'versions', label: t('ws.versions.title') },
           { key: 'details', label: detailsLabel },
+          ...(spec ? [{ key: 'spec' as const, label: t('ws.spec.tab') }] : []),
         ]}
       />
       <div
@@ -105,6 +109,8 @@ export function ContextPanel({
       >
         {tab === 'chat' ? (
           chat
+        ) : tab === 'spec' ? (
+          spec
         ) : tab === 'versions' ? (
           <VersionList
             versions={versions}

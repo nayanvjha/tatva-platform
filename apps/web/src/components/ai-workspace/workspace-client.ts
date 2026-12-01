@@ -20,6 +20,8 @@ import {
   CreateTurnResponse,
   WorkspaceTurnList,
   WorkspaceDesignStatuses,
+  DesignSpec,
+  DesignSpecExport,
   type AddWorkspaceReference,
   type ApproximateSceneRequest,
   type CreateTurnRequest,
@@ -351,6 +353,30 @@ export const readDesignStatus = (id: string, o: Opts = {}) =>
   memberFetch(
     `/workspace/projects/${enc(id)}/design-status`,
     WorkspaceDesignStatuses,
+    { signal: o.signal },
+    o.f,
+  );
+
+// ---- AI3-08: the design specification ------------------------------------------------------------
+
+/** `GET /workspace/projects/:id/spec` (404 while the switch is off). */
+export const readSpec = (id: string, o: Opts = {}) =>
+  memberFetch(`/workspace/projects/${enc(id)}/spec`, DesignSpec, { signal: o.signal }, o.f);
+
+/** The spec as a PDF through J-41: 201 new, 200 the one already being made. */
+export const createSpecExport = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/spec/exports`,
+    DesignSpecExport,
+    { method: 'POST', body: {}, signal: o.signal },
+    o.f,
+  );
+
+/** One spec PDF export, with a short-lived link once ready. */
+export const readSpecExport = (id: string, exportId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/spec/exports/${enc(exportId)}`,
+    DesignSpecExport,
     { signal: o.signal },
     o.f,
   );
