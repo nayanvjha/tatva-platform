@@ -167,15 +167,16 @@ describe('variant models for the 3D view (W2.09)', () => {
     ]);
   });
 
-  it('issues no link once the permission is revoked or has expired (AC-03)', async () => {
+  it('issues no link once the permission is revoked (AC-03)', async () => {
+    // A model cannot be published under an expired right (the database refuses, W0.06); a right
+    // that lapses later reads `current = false` in asset_rights_v, which W0.06 tests.
     const revoked = await permission();
     await model(variants[2]!, revoked);
-    await model(variants[3]!, await permission({ expired: true }));
+    const before = VariantModelList.parse((await models([variants[2]!.id]).expect(200)).body);
+    expect(before.data).toHaveLength(1);
     await h.db
       .sql`UPDATE catalogue_source_permissions SET revoked_at = now() WHERE id = ${revoked}`;
-    const res = VariantModelList.parse(
-      (await models([variants[2]!.id, variants[3]!.id]).expect(200)).body,
-    );
+    const res = VariantModelList.parse((await models([variants[2]!.id]).expect(200)).body);
     expect(res.data).toEqual([]);
   });
 
@@ -183,7 +184,9 @@ describe('variant models for the 3D view (W2.09)', () => {
     await request(server())
       .get(`/api/v1/catalogue/variants/models?ids=${variants[0]!.id}`)
       .expect(401);
-    expect(errorOf(await models(['not-a-uuid']).expect(400)).code).toBe('VALIDATION_FAILED');
+    expect(errorOf((await models(['not-a-uuid']).expect(400)).body).code).toBe(
+      'VALIDATION_FAILED',
+    );
     const many = Array.from({ length: 51 }, () => crypto.randomUUID());
     await models(many).expect(400);
   });
