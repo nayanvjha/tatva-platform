@@ -12,7 +12,10 @@ interface Helpers {
  * `exports/sheets` (TATVA-ROADMAP/09 writes it as `POST /plans/:id/exports {kind: a3_set}`); the
  * export is read and removed through the existing `GET` and `DELETE /plans/:id/exports/:exportId`.
  */
-export function registerPlanExports(registry: OpenAPIRegistry, { error, requestIdHeader }: Helpers) {
+export function registerPlanExports(
+  registry: OpenAPIRegistry,
+  { error, requestIdHeader }: Helpers,
+) {
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const planExport = registry.register('PlanExport', PlanExport);
   registry.registerPath({
