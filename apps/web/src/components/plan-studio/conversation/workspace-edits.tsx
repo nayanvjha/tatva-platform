@@ -37,12 +37,13 @@ import {
   type VastuRequirements,
   VastuSearchError,
   type VastuStepInfo,
+  type PlacementConfig,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChangePreview, keptThing, type VastuPreview } from '../ChangePreview';
 import { CompassPicker } from '../CompassPicker';
-import { useFurnitureOn } from '../furniture-flag';
+import { useFurnitureOn, useFurniturePlacement } from '../furniture-flag';
 import { useFurnishChoice, useRealProducts } from '../real-products';
 import { HONESTY_LABELS } from '../honesty';
 import { usePlanInterpretersContext } from '../model-path';
@@ -134,6 +135,8 @@ export interface PreviewOptions {
   catalogue?: readonly CatalogueFurnitureEntry[];
   /** BF-092 (DS-036): the person's furnish choice; `real` furnishes with real products first. */
   furnish_products?: 'real' | 'generic';
+  /** IE-M1c/d/e: the placement rules the server switched on (`PLAN_STUDIO_PLACEMENT`). */
+  placement?: PlacementConfig;
 }
 
 /**
@@ -176,6 +179,7 @@ export function buildPreview(
       ...(opts.vastu ? { vastu: opts.vastu } : {}),
       ...(opts.vastu_budget_ms ? { vastu_budget_ms: opts.vastu_budget_ms } : {}),
       ...(opts.catalogue ? { catalogue: opts.catalogue } : {}),
+      ...(opts.placement ? { placement: opts.placement } : {}),
     });
     if (!step.ok) {
       if (step.question)
@@ -413,6 +417,7 @@ export function useWorkspaceEdits({
   const memory = useRef<EditMemory>(emptyEditMemory());
   // BF-091: furniture sentences only while `PLAN_STUDIO_FURNITURE` is on; "it" for a piece.
   const furniture = useFurnitureOn();
+  const placementRules = useFurniturePlacement();
   // BF-110: the edit interpreter (local with every switch off; the API first when allowed).
   const editInterpreter = usePlanInterpretersContext().edit;
   const lastPiece = useRef<string | null>(null);
@@ -452,6 +457,7 @@ export function useWorkspaceEdits({
     ...(vastuBudgetMs ? { vastu_budget_ms: vastuBudgetMs } : {}),
     catalogue: realProducts.current,
     furnish_products: furnishChoice,
+    placement: placementRules,
     ...extra,
   });
 

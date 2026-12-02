@@ -2,6 +2,7 @@ import { tokens } from '@tatva/tokens';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { PlanId } from '@tatva/contracts';
+import { parsePlacementConfig } from '@tatva/design';
 import { z } from 'zod';
 import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
@@ -73,6 +74,9 @@ export default async function PlanStudioPage({
   // BF-090 (D-BF-0902): generic furniture only with PLAN_STUDIO_FURNITURE=on (off on staging while
   // SD-28 is open). Read here on the server; the browser cannot switch it on by itself.
   const furniture = process.env.PLAN_STUDIO_FURNITURE === 'on';
+  // IE-M1c/d/e: the placement rules (`clearance,free_standing,bathroom_set`), each off unless
+  // named. Read here on the server; the browser cannot switch a rule on by itself.
+  const placement = parsePlacementConfig(process.env.PLAN_STUDIO_PLACEMENT);
   // BF-081 (DS-008, SD-01 option B): account saving only with WEB_MEMBER_SIGNIN=on (off unless
   // set; the API's `features.web_member_signin` must be on too). `?plan=<id>` opens an account plan.
   const account = memberSignInOn(process.env);
@@ -107,6 +111,7 @@ export default async function PlanStudioPage({
       simple={simple}
       openPlanId={simple && open.success ? open.data : null}
       furniture={furniture}
+      placement={placement}
       modelPath={modelPath}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}

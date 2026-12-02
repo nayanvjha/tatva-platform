@@ -1,25 +1,29 @@
 'use client';
 
-import type { PlanScene } from '@tatva/contracts';
+import type { PlanFurniture, PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
   type CatalogueFurnitureEntry,
   catalogueItem,
+  cataloguePiece,
   FURNITURE_BADGES,
+  genericPiece,
   type GenericFurnitureItem,
   genericFurnitureFor,
   genericSizeLine,
   type OwnFurnitureInput,
   ownItemProblem,
+  ownPiece,
   type PlanCommand,
   placeFurniture,
+  placementOptions,
   productLine,
 } from '@tatva/design';
 import { useId, useState } from 'react';
 import { REAL_PRODUCTS_COPY as R } from '@/lib/catalogue';
 import { len, type Units } from './format';
 import { FURNITURE_COPY as C, furnitureSize } from './furniture-copy';
-import { useFurnitureOn } from './furniture-flag';
+import { useFurnitureOn, useFurniturePlacement } from './furniture-flag';
 import { useFurnishChoice, useProductsWith3d, useRealProducts } from './real-products';
 import styles from './studio.module.css';
 
@@ -94,6 +98,7 @@ export function FurniturePicker({
   placement?: 'beside' | 'sheet';
 }) {
   const on = useFurnitureOn();
+  const placementRules = useFurniturePlacement();
   const titleId = useId();
   const ownId = useId();
   const [state, setState] = useState<PickerState>({ kind: 'idle' });
@@ -112,8 +117,19 @@ export function FurniturePicker({
   const placeWith = (
     size: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>,
     command: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanCommand,
+    /** IE-M1c/d: the piece at a candidate spot and its category, for the placement rules. */
+    piece: {
+      build: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanFurniture;
+      category: string;
+    },
   ) => {
-    const at = placeFurniture(plan, size, room.id);
+    const at = placeFurniture(
+      plan,
+      size,
+      room.id,
+      undefined,
+      placementOptions(placementRules, piece.build, piece.category),
+    );
     if (!at.ok) {
       setState({
         kind: 'error',
@@ -129,15 +145,22 @@ export function FurniturePicker({
   };
 
   const choose = (item: GenericFurnitureItem) =>
-    placeWith(item, (at) => ({ type: 'add_furniture', key: item.key, room_id: room.id, at }));
+    placeWith(item, (at) => ({ type: 'add_furniture', key: item.key, room_id: room.id, at }), {
+      build: (at) => genericPiece(item, '__candidate', room.level_id, at),
+      category: item.category,
+    });
 
   const chooseProduct = (e: CatalogueFurnitureEntry) =>
-    placeWith(catalogueItem(e), (at) => ({
-      type: 'add_furniture',
-      catalogue: e,
-      room_id: room.id,
-      at,
-    }));
+    placeWith(
+      catalogueItem(e),
+      (at) => ({
+        type: 'add_furniture',
+        catalogue: e,
+        room_id: room.id,
+        at,
+      }),
+      { build: (at) => cataloguePiece(e, '__candidate', room.level_id, at), category: e.category },
+    );
 
   const addOwn = () => {
     const cm = (v: string) => Math.round(Number(v) * 10);
@@ -156,6 +179,10 @@ export function FurniturePicker({
     placeWith(
       { label: input.label.trim(), width_mm: input.width_mm, depth_mm: input.depth_mm },
       (at) => ({ type: 'add_furniture', own: input, room_id: room.id, at }),
+      {
+        build: (at) => ownPiece(input, '__candidate', room.level_id, at),
+        category: input.category,
+      },
     );
   };
 

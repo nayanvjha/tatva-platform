@@ -17,17 +17,25 @@ import { type RefOption, resolveRoomRef } from '../refs';
 import type { PlanToolNumber, PlanToolRefusal } from '../tools';
 import { alternativeLines, productAlternatives } from './alternatives';
 import { roomAt } from './clearance';
-import { type FurnitureCommand, placeFurniture, type PlaceOptions } from './commands';
+import { type FurnitureCommand, genericPiece, placeFurniture, type PlaceOptions } from './commands';
 import { notEnoughSpace } from './explain-space';
 import { furnishRoom } from './furnish';
 import {
   catalogueItem,
   catalogueLabel,
+  cataloguePiece,
   type CatalogueFurnitureEntry,
   resolveCatalogueId,
 } from './catalogue';
 import { GENERIC_BADGE, genericFurniture, type GenericFurnitureItem } from './generic';
 import { FURNITURE_BADGES } from './kinds';
+import {
+  type PlacementConfig,
+  placementOptions,
+  furnishPlacement,
+  SANITARY_CATEGORIES,
+  SANITARY_ESTIMATE_LINE,
+} from './placement';
 
 /**
  * BF-091 (D-BF-0911, D-BF-0912, D-BF-0914; REVIEW): the six furniture tools to BF-090 commands.
@@ -79,6 +87,11 @@ export interface FurnitureOpOptions {
    * A `{ catalogue_id }` names one of them; without the list every catalogue id is unknown.
    */
   catalogue?: readonly CatalogueFurnitureEntry[];
+  /**
+   * IE-M1c/d/e: the placement rules the server switched on (`PLAN_STUDIO_PLACEMENT`). Absent:
+   * all off, the placement before IE-M1c.
+   */
+  placement?: PlacementConfig;
 }
 
 export type FurnitureOpResult =
@@ -363,6 +376,7 @@ interface Ctx {
   level_id: string | null;
   rooms: string[];
   numbers: PlanToolNumber[];
+  placement: PlacementConfig | null;
 }
 
 function room(ctx: Ctx, ref: RoomRef) {
@@ -471,7 +485,12 @@ function placeProduct(
   const e = found.entry;
   const r = room(ctx, call.args.room);
   const item = catalogueItem(e);
-  const opts: PlaceOptions = call.args.against ? { against: vector(ctx, call.args.against) } : {};
+  const opts = placementOptions(
+    ctx.placement,
+    (spot) => cataloguePiece(e, '__candidate', r.level_id, spot),
+    e.category,
+    call.args.against ? { against: vector(ctx, call.args.against) } : {},
+  );
   const at = placeFurniture(ctx.plan, item, r.id, undefined, opts);
   if (!at.ok) {
     if (at.reason === 'no_room') throw new Refused('would_break_check', at.message);
@@ -529,9 +548,12 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
           provenance: 'user',
         });
       const r = room(ctx, call.args.room);
-      const opts: PlaceOptions = call.args.against
-        ? { against: vector(ctx, call.args.against) }
-        : {};
+      const opts = placementOptions(
+        ctx.placement,
+        (spot) => genericPiece(item, '__candidate', r.level_id, spot),
+        item.category,
+        call.args.against ? { against: vector(ctx, call.args.against) } : {},
+      );
       let cur = plan;
       const cmds: FurnitureCommand[] = [];
       const lines: string[] = [];
@@ -598,7 +620,24 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
         roomId = r.id;
         where = `to ${r.name}`;
       }
-      let at = placeFurniture(plan, item, roomId, undefined, opts);
+      // IE-M1c/d: a move to a room or a wall prefers walking space; the piece's own place is left
+      // out of the search and of the walking-space check (it is moving away from there).
+      const without = ctx.placement?.clearance
+        ? applyPlanCommands(plan, [{ type: 'remove_furniture', id: f.id }])
+        : plan;
+      const level = plan.rooms.find((x) => x.id === roomId)?.level_id ?? f.level_id;
+      let at = placeFurniture(
+        without,
+        item,
+        roomId,
+        undefined,
+        placementOptions(
+          ctx.placement,
+          (spot) => genericPiece(item, '__candidate', level, spot),
+          item.category,
+          opts,
+        ),
+      );
       if (!at.ok && 'next_to' in to)
         at = placeFurniture(plan, item, roomId, undefined, { ignore: f.id, near: opts.near! });
       if (!at.ok) {
@@ -703,6 +742,7 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
       const real = call.args.products === 'real';
       const res = furnishRoom(plan, r.id, call.args.style, units, {
         ...(real ? { catalogue: ctx.catalogue } : {}),
+        ...furnishPlacement(ctx.placement),
       });
       if (res.no_set) throw new Refused('unsupported', res.no_set);
       const lines = res.placed.map((p) =>
@@ -716,6 +756,10 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
       );
       const already = res.already.map((i) => `Already there: ${i.label}.`);
       const instead = res.generic_instead.map((u) => u.reason);
+      // IE-M1e: the bathroom fixtures' sizes are Tatva estimates, said plainly in the preview.
+      const estimate = res.placed.some((p) => SANITARY_CATEGORIES.has(p.item.category))
+        ? [SANITARY_ESTIMATE_LINE]
+        : [];
       if (!res.placed.length) {
         if (!misses.length)
           throw new Refused(
@@ -733,7 +777,7 @@ function run(call: FurnitureToolCall, ctx: Ctx): FurnitureOpResult {
         ctx,
         res.commands,
         fill(FURNITURE_COPY.furnish_title, { room: r.name, n: res.placed.length }),
-        [...lines, ...misses, ...instead, ...already],
+        [...lines, ...estimate, ...misses, ...instead, ...already],
         badges,
       );
     }
@@ -756,6 +800,7 @@ export function furnitureToolCommands(
     catalogue: opts.catalogue ?? [],
     rooms: [],
     numbers: [],
+    placement: opts.placement ?? null,
   };
   try {
     return run(call, ctx);

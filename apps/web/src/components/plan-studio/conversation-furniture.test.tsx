@@ -6,6 +6,8 @@ import {
   DEFAULT_BRIEF,
   FURNITURE_COPY,
   FURNITURE_SUGGESTIONS,
+  parsePlacementConfig,
+  SANITARY_ESTIMATE_LINE,
 } from '@tatva/design';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -192,6 +194,42 @@ describe('BF-091 preview pieces and helpers', () => {
     expect(b.preview.pieces.slice(1).map((l) => l.split(' (')[0])).toEqual([
       'Example Maker Single bed',
     ]);
+  });
+
+  it('IE-M1e: with the bathroom set on, "furnish the bathroom" lists its pieces and says the sizes are estimates', () => {
+    const bath = applyPlanCommand(createBlankPlan('Bath'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 2_400,
+      h_mm: 1_800,
+      name: 'Bathroom',
+      room_type: 'bathroom',
+    });
+    const call = {
+      name: 'furnish_room',
+      args: { room: { name: 'Bathroom' }, style: 'standard' },
+    } as PlanToolCall;
+    const off = buildPreview([call], bath, 'furnish the bathroom', opts, 'x');
+    expect(off.ok).toBe(false);
+    const placement = parsePlacementConfig('clearance,free_standing,bathroom_set');
+    const on = buildPreview([call], bath, 'furnish the bathroom', { ...opts, placement }, 'x');
+    expect(on.ok).toBe(true);
+    if (!on.ok) return;
+    expect(on.preview.commands.length).toBeGreaterThan(0);
+    expect(on.preview.pieces).toContain(SANITARY_ESTIMATE_LINE);
+  });
+
+  it('IE-M1c: with clearance on, a double bed goes to a spot with walking space', () => {
+    const call = place('bed_double', 'Bedroom 1');
+    const at = (b: ReturnType<typeof buildPreview>) =>
+      b.ok ? JSON.stringify(b.preview.commands) : null;
+    const off = at(buildPreview([call], home(), 'add a double bed', opts, 'x'));
+    const placement = parsePlacementConfig('clearance');
+    const on = at(buildPreview([call], home(), 'add a double bed', { ...opts, placement }, 'x'));
+    expect(off).not.toBeNull();
+    expect(on).not.toBeNull();
+    expect(on).not.toEqual(off);
   });
 
   it('pieceAfter: the piece "it" means after Apply', () => {

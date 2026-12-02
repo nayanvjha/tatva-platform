@@ -1,5 +1,6 @@
 'use client';
 
+import { PLACEMENT_OFF, type PlacementConfig } from '@tatva/design';
 import { createContext, useContext } from 'react';
 
 /**
@@ -12,4 +13,16 @@ export const FurnitureFlag = createContext(false);
 
 export function useFurnitureOn(): boolean {
   return useContext(FurnitureFlag);
+}
+
+/**
+ * IE-M1c/d/e: the placement rules from `PLAN_STUDIO_PLACEMENT` (a comma list of `clearance`,
+ * `free_standing`, `bathroom_set`), read on the server by the page and passed down like the
+ * furniture switch. All off unless named, so the browser cannot turn a rule on by itself. Every
+ * furniture path reads it here: the picker, words, "Furnish the room" and the selected-thing card.
+ */
+export const PlacementFlag = createContext<PlacementConfig>(PLACEMENT_OFF);
+
+export function useFurniturePlacement(): PlacementConfig {
+  return useContext(PlacementFlag);
 }
