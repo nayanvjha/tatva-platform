@@ -61,9 +61,15 @@ export function preparePlan(
   // Scenario 2 W2.08: the server checks face finishes and the dado itself (a wall finish on each
   // face, a dado above 0 and below the room's clear height); a client's claim is never trusted.
   for (const room of parsed.rooms) {
-    if (!room.face_finishes && !room.dado) continue;
+    if (!room.face_finishes && !room.dado && !room.ceiling_features) continue;
+    // Scenario 2 W2.07: a cove or drop finish must be one allowed on a ceiling. Its fit in the room
+    // is checked by the editing command; a later wall move that leaves it too wide is shown as a
+    // note on the ceiling plan, never a refused save (D-S2-2702).
     const bad = roomFinishProblems(parsed, room).find(
-      (p) => p.field.startsWith('face_finishes.') || p.field.startsWith('dado.'),
+      (p) =>
+        p.field.startsWith('face_finishes.') ||
+        p.field.startsWith('dado.') ||
+        p.field.startsWith('ceiling_features.'),
     );
     if (bad) throw new ApiError('VALIDATION_FAILED', { field: `rooms.${room.id}.${bad.field}` });
   }

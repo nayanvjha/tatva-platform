@@ -296,6 +296,8 @@ export function planIds(plan: PlanScene): Set<string> {
       plan.annotations,
       plan.dimensions,
       plan.layers,
+      plan.section_lines ?? [],
+      plan.rooms.flatMap((r) => r.ceiling_features ?? []),
     ].flatMap((list: readonly { id: string }[]) => list.map((x) => x.id)),
   );
 }

@@ -30,6 +30,7 @@ import { LayersPanel } from './LayersPanel';
 import { ElevationsPanel } from './ElevationsPanel';
 import { PlanOutline } from './PlanOutline';
 import { SectionsPanel } from './SectionsPanel';
+import { CeilingPanel } from './CeilingPanel';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
 import { WhyButton, whyLabel } from './WhyPanel';
@@ -43,7 +44,8 @@ export type LeftTab =
   | 'layers'
   | 'outline'
   | 'elevations'
-  | 'sections';
+  | 'sections'
+  | 'ceiling';
 
 const TABS: { id: LeftTab; label: string }[] = [
   { id: 'assistant', label: 'Assistant' },
@@ -58,6 +60,8 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'elevations', label: 'Elevations' },
   // Scenario 2 W2.06: sections along saved section lines.
   { id: 'sections', label: 'Sections' },
+  // Scenario 2 W2.07: the reflected ceiling plan, coves and drops (behind features.plan_ceilings).
+  { id: 'ceiling', label: 'Ceiling' },
 ];
 
 export function LeftPanel({
@@ -78,6 +82,7 @@ export function LeftPanel({
   outlineHeadingId,
   doc,
   activeLevel,
+  ceilings = false,
   onLevelFinding,
   assistant,
   vastu,
@@ -106,6 +111,8 @@ export function LeftPanel({
    * switches to it. Absent: `plan` is the whole plan. */
   doc?: PlanScene;
   activeLevel?: string;
+  /** Scenario 2 W2.07 (`features.plan_ceilings`): show the Ceiling tab. */
+  ceilings?: boolean;
   onLevelFinding?: (levelId: string, elementIds: string[]) => void;
   /** DS-045: the assistant's link to the editor history (apply as one step, undo, canvas outline). */
   assistant?: {
@@ -133,28 +140,29 @@ export function LeftPanel({
   const base = useId();
   const tabId = (t: LeftTab) => `${base}-tab-${t}`;
   const panelId = `${base}-panel`;
+  const tabs = ceilings ? TABS : TABS.filter((t) => t.id !== 'ceiling');
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const i = TABS.findIndex((t) => t.id === tab);
+    const i = tabs.findIndex((t) => t.id === tab);
     const next =
       e.key === 'ArrowRight' || e.key === 'ArrowDown'
-        ? (i + 1) % TABS.length
+        ? (i + 1) % tabs.length
         : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-          ? (i - 1 + TABS.length) % TABS.length
+          ? (i - 1 + tabs.length) % tabs.length
           : e.key === 'Home'
             ? 0
             : e.key === 'End'
-              ? TABS.length - 1
+              ? tabs.length - 1
               : -1;
     if (next < 0) return;
     e.preventDefault();
-    const t = TABS[next]!.id;
+    const t = tabs[next]!.id;
     onTab(t);
     requestAnimationFrame(() => document.getElementById(tabId(t))?.focus());
   };
   return (
     <>
       <div className={styles.tabs} role="tablist" aria-label="Plan tools">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             id={tabId(t.id)}
@@ -219,6 +227,9 @@ export function LeftPanel({
         {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
         {tab === 'elevations' ? <ElevationsPanel plan={plan} /> : null}
         {tab === 'sections' ? <SectionsPanel plan={plan} run={run} readOnly={readOnly} /> : null}
+        {tab === 'ceiling' && ceilings ? (
+          <CeilingPanel plan={plan} run={run} readOnly={readOnly} activeLevel={activeLevel} />
+        ) : null}
         {tab === 'outline' ? (
           <PlanOutline
             plan={plan}

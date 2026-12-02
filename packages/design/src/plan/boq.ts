@@ -35,7 +35,13 @@ import { builtUpArea, RERA_CARPET_FORMULA, reraCarpetArea } from './areas';
 import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, VENTILATOR } from './india';
 import { levelsByElevation } from './levels';
 import { levelView, levelWallHeight, stateOfSource } from './model';
-import { measureRoomSurfaces, resolveSurfaceFinish, type RoomSurface } from './surfaces';
+import { ceilingFeatureGeoms } from './ceiling';
+import {
+  finishLabel,
+  measureRoomSurfaces,
+  resolveSurfaceFinish,
+  type RoomSurface,
+} from './surfaces';
 
 /**
  * DS-056: a room-wise bill of quantities (BOQ) from a plan. Quantities only: no price, rate,
@@ -81,7 +87,7 @@ export const BOQ_NOTE_EMPTY = 'Draw or generate a plan first.';
 export const BOQ_NOTE_NO_ELECTRICAL = 'Electrical points are not modelled in plans yet.';
 export const BOQ_NOTE_NO_FURNITURE = 'No furniture placed.';
 export const BOQ_NOTE_CEILING =
-  'Ceilings are taken as flat: each ceiling area equals the room floor area. Plans do not hold ceiling types yet.';
+  'Each ceiling area equals the room floor area. Coves and drops are listed as extra lines: a cove by its running length, a drop by its panel area. Sloped and coffered ceilings are not modelled.';
 export const BOQ_NOTE_DOORS =
   'Each door or window is counted once, in the room it opens into (its swing side). A sliding door, window or open passage counts in the room on its marked side, or in the room on the other side when the marked side is outside.';
 export const BOQ_NOTE_VENTILATORS = `A window whose sill is ${VENTILATOR.sill_mm.toLocaleString('en-IN')} mm or higher is listed as a ventilator.`;
@@ -423,6 +429,36 @@ function roomLines(ctx: LevelCtx, r: RoomGeom, furniture: PlanFurniture[]): BoqL
       ceiling.surface_ref,
     ),
   );
+  // Scenario 2 W2.07: each cove adds its running length, each drop its panel area (the flat ceiling
+  // line above stays the full ceiling surface, so the finish schedule still adds up to it).
+  for (const g of ceilingFeatureGeoms(ctx.scene, r).geoms) {
+    const f = g.feature;
+    const finish = f.finish ? ` in ${finishLabel(f.finish)}` : '';
+    const at = `set in ${mmText(f.offset_mm)} mm, ${mmText(f.depth_mm)} mm deep`;
+    lines.push(
+      g.cove_length_mm !== null
+        ? makeLine(
+            `${id}:ceiling:${f.id}`,
+            'ceiling',
+            `Cove running length${finish}`,
+            'length',
+            g.cove_length_mm,
+            `Inside outline ${at}: perimeter of the set-in outline`,
+            walls,
+            units,
+          )
+        : makeLine(
+            `${id}:ceiling:${f.id}`,
+            'ceiling',
+            `Drop ceiling area${finish}`,
+            'area',
+            g.area_mm2,
+            `Inside outline ${at}: area of the set-in panel`,
+            walls,
+            units,
+          ),
+    );
+  }
   // Doors, windows and ventilators the room owns, one line per type.
   const groups = new Map<string, { o: PlanOpening; label: string; sources: PlanSource[] }>();
   for (const og of onRoom) {
