@@ -14,6 +14,7 @@ import {
   removeLockQuestion,
   type VastuRequirements,
   vastuRoomLine,
+  type PlacementConfig,
 } from '@tatva/design';
 import {
   type KeyboardEvent,
@@ -27,7 +28,7 @@ import {
 import { ChangePreview, keptThing } from './ChangePreview';
 import type { Units } from './format';
 import { FurniturePicker } from './FurniturePicker';
-import { useFurnitureOn } from './furniture-flag';
+import { useFurnitureOn, useFurniturePlacement } from './furniture-flag';
 import { useCatalogueFinishes } from './real-products';
 import { HONESTY_LABELS } from './honesty';
 import {
@@ -113,6 +114,8 @@ export function checkAction(
     units: Units;
     /** BF-073: the person confirmed moving a length they gave. */
     confirm_measured?: boolean;
+    /** IE-M1c/d/e: the placement rules the server switched on. */
+    placement?: PlacementConfig;
   },
 ):
   | { ok: true; proposal: PlanAssistantProposal; commands: PlanCommand[] }
@@ -128,6 +131,7 @@ export function checkAction(
         locks: opts.locks,
         units: opts.units,
         confirm_measured: opts.confirm_measured ?? false,
+        ...(opts.placement ? { placement: opts.placement } : {}),
       });
       if (r.ok && r.proposal) return { ok: true, proposal: r.proposal, commands: r.commands };
       if (!r.ok && r.proposal && !blocked)
@@ -221,6 +225,7 @@ export function SelectedThingCard({
   const heading = thingHeading(plan, item, units);
   // BF-090 (D-BF-0906): "Add furniture" shows only while PLAN_STUDIO_FURNITURE is on.
   const furnitureOn = useFurnitureOn();
+  const placementRules = useFurniturePlacement();
   // Scenario 2 W0.06: finish swatches come from the catalogue finishes (code list as fallback).
   const finishes = useCatalogueFinishes();
   const actions = actionsFor(plan, item, units, { furniture: furnitureOn, finishes });
@@ -266,6 +271,7 @@ export function SelectedThingCard({
       locks: all,
       units,
       confirm_measured: confirm,
+      placement: placementRules,
     });
     if (!out.ok || out.proposal.blocked_reason !== 'lock') return { out, lock: null };
     // The lock that holds it: the one whose removal lets the change past the lock step.
@@ -278,6 +284,7 @@ export function SelectedThingCard({
             locks: all.filter((x) => x.id !== l.id),
             units,
             confirm_measured: confirm,
+            placement: placementRules,
           });
           return !r.ok || r.proposal.blocked_reason !== 'lock';
         } catch {

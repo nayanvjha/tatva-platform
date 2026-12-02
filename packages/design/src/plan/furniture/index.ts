@@ -10,3 +10,4 @@ export * from './tool-ops';
 export * from './catalogue';
 export * from './kinds';
 export * from './alternatives';
+export * from './placement';

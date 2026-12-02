@@ -1,10 +1,10 @@
 'use client';
 
-import type { VastuEngineVersion } from '@tatva/design';
+import { PLACEMENT_OFF, type PlacementConfig, type VastuEngineVersion } from '@tatva/design';
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
 import { AccountFlag } from './account/account-flag';
-import { FurnitureFlag } from './furniture-flag';
+import { FurnitureFlag, PlacementFlag } from './furniture-flag';
 import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
 import type { SpatialFlags } from './SpatialSection';
@@ -31,6 +31,7 @@ export function PlanStudio({
   openPlanId = null,
   vastuEngine = 'v1',
   furniture = false,
+  placement = PLACEMENT_OFF,
   testHook = false,
   account = false,
   openAccountPlanId = null,
@@ -48,6 +49,8 @@ export function PlanStudio({
   vastuEngine?: VastuEngineVersion;
   /** BF-090: `PLAN_STUDIO_FURNITURE=on`, read on the server (off unless set). */
   furniture?: boolean;
+  /** IE-M1c/d/e: `PLAN_STUDIO_PLACEMENT`, read on the server (all off unless named). */
+  placement?: PlacementConfig;
   /** BF-100 (D-BF-1004): `APP_ENV=test`, read on the server; turns on the 3D test hook. */
   testHook?: boolean;
   /** BF-081 (DS-008): `WEB_MEMBER_SIGNIN=on`, read on the server (off unless set). */
@@ -63,28 +66,32 @@ export function PlanStudio({
     return (
       <Plan3dTestHook.Provider value={testHook}>
         <FurnitureFlag.Provider value={furniture}>
-          <FixtureStudio fixture={fixture} />
+          <PlacementFlag.Provider value={placement}>
+            <FixtureStudio fixture={fixture} />
+          </PlacementFlag.Provider>
         </FurnitureFlag.Provider>
       </Plan3dTestHook.Provider>
     );
   return (
     <Plan3dTestHook.Provider value={testHook}>
       <FurnitureFlag.Provider value={furniture}>
-        <AccountFlag.Provider
-          value={{ enabled: account, openAccountPlanId: account ? openAccountPlanId : null }}
-        >
-          <PlanInterpretersProvider modelPath={modelPath}>
-            <PlanStudioApp
-              generatorV2={generatorV2}
-              simpleAvailable={simple}
-              openPlanId={openPlanId}
-              vastuEngine={vastuEngine}
-              {...(spatial ? { spatial } : {})}
-            />
-            {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
-            {simple ? <TimingReadout /> : null}
-          </PlanInterpretersProvider>
-        </AccountFlag.Provider>
+        <PlacementFlag.Provider value={placement}>
+          <AccountFlag.Provider
+            value={{ enabled: account, openAccountPlanId: account ? openAccountPlanId : null }}
+          >
+            <PlanInterpretersProvider modelPath={modelPath}>
+              <PlanStudioApp
+                generatorV2={generatorV2}
+                simpleAvailable={simple}
+                openPlanId={openPlanId}
+                vastuEngine={vastuEngine}
+                {...(spatial ? { spatial } : {})}
+              />
+              {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
+              {simple ? <TimingReadout /> : null}
+            </PlanInterpretersProvider>
+          </AccountFlag.Provider>
+        </PlacementFlag.Provider>
       </FurnitureFlag.Provider>
     </Plan3dTestHook.Provider>
   );

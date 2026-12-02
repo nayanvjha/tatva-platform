@@ -25,6 +25,7 @@ import {
 import { buildProposal } from './proposal';
 import type { RefOption } from './refs';
 import type { CatalogueFurnitureEntry } from './furniture/catalogue';
+import type { PlacementConfig } from './furniture/placement';
 import { furnitureToolCommands, isFurnitureCall } from './furniture/tool-ops';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
 import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
@@ -68,6 +69,8 @@ export interface PlanToolStepOptions {
    * `catalogue_id` and `furnish_room` with real products (default: none, so generic only).
    */
   catalogue?: readonly CatalogueFurnitureEntry[];
+  /** IE-M1c/d/e: the placement rules the server switched on (default: all off). */
+  placement?: PlacementConfig;
 }
 
 /** BF-194: what an `improve_vastu` step found, for the preview (the chosen change and how many
@@ -224,6 +227,7 @@ export function planToolStep(
       level_id: opts.level_id ?? null,
       ...(opts.units ? { units: opts.units } : {}),
       ...(opts.catalogue ? { catalogue: opts.catalogue } : {}),
+      ...(opts.placement ? { placement: opts.placement } : {}),
     });
     return r.ok ? { ...r, lock_changes: [] } : r;
   }
