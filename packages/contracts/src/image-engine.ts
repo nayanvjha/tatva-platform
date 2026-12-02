@@ -226,6 +226,20 @@ export const ImageRunParams = {
         })
         .strict()
         .optional(),
+      /**
+       * AI3-11: a concept of a room planned from typed sizes (`POST /workspace/spatial-plans`). The
+       * words were compiled by the API from the stored `spatial_plan.p1` prompt, the brief and the
+       * layout in words, so the worker puts no generic template in front of them.
+       */
+      spatial_plan: z
+        .object({
+          design_project_id: id,
+          prompt_version: z.string().min(1).max(60),
+          layout_lines: z.number().int().min(0),
+          rules: z.number().int().min(0),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   image_outpaint: z

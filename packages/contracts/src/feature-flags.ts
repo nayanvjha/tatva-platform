@@ -91,6 +91,8 @@ export const FeatureFlagId = z.enum([
   'furniture_spec',
   // AI3-10: engineering validation records ("Checks" in the Spec tab) and scoped approvals.
   'validation_records',
+  // AI3-11: the dimensions-first spatial flow (typed sizes, room, clearances, layout words, concept).
+  'spatial_plan',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -755,6 +757,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('validation_records')],
     requires: ['design_spec'],
     note: 'AI3-10: "Checks" in the Spec tab. Code runs the room rules, the furniture parameter check and three closed-form indicators (shelf and seat sag beam.ss.udl@1, storage tipping storage.tip.ratio@1, chair base overhang chair.base.overhang@1) and writes one append-only validation record per check with every input and its source. Methods are draft until an engineer approves them, so results read "indicator" and never lift the design status. Also lets a verified professional name the scope of a design approval (aesthetic, dimensional; structural and construction stay closed while validation.production_approvers is nobody).',
+  },
+
+  {
+    id: 'spatial_plan',
+    title: 'Plan a room from its sizes',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('spatial_plan')],
+    requires: ['ai_workspace_scene'],
+    note: "AI3-11: POST /workspace/spatial-plans (no screen yet). The member types the room sizes and names the furniture; code makes a room designer room from the sizes (the ARD 11 typed-room path, no photo needed), places the named pieces from demo templates, measures up to three clearance lines, and writes the layout in words from the scene positions. The explanation is the engine's template, reworded by Tatva AI only when spatial_explain is switched on (it may not add a number). A concept picture whose words carry the layout starts only when features.image_generate, its capability switch, a route and the spatial_plan.p1 prompt row exist. Every size is an estimate; the status stays Early design.",
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every

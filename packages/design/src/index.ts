@@ -59,3 +59,4 @@ export * from './furniture-spec';
 // AI3-10: engineering checks (validation records) and the beam method.
 export * from './beam';
 export * from './engineering-checks';
+export * from './spatial-plan';

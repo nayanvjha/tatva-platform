@@ -18,6 +18,7 @@ import {
   EngineeringCheckRun,
   ValidateProjectRequest,
 } from '../engineering-checks';
+import { SpatialPlanRequest, SpatialPlanResult } from '../spatial-plan';
 import { z } from '../zod';
 
 interface Helpers {
@@ -219,6 +220,31 @@ export function registerWorkspaceSpatial(
       400: error('VALIDATION_FAILED'),
       ...common,
       404: checksOff,
+    },
+  });
+
+  const spatialPlan = registry.register('SpatialPlanResult', SpatialPlanResult);
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/spatial-plans',
+    operationId: 'createSpatialPlan',
+    summary:
+      'Plan a room from typed sizes: the room designer room, the brief furniture from templates, up to three clearance lines, the layout in words, the engine explanation and an optional concept picture whose words carry the layout (Idempotency-Key required with a concept). Every size is an estimate (AI3-11)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      headers: z.object({ 'idempotency-key': z.uuid().optional() }),
+      body: { content: { 'application/json': { schema: SpatialPlanRequest } } },
+    },
+    responses: {
+      201: ok('The plan', spatialPlan),
+      400: error('VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED'),
+      ...common,
+      404: error('NOT_FOUND (the spatial plan is off, or the workspace project is not yours)'),
+      409: error('DESIGN_LIMIT_REACHED'),
+      422: error(
+        'WORKSPACE_SCENE_INVALID (sizes missing or out of range, openings that do not fit)',
+      ),
     },
   });
 

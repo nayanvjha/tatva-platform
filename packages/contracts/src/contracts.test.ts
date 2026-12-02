@@ -443,6 +443,7 @@ describe('openapi', () => {
       '/workspace/projects/{id}/variations',
       '/workspace/projects/{id}/versions/{versionId}/keep',
       '/workspace/room-types',
+      '/workspace/spatial-plans',
       '/workspace/styles',
     ]);
     expect(doc.components?.schemas?.AppStatus).toBeDefined();
