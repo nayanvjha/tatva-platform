@@ -65,7 +65,7 @@ function modelGlb(extra: Record<string, unknown> = {}): Uint8Array {
 /** The benchmark home with its TV unit swapped for a catalogue sofa (width differs from depth). */
 const withSofa = (): PlanScene => ({
   ...BENCHMARK_HOME,
-  furniture: BENCHMARK_HOME.furniture.map((f) =>
+  furniture: BENCHMARK_HOME.furniture.map<PlanScene['furniture'][number]>((f) =>
     f.id === 'bm_tv_unit'
       ? {
           ...f,
@@ -73,7 +73,7 @@ const withSofa = (): PlanScene => ({
           size: { ...f.size, width_mm: 2000, depth_mm: 900, height_mm: 800 },
         }
       : f,
-  ) as PlanScene['furniture'],
+  ),
 });
 
 const model = (over: Partial<PlanGlbModel> = {}): PlanGlbModel => ({

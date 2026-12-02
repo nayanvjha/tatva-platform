@@ -111,7 +111,7 @@ export function glbBounds(
   const walk = (i: number, parent: Mat4) => {
     if (seen.has(i) || !nodes[i]) return;
     seen.add(i);
-    const n = nodes[i]!;
+    const n = nodes[i];
     const m = mul(parent, nodeMatrix(n));
     const mesh = typeof n.mesh === 'number' ? meshes[n.mesh] : undefined;
     for (const p of (mesh?.primitives as Json[] | undefined) ?? []) {
@@ -221,7 +221,7 @@ export function copyGlb(src: ParsedGlb, t: GlbTarget): number[] {
       for (const [k, v] of Object.entries((p.attributes as Json) ?? {}))
         if (!k.startsWith('JOINTS_') && !k.startsWith('WEIGHTS_'))
           attributes[k] = (v as number) + base.accessor;
-      const out: Json = { attributes, mode: (p.mode as number | undefined) ?? 4 };
+      const out: Json = { attributes, mode: p.mode ?? 4 };
       if (typeof p.indices === 'number') out.indices = p.indices + base.accessor;
       if (typeof p.material === 'number') out.material = p.material + base.material;
       return out;
