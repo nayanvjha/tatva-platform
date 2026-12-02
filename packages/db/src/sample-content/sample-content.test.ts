@@ -317,6 +317,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         image_outpaint: false,
         image_enhance: false,
         image_upscale: false,
+        // AI3-09 (seed 106): furniture specs, off.
+        furniture_spec: false,
       },
     });
 
@@ -352,6 +354,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         image_outpaint: false,
         image_enhance: false,
         image_upscale: false,
+        // AI3-09 (seed 106): furniture specs, off (the route is the fake adapter).
+        furniture_spec: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`
