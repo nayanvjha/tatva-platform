@@ -235,6 +235,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   'PUT /plans/:id/spatial-capture': 'write',
   'POST /plans/:id/exports/spatial-snapshot': 'owner',
   'POST /plans/:id/exports/sheets': 'owner',
+  'GET /plans/:id/exports/glb': 'read',
   'GET /plans/:id/exports/:exportId': 'owner',
   'DELETE /plans/:id/exports/:exportId': 'owner',
   'PUT /plans/:id': 'write',

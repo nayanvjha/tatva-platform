@@ -59,6 +59,17 @@ function savedDxfVersion(): DxfVersion {
   }
 }
 
+/** W2.09: the plan GLB card and its status lines. */
+export const GLB_COPY = {
+  title: '3D model (GLB)',
+  caption:
+    'The saved plan in 3D for other viewers: walls with their thickness, floors, and real product models where the maker allows it (boxes otherwise).',
+  working: 'Preparing the 3D model...',
+  done: '3D model downloaded.',
+  tooBig: 'The real product models are too large for one file. Try again with fewer products.',
+  error: 'The 3D model could not be prepared. Save the plan and try again.',
+} as const;
+
 export const DXF_ERROR =
   'This plan could not be turned into DXF. Save it and try again, or download the plan file.';
 export const EMPTY_FLOOR_CAPTION = 'Empty floor: the file holds only notes';
@@ -119,6 +130,22 @@ export function ExportDialog({
   const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
+
+  /** W2.09: the saved plan as a GLB from the server (real models where their right allows). */
+  const glb = async (id: string) => {
+    setMsg(GLB_COPY.working);
+    try {
+      const res = await fetch(`/api/v1/plans/${id}/exports/glb`, { credentials: 'same-origin' });
+      if (!res.ok) {
+        setMsg(res.status === 413 ? GLB_COPY.tooBig : GLB_COPY.error);
+        return;
+      }
+      download(`${fileBase}.glb`, 'model/gltf-binary', await res.arrayBuffer());
+      setMsg(GLB_COPY.done);
+    } catch {
+      setMsg(GLB_COPY.error);
+    }
+  };
 
   /** DS-062: every floor's DXF (`only`: one floor), downloaded in turn. */
   const dxf = (only?: string) => {
@@ -361,6 +388,12 @@ export function ExportDialog({
             The bill of quantities on A4 with a title block. Opens the print window.
           </span>
         </button>
+        {planId ? (
+          <button type="button" className={styles.card} onClick={() => void glb(planId)}>
+            <span className={styles.cardTitle}>{GLB_COPY.title}</span>
+            <span className={styles.caption}>{GLB_COPY.caption}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.card}

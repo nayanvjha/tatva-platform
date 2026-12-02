@@ -35,6 +35,20 @@ import {
   wallSolids,
   walkObstacles,
 } from '@tatva/design';
+import { roomAt } from '@tatva/design';
+import {
+  failWords,
+  loadModel,
+  MODEL_COPY,
+  MODELS_PER_ROOM,
+  MODELS_PER_ROOM_LOW_END,
+  NO_VARIANT_MODELS,
+  placeModel,
+  planVariantIds,
+  readVariantModels,
+  type VariantModels,
+  withinBudget,
+} from './3d/furniture-models';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion';
@@ -233,6 +247,31 @@ export function View3D({
   const stairArmed = useRef(true);
   const boxes = furnitureOn ? furnitureBoxes(shown) : [];
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
+  // W2.09: the real 3D models of the plan's catalogue pieces (read once per set of variants), and
+  // each piece's words once its model has loaded or failed ("Real model", or why it is a box).
+  const variantKey = furnitureOn ? planVariantIds(shown).join(',') : '';
+  const [modelsRead, setModelsRead] = useState<{ key: string; models: VariantModels }>({
+    key: '',
+    models: NO_VARIANT_MODELS,
+  });
+  const variantModels = modelsRead.key === variantKey ? modelsRead.models : NO_VARIANT_MODELS;
+  const [pieceNotes, setPieceNotes] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    if (!variantKey) return;
+    let live = true;
+    readVariantModels(variantKey.split(','))
+      .then((m) => live && setModelsRead({ key: variantKey, models: m }))
+      .catch(() => live && setModelsRead({ key: variantKey, models: NO_VARIANT_MODELS }));
+    return () => {
+      live = false;
+    };
+  }, [variantKey]);
+  const lowEnd = useRef(false);
+  /** W2.09: a piece's name with its model words, once known (else the name alone). */
+  const pieceWords = (b: { id: string; label: string }) => {
+    const n = pieceNotes.get(b.id);
+    return n ? `${b.label}. ${n}` : b.label;
+  };
   const [error] = useState<string | null>(() => {
     try {
       const c = document.createElement('canvas');
@@ -307,6 +346,8 @@ export function View3D({
     const el = mount.current;
     if (!el || error) return;
     const plan = shown;
+    // W2.09: a model that loads after this scene was torn down is dropped.
+    let gone = false;
     const lvl = shownLevel;
     const startedAt = performance.now();
     let renderer: THREE.WebGLRenderer;
@@ -422,6 +463,7 @@ export function View3D({
     // BF-090: each piece as a box of its true width, depth and height, in a neutral colour, from
     // the same plan as the 2D view. Its label shows on hover (and on focus in the list below).
     const furnMeshes: THREE.Mesh[] = [];
+    const meshById = new Map<string, THREE.Mesh>();
     if (furnitureOn) {
       const furnMat = new THREE.MeshStandardMaterial({
         color: SCENE_COLOURS.furniture,
@@ -435,7 +477,59 @@ export function View3D({
         mesh.userData.solid = { id: `furniture:${b.id}`, kind: 'furniture', label: b.label };
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
+        meshById.set(b.id, mesh);
       }
+      // W2.09: the box stays until the real model has loaded, then the model takes its place (the
+      // hidden box still answers hover and taps). A failure, a refusal or the room budget keeps
+      // the box and says why. Models past the budget per room stay boxes (fewer on a slow device).
+      const notes = new Map<string, string>();
+      const pieces = plan.furniture.filter((f) => meshById.has(f.id));
+      const budget = withinBudget(
+        pieces.map((f) => ({
+          id: f.id,
+          variant: f.item.kind === 'catalogue' ? (f.item.variant_ref ?? null) : null,
+          room: roomAt(an, { x: f.x_mm, y: f.y_mm })?.room.id ?? null,
+        })),
+        variantModels.models,
+        lowEnd.current ? MODELS_PER_ROOM_LOW_END : MODELS_PER_ROOM,
+      );
+      const say = (mesh: THREE.Mesh, label: string, words: string, id: string) => {
+        mesh.userData.label = `${label}. ${words}`;
+        notes.set(id, words);
+      };
+      for (const f of pieces) {
+        const mesh = meshById.get(f.id)!;
+        const variant = f.item.kind === 'catalogue' ? f.item.variant_ref : null;
+        if (!variant) continue;
+        const refused = variantModels.refused.get(variant);
+        if (refused) say(mesh, f.item.label, refused, f.id);
+        if (budget.over.has(f.id)) say(mesh, f.item.label, MODEL_COPY.budget, f.id);
+        const m = variantModels.models.get(variant);
+        if (!m || !budget.shown.has(f.id)) continue;
+        loadModel(m).then(
+          (template) => {
+            if (gone) return;
+            const g = placeModel(template, f);
+            if (!g) {
+              say(mesh, f.item.label, MODEL_COPY.failed, f.id);
+            } else {
+              g.userData.modelOf = f.id;
+              group.add(g);
+              mesh.visible = false;
+              say(mesh, f.item.label, MODEL_COPY.real, f.id);
+            }
+            setPieceNotes(new Map(notes));
+          },
+          (err: unknown) => {
+            if (gone) return;
+            say(mesh, f.item.label, failWords(err), f.id);
+            setPieceNotes(new Map(notes));
+          },
+        );
+      }
+      queueMicrotask(() => {
+        if (!gone) setPieceNotes(new Map(notes));
+      });
     }
     // BF-100: each floor is tagged with its room id, for a tap to select it.
     // DS-033 task 14 (BF-092, D-DS-313): a room with its own floor finish shows that swatch colour;
@@ -1190,6 +1284,7 @@ export function View3D({
     );
 
     return () => {
+      gone = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       canvas.removeEventListener('pointerdown', down);
@@ -1221,7 +1316,12 @@ export function View3D({
     ariaLabel,
     testName,
     extras.ceilings,
+    variantModels,
   ]);
+  // W2.09: once a first frame was slow, later rebuilds draw fewer real models per room.
+  useEffect(() => {
+    lowEnd.current = tooSlow;
+  }, [tooSlow]);
 
   // BF-100: a newly chosen preset moves the camera (the same key is not applied twice).
   useEffect(() => {
@@ -1326,12 +1426,12 @@ export function View3D({
               <button
                 type="button"
                 className={styles.btn}
-                onFocus={() => setHoverLabel(b.label)}
+                onFocus={() => setHoverLabel(pieceWords(b))}
                 onBlur={() => setHoverLabel(null)}
-                onMouseEnter={() => setHoverLabel(b.label)}
+                onMouseEnter={() => setHoverLabel(pieceWords(b))}
                 onMouseLeave={() => setHoverLabel(null)}
               >
-                {b.label}
+                {pieceWords(b)}
               </button>
             </li>
           ))}

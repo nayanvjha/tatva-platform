@@ -92,3 +92,5 @@ export * from './board-start';
 export * from './views';
 export * from './section-lines';
 export * from './ceiling';
+export * from './glb-merge';
+export * from './export-plan-gltf';

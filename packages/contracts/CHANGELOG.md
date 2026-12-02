@@ -2,6 +2,17 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (2 December 2026, Scenario 2 W2.09, real 3D furniture; version bump at merge)
+
+- Additive only. `VariantModelsQuery` (`ids`, 1 to 50 comma-separated uuids), `VariantModel`
+  (`variant_id`, `asset_id`, five-minute `url` and `url_expires_at`, `bbox_mm`, `licence`,
+  `attribution`, `redistribution`), `VariantModelRefusal` (`size_mismatch`) and `VariantModelList`
+  (`data`, `refused`) for `GET /catalogue/variants/models` (session; 404 while the catalogue is off).
+- `PlanGlbQuery` (`version`, optional) for `GET /plans/{id}/exports/glb` (model/gltf-binary; 404 for
+  a plan the caller cannot read, 413 when embedded models exceed the export budget).
+
+
+
 ## Unreleased (2 Dec 2026, prompt AI3-14; version bump at merge)
 
 - Studio layout. Additive only; no schema, route or payload changed.

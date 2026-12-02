@@ -198,3 +198,8 @@ Open: the five inline text paths still reserve nothing (lands with `callCapabili
   2. Set `ops.approvals_backfill.mode` to `live` for one run, then back to `off`.
   3. Check `GET /admin/projects/integrity` for `approvals_without_project`. Approvals of plans or designs with no home project are listed there; they are not failures.
 
+
+## W2.09 real 3D furniture: Android 3D budget (2 Dec 2026)
+
+- **Result: not measured yet.** AC-05 needs the founder's low-end Android phone: open the benchmark furnished plan in 3D in Chrome and on the iPhone browser, and record the frame readout, the device name and the date here.
+- Until then the per-room model budget (8, or 3 after a slow first frame) is an estimate and W2.09 stays TESTING.
