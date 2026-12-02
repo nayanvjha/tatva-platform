@@ -445,6 +445,18 @@ async function seedEverything(): Promise<void> {
                                             result, status)
             VALUES (${erased}, ${project!.id}, gen_random_uuid(), 'member_item', 'Shelf', 4, 'beam.ss.udl', '1',
                     'checks-1', '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 'incomplete')`;
+  // AI3-12 (0108): a revision reason the person tapped and a preference pair of their run.
+  await sql`INSERT INTO design_revisions (object_kind, object_id, from_version, to_version, actor_id,
+                                          actor_role, reason_code, consent_basis, consent_version)
+            VALUES ('design', ${project!.id}, 1, 2, ${erased}, 'professional', 'clearance',
+                    'item_tap', 'ai3-12.v1')`;
+  const pairOutputs = await sql<{ id: string }[]>`
+    INSERT INTO ai_run_outputs (run_id, variant_index)
+    VALUES (${aiRun!.id}, 7), (${aiRun!.id}, 8) RETURNING id`;
+  await sql`INSERT INTO ai_preference_pairs (owner_id, project_id, chosen_output_id, rejected_output_id,
+                                             consent_version)
+            VALUES (${erased}, ${project!.id}, ${pairOutputs[0]!.id}, ${pairOutputs[1]!.id},
+                    'ai3-12.pairs.v1')`;
   await sql`INSERT INTO ai_run_events (run_id, step, started_at) VALUES (${aiRun!.id}, 'resolve_inputs', now())`;
 
   // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the

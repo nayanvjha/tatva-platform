@@ -407,6 +407,8 @@ export const SETTING = {
   validationRecordsFeatures: { key: 'features.validation_records', schema: FeatureSwitchSetting },
   // AI3-11: the dimensions-first spatial flow (POST /workspace/spatial-plans).
   spatialPlanFeatures: { key: 'features.spatial_plan', schema: FeatureSwitchSetting },
+  // AI3-12 (seed 109): revision reason picker and preference pairs, kept only with consent.
+  datasetSignalsFeatures: { key: 'features.dataset_signals', schema: FeatureSwitchSetting },
   productionApprovers: {
     key: 'validation.production_approvers',
     schema: ProductionApproversSetting,
