@@ -317,5 +317,13 @@ export function roomFinishProblems(
     if (!allowed(room.dado.finish, 'wall'))
       out.push({ field: 'dado.finish', message: 'That finish cannot be used on a wall.' });
   }
+  // Scenario 2 W2.07: a cove or drop finish must be one allowed on a ceiling.
+  (room.ceiling_features ?? []).forEach((f, i) => {
+    if (f.finish && !allowed(f.finish, 'ceiling'))
+      out.push({
+        field: `ceiling_features.${i}.finish`,
+        message: 'That finish cannot be used on a ceiling.',
+      });
+  });
   return out;
 }

@@ -91,3 +91,4 @@ export * from './requirement-status';
 export * from './board-start';
 export * from './views';
 export * from './section-lines';
+export * from './ceiling';
