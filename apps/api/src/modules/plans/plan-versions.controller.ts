@@ -17,6 +17,7 @@ import {
   PlanPairCompareQuery,
   PlanVersionListQuery,
   ElevationViewQuery,
+  SectionViewQuery,
   RestorePlanVersion,
   type PlanComparison,
   type PlanDetail,
@@ -29,7 +30,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
-import { elevationOf, elevationSvg } from '@tatva/design';
+import { elevationOf, elevationSvg, sectionOf, sectionSvg } from '@tatva/design';
 import { PlanVersionsService } from './plan-versions.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -132,6 +133,29 @@ export class PlanVersionsController {
     const d = elevationOf(v.scene, q.room, q.wall);
     if (!d) throw new ApiError('NOT_FOUND');
     return elevationSvg(d);
+  }
+
+  /**
+   * Scenario 2 W2.06: the section along a saved section line of a saved version, as SVG, computed from
+   * the stored model on every read. A line that cuts no wall answers a short SVG that says so.
+   */
+  @Get(':id/versions/:version/views/section')
+  @Access(READ)
+  @Header('Content-Type', 'image/svg+xml; charset=utf-8')
+  @Header('Cache-Control', 'private, no-store')
+  async section(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('version', int) version: number,
+    @Query(new ZodPipe(SectionViewQuery)) q: SectionViewQuery,
+  ): Promise<string> {
+    if (version < 1) throw new ApiError('NOT_FOUND');
+    const v = await this.versions.get(actor, id, version);
+    const d = sectionOf(v.scene, q.line);
+    if (!d) throw new ApiError('NOT_FOUND');
+    if ('empty' in d)
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 600" font-family="Helvetica, Arial, sans-serif"><text class="empty" x="100" y="300" font-size="200" fill="#1E1D1A">${d.message}</text></svg>`;
+    return sectionSvg(d);
   }
 
   @Get(':id/compare')

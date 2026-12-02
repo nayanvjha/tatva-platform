@@ -2396,6 +2396,7 @@ export function Editor({
             units={units}
             planId={planId}
             run={run}
+            readOnly={!!account.viewOnly}
             onSelect={(s) => {
               setSelection(s);
               setView('2d');

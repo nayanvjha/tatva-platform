@@ -62,6 +62,7 @@ const withWindow = (s: PlanScene, wallId: string, offset: number): PlanScene => 
 let planId: string;
 let roomId: string;
 let wallId: string;
+const LINE = 'sec1';
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 9 });
@@ -83,9 +84,15 @@ beforeAll(async () => {
     ).body,
   );
   planId = v1.id;
-  await as(owner.token)
-    .put(`/api/v1/plans/${planId}`, { base_version: 1, scene: withWindow(base, wallId, 2500) })
-    .expect(200);
+  // Version 2 moves the window and adds a section line across the room (W2.06).
+  const v2 = applyPlanCommand(withWindow(base, wallId, 2500), {
+    type: 'add_section_line',
+    level_id: base.levels[0]!.id,
+    a: { x_mm: 2_000, y_mm: -1_000 },
+    b: { x_mm: 2_000, y_mm: 4_000 },
+    id: LINE,
+  });
+  await as(owner.token).put(`/api/v1/plans/${planId}`, { base_version: 1, scene: v2 }).expect(200);
 });
 
 afterAll(async () => {
@@ -121,5 +128,28 @@ describe('W2.05 elevation view', () => {
     const r = await view(stranger.token, 1, roomId, wallId);
     expect(r.status).toBe(read.status);
     expect(codeOf(r)).toBe(codeOf(read));
+  });
+});
+
+describe('W2.06 section view', () => {
+  const section = (token: string, version: number, line: string) =>
+    as(token).get(`/api/v1/plans/${planId}/versions/${version}/views/section?line=${line}`);
+
+  it('serves the section of the version that holds the line', async () => {
+    const r = await section(owner.token, 2, LINE).expect(200);
+    expect(r.headers['content-type']).toMatch(/^image\/svg\+xml/);
+    expect(textOf(r)).toContain('class="cut"');
+    expect(textOf(r)).toContain('class="ceiling"');
+  });
+
+  it('AC-05: a line that is not in the requested version is 404 with no SVG', async () => {
+    const r = await section(owner.token, 1, LINE).expect(404);
+    expect(codeOf(r)).toBe('NOT_FOUND');
+  });
+
+  it('a stranger gets the same answer as the version read', async () => {
+    const read = await as(stranger.token).get(`/api/v1/plans/${planId}/versions/2`);
+    const r = await section(stranger.token, 2, LINE);
+    expect(r.status).toBe(read.status);
   });
 });
