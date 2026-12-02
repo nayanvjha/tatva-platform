@@ -10,6 +10,7 @@ import {
   PLAN_ADVICE_PHRASES,
   PLAN_SOURCE_WORDS_PATTERN,
   SpatialExplanationOutput,
+  FurnitureSpecModelOutput,
   type AiCapability,
 } from '@tatva/contracts';
 import type { ZodType } from 'zod';
@@ -693,6 +694,39 @@ export function certificationIssues(
     .map(({ path: p }) => ({ path: p, rule: 'certification_claim' }));
 }
 
+/**
+ * AI3-09: the `furniture_spec` answer. The schema, then words only in text: the title and every
+ * text value may hold no measurement or money (sizes go in the numeric fields, which code checks
+ * against the member's input and the Tatva range rules). The copy step below has already emptied a
+ * text value that carried a size, so a member's "8 mm dowels" never blocks the whole answer.
+ */
+export function furnitureSpecIssues(output: unknown): BusinessViolation[] {
+  const issues = schemaIssues(FurnitureSpecModelOutput, output);
+  if (issues.length) return issues;
+  const o = output as FurnitureSpecModelOutput;
+  const words = { title: o.title, values: o.values.map((v) => v.text), materials: o.materials };
+  const out = measurementIssues(words);
+  for (const { path, text } of strings(words, '$', [])) {
+    if (MONEY_RE.test(text)) out.push({ path, rule: 'money' });
+  }
+  return out;
+}
+
+/** AI3-09: a text value that carries a size is emptied (the parameter stays missing). Returns new. */
+export function copyFurnitureSpec(output: unknown): unknown {
+  const o = output as { values?: unknown } | null;
+  if (!o || !Array.isArray(o.values)) return output;
+  return {
+    ...o,
+    values: o.values.map((v: unknown) => {
+      const x = v as { text?: unknown } | null;
+      return x && typeof x.text === 'string' && MEASUREMENT_RE.test(x.text.replace(/-/g, ' '))
+        ? { ...x, text: null }
+        : v;
+    }),
+  };
+}
+
 /** A capability hook with the `certification_claim` rule added after its own rules. */
 export function withCertificationGuard(hook: OutputHook): OutputHook {
   return (output, params) => [...hook(output, params), ...certificationIssues(output, params)];
@@ -724,6 +758,8 @@ const CAPABILITY_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   plan_explain: planExplainIssues,
   // SI-008: Spatial explanations (rewording only).
   spatial_explain: spatialExplainIssues,
+  // AI3-09: the furniture spec (words only in text; sizes in numeric fields code checks).
+  furniture_spec: furnitureSpecIssues,
 };
 
 /**
@@ -784,6 +820,8 @@ export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
       ? rebuildOpeningsFromV3(alignConfidenceBands(output))
       : output,
   design_spec: (output, params) => copyDesignSpec(output, params),
+  // AI3-09: text values that carry a size are emptied before the hook.
+  furniture_spec: (output) => copyFurnitureSpec(output),
   reference_analysis: (output, params) => copyReferenceAnalysis(output, params),
   design_brief: (output, params) => {
     const expected = params.expected_timeline;

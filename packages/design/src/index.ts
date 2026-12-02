@@ -55,3 +55,4 @@ export * from './from-concept';
 export * from './clearance-lines';
 // AI3-08: the dimensioned design specification (and AI3-02's room status, moved here).
 export * from './design-spec';
+export * from './furniture-spec';

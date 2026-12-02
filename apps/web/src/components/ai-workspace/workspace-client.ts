@@ -22,6 +22,10 @@ import {
   WorkspaceDesignStatuses,
   DesignSpec,
   DesignSpecExport,
+  FurnitureSpecList,
+  FurnitureSpecView,
+  type CreateFurnitureSpecInput,
+  type UpdateFurnitureSpec,
   type AddWorkspaceReference,
   type ApproximateSceneRequest,
   type CreateTurnRequest,
@@ -378,5 +382,52 @@ export const readSpecExport = (id: string, exportId: string, o: Opts = {}) =>
     `/workspace/projects/${enc(id)}/spec/exports/${enc(exportId)}`,
     DesignSpecExport,
     { signal: o.signal },
+    o.f,
+  );
+
+// ---- AI3-09: furniture specs -------------------------------------------------------------------
+
+/** The project's furniture specs (404 while the switch is off). */
+export const listFurnitureSpecs = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/furniture-specs`,
+    FurnitureSpecList,
+    { signal: o.signal },
+    o.f,
+  );
+
+/** One Tatva AI call, then code decides; one fresh Idempotency-Key per press. */
+export const createFurnitureSpec = (id: string, body: CreateFurnitureSpecInput, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/furniture-specs`,
+    FurnitureSpecView,
+    {
+      method: 'POST',
+      body,
+      signal: o.signal,
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    },
+    o.f,
+  );
+
+/** The member sets or clears values (409 when the spec changed since it was read). */
+export const updateFurnitureSpec = (
+  id: string,
+  specId: string,
+  body: UpdateFurnitureSpec,
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/furniture-specs/${enc(specId)}`,
+    FurnitureSpecView,
+    { method: 'PATCH', body, signal: o.signal },
+    o.f,
+  );
+
+export const deleteFurnitureSpec = (id: string, specId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/furniture-specs/${enc(specId)}`,
+    null,
+    { method: 'DELETE', signal: o.signal },
     o.f,
   );

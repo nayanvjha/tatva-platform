@@ -1872,6 +1872,9 @@ export const M54_PROJECT_MEMORY_TABLES = ['design_project_memory'] as const;
 /** IE-M4 (0103): typed design relations between knowledge subjects. */
 export const IE_M4_RELATION_TABLES = ['knowledge_relations'] as const;
 
+/** AI3-09 (0106): furniture specs in a workspace project. */
+export const AI3_09_FURNITURE_TABLES = ['furniture_specs'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1939,6 +1942,7 @@ export const ALL_TABLES = [
   ...M53_DRAWING_ISSUE_TABLES,
   ...M54_PROJECT_MEMORY_TABLES,
   ...IE_M4_RELATION_TABLES,
+  ...AI3_09_FURNITURE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -1969,6 +1973,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'image_enhance',
   'image_upscale',
   'image_to_video',
+  // 0106 (AI3-09): the furniture spec.
+  'furniture_spec',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -4588,4 +4594,33 @@ export const designProjectMemory = pgTable('design_project_memory', {
   approvedByMember: boolean('approved_by_member').notNull().default(false),
   createdAt: tstz('created_at').notNull().defaultNow(),
   removedAt: tstz('removed_at'),
+});
+
+/** AI3-09 (0106): one furniture design in a workspace project (42/03 section 3). */
+export const furnitureSpecs = pgTable('furniture_specs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  catalogueProductId: uuid('catalogue_product_id').references(() => catalogueProducts.id, {
+    onDelete: 'set null',
+  }),
+  category: text('category').notNull(),
+  title: text('title').notNull(),
+  brief: text('brief').notNull().default(''),
+  dims: jsonb('dims').notNull().default([]),
+  materials: jsonb('materials').notNull().default([]),
+  construction: jsonb('construction').notNull().default([]),
+  structure: jsonb('structure'),
+  structureRecordId: uuid('structure_record_id'),
+  drawings: uuid('drawings').array().notNull().default([]),
+  version: integer('version').notNull().default(1),
+  licenceId: uuid('licence_id').references(() => contentLicences.id, { onDelete: 'restrict' }),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  deletedAt: tstz('deleted_at'),
 });
