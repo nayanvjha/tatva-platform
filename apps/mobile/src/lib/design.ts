@@ -23,6 +23,8 @@ import {
   PlanLinkForDesign,
   RoomChangesApplied,
   PlanRoomLink,
+  DesignRevisionView,
+  type RevisionReasonCode,
 } from '@tatva/contracts';
 import { IdempotencyKeys } from '@tatva/core';
 import { upgradeScene } from '@tatva/design';
@@ -96,6 +98,13 @@ export const designApi = {
     ),
   versions: (id: string) =>
     api.request(`/design/projects/${enc(id)}/versions`, { schema: DesignVersionList }),
+  /** AI3-12: one tapped reason for a saved version 2 or later (professionals only; 201 or 200). */
+  revisionReason: (id: string, version: number, reasonCode: RevisionReasonCode) =>
+    api.request(`/design/projects/${enc(id)}/versions/${version}/revision-reason`, {
+      method: 'POST',
+      body: { reason_code: reasonCode },
+      schema: DesignRevisionView,
+    }),
   adapt: async (id: string, ideaId?: string | null): Promise<AdaptResultV2> => {
     const out = await api.request(`/design/projects/${enc(id)}/adapt`, {
       method: 'POST',

@@ -2,7 +2,14 @@
 
 import type { CanvasVersion, CanvasVersionRestored } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
-import { listVersions, restoreVersion, saveVersion } from './canvas-client';
+import {
+  listVersions,
+  readActsAsProfessional,
+  restoreVersion,
+  saveRevisionReason,
+  saveVersion,
+} from './canvas-client';
+import { RevisionReasonPicker } from './RevisionReasonPicker';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -31,11 +38,14 @@ const when = (iso: string) =>
 export function VersionsPanel({
   docId,
   canEdit,
+  askReasons = false,
   onRestored,
   onClose,
 }: {
   docId: string;
   canEdit: boolean;
+  /** AI3-12: `features.dataset_signals` is on; a professional is asked why after a save. */
+  askReasons?: boolean;
   onRestored: (r: CanvasVersionRestored) => void;
   onClose: () => void;
 }) {
@@ -43,6 +53,8 @@ export function VersionsPanel({
   const [label, setLabel] = useState('');
   const [confirm, setConfirm] = useState<CanvasVersion | null>(null);
   const [note, setNote] = useState('');
+  // AI3-12: the saved version number a professional is asked about, or null.
+  const [askFor, setAskFor] = useState<number | null>(null);
 
   // Reload by bumping `tick`; the read lands in a .then (no state set during the effect itself).
   const [tick, setTick] = useState(0);
@@ -75,6 +87,8 @@ export function VersionsPanel({
             if (r.ok) {
               setLabel('');
               load();
+              const n = r.data.number;
+              if (askReasons && n >= 2 && (await readActsAsProfessional())) setAskFor(n);
             }
           })}
         >
@@ -92,6 +106,13 @@ export function VersionsPanel({
             Save this version
           </button>
         </form>
+      ) : null}
+      {askFor !== null ? (
+        <RevisionReasonPicker
+          key={askFor}
+          send={async (code) => (await saveRevisionReason(docId, askFor, code)).ok}
+          onDone={() => setAskFor(null)}
+        />
       ) : null}
       {items === null ? <p className={styles.muted}>Loading</p> : null}
       {items?.length === 0 ? <p className={styles.muted}>No saved versions yet.</p> : null}

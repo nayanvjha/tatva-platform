@@ -1,4 +1,7 @@
 import {
+  DesignRevisionView,
+  Me,
+  type RevisionReasonCode,
   BoardBrief,
   BoardBriefList,
   BoardBriefStarted,
@@ -81,6 +84,17 @@ export const saveVersion = (id: string, label?: string) =>
     method: 'POST',
     body: label ? { label } : {},
   });
+/** AI3-12: one tapped reason for a canvas version the member saved (professionals; 201 or 200). */
+export const saveRevisionReason = (id: string, n: number, reasonCode: RevisionReasonCode) =>
+  memberFetch(`/canvas/documents/${enc(id)}/versions/${n}/revision-reason`, DesignRevisionView, {
+    method: 'POST',
+    body: { reason_code: reasonCode },
+  });
+/** AI3-12: whether the signed-in member is acting as a professional (only they are asked why). */
+export const readActsAsProfessional = async (): Promise<boolean> => {
+  const r = await memberFetch('/me', Me);
+  return r.ok && r.data.active_role === 'professional';
+};
 export const restoreVersion = (id: string, n: number) =>
   memberFetch(`/canvas/documents/${enc(id)}/versions/${n}/restore`, CanvasVersionRestored, {
     method: 'POST',
