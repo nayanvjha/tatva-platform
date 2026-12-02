@@ -20,8 +20,11 @@ import { REAL_PRODUCTS_COPY as R } from '@/lib/catalogue';
 import { len, type Units } from './format';
 import { FURNITURE_COPY as C, furnitureSize } from './furniture-copy';
 import { useFurnitureOn } from './furniture-flag';
-import { useFurnishChoice, useRealProducts } from './real-products';
+import { useFurnishChoice, useProductsWith3d, useRealProducts } from './real-products';
 import styles from './studio.module.css';
+
+/** W2.09: the badge on a product with a real 3D model. */
+export const R3D = { badge: '3D', title: 'Shows as a real 3D model in the 3D view' } as const;
 
 type PickerState =
   { kind: 'idle' } | { kind: 'error'; message: string } | { kind: 'added'; message: string };
@@ -95,6 +98,8 @@ export function FurniturePicker({
   const ownId = useId();
   const [state, setState] = useState<PickerState>({ kind: 'idle' });
   const real = useRealProducts(on);
+  // W2.09: a "3D" badge on products with a usable real model.
+  const with3d = useProductsWith3d(real);
   const [choice, setChoice] = useFurnishChoice();
   const [category, setCategory] = useState('');
   const [sizeFilter, setSizeFilter] = useState<'any' | 'fits'>('any');
@@ -259,6 +264,11 @@ export function FurniturePicker({
                   <span className={styles.furnSize}>{productSizes(e)}</span>
                   <span className={styles.furnBasis}>{R.confirmed}</span>
                   <span className={styles.furnBadge}>{FURNITURE_BADGES.verified}</span>
+                  {with3d.has(e.catalogue_id) ? (
+                    <span className={styles.furnBadge} title={R3D.title}>
+                      {R3D.badge}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             ))}

@@ -20,7 +20,9 @@ import {
   type SupplierVariantAsset,
   type SupplierVariantAssetUpload,
   type UpdateDesignAsset,
+  type VariantModelList,
 } from '@tatva/contracts';
+import { modelSizeMismatch } from '@tatva/design';
 import { type DbHandle, LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import {
   DESIGN_ASSET_VALIDATE_JOB,
@@ -400,6 +402,127 @@ export class DesignAssetsService {
       LINK_TTL_S,
     );
     return { url: signed.url, expires_at: signed.expiresAt.toISOString() };
+  }
+
+  /**
+   * Scenario 2 W2.09: the variants' usable 3D models for the plan's 3D view. A model is usable only
+   * when the member read would show it (published, right allows display and is in force, file
+   * clean) and the W0.06 check passed with a measured box. A model whose box is more than
+   * `MODEL_SIZE_TOLERANCE` off the variant's listed size is refused with the reason (the piece stays
+   * a box). A revoked or expired right stops new links at once (AC-03).
+   */
+  async memberVariantModels(ids: readonly string[]): Promise<VariantModelList> {
+    await this.catalogue.assertOn();
+    const rows = await this.variantModelRows(ids);
+    const data: VariantModelList['data'] = [];
+    const refused: VariantModelList['refused'] = [];
+    for (const r of rows) {
+      const box = bbox(r)!;
+      const off = modelSizeMismatch(box, {
+        width_mm: r.v_width_mm,
+        depth_mm: r.v_depth_mm,
+        height_mm: r.v_height_mm,
+      });
+      if (off) {
+        refused.push({ variant_id: r.variant_id, reason: 'size_mismatch', message: off });
+        continue;
+      }
+      const signed = await this.storage.signedRead(r.storage_key, GLB_MIME, LINK_TTL_S);
+      data.push({
+        variant_id: r.variant_id,
+        asset_id: r.id,
+        url: signed.url,
+        url_expires_at: signed.expiresAt.toISOString(),
+        bbox_mm: box,
+        licence: r.r_ref ?? 'unrecorded',
+        attribution: r.attribution_text ?? r.r_attribution,
+        redistribution: r.r_redistribution === true,
+      });
+    }
+    return { data, refused };
+  }
+
+  /**
+   * Scenario 2 W2.09: the models a plan GLB export may embed, read server side from storage. Only
+   * models whose right allows redistribution are read; the rest come back without bytes and with
+   * the reason, and the exporter draws a box (AC-08). Stops reading at `maxBytes` in total.
+   */
+  async exportVariantModels(
+    ids: readonly string[],
+    maxBytes: number,
+  ): Promise<
+    Map<
+      string,
+      {
+        asset_id: string;
+        licence: string;
+        attribution: string | null;
+        bytes: Uint8Array | null;
+        reason: string | null;
+      }
+    >
+  > {
+    const out = new Map<
+      string,
+      { asset_id: string; licence: string; attribution: string | null; bytes: Uint8Array | null; reason: string | null }
+    >();
+    if (!(await this.catalogue.enabled()) || ids.length === 0) return out;
+    let total = 0;
+    for (const r of await this.variantModelRows(ids)) {
+      const box = bbox(r)!;
+      const off = modelSizeMismatch(box, {
+        width_mm: r.v_width_mm,
+        depth_mm: r.v_depth_mm,
+        height_mm: r.v_height_mm,
+      });
+      const base = {
+        asset_id: r.id,
+        licence: r.r_ref ?? 'unrecorded',
+        attribution: r.attribution_text ?? r.r_attribution,
+      };
+      if (off) {
+        out.set(r.variant_id, { ...base, bytes: null, reason: off });
+        continue;
+      }
+      if (r.r_redistribution !== true) {
+        out.set(r.variant_id, {
+          ...base,
+          bytes: null,
+          reason: 'The right behind this model does not allow it to be written into a file.',
+        });
+        continue;
+      }
+      const left = maxBytes - total;
+      if (left <= 0) throw new ApiError('PAYLOAD_TOO_LARGE');
+      const bytes = await this.storage.read(r.storage_key, Math.min(left, DESIGN_ASSET_LIMITS.max_bytes));
+      total += bytes.byteLength;
+      out.set(r.variant_id, { ...base, bytes: new Uint8Array(bytes), reason: null });
+    }
+    return out;
+  }
+
+  private async variantModelRows(ids: readonly string[]) {
+    if (ids.length === 0) return [];
+    return (await this.db.execute(sql`
+      SELECT * FROM (
+        ${ASSET_SELECT}
+         WHERE da.variant_id = ANY(${pgArray(ids, 'uuid')}) AND da.variant_slot = 'model_glb'
+           AND da.validation = 'passed' AND da.bbox_width_mm IS NOT NULL AND ${MEMBER_VISIBLE}
+      ) a
+      JOIN LATERAL (SELECT cv.width_mm AS v_width_mm, cv.depth_mm AS v_depth_mm,
+                           cv.height_mm AS v_height_mm
+                      FROM catalogue_variants cv WHERE cv.id = a.variant_id) v ON true
+      ORDER BY a.variant_id`)) as unknown as (AssetRow & {
+      variant_id: string;
+      attribution_text: string | null;
+      r_redistribution: boolean | null;
+      bbox_width_mm: number | null;
+      bbox_depth_mm: number | null;
+      bbox_height_mm: number | null;
+      v_width_mm: number;
+      v_depth_mm: number;
+      v_height_mm: number;
+    })[];
   }
 
   // Suppliers ------------------------------------------------------------------------------------

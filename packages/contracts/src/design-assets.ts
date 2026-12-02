@@ -225,6 +225,68 @@ export type DesignAssetsQuery = z.infer<typeof DesignAssetsQuery>;
 export const DesignAssetLink = z.object({ url: z.string().url(), expires_at: isoInstant }).strict();
 export type DesignAssetLink = z.infer<typeof DesignAssetLink>;
 
+// Scenario 2 W2.09: real 3D models of catalogue variants in the plan --------------------------------
+
+/** At most this many variants are asked about at once (a plan's catalogue pieces, deduplicated). */
+export const VARIANT_MODELS_MAX_IDS = 50;
+
+/** `GET /catalogue/variants/models?ids=a,b,c`: comma-separated variant ids. */
+export const VariantModelsQuery = z
+  .object({
+    ids: z
+      .string()
+      .max(VARIANT_MODELS_MAX_IDS * 37)
+      .transform((s) => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))])
+      .pipe(z.array(z.uuid()).min(1).max(VARIANT_MODELS_MAX_IDS)),
+  })
+  .strict();
+export type VariantModelsQuery = z.infer<typeof VariantModelsQuery>;
+
+/** One usable model: published, validated, its right allows display and is in force. */
+export const VariantModel = z
+  .object({
+    variant_id: z.uuid(),
+    asset_id: z.uuid(),
+    url: z.string().url(),
+    url_expires_at: isoInstant,
+    bbox_mm: BBoxMm,
+    /** The right behind the model in words (`licence:<id>` or `permission:<id>`). */
+    licence: z.string().max(80),
+    attribution: z.string().max(500).nullable(),
+    /** True only when the right allows the model to be written into an exported file. */
+    redistribution: z.boolean(),
+  })
+  .strict();
+export type VariantModel = z.infer<typeof VariantModel>;
+
+/** Why a variant with a model file still shows as a box. */
+export const VariantModelRefusal = z.enum(['size_mismatch']);
+export type VariantModelRefusal = z.infer<typeof VariantModelRefusal>;
+
+export const VariantModelList = z
+  .object({
+    data: z.array(VariantModel).max(VARIANT_MODELS_MAX_IDS),
+    refused: z
+      .array(
+        z
+          .object({
+            variant_id: z.uuid(),
+            reason: VariantModelRefusal,
+            message: z.string().max(200),
+          })
+          .strict(),
+      )
+      .max(VARIANT_MODELS_MAX_IDS),
+  })
+  .strict();
+export type VariantModelList = z.infer<typeof VariantModelList>;
+
+/** `GET /plans/{id}/exports/glb?version=`: the stored version to export (default the latest). */
+export const PlanGlbQuery = z
+  .object({ version: z.coerce.number().int().min(1).optional() })
+  .strict();
+export type PlanGlbQuery = z.infer<typeof PlanGlbQuery>;
+
 // Supplier 3D uploads ------------------------------------------------------------------------------
 
 /** The supplier's words for a slot upload, in the order they happen. */

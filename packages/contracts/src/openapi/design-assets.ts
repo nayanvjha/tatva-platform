@@ -9,11 +9,14 @@ import {
   DesignAssetLink,
   DesignAssetList,
   DesignAssetsQuery,
+  PlanGlbQuery,
   SupplierProductAssets,
   SupplierVariantAsset,
   SupplierVariantAssetUpload,
   UpdateDesignAsset,
   VariantAssetSlot,
+  VariantModelList,
+  VariantModelsQuery,
 } from '../design-assets';
 import { CreateFileResult } from '../files';
 import { z } from '../zod';
@@ -145,6 +148,48 @@ export function registerDesignAssets(
     tags: ['Catalogue'],
     request: { params: id },
     responses: { 200: ok('The link', link), ...member },
+  });
+
+  // W2.09: real 3D models for the catalogue pieces in a plan, and the plan as a GLB file.
+  const variantModels = registry.register('VariantModelList', VariantModelList);
+  registry.registerPath({
+    method: 'get',
+    path: '/catalogue/variants/models',
+    operationId: 'listVariantModels',
+    summary:
+      'Usable 3D models (published, validated, right in force) for up to 50 variants, with five-minute signed links',
+    tags: ['Catalogue'],
+    security: [{ session: [] }],
+    request: { query: VariantModelsQuery },
+    responses: {
+      200: ok('The models, and the variants refused with the reason', variantModels),
+      400: error('VALIDATION_FAILED (no ids, a bad id, or more than 50)'),
+      401: error('UNAUTHENTICATED'),
+      404: error('NOT_FOUND (the catalogue is off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/exports/glb',
+    operationId: 'exportPlanGlb',
+    summary:
+      'The plan as a binary glTF: thick walls, floors, and real models where their right allows redistribution (boxes otherwise)',
+    tags: ['Plans'],
+    security: [{ session: [] }],
+    request: { params: id, query: PlanGlbQuery },
+    responses: {
+      200: {
+        description: 'The GLB file',
+        headers: requestIdHeader,
+        content: { 'model/gltf-binary': { schema: { type: 'string', format: 'binary' } } },
+      },
+      401: error('UNAUTHENTICATED'),
+      403: error('FORBIDDEN (no access to the plan)'),
+      404: error('NOT_FOUND (no such plan or version)'),
+      413: error('PAYLOAD_TOO_LARGE (the embedded models exceed the export budget)'),
+      429: error('RATE_LIMITED'),
+    },
   });
 
   const supplierTags = ['Supplier'];

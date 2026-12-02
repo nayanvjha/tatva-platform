@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CODE_FINISHES, type FinishInfo } from '@tatva/design';
 import { loadCatalogueFinishes, loadRealProducts, type RealProducts } from '@/lib/catalogue';
+import { readVariantModels } from './3d/furniture-models';
 
 /**
  * Scenario 2 W0.06 (AS-3): the plan finishes read from the catalogue once per page load; the code
@@ -84,4 +85,25 @@ export function useFurnishChoice(): [FurnishChoice, (c: FurnishChoice) => void] 
 /** Tests: forget the in-memory choice. */
 export function resetFurnishChoice(): void {
   memory = null;
+}
+
+/**
+ * W2.09: the verified products in the picker that have a usable real 3D model (the "3D" badge).
+ * Asked once per set of products (the first 50); a failed read shows no badge.
+ */
+export function useProductsWith3d(real: RealProducts): ReadonlySet<string> {
+  const ids = real.state === 'ready' ? real.entries.slice(0, 50).map((e) => e.catalogue_id) : [];
+  const key = ids.join(',');
+  const [with3d, setWith3d] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void readVariantModels(key.split(',')).then((m) => {
+      if (live) setWith3d(new Set(m.models.keys()));
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return with3d;
 }

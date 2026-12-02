@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  StreamableFile,
   Res,
 } from '@nestjs/common';
 import {
@@ -21,6 +22,7 @@ import {
   PlanBoqQuery,
   FinishScheduleQuery,
   PlanReportQuery,
+  PlanGlbQuery,
   type PlanValidationReport,
   PlanAssistantTurnRequest,
   type PlanAssistantTurnResult,
@@ -60,6 +62,7 @@ import { SpatialExplainService } from './spatial-explain.service';
 import { PlanBriefService } from './plan-brief.service';
 import { PlanInterpretService } from './plan-interpret.service';
 import { PlanExportsService } from './plan-exports.service';
+import { PlanGlbService } from './plan-glb.service';
 import { PlansService } from './plans.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -108,6 +111,7 @@ export class PlansController {
     private readonly explainer: PlanExplainService,
     private readonly spatialExplainer: SpatialExplainService,
     private readonly interpreter: PlanInterpretService,
+    private readonly glbs: PlanGlbService,
   ) {}
 
   @Get('status')
@@ -370,6 +374,27 @@ export class PlansController {
     const result = await this.exports.createSpatialSnapshot(actor, id, body);
     res.status(result.status);
     return result.body;
+  }
+
+  /**
+   * Scenario 2 W2.09: the plan as a binary glTF (thick walls, floors, real models where their right
+   * allows redistribution, boxes otherwise). Built on request and streamed, never stored. Declared
+   * before `:id/exports/:exportId` so `glb` is not read as an export id.
+   */
+  @Get(':id/exports/glb')
+  @Access(READ)
+  @RateLimit(L_PLAN)
+  @Header('Content-Type', 'model/gltf-binary')
+  @Header('Cache-Control', 'private, no-store')
+  async exportGlb(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(PlanGlbQuery)) q: PlanGlbQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const out = await this.glbs.glb(actor, id, q.version);
+    res.setHeader('Content-Disposition', `attachment; filename="plan-v${out.version}.glb"`);
+    return new StreamableFile(Buffer.from(out.glb));
   }
 
   @Get(':id/exports/:exportId')

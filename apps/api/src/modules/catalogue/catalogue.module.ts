@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module';
-import { DesignAssetsAdminController, DesignAssetsController } from './design-assets.controller';
+import {
+  DesignAssetsAdminController,
+  DesignAssetsController,
+  VariantModelsController,
+} from './design-assets.controller';
 import { DesignAssetsService } from './design-assets.service';
 import { CatalogueAdminController } from './catalogue-admin.controller';
 import { CatalogueBrowseService } from './catalogue-browse.service';
@@ -27,6 +31,7 @@ import { CatalogueService } from './catalogue.service';
   controllers: [
     DesignAssetsAdminController,
     DesignAssetsController,
+    VariantModelsController,
     CatalogueController,
     CatalogueAdminController,
     CatalogueSupplyController,

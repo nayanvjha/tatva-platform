@@ -15,11 +15,13 @@ import {
   CreateDesignAssetFile,
   DesignAssetsQuery,
   UpdateDesignAsset,
+  VariantModelsQuery,
   type AdminDesignAsset,
   type AdminDesignAssetList,
   type CreateFileResult,
   type DesignAssetLink,
   type DesignAssetList,
+  type VariantModelList,
 } from '@tatva/contracts';
 import { Access } from '../../common/access/access.decorator';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
@@ -119,5 +121,31 @@ export class DesignAssetsController {
   @RateLimit(L_DESIGN_ASSETS)
   link(@Param('id', uuid) id: string): Promise<DesignAssetLink> {
     return this.assets.memberLink(id);
+  }
+}
+
+/** W2.09: one plan's catalogue pieces ask once per 3D view open; an estimate to tune. */
+const L_VARIANT_MODELS: RateLimitPolicy = {
+  id: 'variant_models',
+  limit: 60,
+  windowS: 60,
+  key: 'user',
+};
+
+/**
+ * Scenario 2 W2.09: the usable 3D models of catalogue variants, for the plan's 3D view. Signed in
+ * only (401); 404 while `features.plan_catalogue` is off. Links last five minutes.
+ */
+@Controller('catalogue/variants')
+export class VariantModelsController {
+  constructor(private readonly assets: DesignAssetsService) {}
+
+  @Get('models')
+  @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @RateLimit(L_VARIANT_MODELS)
+  models(
+    @Query(new ZodPipe(VariantModelsQuery)) query: VariantModelsQuery,
+  ): Promise<VariantModelList> {
+    return this.assets.memberVariantModels(query.ids);
   }
 }

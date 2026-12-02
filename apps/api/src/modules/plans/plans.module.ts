@@ -17,6 +17,7 @@ import { PlanSharesService } from './plan-shares.service';
 import { PlanExplainService } from './plan-explain.service';
 import { SpatialExplainService } from './spatial-explain.service';
 import { PlanExportsService } from './plan-exports.service';
+import { PlanGlbService } from './plan-glb.service';
 import { PlanInterpretService } from './plan-interpret.service';
 import { PlansController } from './plans.controller';
 import { PlanVersionsController } from './plan-versions.controller';
@@ -69,6 +70,7 @@ import { RoomLinksService } from './room-links.service';
     PlanLocksService,
     DrawingIssuesService,
     PlanVersionsService,
+    PlanGlbService,
     PlanAiService,
     PlanBriefService,
     PlanExportsService,
