@@ -52,6 +52,8 @@ export function WorkspaceShell({
   context,
   banner,
   modeKey,
+  settingsLabel,
+  contextRequest = 0,
 }: {
   title: ReactNode;
   saved?: string | null;
@@ -64,7 +66,12 @@ export function WorkspaceShell({
   banner?: ReactNode;
   /** ARD 09: a new mode (region edit opened or closed) closes the drawers below 1280 px. */
   modeKey?: string;
+  /** AI3-14: the left column's name (the Studio layout calls it "Project"); default "Settings". */
+  settingsLabel?: string;
+  /** AI3-14: a new number opens the context panel (a project step that opens Spec or Checks). */
+  contextRequest?: number;
 }) {
+  const leftLabel = settingsLabel ?? t('ws.shell.settings');
   const narrow = useMedia(NARROW_QUERY);
   const desktop = useMedia(DESKTOP_QUERY);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -76,11 +83,25 @@ export function WorkspaceShell({
   const opener = useRef<HTMLElement | null>(null);
 
   // The context panel is open on a desktop and closed below 1280 px; drawers close when widened.
-  const [seen, setSeen] = useState({ desktop: false, narrow: false, mode: modeKey });
-  if (seen.desktop !== desktop || seen.narrow !== narrow || seen.mode !== modeKey) {
-    setSeen({ desktop, narrow, mode: modeKey });
+  const [seen, setSeen] = useState({
+    desktop: false,
+    narrow: false,
+    mode: modeKey,
+    req: contextRequest,
+  });
+  if (
+    seen.desktop !== desktop ||
+    seen.narrow !== narrow ||
+    seen.mode !== modeKey ||
+    seen.req !== contextRequest
+  ) {
+    setSeen({ desktop, narrow, mode: modeKey, req: contextRequest });
     if (seen.desktop !== desktop || seen.mode !== modeKey) setContextOpen(desktop);
     if (!narrow || seen.mode !== modeKey) setSettingsOpen(false);
+    if (seen.req !== contextRequest) {
+      setSettingsOpen(false);
+      setContextOpen(true);
+    }
   }
 
   const settingsDrawer = narrow && settingsOpen;
@@ -159,7 +180,7 @@ export function WorkspaceShell({
           onClick={openSettings}
         >
           <Icon name="filters" size={20} />
-          <span>{t('ws.shell.settings')}</span>
+          <span>{leftLabel}</span>
         </button>
         {context !== null && narrow ? (
           <button
@@ -189,14 +210,14 @@ export function WorkspaceShell({
       <aside
         id="ws-settings"
         ref={settingsRef}
-        aria-label={t('ws.shell.settings')}
+        aria-label={leftLabel}
         className={`${styles.settings} ${narrow && !settingsOpen ? styles.drawerClosed : ''}`}
         inert={narrow && contextDrawer ? true : undefined}
         role={settingsDrawer ? 'dialog' : undefined}
         aria-modal={settingsDrawer ? true : undefined}
       >
         <div className={styles.drawerHead}>
-          <h2 className="t-title-3">{t('ws.shell.settings')}</h2>
+          <h2 className="t-title-3">{leftLabel}</h2>
           <button
             type="button"
             className={styles.iconButton}

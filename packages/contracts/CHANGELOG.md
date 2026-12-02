@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (2 Dec 2026, prompt AI3-14; version bump at merge)
+
+- Studio layout. Additive only; no schema, route or payload changed.
+- `feature-flags.ts`: flag `studio_ux` (`features.studio_ux`, requires `ai_workspace`; seed 110
+  stores it off, no testingDefault like its neighbours). Flag owners with `features.`: 62 on this
+  branch (63 once AI3-12's `dataset_signals` merges too).
+- OpenAPI: regenerated; only the flag id lists gain `studio_ux`.
 ## Unreleased (2 Dec 2026, prompt AI3-12; version bump at merge)
 
 - Dataset signals and the AI3 acceptance set. Additive only; no existing field changed or removed,

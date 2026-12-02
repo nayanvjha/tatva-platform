@@ -95,6 +95,8 @@ export const FeatureFlagId = z.enum([
   'spatial_plan',
   // AI3-12: dataset signals (revision reasons from professionals, preference pairs with consent).
   'dataset_signals',
+  // AI3-14: the Studio layout (project and versions left, Tatva AI and inspector right, phone sheet tabs).
+  'studio_ux',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -782,6 +784,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('dataset_signals')],
     testingDefault: false,
     note: 'AI3-12: after a professional saves a new version of a room designer design (phone) or a canvas (web), a one-tap picker asks why it changed (client asked, space or clearance, budget, look and style, fixing a mistake, a Tatva check). The tap is the consent for that one answer; only the code is kept (design_revisions), never free text. When a member keeps a Tatva AI concept, the kept output and the others of that run are kept as preference pairs (ai_preference_pairs) only while the member has an ai_evaluation consent; no screen asks for it yet (notice text waits for counsel), so no pair is written. A withdrawal of that consent marks every row of the person withdrawn.',
+  },
+  {
+    id: 'studio_ux',
+    title: 'Studio layout',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('studio_ux')],
+    requires: ['ai_workspace'],
+    note: "AI3-14: the Studio layout over the same workspace data, no new route. Web: project steps and versions on the left, the picture and its actions in the centre, Tatva AI, Inspector, Spec and Checks tabs on the right. Phone: the sheet tabs Design, Tatva AI, Spec and Checks with the project steps on top. Studio home lists only the starts that exist (photo, idea, floor plan, your designs, moodboards on the phone). Every action shows only when its own switch and route are on. Off: today's layout.",
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every

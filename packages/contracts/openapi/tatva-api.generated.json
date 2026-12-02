@@ -2050,6 +2050,34 @@
                   "missing"
                 ]
               },
+              "studio_ux": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2946,6 +2974,7 @@
                     "validation_records",
                     "spatial_plan",
                     "dataset_signals",
+                    "studio_ux",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3061,6 +3090,7 @@
                     "validation_records",
                     "spatial_plan",
                     "dataset_signals",
+                    "studio_ux",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3155,6 +3185,7 @@
                       "validation_records",
                       "spatial_plan",
                       "dataset_signals",
+                      "studio_ux",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
