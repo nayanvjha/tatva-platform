@@ -442,6 +442,8 @@ export const PlanLimits = {
   annotations: 300,
   dimensions: 600,
   layers: 32,
+  /** Scenario 2 W2.05/W2.06: section lines per plan (a Tatva assumption: enough for a home set). */
+  section_lines: 12,
 } as const;
 
 /** BF-043 (0.77.0): which layout generator made a plan and its version (`v2-mf` is generator
@@ -1007,6 +1009,29 @@ export type PlanLayer = z.infer<typeof PlanLayer>;
  * tilt, distance, or where a walker stands). Positions are in plan millimetres (x and y on the sheet,
  * z up from the floor of `level_id`). Kept with the plan version; used later by renders.
  */
+/**
+ * Scenario 2 W2.06: the shortest section line. A Tatva ASSUMPTION: a cut shorter than one metre shows
+ * too little to read; the value is a drawing convention, not a rule from a code.
+ */
+export const SECTION_MIN_MM = 1_000;
+
+/**
+ * Scenario 2 W2.06: a section line drawn once on a level and saved in the scene; the cut itself is
+ * computed from the model every time it is viewed. `look` says which side of a to b the viewer
+ * looks towards (left or right of a to b in plan axes).
+ */
+export const PlanSectionLine = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    name: z.string().min(1).max(60),
+    a: z.object({ x_mm: coord, y_mm: coord }).strict(),
+    b: z.object({ x_mm: coord, y_mm: coord }).strict(),
+    look: z.enum(['left', 'right']),
+  })
+  .strict();
+export type PlanSectionLine = z.infer<typeof PlanSectionLine>;
+
 export const PlanCamera = z
   .object({
     name: z.string().trim().min(1).max(40),
@@ -1062,6 +1087,8 @@ export const PlanScene = z
     reviews: z.array(PlanReview).max(20),
     /** G-22 (0.154.0): saved 3D views; optional, so older plans read unchanged (still `plan-2`). */
     cameras: z.array(PlanCamera).max(20).optional(),
+    /** Scenario 2 W2.06: section lines; optional, so older plans read unchanged (still `plan-2`). */
+    section_lines: z.array(PlanSectionLine).max(PlanLimits.section_lines).optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {
@@ -1082,6 +1109,7 @@ export const PlanScene = z
       ...plan.annotations,
       ...plan.dimensions,
       ...plan.layers,
+      ...(plan.section_lines ?? []),
     ]) {
       if (ids.has(item.id)) ctx.addIssue({ code: 'custom', message: `Duplicate id ${item.id}` });
       ids.add(item.id);
@@ -1106,6 +1134,11 @@ export const PlanScene = z
     // Nodes, walls, openings, rooms (PS-1 messages kept), per level.
     const nodeLevel = new Map(plan.nodes.map((n) => [n.id, n.level_id]));
     plan.nodes.forEach((n, i) => onLevel(n.level_id, ['nodes', i, 'level_id'], `Node ${n.id}`));
+    (plan.section_lines ?? []).forEach((l, i) => {
+      onLevel(l.level_id, ['section_lines', i, 'level_id'], `Section line ${l.id}`);
+      if (Math.hypot(l.b.x_mm - l.a.x_mm, l.b.y_mm - l.a.y_mm) < SECTION_MIN_MM)
+        issue(`Section line ${l.id} is shorter than ${SECTION_MIN_MM} mm`, ['section_lines', i]);
+    });
     const wallLevel = new Map<string, string>();
     plan.walls.forEach((w, i) => {
       if (!nodeLevel.has(w.a) || !nodeLevel.has(w.b) || w.a === w.b) {
@@ -1869,3 +1902,11 @@ export type PlanInputSetting = z.infer<typeof PlanInputSetting>;
  */
 export const PLAN_PRECISION_SENTENCE =
   'Tatva plans and 3D models are conceptual. They are not engineering-grade drawings, not structural or services designs, and not fit for approval or construction without a registered professional checking them.';
+
+/** Scenario 2 W2.05: `GET /plans/{id}/versions/{version}/views/elevation?room=&wall=` (SVG). */
+export const ElevationViewQuery = z.object({ room: PlanId, wall: PlanId }).strict();
+export type ElevationViewQuery = z.infer<typeof ElevationViewQuery>;
+
+/** Scenario 2 W2.06: `GET /plans/{id}/versions/{version}/views/section?line=` (SVG). */
+export const SectionViewQuery = z.object({ line: PlanId }).strict();
+export type SectionViewQuery = z.infer<typeof SectionViewQuery>;

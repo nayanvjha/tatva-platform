@@ -27,13 +27,23 @@ import { askFrom, usePlanInterpretersContext } from './model-path';
 import { BoqView } from './BoqView';
 import { STATE_LABEL, STEP_LABEL, type Units } from './format';
 import { LayersPanel } from './LayersPanel';
+import { ElevationsPanel } from './ElevationsPanel';
 import { PlanOutline } from './PlanOutline';
+import { SectionsPanel } from './SectionsPanel';
 import { addVersion, deleteVersion, listVersions, type StoredVersion } from './store';
 import styles from './studio.module.css';
 import { WhyButton, whyLabel } from './WhyPanel';
 
 export type LeftTab =
-  'assistant' | 'checks' | 'status' | 'quantities' | 'versions' | 'layers' | 'outline';
+  | 'assistant'
+  | 'checks'
+  | 'status'
+  | 'quantities'
+  | 'versions'
+  | 'layers'
+  | 'outline'
+  | 'elevations'
+  | 'sections';
 
 const TABS: { id: LeftTab; label: string }[] = [
   { id: 'assistant', label: 'Assistant' },
@@ -44,6 +54,10 @@ const TABS: { id: LeftTab; label: string }[] = [
   { id: 'layers', label: 'Layers' },
   // DS-030: the plan as text.
   { id: 'outline', label: 'Plan list' },
+  // Scenario 2 W2.05: wall elevations from the plan.
+  { id: 'elevations', label: 'Elevations' },
+  // Scenario 2 W2.06: sections along saved section lines.
+  { id: 'sections', label: 'Sections' },
 ];
 
 export function LeftPanel({
@@ -57,6 +71,7 @@ export function LeftPanel({
   units,
   planId,
   run,
+  readOnly = false,
   onSelect,
   onRestore,
   status,
@@ -80,6 +95,8 @@ export function LeftPanel({
   units: Units;
   planId: string;
   run: (c: PlanCommand | PlanCommand[]) => void;
+  /** W2.06: a view-only member sees sections but cannot add or remove lines. */
+  readOnly?: boolean;
   onSelect: (s: SelectionSet) => void;
   onRestore: (scene: PlanScene) => void;
   /** DS-030: for the plan list. */
@@ -200,6 +217,8 @@ export function LeftPanel({
           <Versions planId={planId} plan={whole} onRestore={onRestore} />
         ) : null}
         {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
+        {tab === 'elevations' ? <ElevationsPanel plan={plan} /> : null}
+        {tab === 'sections' ? <SectionsPanel plan={plan} run={run} readOnly={readOnly} /> : null}
         {tab === 'outline' ? (
           <PlanOutline
             plan={plan}
