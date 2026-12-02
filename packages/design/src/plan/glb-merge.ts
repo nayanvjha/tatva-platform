@@ -31,7 +31,7 @@ export function parseGlb(bytes: Uint8Array): ParsedGlb | string {
   } catch {
     return 'The model file has no readable description.';
   }
-  let bin = new Uint8Array(0);
+  let bin: Uint8Array = new Uint8Array(0);
   const at = 20 + jsonLen;
   if (at + 8 <= bytes.byteLength && dv.getUint32(at + 4, true) === CHUNK_BIN) {
     const len = dv.getUint32(at, true);
