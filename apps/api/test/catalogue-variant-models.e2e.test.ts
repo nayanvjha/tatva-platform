@@ -184,9 +184,7 @@ describe('variant models for the 3D view (W2.09)', () => {
     await request(server())
       .get(`/api/v1/catalogue/variants/models?ids=${variants[0]!.id}`)
       .expect(401);
-    expect(errorOf((await models(['not-a-uuid']).expect(400)).body).code).toBe(
-      'VALIDATION_FAILED',
-    );
+    expect(errorOf((await models(['not-a-uuid']).expect(400)).body).code).toBe('VALIDATION_FAILED');
     const many = Array.from({ length: 51 }, () => crypto.randomUUID());
     await models(many).expect(400);
   });
