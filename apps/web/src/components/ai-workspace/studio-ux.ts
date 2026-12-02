@@ -18,7 +18,6 @@ export const UX_COPY = {
   tabChecks: 'Checks',
   inspectorEmpty: 'Choose a design or a version to see its details here.',
   designSettings: 'Design settings',
-  yourRoomSection: 'Your room',
   versions: 'Versions',
   // The project steps.
   stepsTitle: 'Project steps',
@@ -173,5 +172,6 @@ export const STATE_WORDS: Record<SpineState, string> = {
 export function briefReadingId(p: WorkspaceProject, features: AppFeatures | null): string | null {
   if (!switchOn(features, 'design_brief')) return null;
   const r = p.reading;
-  return r && (r.status === 'done' || r.status === 'partial') ? r.run_id : null;
+  // The brief route reads only a finished (`done`) room reading.
+  return r && r.status === 'done' ? r.run_id : null;
 }

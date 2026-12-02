@@ -1444,10 +1444,9 @@ export function ProjectWorkspace({
           ) : studioUx ? (
             <>
               <ProjectSteps steps={steps} onStep={onStep} />
-              <SpineSection title={UX_COPY.yourRoomSection}>
-                {readingNode}
-                {sceneNode}
-              </SpineSection>
+              {/* The room reading carries its own "Your room" heading. */}
+              {readingNode}
+              {sceneNode}
               <SpineSection title={UX_COPY.versions}>
                 <VersionList
                   versions={p.versions}

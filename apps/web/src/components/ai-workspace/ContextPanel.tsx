@@ -116,6 +116,12 @@ export function ContextPanel({
         : want;
     return (
       <div data-layout="studio">
+        {/* AI3-02: the honest status stays above the tabs, whichever tab is open. */}
+        {designStatus ? (
+          <div className={styles.section}>
+            <DesignStatusChip status={designStatus} />
+          </div>
+        ) : null}
         <Tabs
           label={t('ws.shell.context')}
           idPrefix={prefix}
@@ -142,7 +148,6 @@ export function ContextPanel({
             checks
           ) : (
             <>
-              {designStatus ? <DesignStatusChip status={designStatus} /> : null}
               {why ? <WhyThisDesign why={why} /> : null}
               {editAction ? <div>{editAction}</div> : null}
               {details ? (

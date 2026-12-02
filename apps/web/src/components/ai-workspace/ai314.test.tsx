@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
 import { ToastProvider } from '@/components/ui/Toast';
+import { ContextPanel } from './ContextPanel';
 import { SimilarProducts, SIMILAR_COPY } from './SimilarProducts';
 import { StudioStart } from './StudioStart';
 import { UX_COPY, briefReadingId, spineSteps } from './studio-ux';
@@ -254,10 +255,15 @@ describe('AI3-14 project steps (pure)', () => {
     const p = project({ reading });
     expect(briefReadingId(p, features({ design_brief: 'on' }))).toBe(READING);
     expect(briefReadingId(p, features({ design_brief: 'off' }))).toBeNull();
-    const running = project({
-      reading: { run_id: READING, status: 'running' } as unknown as WorkspaceProject['reading'],
-    });
-    expect(briefReadingId(running, features({ design_brief: 'on' }))).toBeNull();
+    for (const st of ['running', 'partial', 'failed'])
+      expect(
+        briefReadingId(
+          project({
+            reading: { run_id: READING, status: st } as unknown as WorkspaceProject['reading'],
+          }),
+          features({ design_brief: 'on' }),
+        ),
+      ).toBeNull();
   });
 });
 
@@ -353,6 +359,42 @@ describe('AI3-14 Studio layout on the project page', () => {
   it('has no serious accessibility findings', async () => {
     await open(project(), features({ ...BASE, studio_ux: 'on', validation_records: 'on' }));
     expect(await seriousViolations(host)).toEqual([]);
+  });
+});
+
+describe('AI3-14 right panel', () => {
+  it('opens on Tatva AI when chat is on and keeps the design status above the tabs', () => {
+    act(() =>
+      root.render(
+        <ContextPanel
+          layout="studio"
+          versions={[]}
+          currentId={null}
+          picked={[]}
+          busy={false}
+          readOnly={false}
+          details={null}
+          designStatus="visual_concept"
+          actions={{
+            onView: () => undefined,
+            onRestore: () => undefined,
+            onBranch: () => undefined,
+            onRename: () => Promise.resolve(true),
+            onKeep: null,
+            onPick: () => undefined,
+            onShare: null,
+            onExport: null,
+          }}
+          chat={<p data-chat="">TEST FIXTURE chat</p>}
+        />,
+      ),
+    );
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
+      UX_COPY.tabAssistant,
+    );
+    expect(host.querySelector('[data-chat]')).not.toBeNull();
+    expect(host.querySelector('[data-design-status="visual_concept"]')).not.toBeNull();
+    expect(tabs()).not.toContain(WS['ws.versions.title']);
   });
 });
 
