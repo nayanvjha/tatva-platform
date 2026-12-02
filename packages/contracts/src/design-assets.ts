@@ -236,7 +236,14 @@ export const VariantModelsQuery = z
     ids: z
       .string()
       .max(VARIANT_MODELS_MAX_IDS * 37)
-      .transform((s) => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))])
+      .transform((s) => [
+        ...new Set(
+          s
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        ),
+      ])
       .pipe(z.array(z.uuid()).min(1).max(VARIANT_MODELS_MAX_IDS)),
   })
   .strict();

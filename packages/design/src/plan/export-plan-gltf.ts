@@ -74,7 +74,8 @@ class Prism {
   /** A flat outline at height z (mm) plus `base`, facing up. */
   flat(poly: readonly Point[], z: number, base: number) {
     const v = (p: Point): Vec3 => [p.x * K, (z + base) * K, p.y * K];
-    for (const [i, j, k] of triangulate([...poly])) this.tri(v(poly[i]!), v(poly[k]!), v(poly[j]!), [0, 1, 0]);
+    for (const [i, j, k] of triangulate([...poly]))
+      this.tri(v(poly[i]!), v(poly[k]!), v(poly[j]!), [0, 1, 0]);
   }
   get empty() {
     return this.indices.length === 0;
@@ -115,7 +116,11 @@ export function planToGlb(
     meshes: [],
     materials: [WALL_FILL, FLOOR_FILL, BOX_FILL].map((fill, i) => ({
       name: ['plan-wall', 'plan-floor', 'plan-furniture-box'][i],
-      pbrMetallicRoughness: { baseColorFactor: linear(fill), metallicFactor: 0, roughnessFactor: 0.9 },
+      pbrMetallicRoughness: {
+        baseColorFactor: linear(fill),
+        metallicFactor: 0,
+        roughnessFactor: 0.9,
+      },
       doubleSided: true,
     })),
     accessors: [],
@@ -130,7 +135,12 @@ export function planToGlb(
   const meshNode = (name: string, p: Prism, material: number, extras: Record<string, unknown>) => {
     const view = (data: ArrayBufferView, target: number) => {
       const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-      t.bufferViews.push({ buffer: 0, byteOffset: addBytes(bytes), byteLength: bytes.byteLength, target });
+      t.bufferViews.push({
+        buffer: 0,
+        byteOffset: addBytes(bytes),
+        byteLength: bytes.byteLength,
+        target,
+      });
       return t.bufferViews.length - 1;
     };
     const vec3 = (vals: number[]) => {
@@ -162,7 +172,9 @@ export function planToGlb(
     });
     t.meshes.push({
       name,
-      primitives: [{ attributes: { POSITION, NORMAL }, indices: t.accessors.length - 1, material, mode: 4 }],
+      primitives: [
+        { attributes: { POSITION, NORMAL }, indices: t.accessors.length - 1, material, mode: 4 },
+      ],
     });
     t.nodes.push({ name, mesh: t.meshes.length - 1, extras });
     return t.nodes.length - 1;
@@ -192,13 +204,23 @@ export function planToGlb(
       const p = new Prism();
       p.flat(r.polygon, 0, base);
       if (p.empty) continue;
-      children.push(meshNode(`${r.room.id} floor`, p, FLOOR, { kind: 'floor', room_id: r.room.id, room: r.room.name }));
+      children.push(
+        meshNode(`${r.room.id} floor`, p, FLOOR, {
+          kind: 'floor',
+          room_id: r.room.id,
+          room: r.room.name,
+        }),
+      );
     }
     for (const b of furnitureBoxes(scene, level.id)) {
       const f = scene.furniture.find((x) => x.id === b.id)!;
-      const variant = f.item.kind === 'catalogue' ? f.item.variant_ref ?? null : null;
+      const variant = f.item.kind === 'catalogue' ? (f.item.variant_ref ?? null) : null;
       const m = variant ? models.get(variant) : undefined;
-      let reason: string | null = m ? m.reason : variant ? 'No usable 3D model for this product.' : null;
+      let reason: string | null = m
+        ? m.reason
+        : variant
+          ? 'No usable 3D model for this product.'
+          : null;
       if (m?.bytes && variant) {
         let src = parsed.get(m.asset_id);
         if (!src) parsed.set(m.asset_id, (src = parseGlb(m.bytes)));
@@ -222,7 +244,11 @@ export function planToGlb(
           const h = place.rotation_y / 2;
           t.nodes.push({
             name: b.label,
-            translation: [round6(place.position.x), round6(place.position.y + base * K), round6(place.position.z)],
+            translation: [
+              round6(place.position.x),
+              round6(place.position.y + base * K),
+              round6(place.position.z),
+            ],
             rotation: [0, round6(Math.sin(h)), 0, round6(Math.cos(h))],
             children: [inner],
             extras: {
@@ -236,7 +262,12 @@ export function planToGlb(
             },
           });
           children.push(t.nodes.length - 1);
-          embedded.push({ furniture_id: f.id, variant_id: variant, asset_id: m.asset_id, licence: m.licence });
+          embedded.push({
+            furniture_id: f.id,
+            variant_id: variant,
+            asset_id: m.asset_id,
+            licence: m.licence,
+          });
           continue;
         }
       }
@@ -256,7 +287,11 @@ export function planToGlb(
         }),
       );
     }
-    t.nodes.push({ name: level.name, children, extras: { kind: 'level', level_id: level.id, elevation_mm: base } });
+    t.nodes.push({
+      name: level.name,
+      children,
+      extras: { kind: 'level', level_id: level.id, elevation_mm: base },
+    });
     levelNodes.push(t.nodes.length - 1);
   }
 

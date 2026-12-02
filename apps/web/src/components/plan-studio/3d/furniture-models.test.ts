@@ -31,21 +31,24 @@ const piece = (rotation_deg: number, elevation_mm = 0) => ({
 });
 
 describe('W2.09 model placement in three.js (AC-01)', () => {
-  it.each([0, 90, 180, 270])('rotation %i: the box matches the plan footprint within 1 mm', (deg) => {
-    const f = piece(deg);
-    const g = placeModel(template(), f)!;
-    g.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(g);
-    const foot = furnitureFootprint(f);
-    const xs = foot.map((p) => p.x);
-    const ys = foot.map((p) => p.y);
-    expect(Math.abs(b.min.x * 1000 - Math.min(...xs))).toBeLessThan(1);
-    expect(Math.abs(b.max.x * 1000 - Math.max(...xs))).toBeLessThan(1);
-    expect(Math.abs(b.min.z * 1000 - Math.min(...ys))).toBeLessThan(1);
-    expect(Math.abs(b.max.z * 1000 - Math.max(...ys))).toBeLessThan(1);
-    expect(Math.abs(b.min.y * 1000)).toBeLessThan(1);
-    expect(Math.abs(b.max.y * 1000 - 800)).toBeLessThan(1);
-  });
+  it.each([0, 90, 180, 270])(
+    'rotation %i: the box matches the plan footprint within 1 mm',
+    (deg) => {
+      const f = piece(deg);
+      const g = placeModel(template(), f)!;
+      g.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(g);
+      const foot = furnitureFootprint(f);
+      const xs = foot.map((p) => p.x);
+      const ys = foot.map((p) => p.y);
+      expect(Math.abs(b.min.x * 1000 - Math.min(...xs))).toBeLessThan(1);
+      expect(Math.abs(b.max.x * 1000 - Math.max(...xs))).toBeLessThan(1);
+      expect(Math.abs(b.min.z * 1000 - Math.min(...ys))).toBeLessThan(1);
+      expect(Math.abs(b.max.z * 1000 - Math.max(...ys))).toBeLessThan(1);
+      expect(Math.abs(b.min.y * 1000)).toBeLessThan(1);
+      expect(Math.abs(b.max.y * 1000 - 800)).toBeLessThan(1);
+    },
+  );
 
   it('turns the model with the plan: its front corner lands on the footprint corner', () => {
     const f = piece(90);
@@ -124,16 +127,25 @@ describe('W2.09 reading the models', () => {
         },
       ],
       refused: [
-        { variant_id: '33333333-3333-4333-8333-333333333333', reason: 'size_mismatch', message: 'm' },
+        {
+          variant_id: '33333333-3333-4333-8333-333333333333',
+          reason: 'size_mismatch',
+          message: 'm',
+        },
       ],
     };
     const seen: string[] = [];
     const fetcher = (async (url: string) => {
       seen.push(url);
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     }) as unknown as typeof fetch;
     const r = await readVariantModels(['11111111-1111-4111-8111-111111111111'], fetcher);
-    expect(seen[0]).toContain('/catalogue/variants/models?ids=11111111-1111-4111-8111-111111111111');
+    expect(seen[0]).toContain(
+      '/catalogue/variants/models?ids=11111111-1111-4111-8111-111111111111',
+    );
     expect(r.models.size).toBe(1);
     expect(r.refused.get('33333333-3333-4333-8333-333333333333')).toBe(MODEL_COPY.sizeOff);
     const down = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;

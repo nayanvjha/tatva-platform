@@ -480,7 +480,9 @@ export function View3D({
       // hidden box still answers hover and taps). A failure, a refusal or the room budget keeps
       // the box and says why. Models past the budget per room stay boxes (fewer on a slow device).
       const notes = new Map<string, string>();
-      const pieces = plan.furniture.filter((f) => furnMeshes.some((m) => m.userData.solid.id === `furniture:${f.id}`));
+      const pieces = plan.furniture.filter((f) =>
+        furnMeshes.some((m) => m.userData.solid.id === `furniture:${f.id}`),
+      );
       const budget = withinBudget(
         pieces.map((f) => ({
           id: f.id,

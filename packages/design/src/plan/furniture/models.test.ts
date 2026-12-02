@@ -52,7 +52,9 @@ describe('W2.09 model placement (AC-01)', () => {
   });
 
   it('a flat model cannot be placed', () => {
-    expect(modelPlacement(piece(0), { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 0, z: 1 } })).toBeNull();
+    expect(
+      modelPlacement(piece(0), { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 0, z: 1 } }),
+    ).toBeNull();
   });
 });
 

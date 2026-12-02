@@ -77,7 +77,9 @@ async function model(v: Variant, permissionId: string, k = 1) {
 }
 
 const models = (ids: string[], token = ho.token) =>
-  request(server()).get(`/api/v1/catalogue/variants/models?ids=${ids.join(',')}`).set(bearer(token));
+  request(server())
+    .get(`/api/v1/catalogue/variants/models?ids=${ids.join(',')}`)
+    .set(bearer(token));
 
 function furnished(vs: Variant[]): PlanScene {
   const p = applyPlanCommand(createBlankPlan('Furnished'), {
@@ -169,7 +171,8 @@ describe('variant models for the 3D view (W2.09)', () => {
     const revoked = await permission();
     await model(variants[2]!, revoked);
     await model(variants[3]!, await permission({ expired: true }));
-    await h.db.sql`UPDATE catalogue_source_permissions SET revoked_at = now() WHERE id = ${revoked}`;
+    await h.db
+      .sql`UPDATE catalogue_source_permissions SET revoked_at = now() WHERE id = ${revoked}`;
     const res = VariantModelList.parse(
       (await models([variants[2]!.id, variants[3]!.id]).expect(200)).body,
     );
@@ -177,7 +180,9 @@ describe('variant models for the 3D view (W2.09)', () => {
   });
 
   it('needs a session and at most 50 good ids', async () => {
-    await request(server()).get(`/api/v1/catalogue/variants/models?ids=${variants[0]!.id}`).expect(401);
+    await request(server())
+      .get(`/api/v1/catalogue/variants/models?ids=${variants[0]!.id}`)
+      .expect(401);
     expect(errorOf(await models(['not-a-uuid']).expect(400)).code).toBe('VALIDATION_FAILED');
     const many = Array.from({ length: 51 }, () => crypto.randomUUID());
     await models(many).expect(400);
@@ -225,7 +230,10 @@ describe('plan GLB export (W2.09, AC-06, AC-07, AC-08)', () => {
     });
     expect(nodes.some((n) => n.extras?.kind === 'wall')).toBe(true);
 
-    await request(server()).get(`/api/v1/plans/${id}/exports/glb`).set(bearer(other.token)).expect(404);
+    await request(server())
+      .get(`/api/v1/plans/${id}/exports/glb`)
+      .set(bearer(other.token))
+      .expect(404);
     await request(server()).get(`/api/v1/plans/${id}/exports/glb`).expect(401);
     await request(server())
       .get(`/api/v1/plans/${id}/exports/glb?version=9`)

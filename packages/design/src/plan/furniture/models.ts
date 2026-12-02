@@ -60,7 +60,11 @@ export function modelPlacement(
   if (![sx, sy, sz].every((v) => Number.isFinite(v) && v > MIN_SIDE_M)) return null;
   return {
     offset: { x: -(b.min.x + b.max.x) / 2, y: -b.min.y, z: -(b.min.z + b.max.z) / 2 },
-    scale: { x: (f.size.width_mm * K) / sx, y: (f.size.height_mm * K) / sy, z: (f.size.depth_mm * K) / sz },
+    scale: {
+      x: (f.size.width_mm * K) / sx,
+      y: (f.size.height_mm * K) / sy,
+      z: (f.size.depth_mm * K) / sz,
+    },
     // Plan turns (x, y) by +deg; three.js turns (x, z) about +Y by -deg for the same result.
     // (+ 0 turns -0 into 0 for an unturned piece.)
     rotation_y: -((f.rotation_deg * Math.PI) / 180) + 0,

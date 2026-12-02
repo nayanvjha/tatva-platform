@@ -66,10 +66,22 @@ function nodeMatrix(n: Json): Mat4 {
   const [x, y, z, w] = (n.rotation as number[] | undefined) ?? [0, 0, 0, 1];
   const [sx, sy, sz] = (n.scale as number[] | undefined) ?? [1, 1, 1];
   return [
-    (1 - 2 * (y! * y! + z! * z!)) * sx!, (2 * (x! * y! + z! * w!)) * sx!, (2 * (x! * z! - y! * w!)) * sx!, 0,
-    (2 * (x! * y! - z! * w!)) * sy!, (1 - 2 * (x! * x! + z! * z!)) * sy!, (2 * (y! * z! + x! * w!)) * sy!, 0,
-    (2 * (x! * z! + y! * w!)) * sz!, (2 * (y! * z! - x! * w!)) * sz!, (1 - 2 * (x! * x! + y! * y!)) * sz!, 0,
-    tx!, ty!, tz!, 1,
+    (1 - 2 * (y! * y! + z! * z!)) * sx!,
+    2 * (x! * y! + z! * w!) * sx!,
+    2 * (x! * z! - y! * w!) * sx!,
+    0,
+    2 * (x! * y! - z! * w!) * sy!,
+    (1 - 2 * (x! * x! + z! * z!)) * sy!,
+    2 * (y! * z! + x! * w!) * sy!,
+    0,
+    2 * (x! * z! + y! * w!) * sz!,
+    2 * (y! * z! - x! * w!) * sz!,
+    (1 - 2 * (x! * x! + y! * y!)) * sz!,
+    0,
+    tx!,
+    ty!,
+    tz!,
+    1,
   ];
 }
 
@@ -108,7 +120,11 @@ export function glbBounds(
       const amax = a?.max as number[] | undefined;
       if (!amin || !amax) continue;
       for (let c = 0; c < 8; c++) {
-        const v = [c & 1 ? amax[0]! : amin[0]!, c & 2 ? amax[1]! : amin[1]!, c & 4 ? amax[2]! : amin[2]!];
+        const v = [
+          c & 1 ? amax[0]! : amin[0]!,
+          c & 2 ? amax[1]! : amin[1]!,
+          c & 4 ? amax[2]! : amin[2]!,
+        ];
         for (let r = 0; r < 3; r++) {
           const w = m[r]! * v[0]! + m[4 + r]! * v[1]! + m[8 + r]! * v[2]! + m[12 + r]!;
           lo[r] = Math.min(lo[r]!, w);

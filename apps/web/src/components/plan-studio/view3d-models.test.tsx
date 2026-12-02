@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import type { PlanScene } from '@tatva/contracts';
-import { applyPlanCommands, createBlankPlan, genericFurniture, genericPiece, planLevel } from '@tatva/design';
+import {
+  applyPlanCommands,
+  createBlankPlan,
+  genericFurniture,
+  genericPiece,
+  planLevel,
+} from '@tatva/design';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import * as THREE from 'three';
@@ -42,11 +48,27 @@ let host: HTMLElement;
 
 function withSofa(): PlanScene {
   const base = applyPlanCommands(createBlankPlan('Our home'), [
-    { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 5_000, h_mm: 4_000, name: 'Living', room_type: 'living' },
+    {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 5_000,
+      h_mm: 4_000,
+      name: 'Living',
+      room_type: 'living',
+    },
   ]);
   const lvl = planLevel(base).id;
-  const sofa = genericPiece(genericFurniture('sofa_3seat')!, 'f1', lvl, { x_mm: 2_500, y_mm: 2_000, rotation_deg: 0 });
-  const side = genericPiece(genericFurniture('side_table')!, 'f2', lvl, { x_mm: 1_000, y_mm: 1_000, rotation_deg: 0 });
+  const sofa = genericPiece(genericFurniture('sofa_3seat')!, 'f1', lvl, {
+    x_mm: 2_500,
+    y_mm: 2_000,
+    rotation_deg: 0,
+  });
+  const side = genericPiece(genericFurniture('side_table')!, 'f2', lvl, {
+    x_mm: 1_000,
+    y_mm: 1_000,
+    rotation_deg: 0,
+  });
   return {
     ...base,
     furniture: [
@@ -93,7 +115,8 @@ async function mount(plan: PlanScene) {
   });
 }
 
-const listText = () => [...host.querySelectorAll('ul[aria-label="Furniture in 3D"] button')].map((b) => b.textContent);
+const listText = () =>
+  [...host.querySelectorAll('ul[aria-label="Furniture in 3D"] button')].map((b) => b.textContent);
 
 beforeEach(() => {
   installDom();
@@ -101,7 +124,13 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify(models()), { status: 200, headers: { 'content-type': 'application/json' } })),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify(models()), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    ),
   );
 });
 afterEach(() => {

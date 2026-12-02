@@ -125,7 +125,10 @@ export function failWords(err: unknown): string {
 /** The model's own box (its file units), from the loaded scene. */
 export function boundsOf(obj: THREE.Object3D): ModelBounds {
   const b = new THREE.Box3().setFromObject(obj);
-  return { min: { x: b.min.x, y: b.min.y, z: b.min.z }, max: { x: b.max.x, y: b.max.y, z: b.max.z } };
+  return {
+    min: { x: b.min.x, y: b.min.y, z: b.min.z },
+    max: { x: b.max.x, y: b.max.y, z: b.max.z },
+  };
 }
 
 /** Applies a placement as an outer group (turn, then position) holding an inner one (offset and

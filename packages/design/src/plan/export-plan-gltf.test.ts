@@ -27,7 +27,14 @@ function modelGlb(extra: Record<string, unknown> = {}): Uint8Array {
     textures: [{ source: 0 }],
     images: [{ bufferView: 2, mimeType: 'image/png' }],
     accessors: [
-      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3', min: [-0.5, 0, -0.2], max: [0.5, 0.8, 0.2] },
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 4,
+        type: 'VEC3',
+        min: [-0.5, 0, -0.2],
+        max: [0.5, 0.8, 0.2],
+      },
       { bufferView: 1, componentType: 5123, count: 6, type: 'SCALAR' },
     ],
     bufferViews: [
@@ -82,7 +89,15 @@ const read = (glb: Uint8Array) => {
   const p = parseGlb(glb);
   if (typeof p === 'string') throw new Error(p);
   return p.json as {
-    nodes: { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; extras?: Record<string, unknown> }[];
+    nodes: {
+      name?: string;
+      mesh?: number;
+      children?: number[];
+      translation?: number[];
+      rotation?: number[];
+      scale?: number[];
+      extras?: Record<string, unknown>;
+    }[];
     meshes: { primitives: { attributes: { POSITION: number } }[] }[];
     accessors: { min?: number[]; max?: number[] }[];
     textures?: unknown[];
@@ -110,7 +125,9 @@ describe('W2.09 plan GLB export (AC-07, AC-08)', () => {
     expect(j.nodes.some((n) => n.extras?.kind === 'floor')).toBe(true);
     // Doors and windows cut the walls into sill, lintel and pane pieces.
     expect(j.nodes.some((n) => n.extras?.kind === 'lintel')).toBe(true);
-    expect(j.nodes.filter((n) => n.extras?.kind === 'furniture' && n.extras.model === false)).toHaveLength(7);
+    expect(
+      j.nodes.filter((n) => n.extras?.kind === 'furniture' && n.extras.model === false),
+    ).toHaveLength(7);
   });
 
   it('embeds a redistributable model at the box position with variant, asset and licence extras', () => {
@@ -118,8 +135,20 @@ describe('W2.09 plan GLB export (AC-07, AC-08)', () => {
     const { glb, embedded } = planToGlb(plan, new Map([[VARIANT, model()]]));
     const j = read(glb);
     const outer = j.nodes.find((n) => n.extras?.model === true)!;
-    expect(outer.extras).toMatchObject({ variant_id: VARIANT, asset_id: ASSET, licence: 'permission:abc', attribution: 'Maker' });
-    expect(embedded).toEqual([{ furniture_id: 'bm_tv_unit', variant_id: VARIANT, asset_id: ASSET, licence: 'permission:abc' }]);
+    expect(outer.extras).toMatchObject({
+      variant_id: VARIANT,
+      asset_id: ASSET,
+      licence: 'permission:abc',
+      attribution: 'Maker',
+    });
+    expect(embedded).toEqual([
+      {
+        furniture_id: 'bm_tv_unit',
+        variant_id: VARIANT,
+        asset_id: ASSET,
+        licence: 'permission:abc',
+      },
+    ]);
     expect(j.scenes[0]!.extras.embedded_models).toHaveLength(1);
     // The texture and its image came across with the image's buffer view remapped.
     expect(j.textures).toHaveLength(1);
@@ -137,9 +166,17 @@ describe('W2.09 plan GLB export (AC-07, AC-08)', () => {
 
   it('writes a box with the reason when the right forbids redistribution (AC-08)', () => {
     const reason = 'The right behind this model does not allow it to be written into a file.';
-    const { glb, embedded } = planToGlb(withSofa(), new Map([[VARIANT, model({ bytes: null, reason })]]));
+    const { glb, embedded } = planToGlb(
+      withSofa(),
+      new Map([[VARIANT, model({ bytes: null, reason })]]),
+    );
     const box = read(glb).nodes.find((n) => n.extras?.furniture_id === 'bm_tv_unit')!;
-    expect(box.extras).toMatchObject({ model: false, variant_id: VARIANT, asset_id: ASSET, reason });
+    expect(box.extras).toMatchObject({
+      model: false,
+      variant_id: VARIANT,
+      asset_id: ASSET,
+      reason,
+    });
     expect(embedded).toEqual([]);
   });
 
@@ -153,7 +190,9 @@ describe('W2.09 plan GLB export (AC-07, AC-08)', () => {
   });
 
   it('says a catalogue piece with no model has none', () => {
-    const box = read(planToGlb(withSofa()).glb).nodes.find((n) => n.extras?.furniture_id === 'bm_tv_unit')!;
+    const box = read(planToGlb(withSofa()).glb).nodes.find(
+      (n) => n.extras?.furniture_id === 'bm_tv_unit',
+    )!;
     expect(box.extras?.reason).toBe('No usable 3D model for this product.');
   });
 });

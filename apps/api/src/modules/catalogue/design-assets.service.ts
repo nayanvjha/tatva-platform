@@ -464,7 +464,13 @@ export class DesignAssetsService {
   > {
     const out = new Map<
       string,
-      { asset_id: string; licence: string; attribution: string | null; bytes: Uint8Array | null; reason: string | null }
+      {
+        asset_id: string;
+        licence: string;
+        attribution: string | null;
+        bytes: Uint8Array | null;
+        reason: string | null;
+      }
     >();
     if (!(await this.catalogue.enabled()) || ids.length === 0) return out;
     let total = 0;
@@ -494,7 +500,10 @@ export class DesignAssetsService {
       }
       const left = maxBytes - total;
       if (left <= 0) throw new ApiError('PAYLOAD_TOO_LARGE');
-      const bytes = await this.storage.read(r.storage_key, Math.min(left, DESIGN_ASSET_LIMITS.max_bytes));
+      const bytes = await this.storage.read(
+        r.storage_key,
+        Math.min(left, DESIGN_ASSET_LIMITS.max_bytes),
+      );
       total += bytes.byteLength;
       out.set(r.variant_id, { ...base, bytes: new Uint8Array(bytes), reason: null });
     }
