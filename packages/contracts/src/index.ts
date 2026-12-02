@@ -74,6 +74,7 @@ export * from './workspace-spatial';
 export * from './design-status';
 export * from './design-spec';
 export * from './furniture-spec';
+export * from './engineering-checks';
 export * from './plan-room-links';
 export * from './catalogue';
 export * from './catalogue-supply';

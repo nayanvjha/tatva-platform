@@ -13,6 +13,11 @@ import {
   FurnitureSpecView,
   UpdateFurnitureSpec,
 } from '../furniture-spec';
+import {
+  EngineeringCheckLatest,
+  EngineeringCheckRun,
+  ValidateProjectRequest,
+} from '../engineering-checks';
 import { z } from '../zod';
 
 interface Helpers {
@@ -174,6 +179,47 @@ export function registerWorkspaceSpatial(
     security: member,
     request: { params: specParams },
     responses: { 204: { description: 'Removed' }, ...common, 404: furnitureOff },
+  });
+
+  // AI3-10: engineering checks (new routes; no existing payload changes).
+  const checkRun = registry.register('EngineeringCheckRun', EngineeringCheckRun);
+  const checkLatest = registry.register('EngineeringCheckLatest', EngineeringCheckLatest);
+  const checksOff = error(
+    'NOT_FOUND (not yours, or the design spec or engineering checks are off)',
+  );
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/validation',
+    operationId: 'getWorkspaceValidation',
+    summary: 'The newest engineering check run of a workspace project, or null (AI3-10)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The newest run', checkLatest),
+      400: error('VALIDATION_FAILED (the route takes no query)'),
+      ...common,
+      404: checksOff,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/validate',
+    operationId: 'validateWorkspaceProject',
+    summary:
+      'Run the Tatva rule checks and indicators in code and write one validation record per check. Indicators, never a test or a certificate (AI3-10)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: ValidateProjectRequest } } },
+    },
+    responses: {
+      201: ok('The run with its records', checkRun),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+      404: checksOff,
+    },
   });
 
   registry.registerPath({

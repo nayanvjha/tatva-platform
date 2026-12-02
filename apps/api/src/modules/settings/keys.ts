@@ -9,6 +9,7 @@ import {
   PlanReviewLimitsSetting,
   PlanSiteVisitLimitsSetting,
   ReviewEligibilitySetting,
+  ProductionApproversSetting,
   SiteVisitEligibilitySetting,
   PlanShareLimitsSetting,
   PlanQuoteLimitsSetting,
@@ -402,6 +403,12 @@ export const SETTING = {
   designSpecFeatures: { key: 'features.design_spec', schema: FeatureSwitchSetting },
   // AI3-09 (seed 106): furniture specs.
   furnitureSpecFeatures: { key: 'features.furniture_spec', schema: FeatureSwitchSetting },
+  // AI3-10 (seed 107): engineering checks and scoped approvals; who may approve for production.
+  validationRecordsFeatures: { key: 'features.validation_records', schema: FeatureSwitchSetting },
+  productionApprovers: {
+    key: 'validation.production_approvers',
+    schema: ProductionApproversSetting,
+  },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },

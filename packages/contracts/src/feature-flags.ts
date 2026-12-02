@@ -89,6 +89,8 @@ export const FeatureFlagId = z.enum([
   'design_spec',
   // AI3-09: furniture specs with a "missing before it can be made" list.
   'furniture_spec',
+  // AI3-10: engineering validation records ("Checks" in the Spec tab) and scoped approvals.
+  'validation_records',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -743,6 +745,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('furniture_spec')],
     requires: ['ai_workspace'],
     note: 'AI3-09: "Design a dining chair" in the Spec tab. One Tatva AI call (furniture_spec, ai.capabilities switch and the active p1 prompt row) proposes values; code keeps the member\'s own values, keeps a proposal only inside a Tatva range rule (FUR-*, warnings only), lists every other required parameter as missing, and takes materials only from knowledge items and manufacturer-confirmed catalogue finishes. Structure always "needs test data"; status stays Early design. The concept picture uses the AI3-07 route (features.image_generate).',
+  },
+  {
+    id: 'validation_records',
+    title: 'Engineering checks',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('validation_records')],
+    requires: ['design_spec'],
+    note: 'AI3-10: "Checks" in the Spec tab. Code runs the room rules, the furniture parameter check and three closed-form indicators (shelf and seat sag beam.ss.udl@1, storage tipping storage.tip.ratio@1, chair base overhang chair.base.overhang@1) and writes one append-only validation record per check with every input and its source. Methods are draft until an engineer approves them, so results read "indicator" and never lift the design status. Also lets a verified professional name the scope of a design approval (aesthetic, dimensional; structural and construction stay closed while validation.production_approvers is nobody).',
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every
