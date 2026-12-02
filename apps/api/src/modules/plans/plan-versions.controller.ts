@@ -18,6 +18,7 @@ import {
   PlanVersionListQuery,
   ElevationViewQuery,
   SectionViewQuery,
+  RcpViewQuery,
   RestorePlanVersion,
   type PlanComparison,
   type PlanDetail,
@@ -30,7 +31,8 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
-import { elevationOf, elevationSvg, sectionOf, sectionSvg } from '@tatva/design';
+import { elevationOf, elevationSvg, rcpOf, rcpSvg, sectionOf, sectionSvg } from '@tatva/design';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { PlanVersionsService } from './plan-versions.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -59,7 +61,10 @@ const L_PLAN = {
 @Controller('plans')
 @WebSession()
 export class PlanVersionsController {
-  constructor(private readonly versions: PlanVersionsService) {}
+  constructor(
+    private readonly versions: PlanVersionsService,
+    private readonly flags: FeatureFlagsService,
+  ) {}
 
   @Get('compare')
   @Access(READ)
@@ -156,6 +161,28 @@ export class PlanVersionsController {
     if ('empty' in d)
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 600" font-family="Helvetica, Arial, sans-serif"><text class="empty" x="100" y="300" font-size="200" fill="#1E1D1A">${d.message}</text></svg>`;
     return sectionSvg(d);
+  }
+
+  /**
+   * Scenario 2 W2.07: the reflected ceiling plan of one level of a saved version, as SVG, computed from
+   * the stored model on every read. Behind `features.plan_ceilings` (404 when off, AC-05).
+   */
+  @Get(':id/versions/:version/views/rcp')
+  @Access(READ)
+  @Header('Content-Type', 'image/svg+xml; charset=utf-8')
+  @Header('Cache-Control', 'private, no-store')
+  async rcp(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('version', int) version: number,
+    @Query(new ZodPipe(RcpViewQuery)) q: RcpViewQuery,
+  ): Promise<string> {
+    await this.flags.assertOn('plan_ceilings');
+    if (version < 1) throw new ApiError('NOT_FOUND');
+    const v = await this.versions.get(actor, id, version);
+    const d = rcpOf(v.scene, q.level);
+    if (!d) throw new ApiError('NOT_FOUND');
+    return rcpSvg(d);
   }
 
   @Get(':id/compare')

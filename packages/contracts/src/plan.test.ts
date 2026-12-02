@@ -1320,3 +1320,28 @@ describe('BF-090 generic furniture (0.89.0)', () => {
     expect(PlanScene.safeParse({ ...p, furniture: [huge] }).success).toBe(false);
   });
 });
+
+describe('Scenario 2 W2.07 ceiling features', () => {
+  const withFeatures = (features: unknown) => {
+    const s = v2();
+    return { ...s, rooms: s.rooms.map((r) => ({ ...r, ceiling_features: features })) };
+  };
+  const cove = { id: 'cove1', kind: 'cove', offset_mm: 300, depth_mm: 150, finish: null };
+
+  it('a room without ceiling_features parses; ceiling_height_mm limits are unchanged', () => {
+    expect(PlanScene.safeParse(v2()).success).toBe(true);
+    const s = v2();
+    const tall = { ...s, rooms: s.rooms.map((r) => ({ ...r, ceiling_height_mm: 6_001 })) };
+    expect(PlanScene.safeParse(tall).success).toBe(false);
+  });
+
+  it('parses a cove and refuses a fifth feature, a bad kind and a duplicate id', () => {
+    expect(PlanScene.safeParse(withFeatures([cove])).success).toBe(true);
+    const five = [1, 2, 3, 4, 5].map((i) => ({ ...cove, id: `c${i}` }));
+    expect(PlanScene.safeParse(withFeatures(five)).success).toBe(false);
+    expect(PlanScene.safeParse(withFeatures([{ ...cove, kind: 'coffer' }])).success).toBe(false);
+    const s = v2();
+    const dup = { ...withFeatures([{ ...cove, id: s.rooms[0]!.id }]) };
+    expect(PlanScene.safeParse(dup).success).toBe(false);
+  });
+});

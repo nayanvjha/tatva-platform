@@ -26,6 +26,7 @@ import { applySiteCommand, type SiteCommand } from './site';
 import { applyStairCommand, type StairCommand } from './stairs';
 import { applyVoidCommand, type VoidCommand } from './voids';
 import { applySectionLineCommand, type SectionLineCommand } from './section-lines';
+import { applyCeilingFeatureCommand, type CeilingFeatureCommand } from './ceiling';
 import {
   duplicateElements,
   moveElements,
@@ -183,6 +184,8 @@ export type PlanCommand =
   /** DS-015: floor openings for double-height spaces and shafts (`voids.ts`). */
   | VoidCommand
   | SectionLineCommand
+  /** Scenario 2 W2.07: coves and drops in a room's ceiling (`ceiling.ts`). */
+  | CeilingFeatureCommand
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
   | SiteCommand
   /** BF-090: add, move, turn and remove generic furniture (`furniture/commands.ts`). */
@@ -957,6 +960,10 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'update_section_line':
     case 'remove_section_line':
       return applySectionLineCommand(plan, c);
+    case 'add_ceiling_feature':
+    case 'update_ceiling_feature':
+    case 'remove_ceiling_feature':
+      return applyCeilingFeatureCommand(plan, c);
     case 'set_site':
     case 'update_site_edge':
     case 'set_road_edge':
