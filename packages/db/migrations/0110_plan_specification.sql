@@ -71,4 +71,6 @@ CREATE TRIGGER spec_items_set_updated_at BEFORE UPDATE ON spec_items
 GRANT SELECT, INSERT ON spec_colours TO tatva_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON spec_items TO tatva_app;
 GRANT SELECT ON spec_colours, spec_items TO tatva_worker;
+-- J-10 erasure clears the author of a line the person wrote on another member's plan.
+GRANT UPDATE (created_by) ON spec_items TO tatva_worker;
 GRANT SELECT ON spec_colours, spec_items TO tatva_admin;

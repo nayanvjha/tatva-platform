@@ -301,6 +301,13 @@ async function seedEverything(): Promise<void> {
                                         status_at_issue, issued_by, issued_by_name_snapshot)
             VALUES (${plan!.id}, 1, 1, 'A', 'information', 'A4', '{"errors":0,"warnings":0}'::jsonb,
                     'user_edited', ${erased}, 'Erased Person')`;
+  // Scenario 2 W3.01 (0110): a specification line the person wrote on another member's plan.
+  const [specFinish] = await sql<{ id: string }[]>`
+    INSERT INTO catalogue_finishes (slug, label, family, tone, swatch_hex, surfaces)
+    VALUES ('deletion-diff-paint', 'Fixture paint', 'paint', 'light', '#F4F1EA', '{wall}')
+    RETURNING id`;
+  await sql`INSERT INTO spec_items (plan_id, subject_kind, subject_id, finish_id, created_by)
+            VALUES (${quotePlan!.id}, 'wall_face', 'room1:w1:0', ${specFinish!.id}, ${erased})`;
   // Scenario 2 W1.07 (0097): a lock the person added on another member's plan, and one they stopped.
   await sql`INSERT INTO plan_locks (plan_id, lock_id, lock, created_by, created_by_name_snapshot)
             VALUES (${quotePlan!.id}, 'lock-1',
