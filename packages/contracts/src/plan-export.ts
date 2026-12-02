@@ -59,7 +59,7 @@ export const CreatePlanSheets = z
 export type CreatePlanSheets = z.infer<typeof CreatePlanSheets>;
 
 /** SI-006 (0.130.0): `spatial_snapshot`, the one-page Spatial Snapshot PDF made on the server. */
-export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot']);
+export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot', 'a3_set']);
 export type PlanExportKind = z.infer<typeof PlanExportKind>;
 
 /**
@@ -71,6 +71,37 @@ export const CreateSpatialSnapshot = z
   .object({ version: z.number().int().min(1).optional() })
   .strict();
 export type CreateSpatialSnapshot = z.infer<typeof CreateSpatialSnapshot>;
+
+/**
+ * Scenario 2 W2.10: which parts of the combined A3 drawing set to draw. The cover, the sheet index
+ * and the one revision table are always printed. A part with nothing to draw (no section lines, for
+ * example) is left out with a note on the index. All false is refused with `A3_SET_EMPTY` (422).
+ */
+export const A3SetInclude = z
+  .object({
+    plans: z.boolean(),
+    elevations: z.boolean(),
+    sections: z.boolean(),
+    rcp: z.boolean(),
+    schedules: z.boolean(),
+  })
+  .strict();
+export type A3SetInclude = z.infer<typeof A3SetInclude>;
+
+/**
+ * Scenario 2 W2.10: `POST /plans/:id/exports/a3-set`. `version` absent: the plan's current version.
+ * `issue_id`: a W1.09 drawing issue of that same version, whose revision letter and approval state
+ * the set prints (another version's issue is refused with `ISSUE_NOT_FOR_VERSION`, 422). Absent: the
+ * set prints "Not issued" and the plan's earlier issues in its revision table.
+ */
+export const CreateA3Set = z
+  .object({
+    version: z.number().int().min(1).optional(),
+    issue_id: id.optional(),
+    include: A3SetInclude,
+  })
+  .strict();
+export type CreateA3Set = z.infer<typeof CreateA3Set>;
 
 export const PlanExportStatus = z.enum(['queued', 'preparing', 'ready', 'failed', 'cancelled']);
 export type PlanExportStatus = z.infer<typeof PlanExportStatus>;
@@ -109,6 +140,8 @@ export const PlanExport = z
     url: z.string().nullable(),
     url_expires_at: isoInstant.nullable(),
     failure_reason: PlanExportFailure.nullable(),
+    /** W2.10: the drawing issue an a3_set prints; absent or null on every other kind. */
+    issue_id: id.nullable().optional(),
     created_at: isoInstant,
   })
   .strict();
