@@ -1875,6 +1875,9 @@ export const IE_M4_RELATION_TABLES = ['knowledge_relations'] as const;
 /** AI3-09 (0106): furniture specs in a workspace project. */
 export const AI3_09_FURNITURE_TABLES = ['furniture_specs'] as const;
 
+/** AI3-10 (0107): the engineering methods library and the validation records. */
+export const AI3_10_VALIDATION_TABLES = ['validation_methods', 'validation_records'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1943,6 +1946,7 @@ export const ALL_TABLES = [
   ...M54_PROJECT_MEMORY_TABLES,
   ...IE_M4_RELATION_TABLES,
   ...AI3_09_FURNITURE_TABLES,
+  ...AI3_10_VALIDATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4288,6 +4292,10 @@ export const approvals = pgTable('approvals', {
   }),
   backfilled: boolean('backfilled').notNull().default(false),
   decidedAt: tstz('decided_at').notNull().defaultNow(),
+  /** AI3-10 (0107): a professional's design approval scope, credential and check records. */
+  designScope: text('design_scope'),
+  credentialRef: text('credential_ref'),
+  validationRecordIds: uuid('validation_record_ids').array().notNull().default([]),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -4623,4 +4631,51 @@ export const furnitureSpecs = pgTable('furniture_specs', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   deletedAt: tstz('deleted_at'),
+});
+
+/** AI3-10 (0107): the engineering methods library (42/05 section 6); every row draft by seed. */
+export const validationMethods = pgTable(
+  'validation_methods',
+  {
+    id: text('id').notNull(),
+    version: text('version').notNull(),
+    title: text('title').notNull(),
+    layer: integer('layer').notNull(),
+    description: text('description').notNull(),
+    limits: jsonb('limits').notNull().default({}),
+    sources: jsonb('sources').notNull().default([]),
+    status: text('status').notNull().default('draft'),
+    approvedBy: uuid('approved_by'),
+    approvedAt: tstz('approved_at'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.version] })],
+);
+
+/** AI3-10 (0107): one append-only check record of a workspace project (42/05 section 6). */
+export const validationRecords = pgTable('validation_records', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  runId: uuid('run_id').notNull(),
+  subjectKind: text('subject_kind').notNull(),
+  subjectId: uuid('subject_id'),
+  subjectRef: text('subject_ref'),
+  subjectLabel: text('subject_label').notNull(),
+  subjectVersion: integer('subject_version'),
+  layer: integer('layer').notNull(),
+  methodId: text('method_id').notNull(),
+  methodVersion: text('method_version').notNull(),
+  codeVersion: text('code_version').notNull(),
+  inputs: jsonb('inputs').notNull(),
+  inputSources: jsonb('input_sources').notNull(),
+  missing: jsonb('missing').notNull().default([]),
+  result: jsonb('result').notNull(),
+  status: text('status').notNull(),
+  needsEngineer: boolean('needs_engineer').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });

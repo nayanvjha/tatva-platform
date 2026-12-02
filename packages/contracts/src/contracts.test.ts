@@ -438,6 +438,8 @@ describe('openapi', () => {
       '/workspace/projects/{id}/spec',
       '/workspace/projects/{id}/spec/exports',
       '/workspace/projects/{id}/spec/exports/{exportId}',
+      '/workspace/projects/{id}/validate',
+      '/workspace/projects/{id}/validation',
       '/workspace/projects/{id}/variations',
       '/workspace/projects/{id}/versions/{versionId}/keep',
       '/workspace/room-types',

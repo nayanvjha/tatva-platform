@@ -340,6 +340,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM design_project_memory WHERE user_id = ${userId}`;
   // AI3-09 (0106): the person's furniture specs (their words and values).
   await tx`DELETE FROM furniture_specs WHERE owner_id = ${userId}`;
+  // AI3-10 (0107): the person's check records (their typed sizes). Approvals keep only the ids.
+  await tx`DELETE FROM validation_records WHERE owner_id = ${userId}`;
   await tx`DELETE FROM workspace_turns WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_edits WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_references WHERE user_id = ${userId}`;

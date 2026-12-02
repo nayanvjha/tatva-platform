@@ -1966,6 +1966,34 @@
                   "missing"
                 ]
               },
+              "validation_records": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2859,6 +2887,7 @@
                     "ai_project_chat",
                     "design_spec",
                     "furniture_spec",
+                    "validation_records",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -2971,6 +3000,7 @@
                     "ai_project_chat",
                     "design_spec",
                     "furniture_spec",
+                    "validation_records",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3062,6 +3092,7 @@
                       "ai_project_chat",
                       "design_spec",
                       "furniture_spec",
+                      "validation_records",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -63903,6 +63934,770 @@
         ],
         "additionalProperties": false
       },
+      "EngineeringCheckRun": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "room",
+                    "room_piece",
+                    "furniture_spec",
+                    "member_item"
+                  ]
+                },
+                "subject_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "subject_ref": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "subject_label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "subject_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "layer": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "enum": [
+                        3
+                      ]
+                    },
+                    {
+                      "type": "number",
+                      "enum": [
+                        4
+                      ]
+                    }
+                  ]
+                },
+                "method_id": {
+                  "type": "string",
+                  "enum": [
+                    "beam.ss.udl",
+                    "storage.tip.ratio",
+                    "chair.base.overhang",
+                    "rules.scene",
+                    "rules.furniture"
+                  ]
+                },
+                "method_version": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "method_status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "approved",
+                    "retired"
+                  ]
+                },
+                "code_version": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "incomplete"
+                  ]
+                },
+                "needs_engineer": {
+                  "type": "boolean"
+                },
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "mm",
+                          "deg",
+                          "count",
+                          "mpa",
+                          "n",
+                          "n_per_mm2",
+                          "kg",
+                          "ratio",
+                          "text"
+                        ]
+                      },
+                      "source": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "measured",
+                          "member",
+                          "catalogue",
+                          "template",
+                          "method",
+                          "estimate",
+                          "proposal",
+                          null
+                        ]
+                      },
+                      "ref": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "value",
+                      "unit",
+                      "source",
+                      "ref"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 20
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "maxItems": 20
+                },
+                "result": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "limit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "mm",
+                        "ratio",
+                        "count",
+                        null
+                      ]
+                    },
+                    "formula": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 400
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "message": {
+                            "type": "string",
+                            "maxLength": 400
+                          }
+                        },
+                        "required": [
+                          "rule_id",
+                          "severity",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 60
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "limit",
+                    "unit",
+                    "formula",
+                    "note",
+                    "findings"
+                  ],
+                  "additionalProperties": false
+                },
+                "created_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "subject_kind",
+                "subject_id",
+                "subject_ref",
+                "subject_label",
+                "subject_version",
+                "layer",
+                "method_id",
+                "method_version",
+                "method_status",
+                "code_version",
+                "status",
+                "needs_engineer",
+                "inputs",
+                "missing",
+                "result",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 80
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fail": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "incomplete": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "needs_engineer": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "pass",
+              "fail",
+              "incomplete",
+              "needs_engineer"
+            ],
+            "additionalProperties": false
+          },
+          "room": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "design_project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "design_project_id",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "created_at",
+          "records",
+          "summary",
+          "room",
+          "design_status"
+        ],
+        "additionalProperties": false
+      },
+      "EngineeringCheckLatest": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "records": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "run_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "subject_kind": {
+                      "type": "string",
+                      "enum": [
+                        "room",
+                        "room_piece",
+                        "furniture_spec",
+                        "member_item"
+                      ]
+                    },
+                    "subject_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "subject_ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "subject_label": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "subject_version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "layer": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            3
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            4
+                          ]
+                        }
+                      ]
+                    },
+                    "method_id": {
+                      "type": "string",
+                      "enum": [
+                        "beam.ss.udl",
+                        "storage.tip.ratio",
+                        "chair.base.overhang",
+                        "rules.scene",
+                        "rules.furniture"
+                      ]
+                    },
+                    "method_version": {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    "method_status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "approved",
+                        "retired"
+                      ]
+                    },
+                    "code_version": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "incomplete"
+                      ]
+                    },
+                    "needs_engineer": {
+                      "type": "boolean"
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "mm",
+                              "deg",
+                              "count",
+                              "mpa",
+                              "n",
+                              "n_per_mm2",
+                              "kg",
+                              "ratio",
+                              "text"
+                            ]
+                          },
+                          "source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "measured",
+                              "member",
+                              "catalogue",
+                              "template",
+                              "method",
+                              "estimate",
+                              "proposal",
+                              null
+                            ]
+                          },
+                          "ref": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "value",
+                          "unit",
+                          "source",
+                          "ref"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "maxItems": 20
+                    },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "limit": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "mm",
+                            "ratio",
+                            "count",
+                            null
+                          ]
+                        },
+                        "formula": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 400
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        "findings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "rule_id": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "error",
+                                  "warning",
+                                  "info"
+                                ]
+                              },
+                              "message": {
+                                "type": "string",
+                                "maxLength": 400
+                              }
+                            },
+                            "required": [
+                              "rule_id",
+                              "severity",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 60
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "limit",
+                        "unit",
+                        "formula",
+                        "note",
+                        "findings"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "run_id",
+                    "subject_kind",
+                    "subject_id",
+                    "subject_ref",
+                    "subject_label",
+                    "subject_version",
+                    "layer",
+                    "method_id",
+                    "method_version",
+                    "method_status",
+                    "code_version",
+                    "status",
+                    "needs_engineer",
+                    "inputs",
+                    "missing",
+                    "result",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 80
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "pass": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "fail": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "incomplete": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "needs_engineer": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "pass",
+                  "fail",
+                  "incomplete",
+                  "needs_engineer"
+                ],
+                "additionalProperties": false
+              },
+              "room": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "design_project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "design_project_id",
+                  "version"
+                ],
+                "additionalProperties": false
+              },
+              "design_status": {
+                "type": "string",
+                "enum": [
+                  "visual_concept",
+                  "preliminary_design",
+                  "dimensioned_design",
+                  "auto_checked",
+                  "professionally_reviewed",
+                  "approved_for_production"
+                ]
+              }
+            },
+            "required": [
+              "run_id",
+              "created_at",
+              "records",
+              "summary",
+              "room",
+              "design_status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false
+      },
       "AdminDesignAsset": {
         "type": "object",
         "properties": {
@@ -123760,7 +124555,7 @@
       },
       "post": {
         "operationId": "createProjectApproval",
-        "summary": "The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04)",
+        "summary": "The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04). AI3-10: a verified professional may name the design scope and the validation records read",
         "tags": [
           "Projects"
         ],
@@ -123819,6 +124614,24 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40
+                  },
+                  "design_scope": {
+                    "type": "string",
+                    "enum": [
+                      "aesthetic",
+                      "dimensional",
+                      "structural",
+                      "construction"
+                    ]
+                  },
+                  "validation_record_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -123849,6 +124662,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (AI3-10: a scope on anything but a design version, by a homeowner, an unknown wording version or record id)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (AI3-10: the professional is not verified, or a structural or construction scope is closed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -131532,6 +132381,436 @@
           },
           "404": {
             "description": "NOT_FOUND (not yours, or the workspace or furniture specs are off, or the spec was removed)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/validation": {
+      "get": {
+        "operationId": "getWorkspaceValidation",
+        "summary": "The newest engineering check run of a workspace project, or null (AI3-10)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest run",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineeringCheckLatest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (the route takes no query)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the design spec or engineering checks are off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/projects/{id}/validate": {
+      "post": {
+        "operationId": "validateWorkspaceProject",
+        "summary": "Run the Tatva rule checks and indicators in code and write one validation record per check. Indicators, never a test or a certificate (AI3-10)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "shelf"
+                              ]
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "span_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 6000
+                            },
+                            "thickness_mm": {
+                              "type": "integer",
+                              "minimum": 3,
+                              "maximum": 100
+                            },
+                            "material": {
+                              "type": "string",
+                              "enum": [
+                                "plywood_mr",
+                                "plywood_bwr",
+                                "mdf",
+                                "teak",
+                                "rubberwood",
+                                "sheesham"
+                              ]
+                            },
+                            "load": {
+                              "type": "string",
+                              "enum": [
+                                "books"
+                              ]
+                            },
+                            "mounting": {
+                              "type": "string",
+                              "enum": [
+                                "both_ends",
+                                "floating"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "span_mm",
+                            "thickness_mm",
+                            "material",
+                            "load",
+                            "mounting"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "storage"
+                              ]
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 4000
+                            },
+                            "depth_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 2000
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "height_mm",
+                            "depth_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "chair"
+                              ]
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "seat_width_mm": {
+                              "type": "integer",
+                              "minimum": 200,
+                              "maximum": 2000
+                            },
+                            "seat_depth_mm": {
+                              "type": "integer",
+                              "minimum": 200,
+                              "maximum": 1200
+                            },
+                            "base_width_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 2000
+                            },
+                            "base_depth_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 1200
+                            },
+                            "mass_kg": {
+                              "type": "number",
+                              "minimum": 0.5,
+                              "maximum": 200
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "seat_width_mm",
+                            "seat_depth_mm",
+                            "base_width_mm",
+                            "base_depth_mm"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 10
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The run with its records",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineeringCheckRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not yours, or the design spec or engineering checks are off)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

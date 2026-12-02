@@ -39,6 +39,9 @@ import {
   type StartWorkspaceReading,
   type RedesignShareExpiry,
   type UpdateWorkspaceSettings,
+  EngineeringCheckLatest,
+  EngineeringCheckRun,
+  type ValidateProjectRequest,
 } from '@tatva/contracts';
 import { memberFetch } from '@/lib/member-api';
 import { PreviewProject } from './approximate-room-model';
@@ -429,5 +432,30 @@ export const deleteFurnitureSpec = (id: string, specId: string, o: Opts = {}) =>
     `/workspace/projects/${enc(id)}/furniture-specs/${enc(specId)}`,
     null,
     { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
+// ---- AI3-10: engineering checks ------------------------------------------------------------------
+
+/** The newest engineering check run (404 while the switch is off). */
+export const getEngineeringChecks = (id: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/validation`,
+    EngineeringCheckLatest,
+    { signal: o.signal },
+    o.f,
+  );
+
+/** Run the Tatva checks in code (no Tatva AI call); one fresh Idempotency-Key per press. */
+export const validateProject = (id: string, body: ValidateProjectRequest, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/validate`,
+    EngineeringCheckRun,
+    {
+      method: 'POST',
+      body,
+      signal: o.signal,
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+    },
     o.f,
   );

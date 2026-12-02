@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { Approval, ApprovalCreate, ApprovalList } from '@tatva/contracts';
+import {
+  type Approval,
+  type ApprovalCreate,
+  type ApprovalList,
+  type DesignApprovalScope,
+} from '@tatva/contracts';
 import {
   canonicalJson,
   DESIGN_APPROVAL_WORDING_VERSION,
+  DESIGN_SCOPE_APPROVAL_WORDING_VERSION,
   designApprovalWording,
+  designScopeApprovalWording,
   versionSnapshot,
   type ApprovalDecision,
   type ApprovalScope,
@@ -20,7 +27,10 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB, EXPORT_JOBS } from '../../infra/infra.module';
 import { DRAWING_ISSUE_JOB, type DrawingIssueData } from '@tatva/storage';
 import type { Queue } from 'bullmq';
+import { reviewerRecord } from '../plan-reviews/eligibility';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { SettingsService } from '../settings/settings.service';
+import { SETTING } from '../settings/keys';
 import { projectAccess } from './project-access';
 
 type Runner = Pick<Tx, 'execute'>;
@@ -51,6 +61,10 @@ export interface RecordApproval {
   wordingVersion: string;
   wording?: string;
   pins?: Record<string, unknown>;
+  /** AI3-10: a professional's design approval scope, the credential read, the records read. */
+  designScope?: DesignApprovalScope | null;
+  credentialRef?: string | null;
+  validationRecordIds?: readonly string[];
   /**
    * What a decision that changes nothing does: `skip` (the four flows, whose own write is already a
    * no-op: approving the version that is approved, withdrawing nothing) or `conflict` (the generic
@@ -67,6 +81,9 @@ interface ChainRow {
   content_hash: string;
   wording_version: string;
   approver_user_id: string;
+  design_scope: DesignApprovalScope | null;
+  credential_ref: string | null;
+  validation_record_ids: string[] | null;
 }
 
 interface ApprovalRow {
@@ -107,6 +124,7 @@ export class ApprovalsService {
     private readonly audit: AuditService,
     private readonly features: FeatureFlagsService,
     @Inject(EXPORT_JOBS) private readonly exportJobs: Queue,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -124,7 +142,7 @@ export class ApprovalsService {
     const rows = (
       (await tx.execute(sql`
         SELECT a.id, a.decision, a.subject_version, a.subject_ref_id, a.content_hash, a.wording_version,
-               a.approver_user_id
+               a.approver_user_id, a.design_scope, a.credential_ref, a.validation_record_ids
           FROM approvals a
          WHERE a.subject_kind = ${kind} AND a.subject_id = ${subjectId} AND a.scope = ${scope}
            AND a.approver_role = ${role}
@@ -169,17 +187,22 @@ export class ApprovalsService {
       hash: string;
       pins: Record<string, unknown>;
       supersedes: string | null;
+      designScope?: DesignApprovalScope | null;
+      credentialRef?: string | null;
+      validationRecordIds?: readonly string[] | null;
     },
   ): Promise<string> {
     try {
       const [row] = (await tx.execute(sql`
         INSERT INTO approvals (home_project_id, subject_kind, subject_id, subject_version, subject_ref_id,
                                scope, decision, approver_user_id, approver_role, approver_name_snapshot,
-                               wording_version, wording, content_hash, pins, supersedes_id, decided_at)
+                               wording_version, wording, content_hash, pins, supersedes_id, decided_at,
+                               design_scope, credential_ref, validation_record_ids)
         VALUES (${r.homeProjectId}, ${r.kind}, ${r.subjectId}, ${r.version}, ${r.refId}, ${r.scope},
                 ${r.decision}, ${r.approver}, ${r.role}, ${r.name}, ${r.wordingVersion},
                 ${r.wording.slice(0, 600)}, ${r.hash}, ${JSON.stringify(r.pins)}::jsonb, ${r.supersedes},
-                clock_timestamp())
+                clock_timestamp(), ${r.designScope ?? null}, ${r.credentialRef ?? null},
+                ${`{${(r.validationRecordIds ?? []).join(',')}}`}::uuid[])
         RETURNING id`)) as unknown as { id: string }[];
       return row!.id;
     } catch (err) {
@@ -204,9 +227,12 @@ export class ApprovalsService {
       input.scope,
       input.approverRole,
     );
+    // AI3-10: approving the same version again with another scope is a new decision.
     const nothing =
       input.decision === 'approved'
-        ? standing !== null && standing.subject_version === input.subjectVersion
+        ? standing !== null &&
+          standing.subject_version === input.subjectVersion &&
+          (standing.design_scope ?? null) === (input.designScope ?? null)
         : input.decision === 'withdrawn' && standing === null;
     if (nothing) {
       if (input.same === 'conflict') throw new ApiError('APPROVAL_CONFLICT');
@@ -239,6 +265,9 @@ export class ApprovalsService {
         hash: standing.content_hash,
         pins: {},
         supersedes,
+        designScope: standing.design_scope,
+        credentialRef: standing.credential_ref,
+        validationRecordIds: standing.validation_record_ids,
       });
     }
     const id = await this.insert(tx, {
@@ -251,6 +280,9 @@ export class ApprovalsService {
       hash: approvalHash(input.snapshot),
       pins: input.pins ?? {},
       supersedes,
+      designScope: input.designScope ?? null,
+      credentialRef: input.credentialRef ?? null,
+      validationRecordIds: input.validationRecordIds ?? [],
     });
     await this.audit.write(tx as Tx, {
       actor: { actorType: 'user', actorId: input.actorUserId ?? input.approverUserId },
@@ -265,6 +297,7 @@ export class ApprovalsService {
         decision: input.decision,
         role: input.approverRole,
         superseded: supersedes !== (head?.id ?? null),
+        ...(input.designScope ? { design_scope: input.designScope } : {}),
       },
     });
     return id;
@@ -309,6 +342,84 @@ export class ApprovalsService {
   }
 
   /**
+   * AI3-10: the body of a scoped professional approval, before any read. 404 while
+   * `features.validation_records` is off; 400 for a scope on anything but a studio design version,
+   * for record ids without a scope, and for any wording version but `design-scope-approve-v1`.
+   */
+  private async assertScopedBody(body: ApprovalCreate) {
+    await this.features.assertOn('validation_records');
+    const bad = (field: string, rule: string) =>
+      new ApiError('VALIDATION_FAILED', { fields: [{ field, rule }] });
+    if (body.design_scope === undefined) throw bad('design_scope', 'required');
+    if (body.subject_kind !== 'design_version') throw bad('subject_kind', 'design_version_only');
+    if (body.wording_version !== DESIGN_SCOPE_APPROVAL_WORDING_VERSION)
+      throw bad('wording_version', 'unknown');
+  }
+
+  /**
+   * AI3-10: who may make a scoped approval and what it carries. Only the project's professional,
+   * verified, not suspended and active (403 otherwise; a homeowner's scope is 400). `structural` and
+   * `construction` also need `validation.production_approvers` (403 while `nobody`, the seed) and
+   * at least one validation record. Every record id must be a check of this room design at this
+   * version (400 otherwise). The credential is read from the staff-checked profile, never typed.
+   */
+  private async scopedApproval(
+    tx: Runner,
+    userId: string,
+    role: ApproverRole,
+    subjectId: string,
+    body: ApprovalCreate,
+  ): Promise<{
+    designScope: DesignApprovalScope;
+    credentialRef: string;
+    validationRecordIds: string[];
+  }> {
+    const designScope = body.design_scope!;
+    if (role !== 'professional')
+      throw new ApiError('VALIDATION_FAILED', {
+        fields: [{ field: 'design_scope', rule: 'professional_only' }],
+      });
+    const pro = await reviewerRecord(tx, { userId });
+    const verified =
+      pro !== null &&
+      pro.verification_status === 'verified' &&
+      pro.verification_suspended_at === null &&
+      pro.user_status === 'active';
+    if (!verified) throw new ApiError('FORBIDDEN');
+    const checked = pro.coa_checked_at !== null && !!pro.coa_registration_no;
+    const ids = [...new Set((body.validation_record_ids ?? []).map((x) => x.toLowerCase()))];
+    if (designScope === 'structural' || designScope === 'construction') {
+      const setting = await this.settings
+        .getOptional(SETTING.productionApprovers.key, SETTING.productionApprovers.schema)
+        .catch(() => undefined);
+      const policy = setting?.policy ?? 'nobody';
+      if (policy === 'nobody' || !checked) throw new ApiError('FORBIDDEN');
+      if (ids.length === 0)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ field: 'validation_record_ids', rule: 'required' }],
+        });
+    }
+    if (ids.length > 0) {
+      const [found] = (await tx.execute(sql`
+        SELECT count(*)::int AS n FROM validation_records
+         WHERE id = ANY(${`{${ids.join(',')}}`}::uuid[]) AND subject_id = ${subjectId}
+           AND subject_version = ${body.version} AND subject_kind IN ('room', 'room_piece')`)) as unknown as {
+        n: number;
+      }[];
+      if (Number(found?.n ?? 0) !== ids.length)
+        throw new ApiError('VALIDATION_FAILED', {
+          fields: [{ field: 'validation_record_ids', rule: 'unknown' }],
+        });
+    }
+    // A reference to the staff-checked profile, never the registration number itself: the row is
+    // frozen, so a number written here could never be cleared on erasure.
+    const credentialRef = checked
+      ? `coa-checked:${pro.professional_id}`
+      : `verified-professional:${pro.professional_id}`;
+    return { designScope, credentialRef, validationRecordIds: ids };
+  }
+
+  /**
    * `POST /home-projects/:id/approvals`: the owner (as homeowner) or the project's professional
    * approves or rejects a plan or studio design version filed under the project. Anyone else, and a
    * subject outside the project, is 404. The version must be the current one (409 APPROVAL_STALE);
@@ -316,7 +427,9 @@ export class ApprovalsService {
    */
   async create(actor: UserActor, projectId: string, body: ApprovalCreate): Promise<Approval> {
     await this.assertOn();
-    if (body.wording_version !== DESIGN_APPROVAL_WORDING_VERSION)
+    const scoped = body.design_scope !== undefined || body.validation_record_ids !== undefined;
+    if (scoped) await this.assertScopedBody(body);
+    else if (body.wording_version !== DESIGN_APPROVAL_WORDING_VERSION)
       throw new ApiError('VALIDATION_FAILED', {
         fields: [{ field: 'wording_version', rule: 'unknown' }],
       });
@@ -349,6 +462,7 @@ export class ApprovalsService {
       if (!subject) throw new ApiError('NOT_FOUND');
       if (Number(subject.current_version) !== body.version)
         throw new ApiError('APPROVAL_STALE', { current_version: Number(subject.current_version) });
+      const scope = scoped ? await this.scopedApproval(tx, me, role, subject.id, body) : null;
       const id = await this.record(tx, {
         homeProjectId: projectId,
         subjectKind: body.subject_kind,
@@ -364,7 +478,10 @@ export class ApprovalsService {
         approverUserId: me,
         approverRole: role,
         wordingVersion: body.wording_version,
-        wording: designApprovalWording(subject.title, body.version),
+        wording: scope
+          ? designScopeApprovalWording(subject.title, body.version, scope.designScope)
+          : designApprovalWording(subject.title, body.version),
+        ...(scope ?? {}),
         same: 'conflict',
       });
       const [row] = (await tx.execute(sql`

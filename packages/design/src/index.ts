@@ -56,3 +56,6 @@ export * from './clearance-lines';
 // AI3-08: the dimensioned design specification (and AI3-02's room status, moved here).
 export * from './design-spec';
 export * from './furniture-spec';
+// AI3-10: engineering checks (validation records) and the beam method.
+export * from './beam';
+export * from './engineering-checks';
