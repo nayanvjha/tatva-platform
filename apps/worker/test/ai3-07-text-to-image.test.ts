@@ -202,6 +202,39 @@ describe('AI3-07 text to image in the worker', () => {
     }
   });
 
+  it('AI3-11: a planned-room concept (spatial_plan) is not given the generic template either', async () => {
+    await temp.sql`
+      INSERT INTO ai_prompts (capability, version, owner, system, template, schema, active)
+      VALUES ('image_generate', 'ai311-generic', 'test', '', 'GENERIC LEAD.', '{}', true)`;
+    try {
+      const seen: Seen[] = [];
+      const f = stub(seen);
+      const registry = new AiRegistry([new GeminiAdapter('k', f), new OpenAiImageAdapter('k', f)]);
+      const instruction =
+        'A realistic interior photograph of one room.\nRoom: bedroom.\nLayout to follow (keep every piece where it is said to be):\n- The bed has its headboard against the right wall, halfway along, with open floor at its foot.';
+      const run = await newRun(temp.sql, owner, 'image_generate', {
+        params: {
+          instruction,
+          concepts: 1,
+          spatial_plan: {
+            design_project_id: '00000000-0000-4000-8000-000000000311',
+            prompt_version: 'spatial_plan.p1',
+            layout_lines: 1,
+            rules: 0,
+          },
+        },
+      });
+      expect(await runAiJob(deps(registry), run)).toEqual({ status: 'done' });
+      const sent = seen.filter((x) => x.url.includes(':generateContent'));
+      const text = (
+        JSON.parse(sent.at(-1)!.body) as { contents: { parts: { text?: string }[] }[] }
+      ).contents[0]!.parts.at(-1)!.text;
+      expect(text).toBe(instruction);
+    } finally {
+      await temp.sql`DELETE FROM ai_prompts WHERE version = 'ai311-generic'`;
+    }
+  });
+
   it('Claude has no text to image: a route on it ends the run "not set up" (NO_ADAPTER)', async () => {
     const seen: Seen[] = [];
     await setting(temp.sql, 'ai.routes', {

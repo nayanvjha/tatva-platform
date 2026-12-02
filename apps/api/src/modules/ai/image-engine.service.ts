@@ -16,7 +16,15 @@ import type {
   WorkspaceEditCreate,
   WorkspaceEditView,
 } from '@tatva/contracts';
-import { compileConceptInstruction, conceptDomains, conceptPromptVersion } from '@tatva/ai';
+import {
+  SPATIAL_PLAN_PROMPT_VERSION,
+  WORKFLOWS,
+  compileConceptInstruction,
+  compileSpatialConceptInstruction,
+  conceptDomains,
+  conceptPromptVersion,
+  type SpatialConceptBrief,
+} from '@tatva/ai';
 import { activeInstructionRules, type DbHandle } from '@tatva/db';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -276,6 +284,56 @@ export class ImageEngineService {
       },
       key,
       homeProjectId: body.home_project_id,
+    });
+  }
+
+  /**
+   * AI3-11: the optional concept of a room planned from typed sizes (`POST /workspace/spatial-plans`,
+   * which has checked its own flag and built the scene). The same gates as `concept`: the
+   * `image_generate` flag (404), the gateway's preflight, then the stored `spatial_plan.p1` row (read
+   * by exact version; missing is "not set up"), the active instruction rules of the `spatial_plan`
+   * workflow, and the room, layout words and brief compiled into the run's words.
+   */
+  async spatialConcept(
+    actor: UserActor,
+    input: {
+      designProjectId: string;
+      brief: SpatialConceptBrief;
+      layout: readonly string[];
+      count: number;
+      aspect?: string;
+      homeProjectId?: string;
+    },
+    key: string | undefined,
+  ) {
+    await this.on('image_generate');
+    await this.gateway.preflight(actor, 'image_generate');
+    const [prompt] = await this.db.sql<{ template: string }[]>`
+      SELECT template FROM ai_prompts
+       WHERE capability = 'image_generate'::ai_capability AND version = ${SPATIAL_PLAN_PROMPT_VERSION}`;
+    if (!prompt) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    const rules = await activeInstructionRules(this.db.sql, WORKFLOWS.spatial_plan.domains);
+    const compiled = compileSpatialConceptInstruction({
+      template: prompt.template,
+      brief: input.brief,
+      layout: input.layout,
+      rules,
+    });
+    return this.start(actor, 'image_generate', {
+      inputFileIds: [],
+      params: {
+        instruction: compiled.instruction,
+        concepts: input.count,
+        ...(input.aspect ? { aspect: input.aspect } : {}),
+        spatial_plan: {
+          design_project_id: input.designProjectId,
+          prompt_version: SPATIAL_PLAN_PROMPT_VERSION,
+          layout_lines: compiled.layout,
+          rules: compiled.rules,
+        },
+      },
+      key,
+      homeProjectId: input.homeProjectId,
     });
   }
 

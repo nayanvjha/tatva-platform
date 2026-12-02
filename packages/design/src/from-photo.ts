@@ -347,7 +347,8 @@ const EMPTY_BRIEF = {} as Parameters<typeof validateTool>[0]['brief'];
  * size is unconfirmed (always, unless the member confirmed on site and no opening was included).
  */
 export function approximateSceneFromPhoto(
-  reading: RoomReadingV3,
+  // AI3-11: only the windows, doors and furniture are read, so the typed-room flow passes those alone.
+  reading: Pick<RoomReadingV3, 'windows' | 'doors' | 'furniture'>,
   request: Pick<
     ApproximateSceneRequest,
     'name' | 'room_type' | 'camera_wall' | 'openings' | 'furniture' | 'on_site_confirmed'

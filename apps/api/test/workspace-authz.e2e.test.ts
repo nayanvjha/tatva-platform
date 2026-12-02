@@ -311,3 +311,46 @@ describe('untagged masters are never served (D-ARD-07)', () => {
     }
   });
 });
+
+/**
+ * AI3-11: `POST /workspace/spatial-plans` has no path id (the sweep above takes only routes with
+ * one); its one owned id is `workspace_project_id` in the body. Signed out 401, a professional 403,
+ * and member B naming A's workspace project answers exactly as an unknown id (404), with no room made.
+ */
+describe('AI3-11 spatial plans (no path id)', () => {
+  const body = (workspace?: string) => ({
+    room_type: 'bedroom',
+    name: 'Bedroom',
+    dimensions: { width_mm: 3658, depth_mm: 4267, ceiling_height_mm: 2896 },
+    entered_unit: 'ft_in',
+    brief: { furniture: ['Queen bed'] },
+    ...(workspace ? { workspace_project_id: workspace } : {}),
+  });
+
+  it('is covered: 401 signed out, 403 professional, 404 alike for foreign and unknown workspace ids', async () => {
+    await setting('features.design_studio', { enabled: true });
+    await setting('features.spatial_plan', { enabled: true });
+    try {
+      await h.valkey.flushdb();
+      expect((await call('post', '/api/v1/workspace/spatial-plans').send(body())).status).toBe(401);
+      expect(
+        (await call('post', '/api/v1/workspace/spatial-plans', pro.token).send(body())).status,
+      ).toBe(403);
+      const [before] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM design_projects WHERE owner_user_id = ${b.userId}`;
+      const theirs = await call('post', '/api/v1/workspace/spatial-plans', b.token).send(
+        body(ids.project),
+      );
+      const none = await call('post', '/api/v1/workspace/spatial-plans', b.token).send(
+        body(randomUUID()),
+      );
+      expect([theirs.status, code(theirs.body)]).toEqual([404, 'NOT_FOUND']);
+      expect([none.status, code(none.body)]).toEqual([404, 'NOT_FOUND']);
+      const [after] = await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM design_projects WHERE owner_user_id = ${b.userId}`;
+      expect(after!.n).toBe(before!.n);
+    } finally {
+      await setting('features.spatial_plan', { enabled: false });
+    }
+  });
+});

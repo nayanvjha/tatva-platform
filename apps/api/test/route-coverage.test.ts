@@ -753,6 +753,7 @@ describe('route coverage', () => {
       'POST /api/v1/workspace/projects/:id/validate session',
       'POST /api/v1/workspace/projects/:id/variations session',
       'POST /api/v1/workspace/projects/:id/versions/:versionId/keep session',
+      'POST /api/v1/workspace/spatial-plans session',
       'PUT /api/v1/admin/credits/prices/:capability staff',
       'PUT /api/v1/admin/settings/maintenance staff',
       'PUT /api/v1/admin/spatial/calibration staff',

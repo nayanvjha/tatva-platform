@@ -99,6 +99,8 @@ import { RoomPhotosService } from './rooms.service';
     // ARD 05: the workspace reading starts a reading from a lone photo through this service.
     RoomAnalysisService,
     WorkflowContextService,
+    // AI3-11: the spatial plan route starts its optional concept through the image engine.
+    ImageEngineService,
   ],
 })
 export class AiModule {}

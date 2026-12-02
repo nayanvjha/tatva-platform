@@ -409,9 +409,11 @@ export async function runProviderImage(ctx: ProviderContext) {
         : {};
       if (board && refs.dropped > 0) runNotes.push('words_only');
       // AI3-07: a "Start from an idea" run already carries its own category prompt (compiled by the
-      // API), so the generic `image_generate` template is not put in front of it.
+      // API), so the generic `image_generate` template is not put in front of it. AI3-11: nor in
+      // front of a planned-room concept (`spatial_plan`, compiled with its layout words).
+      const precompiled = (v: unknown) => v !== null && typeof v === 'object';
       const generateWords =
-        ctx.params.concept && typeof ctx.params.concept === 'object'
+        precompiled(ctx.params.concept) || precompiled(ctx.params.spatial_plan)
           ? userInstruction
           : `${ctx.promptTemplate} ${userInstruction}`.trim();
       try {

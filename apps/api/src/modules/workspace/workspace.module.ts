@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { BoardsModule } from '../boards/boards.module';
 import { DesignModule } from '../design/design.module';
+import { PlansModule } from '../plans/plans.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module';
 import { ConceptProductsService } from './concept-products';
@@ -21,6 +22,8 @@ import { WorkspaceSpecService } from './workspace-spec.service';
 import { EngineeringChecksController } from './engineering-checks.controller';
 import { EngineeringChecksService } from './engineering-checks.service';
 import { FurnitureSpecController } from './furniture-spec.controller';
+import { SpatialPlanController } from './spatial-plan.controller';
+import { SpatialPlanService } from './spatial-plan.service';
 import { FurnitureSpecService } from './furniture-spec.service';
 
 /**
@@ -28,7 +31,8 @@ import { FurnitureSpecService } from './furniture-spec.service';
  * saved-room services and the gateway from `AiModule`; it calls no provider itself.
  */
 @Module({
-  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule],
+  // AI3-11: PlansModule for `PlanAiService` (the spatial_explain rewording).
+  imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule, PlansModule],
   controllers: [
     WorkspaceController,
     WorkspaceMoodboardController,
@@ -36,8 +40,10 @@ import { FurnitureSpecService } from './furniture-spec.service';
     WorkspaceSpecController,
     FurnitureSpecController,
     EngineeringChecksController,
+    SpatialPlanController,
   ],
   providers: [
+    SpatialPlanService,
     WorkspaceService,
     PromptAssistService,
     WorkspaceStylesService,

@@ -310,7 +310,8 @@ export class DesignService {
    * caller (the workspace scene route) has checked the flag, the owner of the workspace project and
    * the reading; this applies the same project limit as `create`, re-derives every measurement state
    * from its source (D-TB-03), re-validates the scene, and stores version 1 in one transaction with
-   * `source_workspace_project_id` set to the member's own workspace project.
+   * `source_workspace_project_id` set to the member's own workspace project. AI3-11: a room planned
+   * from typed sizes alone has no workspace project (`sourceWorkspaceProjectId` null).
    */
   async createApproximate(
     actor: UserActor,
@@ -318,7 +319,8 @@ export class DesignService {
       title: string;
       roomType: RoomType;
       scene: DesignSceneV2;
-      sourceWorkspaceProjectId: string;
+      /** AI3-11: null for a room planned from typed sizes alone (no workspace photo project). */
+      sourceWorkspaceProjectId: string | null;
       /** T2-7b: the AI concept the room was made from (checked by the caller to be the member's). */
       sourceOutputId?: string | null;
     },
@@ -336,7 +338,12 @@ export class DesignService {
       if (Number(count?.n ?? 0) >= limits.projects_per_user) {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.projects_per_user });
       }
-      const [row] = (await tx.execute(sql`
+      const [row] = (input.sourceWorkspaceProjectId === null
+        ? await tx.execute(sql`
+        INSERT INTO design_projects (owner_user_id, title, room_type, current_version)
+        VALUES (${me}, ${input.title}, ${input.roomType}::room_type, 1)
+        RETURNING id`)
+        : await tx.execute(sql`
         INSERT INTO design_projects (owner_user_id, title, room_type, source_workspace_project_id, source_output_id, current_version)
         SELECT ${me}, ${input.title}, ${input.roomType}::room_type, w.id, ${input.sourceOutputId ?? null}, 1
           FROM design_projects w

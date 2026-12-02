@@ -168,11 +168,14 @@ export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
     domains: ['spatial', 'architecture', 'furniture', 'interior'],
     knowledgeKinds: [...DESIGN_KINDS, 'furniture_size'],
     steps: [
+      // AI3-11: the requirements come from the member's form (typed sizes, doors and windows, one
+      // furniture piece a line), so no Claude call is made today; `plan_brief` is the Plan Studio's
+      // whole-home brief, not a one-room list, and stays out of this flow (as AI3-07's brief step).
       {
         id: 'requirements',
         executor: 'claude',
         capability: 'plan_brief',
-        optional: false,
+        optional: true,
         produces: 'requirements',
       },
       {
