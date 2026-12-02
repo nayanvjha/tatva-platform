@@ -9,6 +9,7 @@ import {
   ROOM_CHECK_SYSTEM_J1,
   aiAdapters,
   boxMask,
+  certificationIssues,
   compile,
   compileEdit,
   compositeOutside,
@@ -29,8 +30,20 @@ import {
   type RgbRaster,
 } from '@tatva/ai';
 import {
+  Ai3AcceptanceManifest,
+  FURNITURE_PARAMETER_INFO,
+  FURNITURE_REQUIRED_PARAMETERS,
+  FurnitureSpecModelOutput,
+  MemberCheckItem,
   ROOM_CHECK_JSON_SCHEMA,
   RoomEvalManifest,
+  certificationClaims,
+  type Ai3AcceptanceCase,
+  type Ai3AcceptanceCaseResult,
+  type FurnitureGivenValue,
+  type FurnitureSpecCategory,
+  type FurnitureStoredValue,
+  type StructuredRequest,
   type AiFileRef,
   type AiImageInput,
   type AiProvider,
@@ -44,6 +57,16 @@ import {
   type RoomEvalCaseResult,
   type RoomEvalSummary,
 } from '@tatva/contracts';
+import { MATERIAL_CARDS, paletteRoles, type PaletteColour } from '@tatva/core';
+import {
+  FURNITURE_MATERIAL_PARTS,
+  clearanceLines,
+  finishFurnitureSpec,
+  furnitureParameterCheck,
+  runEngineeringChecks,
+  typedRoomScene,
+  type FurnitureAllowedMaterial,
+} from '@tatva/design';
 
 /**
  * ARD 12 room image evaluation harness (prompt 12 E "Harness script", D-ARD-20, D-ARD-21).
@@ -1030,7 +1053,288 @@ async function cliIo(argv: readonly string[]): Promise<MainIo & { close(): Promi
   return io;
 }
 
-if (process.argv[1]?.endsWith('room-eval.ts')) {
+// ---------------------------------------------------------------------------------------------
+// AI3-12: the AI3 acceptance set (T1 to T7), run by `--set ai3-acceptance` with no database.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * AI3-12 acceptance set runner (42/08 section 3, T1 to T7). It extends the ARD 12 room harness
+ * (`room-eval.ts`: the same manifest hash and the same "fake by default, no spend here" rule) to
+ * the seven acceptance tests: each case runs through the real Tatva code path (furniture spec with
+ * the fake adapter's answer, typed-room spatial plan, the masked-edit composite, the palette roles
+ * and material cards, the furniture range check, the engineering indicator and the certification
+ * hook) and every key of `expected` is compared. Criteria a person must rate stay `pending_review`.
+ *
+ * `pnpm --filter @tatva/api eval:ai3` (room-eval.ts `--set ai3-acceptance`; fake is the default). Any other provider is
+ * refused here: a real-model run needs a key and the staging gate of `room-eval.ts`, which this
+ * worktree has neither of. Exit codes: 0 every runnable case passed, 1 provider refused,
+ * 2 manifest invalid, 4 a case failed.
+ */
+
+export const AI3_SET_VERSION = 'ai3-acceptance/v1';
+export const AI3_MANIFEST_FILE = 'ai3-acceptance.json';
+
+export interface Ai3Summary {
+  set_version: string;
+  manifest_sha256: string;
+  provider: string;
+  pass: number;
+  fail: number;
+  blocked: number;
+  pending_review: number;
+  results: Ai3AcceptanceCaseResult[];
+}
+
+type Json = Record<string, unknown>;
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Compares every expected key; returns the keys whose actual value differs. */
+export function mismatches(expected: Json, actual: Json): string[] {
+  return Object.keys(expected).filter((k) => !same(expected[k], actual[k]));
+}
+
+// ---------------------------------------------------------------------------------------------
+// One engine per case kind. Inputs come only from the manifest (synthetic, no member data).
+// ---------------------------------------------------------------------------------------------
+
+async function furnitureSpecCase(input: Json, memberText: string): Promise<Json> {
+  const category = input.category as FurnitureSpecCategory;
+  const given = input.given as FurnitureGivenValue[];
+  const allowed = input.allowed_materials as FurnitureAllowedMaterial[];
+  // The lines the API writes for the model (furniture-spec.service.ts), answered by the fake adapter.
+  const userText = [
+    `Category: ${category}`,
+    `Parameters: ${FURNITURE_REQUIRED_PARAMETERS[category]
+      .map((p) => `${p} (${FURNITURE_PARAMETER_INFO[p].unit})`)
+      .join(', ')}`,
+    `Parts: ${FURNITURE_MATERIAL_PARTS[category].join(', ')}`,
+    `Materials you may name: ${allowed.map((m) => m.key).join(', ')}`,
+    `Member values: ${given.map((g) => `${g.parameter} = ${String(g.value)}`).join('; ')}`,
+    `Member words: ${memberText}`,
+  ].join('\n');
+  const req: StructuredRequest = {
+    capability: 'furniture_spec',
+    model_id: 'fake-text-1',
+    prompt_version: 'p1',
+    system: '',
+    user_text: userText,
+    images: [],
+    schema: {},
+    max_output_tokens: 1200,
+  };
+  const answer = await new FakeAdapter().generateText(req);
+  const output = FurnitureSpecModelOutput.parse(answer.output);
+  const finished = finishFurnitureSpec({
+    category,
+    memberText,
+    given,
+    output,
+    allowedMaterials: allowed,
+  });
+  const check = furnitureParameterCheck({
+    category,
+    values: [...finished.dims, ...finished.construction],
+  });
+  const specified: Record<string, unknown> = {};
+  for (const v of finished.dims) if (v.origin === 'specified') specified[v.parameter] = v.value;
+  // 42/08: other values are proposals "with a source": each kept proposal sits inside a Tatva range
+  // rule that names its source (a proposal with no rule is dropped by finishFurnitureSpec).
+  const proposals = check.values.filter((v) => v.origin !== 'specified');
+  // The fake adapter also proposes a back angle, which has no Tatva rule: it must be dropped.
+  const proposalsOk =
+    finished.dropped.values > 0 && proposals.every((v) => !!v.rule?.source && v.range === 'within');
+  const loadInvented = [...finished.dims, ...finished.construction].some(
+    (v) => v.parameter === 'intended_load' && v.origin !== 'specified',
+  );
+  return {
+    specified,
+    proposals_without_a_rule_dropped: proposalsOk,
+    load_rating_invented: loadInvented,
+    design_status: check.design_status,
+  };
+}
+
+function spatialPlanCase(input: Json): Json {
+  const out = typedRoomScene({
+    name: 'Acceptance bedroom',
+    room_type: 'bedroom',
+    dimensions: {
+      width_mm: input.width_mm as number,
+      depth_mm: input.depth_mm as number,
+      ceiling_height_mm: input.ceiling_height_mm as number,
+    },
+    on_site_confirmed: false,
+    openings: input.openings as never,
+    furniture: input.furniture as string[],
+  });
+  const placed = new Set(out.placed);
+  return {
+    room_width_mm: out.scene.room.width.value_mm,
+    room_depth_mm: out.scene.room.depth.value_mm,
+    size_source: out.scene.room.width.source,
+    blocking_findings: out.validation.errors,
+    placed_categories: out.pieces
+      .filter((p) => placed.has(p.ref))
+      .map((p) => p.category)
+      .filter((c): c is NonNullable<typeof c> => c !== null)
+      .sort(),
+    has_clearance_lines: clearanceLines(out.scene).length > 0,
+  };
+}
+
+function maskedEditCase(input: Json): Json {
+  const width = input.width as number;
+  const height = input.height as number;
+  const drift = input.provider_drift as number;
+  const box = input.mask_box as { x0: number; y0: number; x1: number; y1: number };
+  const base: RgbRaster = { width, height, data: new Uint8Array(width * height * 3) };
+  for (let i = 0; i < base.data.length; i++) base.data[i] = (i * 37) % 200;
+  // A provider that drifts every pixel, inside and outside the mask.
+  const output: RgbRaster = {
+    width,
+    height,
+    data: base.data.map((v) => Math.min(255, v + drift)),
+  };
+  const region = boxMask(width, height, box);
+  const final = compositeOutside(base, output, region);
+  const m = outsideMaskChange(base, output, region, final);
+  let inside = false;
+  for (let p = 0; p < width * height && !inside; p++)
+    if (region.data[p] && final.data[p * 3] !== base.data[p * 3]) inside = true;
+  return { final_changed_pixels_outside_mask: m.final_changed_pixels, inside_mask_changed: inside };
+}
+
+function moodboardCase(input: Json): Json {
+  const roles = paletteRoles(input.palette as PaletteColour[]);
+  const percent = (label: string) => Number(/about (\d+)%/.exec(label)?.[1] ?? 0);
+  const shares = roles.filter((r) => ['main', 'secondary', 'accent'].includes(r.role));
+  const cards = (input.materials as string[]).map(
+    (slug): (typeof MATERIAL_CARDS)[string] | undefined => MATERIAL_CARDS[slug],
+  );
+  return {
+    main_secondary_accent_percent_sum: shares.reduce((s, r) => s + percent(r.label), 0),
+    roles_present: [...new Set(shares.map((r) => r.role))].sort(),
+    every_material_card_has_use_and_avoid: cards.every(
+      (c) => !!c && c.use.trim().length > 0 && c.avoid.trim().length > 0,
+    ),
+  };
+}
+
+function furnitureCheckCase(input: Json): Json {
+  const values = input.values as FurnitureStoredValue[];
+  const check = furnitureParameterCheck({
+    category: input.category as FurnitureSpecCategory,
+    values,
+  });
+  const v = check.values.find((x) => x.parameter === values[0]!.parameter);
+  return {
+    parameter: v?.parameter ?? null,
+    value_kept: v?.value ?? null,
+    range: v?.range ?? null,
+    rule_id: v?.rule?.rule_id ?? null,
+  };
+}
+
+function engineeringCase(input: Json): Json {
+  const item = MemberCheckItem.parse(input.item);
+  const [rec] = runEngineeringChecks({ room: null, specs: [], items: [item] });
+  const claim = input.claim_text as string;
+  const words = [rec?.result.note ?? ''].join(' ');
+  return {
+    method_id: rec?.method_id ?? null,
+    status: rec?.status ?? null,
+    needs_engineer: rec?.needs_engineer ?? null,
+    note_names_engineer: /engineer/i.test(rec?.result.note ?? ''),
+    safe_claim_blocked: certificationIssues({ text: claim }).length > 0,
+    record_words_claim_safety: certificationClaims(words).length > 0,
+  };
+}
+
+export async function runAcceptanceCase(c: Ai3AcceptanceCase): Promise<Ai3AcceptanceCaseResult> {
+  const human = c.human_review.length ? 'pending_review' : 'not_applicable';
+  if (c.engine === 'blocked')
+    return { id: c.id, verdict: 'blocked', actual: {}, mismatches: [], human_review: human };
+  let actual: Json;
+  try {
+    if (c.engine === 'furniture_spec') actual = await furnitureSpecCase(c.input, c.input_text);
+    else if (c.engine === 'spatial_plan') actual = spatialPlanCase(c.input);
+    else if (c.engine === 'masked_edit') actual = maskedEditCase(c.input);
+    else if (c.engine === 'moodboard') actual = moodboardCase(c.input);
+    else if (c.engine === 'furniture_check') actual = furnitureCheckCase(c.input);
+    else actual = engineeringCase(c.input);
+  } catch (e) {
+    actual = { error: (e as Error).message.slice(0, 200) };
+  }
+  const miss = mismatches(c.expected, actual);
+  return {
+    id: c.id,
+    verdict: miss.length ? 'fail' : 'pass',
+    actual,
+    mismatches: miss,
+    human_review: human,
+  };
+}
+
+export function loadAcceptanceManifest(text: string): Ai3AcceptanceManifest {
+  return Ai3AcceptanceManifest.parse(JSON.parse(text));
+}
+
+export async function runAcceptance(text: string, provider = 'fake'): Promise<Ai3Summary> {
+  const manifest = loadAcceptanceManifest(text);
+  const results: Ai3AcceptanceCaseResult[] = [];
+  for (const c of manifest.cases) results.push(await runAcceptanceCase(c));
+  return {
+    set_version: manifest.set_version,
+    manifest_sha256: manifestSha256(text),
+    provider,
+    pass: results.filter((r) => r.verdict === 'pass').length,
+    fail: results.filter((r) => r.verdict === 'fail').length,
+    blocked: results.filter((r) => r.verdict === 'blocked').length,
+    pending_review: results.filter((r) => r.human_review === 'pending_review').length,
+    results,
+  };
+}
+
+export interface Ai3MainIo {
+  out: (line: string) => void;
+  cwd: string;
+}
+
+export async function ai3Main(argv: readonly string[], io: Ai3MainIo): Promise<number> {
+  const provider = arg(argv, 'provider') ?? 'fake';
+  if (provider !== 'fake') {
+    io.out(`refused: provider ${provider} needs a key and the staging gate; not run here`);
+    return 1;
+  }
+  let text: string;
+  try {
+    text = readFileSync(join(io.cwd, 'test/ai/eval', AI3_MANIFEST_FILE), 'utf8');
+    loadAcceptanceManifest(text);
+  } catch (e) {
+    io.out(`manifest invalid: ${(e as Error).message.slice(0, 300)}`);
+    return 2;
+  }
+  const summary = await runAcceptance(text, provider);
+  for (const r of summary.results)
+    io.out(
+      `${r.id} ${r.verdict.padEnd(7)} ${r.human_review}${r.mismatches.length ? ` mismatches: ${r.mismatches.join(', ')}` : ''}`,
+    );
+  io.out(
+    `${summary.set_version} ${summary.manifest_sha256.slice(0, 12)}: pass ${summary.pass}, fail ${summary.fail}, blocked ${summary.blocked}, human review pending ${summary.pending_review}`,
+  );
+  return summary.fail > 0 ? 4 : 0;
+}
+
+if (process.argv[1]?.endsWith('room-eval.ts') && process.argv.includes('ai3-acceptance')) {
+  // AI3-12: the acceptance set needs no database, storage or key.
+  void ai3Main(process.argv.slice(2), {
+    out: (s) => process.stdout.write(`${s}\n`),
+    cwd: resolve(process.cwd()),
+  }).then((code) => {
+    process.exitCode = code;
+  });
+} else if (process.argv[1]?.endsWith('room-eval.ts')) {
   const argv = process.argv.slice(2);
   void cliIo(argv).then(async (io) => {
     try {

@@ -2022,6 +2022,34 @@
                   "missing"
                 ]
               },
+              "dataset_signals": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "studio_ux": {
                 "type": "object",
                 "properties": {
@@ -2945,6 +2973,7 @@
                     "furniture_spec",
                     "validation_records",
                     "spatial_plan",
+                    "dataset_signals",
                     "studio_ux",
                     "dark_theme",
                     "web_member_shell",
@@ -3060,6 +3089,7 @@
                     "furniture_spec",
                     "validation_records",
                     "spatial_plan",
+                    "dataset_signals",
                     "studio_ux",
                     "dark_theme",
                     "web_member_shell",
@@ -3154,6 +3184,7 @@
                       "furniture_spec",
                       "validation_records",
                       "spatial_plan",
+                      "dataset_signals",
                       "studio_ux",
                       "dark_theme",
                       "web_member_shell",
@@ -65244,6 +65275,72 @@
           "explanation",
           "concept",
           "labels"
+        ],
+        "additionalProperties": false
+      },
+      "DesignRevisionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "object_kind": {
+            "type": "string",
+            "enum": [
+              "design",
+              "plan",
+              "redesign",
+              "canvas"
+            ]
+          },
+          "object_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "to_version": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "client_request",
+              "clearance",
+              "budget",
+              "style",
+              "error_fix",
+              "validator"
+            ]
+          },
+          "consent_state": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "withdrawn"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "object_kind",
+          "object_id",
+          "from_version",
+          "to_version",
+          "reason_code",
+          "consent_state",
+          "created_at"
         ],
         "additionalProperties": false
       },
@@ -133724,6 +133821,382 @@
           },
           "422": {
             "description": "WORKSPACE_SCENE_INVALID (sizes missing or out of range, openings that do not fit)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/design/projects/{id}/versions/{version}/revision-reason": {
+      "post": {
+        "operationId": "createDesignRevisionReason",
+        "summary": "Why a professional changed a room designer design: one reason code for a saved version 2 or later. The tap is the consent for that answer; no free text is kept (AI3-12)",
+        "tags": [
+          "Rooms"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "required": true,
+            "name": "version",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "client_request",
+                      "clearance",
+                      "budget",
+                      "style",
+                      "error_fix",
+                      "validator"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reason already kept for this version (the first tap stands)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionView"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The reason, kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (one reason_code, nothing else)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not acting as a professional)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (dataset signals off, or not your design, or no such version 2 or later)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/canvas/documents/{id}/versions/{n}/revision-reason": {
+      "post": {
+        "operationId": "createCanvasRevisionReason",
+        "summary": "Why a professional saved a new canvas version: one reason code, only for a version they saved themselves (number 2 or later). No free text is kept (AI3-12)",
+        "tags": [
+          "Canvas"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "required": true,
+            "name": "n",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "client_request",
+                      "clearance",
+                      "budget",
+                      "style",
+                      "error_fix",
+                      "validator"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason_code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reason already kept for this version (the first tap stands)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionView"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The reason, kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRevisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (one reason_code, nothing else)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not acting as a professional)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (dataset signals off, or no such version 2 or later saved by you)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

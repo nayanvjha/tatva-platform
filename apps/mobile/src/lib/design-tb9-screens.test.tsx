@@ -61,7 +61,7 @@ jest.mock('expo-router', () => ({
 const mockAuth = { state: { kind: 'signed_in', me: null as unknown as Me }, setMe: jest.fn() };
 jest.mock('@/lib/auth', () => {
   const { z } = jest.requireActual<typeof Zod>('zod');
-  return { useAuth: () => mockAuth, NoContent: z.undefined() };
+  return { useAuth: () => mockAuth, useActiveRole: () => null, NoContent: z.undefined() };
 });
 
 const ID = '00000000-0000-4000-8000-000000000991';

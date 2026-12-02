@@ -19,6 +19,7 @@ import {
   ValidateProjectRequest,
 } from '../engineering-checks';
 import { SpatialPlanRequest, SpatialPlanResult } from '../spatial-plan';
+import { CreateRevisionReason, DesignRevisionView } from '../dataset-signals';
 import { z } from '../zod';
 
 interface Helpers {
@@ -246,6 +247,49 @@ export function registerWorkspaceSpatial(
         'WORKSPACE_SCENE_INVALID (sizes missing or out of range, openings that do not fit)',
       ),
     },
+  });
+
+  // AI3-12: one tapped revision reason after a professional saves a new version (new routes).
+  const revision = registry.register('DesignRevisionView', DesignRevisionView);
+  const reasonBody = {
+    content: { 'application/json': { schema: CreateRevisionReason } },
+  };
+  const reasonResponses = (what: string) => ({
+    201: ok('The reason, kept', revision),
+    200: ok('The reason already kept for this version (the first tap stands)', revision),
+    400: error('VALIDATION_FAILED (one reason_code, nothing else)'),
+    401: error('Signed out'),
+    403: error('FORBIDDEN (not acting as a professional)'),
+    404: error(`NOT_FOUND (dataset signals off, or ${what})`),
+    429: error('RATE_LIMITED'),
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/design/projects/{id}/versions/{version}/revision-reason',
+    operationId: 'createDesignRevisionReason',
+    summary:
+      'Why a professional changed a room designer design: one reason code for a saved version 2 or later. The tap is the consent for that answer; no free text is kept (AI3-12)',
+    tags: ['Rooms'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid(), version: z.number().int().min(2) }),
+      body: reasonBody,
+    },
+    responses: reasonResponses('not your design, or no such version 2 or later'),
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/canvas/documents/{id}/versions/{n}/revision-reason',
+    operationId: 'createCanvasRevisionReason',
+    summary:
+      'Why a professional saved a new canvas version: one reason code, only for a version they saved themselves (number 2 or later). No free text is kept (AI3-12)',
+    tags: ['Canvas'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid(), n: z.number().int().min(2) }),
+      body: reasonBody,
+    },
+    responses: reasonResponses('no such version 2 or later saved by you'),
   });
 
   registry.registerPath({

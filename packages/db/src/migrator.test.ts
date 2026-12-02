@@ -156,6 +156,7 @@ describe('migrations', () => {
       '0105',
       '0106',
       '0107',
+      '0108',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -264,8 +265,9 @@ describe('seeds', () => {
     // AI3-09 adds `features.furniture_spec` (seed 106).
     // AI3-10 adds `features.validation_records` and `validation.production_approvers` (seed 107).
     // AI3-11 adds `features.spatial_plan` (seed 108; no migration).
+    // AI3-12 adds `features.dataset_signals` (seed 109).
     // AI3-14 adds `features.studio_ux` (seed 110; no migration).
-    expect(settingsCount?.n).toBe(172);
+    expect(settingsCount?.n).toBe(173);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3964,6 +3966,106 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
     const [left] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM validation_records WHERE owner_id = ${u!.id}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('AI3-12 (0108, seed 109): revision reasons, preference pairs, consent withdrawal, allowed_eval', async () => {
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.dataset_signals'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+
+    // The evaluation purpose on licences is off by default.
+    const [col] = await temp.sql<{ is_nullable: string; column_default: string }[]>`
+      SELECT is_nullable, column_default FROM information_schema.columns
+       WHERE table_name = 'content_licences' AND column_name = 'allowed_eval'`;
+    expect(col).toEqual({ is_nullable: 'NO', column_default: 'false' });
+
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001081') RETURNING id`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, kind, title, room_type)
+      VALUES (${u!.id}, 'workspace', 'Bedroom', 'bedroom') RETURNING id`;
+
+    const revision = (
+      over: Partial<{
+        kind: string;
+        to: number;
+        from: number | null;
+        role: string;
+        reason: string;
+      }> = {},
+    ) => {
+      const r = {
+        kind: 'design',
+        to: 2,
+        from: 1 as number | null,
+        role: 'professional',
+        reason: 'clearance',
+        ...over,
+      };
+      return temp.sql<{ id: string; consent_state: string }[]>`
+        INSERT INTO design_revisions (object_kind, object_id, from_version, to_version, actor_id,
+                                      actor_role, reason_code, consent_basis, consent_version)
+        VALUES (${r.kind}, ${p!.id}, ${r.from}, ${r.to}, ${u!.id},
+                ${r.role}, ${r.reason}, 'item_tap', 'ai3-12.v1')
+        RETURNING id, consent_state`;
+    };
+    await expect(revision({ reason: 'whim' })).rejects.toThrow(/design_revisions_reason_ck/);
+    await expect(revision({ role: 'homeowner' })).rejects.toThrow(/design_revisions_role_ck/);
+    await expect(revision({ to: 1, from: null })).rejects.toThrow(/design_revisions_versions_ck/);
+    await expect(revision({ kind: 'photo' })).rejects.toThrow(/design_revisions_kind_ck/);
+    const [r1] = await revision();
+    expect(r1!.consent_state).toBe('granted');
+    // One answer per person per saved version.
+    await expect(revision({ reason: 'budget' })).rejects.toThrow(/design_revisions_one_uq/);
+    // Frozen: the reason cannot be rewritten.
+    await expect(
+      temp.sql`UPDATE design_revisions SET reason_code = 'budget' WHERE id = ${r1!.id}`,
+    ).rejects.toThrow(/frozen/);
+
+    // A pair names two different outputs of the person's run.
+    const [run] = await temp.sql<{ id: string }[]>`
+      INSERT INTO ai_runs (user_id, capability, status, prompt_version, input_hash, consent_version, data_left_india)
+      VALUES (${u!.id}, 'room_redesign', 'done', 'c4', ${'c'.repeat(64)}, 'ai-processing-0', false) RETURNING id`;
+    const outs = await temp.sql<{ id: string }[]>`
+      INSERT INTO ai_run_outputs (run_id, variant_index)
+      VALUES (${run!.id}, 0), (${run!.id}, 1) RETURNING id`;
+    const pair = (chosen: string, rejected: string) => temp.sql<{ id: string }[]>`
+      INSERT INTO ai_preference_pairs (owner_id, project_id, chosen_output_id, rejected_output_id, consent_version)
+      VALUES (${u!.id}, ${p!.id}, ${chosen}, ${rejected}, 'ai3-12.pairs.v1') RETURNING id`;
+    await expect(pair(outs[0]!.id, outs[0]!.id)).rejects.toThrow(/ai_preference_pairs_distinct_ck/);
+    await pair(outs[0]!.id, outs[1]!.id);
+    await expect(pair(outs[0]!.id, outs[1]!.id)).rejects.toThrow(/ai_preference_pairs_pair_uq/);
+
+    // Withdrawing ai_evaluation marks every row of the person withdrawn; other purposes do not.
+    const [notice] = await temp.sql<{ id: string }[]>`SELECT id FROM legal_notices LIMIT 1`;
+    await temp.sql`INSERT INTO consents (user_id, notice_id, purposes, action)
+                   VALUES (${u!.id}, ${notice!.id}, '{ai_processing}', 'withdrawn')`;
+    const granted = await temp.sql<{ n: number }[]>`
+      SELECT (SELECT count(*) FROM design_revisions WHERE actor_id = ${u!.id} AND consent_state = 'granted')
+           + (SELECT count(*) FROM ai_preference_pairs WHERE owner_id = ${u!.id} AND consent_state = 'granted')
+           AS n`;
+    expect(Number(granted[0]!.n)).toBe(2);
+    await temp.sql`INSERT INTO consents (user_id, notice_id, purposes, action)
+                   VALUES (${u!.id}, ${notice!.id}, '{ai_evaluation}', 'withdrawn')`;
+    const states = await temp.sql<{ consent_state: string; withdrawn: boolean }[]>`
+      SELECT consent_state, withdrawn_at IS NOT NULL AS withdrawn FROM design_revisions WHERE actor_id = ${u!.id}
+      UNION ALL
+      SELECT consent_state, withdrawn_at IS NOT NULL FROM ai_preference_pairs WHERE owner_id = ${u!.id}`;
+    expect(states).toEqual([
+      { consent_state: 'withdrawn', withdrawn: true },
+      { consent_state: 'withdrawn', withdrawn: true },
+    ]);
+    // A withdrawn row cannot come back.
+    await expect(
+      temp.sql`UPDATE design_revisions SET consent_state = 'granted', withdrawn_at = NULL WHERE id = ${r1!.id}`,
+    ).rejects.toThrow(/frozen/);
+
+    // The pairs go with the project.
+    await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_preference_pairs WHERE owner_id = ${u!.id}`;
     expect(left!.n).toBe(0);
   });
 });
