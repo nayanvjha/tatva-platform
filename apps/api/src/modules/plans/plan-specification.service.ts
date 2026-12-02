@@ -9,6 +9,7 @@ import {
   type SpecColourList,
   type SpecColourQuery,
   type SpecificationLine,
+  type SpecOptions,
   type SpecificationLineIn,
   type SpecificationList,
   type SpecSubjectKind,
@@ -212,6 +213,25 @@ export class PlanSpecificationService {
       current_version: plan.current_version,
       lines: rows.map((r) => PlanSpecificationService.view(r, subjects)),
     };
+  }
+
+  /** What a line may name for a surface: fitting finishes, sourced colours, active variants. */
+  async options(actor: UserActor, planId: string, kind: SpecSubjectKind): Promise<SpecOptions> {
+    await this.on();
+    await planAccess(this.db, actor.userId, planId, 'read');
+    const surface = SPEC_SUBJECT_SURFACE[kind];
+    const finishes = (await this.db.execute(sql`
+      SELECT id, label, family, sheen FROM catalogue_finishes
+       WHERE ${surface} = ANY(surfaces) ORDER BY family, label LIMIT 500`)) as unknown as SpecOptions['finishes'];
+    const { items: colours } = await this.colours({});
+    const variants = (await this.db.execute(sql`
+      SELECT v.id, m.name AS maker, p.name || ', ' || v.label AS name, v.code, v.maker_sku AS sku
+        FROM catalogue_variants v
+        JOIN catalogue_products p ON p.id = v.product_id
+        JOIN catalogue_makers m ON m.id = p.maker_id
+       WHERE v.status = 'active' AND p.status = 'active'
+       ORDER BY m.name, p.name, v.code LIMIT 500`)) as unknown as SpecOptions['variants'];
+    return { finishes, colours, variants };
   }
 
   /** The schedule as CSV text (maker, code, SKU, finish, size, state; AC-08). */

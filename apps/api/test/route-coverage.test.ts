@@ -308,6 +308,7 @@ describe('route coverage', () => {
       'GET /api/v1/plans/:id/spatial-index session',
       'GET /api/v1/plans/:id/specification session',
       'GET /api/v1/plans/:id/specification.csv session',
+      'GET /api/v1/plans/:id/specification/options session',
       'GET /api/v1/plans/:id/threads session',
       'GET /api/v1/plans/:id/versions session',
       'GET /api/v1/plans/:id/versions/:version session',

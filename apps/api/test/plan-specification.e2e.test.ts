@@ -235,6 +235,24 @@ describe('plan specification (Scenario 2 W3.01)', () => {
     expect((await list(p.id, viewer.token)).lines).toHaveLength(0);
   });
 
+  it('offers the finishes that fit the surface, sourced colours and variants with their SKU', async () => {
+    const p = await plan();
+    const res = await request(server())
+      .get(`/api/v1/plans/${p.id}/specification/options?subject_kind=wall_face`)
+      .set(bearer(owner.token))
+      .expect(200);
+    const o = res.body as {
+      finishes: { id: string }[];
+      colours: { source_ref: string }[];
+      variants: { sku: string | null }[];
+    };
+    const ids = o.finishes.map((f) => f.id);
+    expect(ids).toContain(wallPaint);
+    expect(ids).not.toContain(floorTile);
+    expect(o.colours.every((c) => c.source_ref.length >= 3)).toBe(true);
+    expect(o.variants.map((v) => v.sku)).toContain('FX-1042-SD');
+  });
+
   it('AC-05: a floor tile on a wall face is refused', async () => {
     const p = await plan();
     const res = await put(owner.token, p.id, randomUUID(), {

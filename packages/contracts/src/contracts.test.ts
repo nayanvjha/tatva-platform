@@ -314,6 +314,7 @@ describe('openapi', () => {
       '/plans/{id}/specification',
       '/plans/{id}/specification.csv',
       '/plans/{id}/specification/lines/{lineId}',
+      '/plans/{id}/specification/options',
       '/portfolio-projects/{id}',
       '/pro-documents/{id}',
       '/pro-documents/{id}/new-version',

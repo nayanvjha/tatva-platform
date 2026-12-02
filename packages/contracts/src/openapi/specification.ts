@@ -7,6 +7,8 @@ import {
   SpecificationLine,
   SpecificationLineIn,
   SpecificationList,
+  SpecOptions,
+  SpecOptionsQuery,
 } from '../specification';
 import { z } from '../zod';
 
@@ -66,6 +68,16 @@ export function registerSpecification(
       },
       ...common,
     },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/specification/options',
+    operationId: 'planSpecificationOptions',
+    summary: 'What a specification line may name for one kind of surface',
+    tags,
+    security: session,
+    request: { params: id, query: SpecOptionsQuery },
+    responses: { 200: ok('Finishes, sourced colour codes and variants', SpecOptions), ...common },
   });
   registry.registerPath({
     method: 'put',

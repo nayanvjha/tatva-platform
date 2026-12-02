@@ -138010,6 +138010,264 @@
         }
       }
     },
+    "/plans/{id}/specification/options": {
+      "get": {
+        "operationId": "planSpecificationOptions",
+        "summary": "What a specification line may name for one kind of surface",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "room_floor",
+                "wall_face",
+                "ceiling",
+                "element"
+              ]
+            },
+            "required": true,
+            "name": "subject_kind",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Finishes, sourced colour codes and variants",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "finishes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": "string"
+                          },
+                          "sheen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "family",
+                          "sheen"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "string",
+                            "enum": [
+                              "maker",
+                              "ral",
+                              "ncs"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "base": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sheen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "enum": [
+                              "maker_published",
+                              "licensed_table"
+                            ]
+                          },
+                          "source_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "maker_id",
+                          "maker",
+                          "system",
+                          "code",
+                          "name",
+                          "base",
+                          "sheen",
+                          "source_kind",
+                          "source_ref"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "maker",
+                          "name",
+                          "code",
+                          "sku"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": [
+                    "finishes",
+                    "colours",
+                    "variants"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/plans/{id}/specification/lines/{lineId}": {
       "put": {
         "operationId": "putPlanSpecificationLine",

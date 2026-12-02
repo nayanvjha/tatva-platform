@@ -16,10 +16,12 @@ import {
   SpecColourIn,
   SpecColourQuery,
   SpecificationLineIn,
+  SpecOptionsQuery,
   type SpecColour,
   type SpecColourList,
   type SpecificationLine,
   type SpecificationList,
+  type SpecOptions,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -65,6 +67,17 @@ export class PlanSpecificationController {
   @Access(READ)
   list(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<SpecificationList> {
     return this.spec.list(actor, id);
+  }
+
+  /** What a line may name for one kind of surface (the picker's lists). */
+  @Get(':id/specification/options')
+  @Access(READ)
+  options(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(SpecOptionsQuery)) q: SpecOptionsQuery,
+  ): Promise<SpecOptions> {
+    return this.spec.options(actor, id, q.subject_kind);
   }
 
   /** The schedule as CSV (maker, code, SKU, finish, size, state). */

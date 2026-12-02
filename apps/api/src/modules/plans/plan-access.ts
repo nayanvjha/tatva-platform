@@ -241,6 +241,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   // commenter with 403 (write needed), as the A3 set does.
   'GET /plans/:id/specification': 'read',
   'GET /plans/:id/specification.csv': 'read',
+  'GET /plans/:id/specification/options': 'read',
   'PUT /plans/:id/specification/lines/:lineId': 'write',
   'DELETE /plans/:id/specification/lines/:lineId': 'write',
   'GET /plans/:id/exports/glb': 'read',

@@ -177,6 +177,40 @@ export const SpecificationList = z
   .strict();
 export type SpecificationList = z.infer<typeof SpecificationList>;
 
+/** `GET /plans/:id/specification/options?subject_kind=`: what a line may name for that surface. */
+export const SpecOptionsQuery = z.object({ subject_kind: SpecSubjectKind }).strict();
+export type SpecOptionsQuery = z.infer<typeof SpecOptionsQuery>;
+
+export const SpecOptions = z
+  .object({
+    /** Finishes whose `surfaces` include the subject's surface. */
+    finishes: z
+      .array(
+        z
+          .object({ id, label: z.string(), family: z.string(), sheen: z.string().nullable() })
+          .strict(),
+      )
+      .max(500),
+    /** Sourced colour codes (every stored code has a source). */
+    colours: z.array(SpecColour).max(500),
+    /** Active catalogue variants, with the maker SKU when the supplier gave one. */
+    variants: z
+      .array(
+        z
+          .object({
+            id,
+            maker: z.string(),
+            name: z.string(),
+            code: z.string(),
+            sku: z.string().nullable(),
+          })
+          .strict(),
+      )
+      .max(500),
+  })
+  .strict();
+export type SpecOptions = z.infer<typeof SpecOptions>;
+
 /** The schedule CSV columns, in order (`GET /plans/:id/specification.csv`). */
 export const SPEC_CSV_COLUMNS = [
   'Room',
