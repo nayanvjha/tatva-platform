@@ -136,6 +136,8 @@ export const FeatureFlagId = z.enum([
   // G-22 (0.154.0): Plan Studio tools: running dimensions, 3D ceilings with door leaves and sun, saved views.
   'plan_tape_measure',
   'plan_ceilings',
+  // Scenario 2 W3.01: exact product specification lines (maker, code, finish, sheen, source).
+  'plan_specification',
   'plan_saved_cameras',
   // G-23 (0.155.0): professional exports from Plan Studio.
   'plan_export_ifc',
@@ -1058,6 +1060,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_ceilings')],
     requires: ['plan_generation'],
     note: 'G-22: 3D ceilings per room (optional ceiling_height_mm on PlanRoom; hidden in orbit, shown in walk; a switch changes it), hinged doors standing open at 60 degrees, and the sun at an hour of today for the plan (central India when no city is known, said in words). Off in production.',
+  },
+  {
+    id: 'plan_specification',
+    title: 'Plan exact product specification',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_specification')],
+    requires: ['plan_generation'],
+    note: 'Scenario 2 W3.01: a Specification panel per room surface and element names the exact product (maker, the maker code or SKU, finish, sheen, coats and the code source) instead of a colour name, with a schedule download. A RAL or NCS code is never stored or shown without a source. Off in production.',
   },
   {
     id: 'plan_saved_cameras',

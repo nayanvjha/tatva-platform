@@ -1,3 +1,8 @@
+import {
+  PlanSpecificationController,
+  SpecColoursAdminController,
+} from './plan-specification.controller';
+import { PlanSpecificationService } from './plan-specification.service';
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
@@ -57,6 +62,8 @@ import { RoomLinksService } from './room-links.service';
     PlanVersionsController,
     PlanLocksController,
     DrawingIssuesController,
+    PlanSpecificationController,
+    SpecColoursAdminController,
     PlanSharesController,
     PlanInvitesController,
     PlanSendController,
@@ -69,6 +76,7 @@ import { RoomLinksService } from './room-links.service';
     PlansService,
     PlanLocksService,
     DrawingIssuesService,
+    PlanSpecificationService,
     PlanVersionsService,
     PlanGlbService,
     PlanAiService,

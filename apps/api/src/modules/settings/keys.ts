@@ -385,6 +385,8 @@ export const SETTING = {
   // G-22 (seed 085): Plan Studio tools (the web reads its own variables; these are the console record).
   planTapeMeasureFeatures: { key: 'features.plan_tape_measure', schema: FeatureSwitchSetting },
   planCeilingsFeatures: { key: 'features.plan_ceilings', schema: FeatureSwitchSetting },
+  // Scenario 2 W3.01: exact product specification lines.
+  planSpecificationFeatures: { key: 'features.plan_specification', schema: FeatureSwitchSetting },
   planSavedCamerasFeatures: { key: 'features.plan_saved_cameras', schema: FeatureSwitchSetting },
   // G-23 (seed 087): professional exports (the web reads its own variables; these are the console record).
   planExportIfcFeatures: { key: 'features.plan_export_ifc', schema: FeatureSwitchSetting },

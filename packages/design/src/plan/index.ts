@@ -78,6 +78,7 @@ export * from './scene-lines';
 export * from './walk';
 export * from './finishes';
 export * from './surfaces';
+export * from './spec-subjects';
 export * from './finish-schedule';
 export * from './lighting';
 export * from './view-agreement';

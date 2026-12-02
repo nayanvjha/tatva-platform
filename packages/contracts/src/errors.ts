@@ -270,6 +270,15 @@ export const ERROR_STATUS = {
   // W2.10: a combined A3 set with no part included; an issue that is not of the asked version.
   A3_SET_EMPTY: 422,
   ISSUE_NOT_FOR_VERSION: 422,
+  // W3.01: exact product specification lines and colour codes.
+  SPEC_CODE_UNSOURCED: 422,
+  SPEC_EXACT_REQUIRED: 422,
+  SPEC_SURFACE_MISMATCH: 422,
+  SPEC_PRODUCT_RETIRED: 422,
+  SPEC_PRODUCT_NOT_FOUND: 422,
+  SPEC_SUBJECT_NOT_FOUND: 422,
+  SPEC_LOCKED: 409,
+  SPEC_STALE: 409,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -398,6 +407,15 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   ISSUE_NOT_FAILED: 'Only an issue whose drawing failed can be made again.',
   A3_SET_EMPTY: 'Choose at least one kind of sheet for the drawing set.',
   ISSUE_NOT_FOR_VERSION: 'That drawing issue is not of this plan version.',
+  SPEC_CODE_UNSOURCED: 'A colour code needs its source (the maker shade card or a licensed table).',
+  SPEC_EXACT_REQUIRED:
+    'This line needs the exact product: choose a maker code or SKU, not only a finish.',
+  SPEC_SURFACE_MISMATCH: 'That finish is not made for this surface.',
+  SPEC_PRODUCT_RETIRED: 'That product has been retired. Choose another.',
+  SPEC_PRODUCT_NOT_FOUND: 'That product is not in the catalogue.',
+  SPEC_SUBJECT_NOT_FOUND: 'That surface or element is not in the current plan.',
+  SPEC_LOCKED: 'This line is locked after an approved sample and cannot change.',
+  SPEC_STALE: 'Someone changed this line since you opened it. Reload and try again.',
   PLAN_LOCK_NOT_ALLOWED: 'Only the plan owner or the person who added this can stop keeping it.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',

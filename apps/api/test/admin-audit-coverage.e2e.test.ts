@@ -152,6 +152,8 @@ const TRACK_C_STAFF_WRITES: Record<string, string> = {
   // EC-004 (D-EC-05, D-EC-06): brands, suppliers, sources, permissions and product review; each
   // action is read back in catalogue-supply.e2e.test.ts.
   'POST /api/v1/admin/studio/catalogue/makers': 'catalogue.maker_create',
+  // Scenario 2 W3.01: staff colour codes, each with its source.
+  'POST /api/v1/admin/studio/catalogue/colours': 'catalogue.colour_create',
   'PATCH /api/v1/admin/studio/catalogue/makers/:id': 'catalogue.maker_update',
   'POST /api/v1/admin/studio/catalogue/suppliers': 'catalogue.supplier_create',
   'PATCH /api/v1/admin/studio/catalogue/suppliers/:id': 'catalogue.supplier_update',

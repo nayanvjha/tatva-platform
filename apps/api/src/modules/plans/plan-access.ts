@@ -237,6 +237,12 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/exports/sheets': 'owner',
   // W2.10: loads with read, then refuses a viewer or commenter with 403 (write needed).
   'POST /plans/:id/exports/a3-set': 'write',
+  // W3.01: specification lines. Reads with read; writes load with read and refuse a viewer or
+  // commenter with 403 (write needed), as the A3 set does.
+  'GET /plans/:id/specification': 'read',
+  'GET /plans/:id/specification.csv': 'read',
+  'PUT /plans/:id/specification/lines/:lineId': 'write',
+  'DELETE /plans/:id/specification/lines/:lineId': 'write',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
