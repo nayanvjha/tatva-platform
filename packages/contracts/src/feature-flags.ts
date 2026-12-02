@@ -93,6 +93,8 @@ export const FeatureFlagId = z.enum([
   'validation_records',
   // AI3-11: the dimensions-first spatial flow (typed sizes, room, clearances, layout words, concept).
   'spatial_plan',
+  // AI3-14: the Studio layout (project and versions left, Tatva AI and inspector right, phone sheet tabs).
+  'studio_ux',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -768,6 +770,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('spatial_plan')],
     requires: ['ai_workspace_scene'],
     note: "AI3-11: POST /workspace/spatial-plans (no screen yet). The member types the room sizes and names the furniture; code makes a room designer room from the sizes (the ARD 11 typed-room path, no photo needed), places the named pieces from demo templates, measures up to three clearance lines, and writes the layout in words from the scene positions. The explanation is the engine's template, reworded by Tatva AI only when spatial_explain is switched on (it may not add a number). A concept picture whose words carry the layout starts only when features.image_generate, its capability switch, a route and the spatial_plan.p1 prompt row exist. Every size is an estimate; the status stays Early design.",
+  },
+
+  {
+    id: 'studio_ux',
+    title: 'Studio layout',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('studio_ux')],
+    requires: ['ai_workspace'],
+    note: "AI3-14: the Studio layout over the same workspace data, no new route. Web: project steps and versions on the left, the picture and its actions in the centre, Tatva AI, Inspector, Spec and Checks tabs on the right. Phone: the sheet tabs Design, Tatva AI, Spec and Checks with the project steps on top. Studio home lists only the starts that exist (photo, idea, floor plan, your designs, moodboards on the phone). Every action shows only when its own switch and route are on. Off: today's layout.",
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every

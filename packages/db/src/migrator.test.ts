@@ -264,7 +264,8 @@ describe('seeds', () => {
     // AI3-09 adds `features.furniture_spec` (seed 106).
     // AI3-10 adds `features.validation_records` and `validation.production_approvers` (seed 107).
     // AI3-11 adds `features.spatial_plan` (seed 108; no migration).
-    expect(settingsCount?.n).toBe(171);
+    // AI3-14 adds `features.studio_ux` (seed 110; no migration).
+    expect(settingsCount?.n).toBe(172);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -294,6 +295,21 @@ describe('seeds', () => {
       { version: 'furniture_concept.p1', active: false },
       { version: 'wall_concept.p1', active: false },
     ]);
+  });
+
+  it('AI3-14 seed 110: features.studio_ux is stored off and a reseed keeps a staff change', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.studio_ux'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+    await temp.sql`UPDATE settings SET value = '{"enabled":true}' WHERE key = 'features.studio_ux'`;
+    await seed(temp.sql);
+    const [again] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.studio_ux'`;
+    const after = typeof again?.value === 'string' ? JSON.parse(again.value) : again?.value;
+    expect(after).toEqual({ enabled: true });
+    await temp.sql`UPDATE settings SET value = '{"enabled":false}' WHERE key = 'features.studio_ux'`;
   });
 
   it('AI3-11 seed 108: features.spatial_plan off and the spatial_plan.p1 concept prompt inactive', async () => {

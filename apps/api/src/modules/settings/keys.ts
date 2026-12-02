@@ -407,6 +407,8 @@ export const SETTING = {
   validationRecordsFeatures: { key: 'features.validation_records', schema: FeatureSwitchSetting },
   // AI3-11: the dimensions-first spatial flow (POST /workspace/spatial-plans).
   spatialPlanFeatures: { key: 'features.spatial_plan', schema: FeatureSwitchSetting },
+  // AI3-14: the Studio layout (web three panels, phone sheet tabs); no route of its own.
+  studioUxFeatures: { key: 'features.studio_ux', schema: FeatureSwitchSetting },
   productionApprovers: {
     key: 'validation.production_approvers',
     schema: ProductionApproversSetting,
