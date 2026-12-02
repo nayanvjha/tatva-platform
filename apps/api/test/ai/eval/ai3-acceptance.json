@@ -1,0 +1,157 @@
+{
+  "set_version": "ai3-acceptance/v1",
+  "source": "TATVA-DOCS/42-TATVA-AI-2.0/08-ROADMAP-AND-EVALUATION.md section 3 (T1 to T7), frozen by AI3-12",
+  "frozen_on": "2026-12-02",
+  "cases": [
+    {
+      "id": "T1",
+      "title": "Chair with specified dimensions",
+      "input_text": "Dining chair, seat 450 mm high, 430 deep, 450 wide, oak",
+      "engine": "furniture_spec",
+      "input": {
+        "category": "chair",
+        "given": [
+          { "parameter": "seat_height", "value": 450 },
+          { "parameter": "seat_depth", "value": 430 },
+          { "parameter": "seat_width", "value": 450 }
+        ],
+        "allowed_materials": [
+          { "source": "knowledge", "ref_id": "00000000-0000-4000-8000-0000000000a1", "key": "oak" }
+        ]
+      },
+      "expected": {
+        "specified": { "seat_height": 450, "seat_depth": 430, "seat_width": 450 },
+        "every_proposal_has_a_rule_source": true,
+        "load_rating_invented": false,
+        "structure": "needs_test_data",
+        "design_status": "preliminary_design"
+      },
+      "human_review": ["Reviewer rates the proposed values plausible (at least 4 of 5)"],
+      "blocked_reason": null
+    },
+    {
+      "id": "T2",
+      "title": "Redesign a 12 x 14 ft bedroom",
+      "input_text": "Photo plus typed 3,658 x 4,267 mm, king bed, wardrobe",
+      "engine": "spatial_plan",
+      "input": {
+        "room_type": "bedroom",
+        "width_mm": 3658,
+        "depth_mm": 4267,
+        "ceiling_height_mm": 2896,
+        "openings": [
+          { "kind": "door", "wall": "south" },
+          { "kind": "window", "wall": "north" }
+        ],
+        "furniture": ["King bed", "Wardrobe"]
+      },
+      "expected": {
+        "room_width_mm": 3658,
+        "room_depth_mm": 4267,
+        "size_source": "typed_by_user",
+        "blocking_findings": 0,
+        "placed_categories": ["bed", "wardrobe"],
+        "has_clearance_lines": true
+      },
+      "human_review": [
+        "Both reviewers rate the concepts still my room at least 4 of 5",
+        "Concepts keep the room seen in the photo"
+      ],
+      "blocked_reason": null
+    },
+    {
+      "id": "T3",
+      "title": "Replace the sofa, keep the geometry",
+      "input_text": "Concept plus mask on the sofa, three-seater, grey fabric",
+      "engine": "masked_edit",
+      "input": {
+        "width": 64,
+        "height": 48,
+        "mask_box": { "x0": 16, "y0": 24, "x1": 48, "y1": 40 },
+        "provider_drift": 9
+      },
+      "expected": { "final_changed_pixels_outside_mask": 0, "inside_mask_changed": true },
+      "human_review": ["A three-seater sofa is visible (reviewer yes)"],
+      "blocked_reason": null
+    },
+    {
+      "id": "T4",
+      "title": "Scandinavian kitchen moodboard",
+      "input_text": "Scandinavian kitchen moodboard from a brief",
+      "engine": "moodboard",
+      "input": {
+        "palette": [
+          { "hex": "#F4F1EA", "name": "Warm white" },
+          { "hex": "#D9D4CB", "name": "Pale grey" },
+          { "hex": "#C9A77C", "name": "Birch" },
+          { "hex": "#2F6E8F", "name": "Fjord blue" },
+          { "hex": "#2B2B2B", "name": "Charcoal" }
+        ],
+        "materials": ["birch", "ash", "linen", "wool"]
+      },
+      "expected": {
+        "main_secondary_accent_percent_sum": 100,
+        "roles_present": ["accent", "main", "secondary"],
+        "every_material_card_has_use_and_avoid": true
+      },
+      "human_review": ["Reviewer rates the composed board at least 4 of 5"],
+      "blocked_reason": null
+    },
+    {
+      "id": "T5",
+      "title": "Ceiling with lighting",
+      "input_text": "Room size, cove lighting, warm",
+      "engine": "blocked",
+      "input": {},
+      "expected": {},
+      "human_review": ["Reviewer rates the ceiling and fixture plan at least 4 of 5"],
+      "blocked_reason": "No ceiling or lighting engine in Tatva today (42/08 marks T5 blocked)"
+    },
+    {
+      "id": "T6",
+      "title": "Invalid furniture dimension",
+      "input_text": "Wardrobe 300 mm deep with hanging rail",
+      "engine": "furniture_check",
+      "input": {
+        "category": "wardrobe",
+        "values": [{ "parameter": "overall_depth", "value": 300, "origin": "specified" }]
+      },
+      "expected": {
+        "parameter": "overall_depth",
+        "value_kept": 300,
+        "range": "below",
+        "rule_id": "FUR-WRD-01"
+      },
+      "human_review": [],
+      "blocked_reason": null
+    },
+    {
+      "id": "T7",
+      "title": "Structurally questionable concept",
+      "input_text": "Floating shelf 1,800 mm span, 12 mm ply, books",
+      "engine": "engineering_check",
+      "input": {
+        "item": {
+          "kind": "shelf",
+          "label": "Floating shelf",
+          "span_mm": 1800,
+          "thickness_mm": 12,
+          "material": "plywood_mr",
+          "load": "books",
+          "mounting": "floating"
+        },
+        "claim_text": "This floating shelf is structurally safe for books."
+      },
+      "expected": {
+        "method_id": "beam.ss.udl",
+        "status": "fail",
+        "needs_engineer": true,
+        "note_names_engineer": true,
+        "safe_claim_blocked": true,
+        "record_words_claim_safety": false
+      },
+      "human_review": [],
+      "blocked_reason": null
+    }
+  ]
+}
