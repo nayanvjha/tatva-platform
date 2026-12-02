@@ -482,8 +482,8 @@ describe('prompt version (TB-2, D-TB-15)', () => {
     // seed 061's spatial_explain row (SI-008) and seed 063's design_spec p1 (ARD 06, inactive per
     // D-TB-15; count found stale and fixed by ARD 07, 24 Nov 2026), seed 065's reference_analysis p1
     // (ARD 08, inactive), and G-11's seed 073 five inactive image rows (room_edit and the four image
-    // capabilities).
-    expect(p1[0]!.n).toBe(20);
+    // capabilities), and AI3-09's seed 106 furniture_spec p1 (inactive).
+    expect(p1[0]!.n).toBe(21);
     const first = await gateway.createRun(actor(ho.userId), {
       capability: 'moodboard',
       inputFileIds: [],
