@@ -175,7 +175,7 @@ describe('variant models for the 3D view (W2.09)', () => {
     const before = VariantModelList.parse((await models([variants[2]!.id]).expect(200)).body);
     expect(before.data).toHaveLength(1);
     await h.db
-      .sql`UPDATE catalogue_source_permissions SET revoked_at = now() WHERE id = ${revoked}`;
+      .sql`UPDATE catalogue_source_permissions SET revoked_at = now(), revoked_reason = 'TEST FIXTURE withdrawn' WHERE id = ${revoked}`;
     const res = VariantModelList.parse((await models([variants[2]!.id]).expect(200)).body);
     expect(res.data).toEqual([]);
   });
