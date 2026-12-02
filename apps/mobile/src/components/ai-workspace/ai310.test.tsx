@@ -60,11 +60,15 @@ const RUN: EngineeringCheckRun = {
 
 function fakeApi(over: Partial<ChecksApi> = {}): ChecksApi {
   return {
-    latest: jest.fn(() => Promise.resolve({
-      ok: true as const,
-      data: { run: null },
-    })) as ChecksApi['latest'],
-    validate: jest.fn(() => Promise.resolve({ ok: true as const, data: RUN })) as ChecksApi['validate'],
+    latest: jest.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        data: { run: null },
+      }),
+    ) as ChecksApi['latest'],
+    validate: jest.fn(() =>
+      Promise.resolve({ ok: true as const, data: RUN }),
+    ) as ChecksApi['validate'],
     ...over,
   };
 }
@@ -72,7 +76,9 @@ function fakeApi(over: Partial<ChecksApi> = {}): ChecksApi {
 describe('ChecksPanel (AI3-10)', () => {
   it('is hidden while the switch is off', async () => {
     const api = fakeApi({
-      latest: jest.fn(() => Promise.resolve({ ok: false, status: 404 })) as unknown as ChecksApi['latest'],
+      latest: jest.fn(() =>
+        Promise.resolve({ ok: false, status: 404 }),
+      ) as unknown as ChecksApi['latest'],
     });
     render(<ChecksPanel projectId={ID} api={api} />);
     await flush();
@@ -128,11 +134,15 @@ describe('ChecksPanel (AI3-10)', () => {
 
   it('a failed run says so in plain words; a load error offers a retry', async () => {
     const api = fakeApi({
-      latest: jest.fn(() => Promise.resolve({ ok: false, status: 500 })) as unknown as ChecksApi['latest'],
-      validate: jest.fn(() => Promise.resolve({
-        ok: false,
-        status: 429,
-      })) as unknown as ChecksApi['validate'],
+      latest: jest.fn(() =>
+        Promise.resolve({ ok: false, status: 500 }),
+      ) as unknown as ChecksApi['latest'],
+      validate: jest.fn(() =>
+        Promise.resolve({
+          ok: false,
+          status: 429,
+        }),
+      ) as unknown as ChecksApi['validate'],
     });
     render(<ChecksPanel projectId={ID} api={api} />);
     await flush();
