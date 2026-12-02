@@ -35,7 +35,7 @@ import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { Skeleton } from '@/components/States';
 import { useAiStatus } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
-import { featureState, useFeatures, type Features } from '@/lib/features';
+import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
   isUuid,
   useWorkspaceData,
@@ -61,6 +61,8 @@ import { ConceptWhy } from './ConceptWhy';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
 import { IdeaEntry } from './IdeaEntry';
+import { StudioMoreStarts, StudioSteps } from './StudioSteps';
+import { UX_COPY as STUDIO_UX, spineFacts, spineSteps, studioUxOn } from './studio-ux';
 import { IntakeStatus, PhotoIntake, usePhotoIntake } from './PhotoIntake';
 import { WORKSPACE_SAMPLES } from './samples';
 import { ReadingPanel } from './ReadingPanel';
@@ -225,6 +227,8 @@ export function WorkspaceHome() {
       <PhotoIntake intake={intake} disabled={readOnly} withConsent={ai.withConsent} page />
       {/* AI3-07: "Start from an idea" while text to image is not off. */}
       <IdeaEntry />
+      {/* AI3-14: with the Studio layout, the room designer and the moodboards as starts. */}
+      <StudioMoreStarts />
       {offline ? <WsNote title={t('ws.state.offline')} /> : null}
       {note ? <WsNote tone="danger" title={note} /> : null}
       <WsText variant="eyebrow" tone="secondary" header>
@@ -552,7 +556,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
-  const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | null>(null);
+  const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | 'checks' | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -771,7 +775,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
   const refineFirst = chatFirst(p);
-  const sheetTab = tabChoice ?? (refineFirst ? 'chat' : 'settings');
+  // AI3-14: the Studio layout names the tabs Design, Tatva AI, Spec and Checks (Checks only while
+  // its switch is on), with the project steps at the top of Design.
+  const studioUx = studioUxOn(features);
+  const checksOn = studioUx && featureOn(features, 'validation_records');
+  const sheetTab =
+    tabChoice === 'checks' && !checksOn
+      ? 'settings'
+      : (tabChoice ?? (refineFirst ? 'chat' : 'settings'));
   // RR-5: while chat is on, the Chat tab puts the composer in the sheet footer.
   const chatFooter = p.chat_state === 'on' && sheetTab === 'chat';
   const chatVersionId = conceptSelected?.concept.version_id ?? editTarget?.id ?? null;
@@ -1180,14 +1191,27 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             editPieces.settings(openFull)
           ) : (
             <>
-              {chatShown || spec.on ? (
+              {chatShown || spec.on || checksOn ? (
                 <View style={st.tabs}>
                   <WsSegmented
                     label={t('ws.shell.context')}
                     options={[
-                      { value: 'settings' as const, label: t('ws.shell.settings') },
-                      ...(chatShown ? [{ value: 'chat' as const, label: t('ws.chat.title') }] : []),
+                      {
+                        value: 'settings' as const,
+                        label: studioUx ? STUDIO_UX.tabDesign : t('ws.shell.settings'),
+                      },
+                      ...(chatShown
+                        ? [
+                            {
+                              value: 'chat' as const,
+                              label: studioUx ? STUDIO_UX.tabAssistant : t('ws.chat.title'),
+                            },
+                          ]
+                        : []),
                       ...(spec.on ? [{ value: 'spec' as const, label: t('ws.spec.tab') }] : []),
+                      ...(checksOn
+                        ? [{ value: 'checks' as const, label: STUDIO_UX.tabChecks }]
+                        : []),
                     ]}
                     value={sheetTab}
                     onChange={setSheetTab}
@@ -1199,9 +1223,13 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   <SpecPanel projectId={p.id} spec={spec} offline={readOnly} />
                   {/* AI3-09: furniture specs (hidden while their switch is off). */}
                   <FurniturePanel projectId={p.id} offline={readOnly} />
-                  {/* AI3-10: Tatva checks (hidden while their switch is off). */}
-                  <ChecksPanel projectId={p.id} offline={readOnly} />
+                  {/* AI3-10: Tatva checks (hidden while their switch is off). AI3-14: in the
+                      Studio layout the checks have their own tab. */}
+                  {studioUx ? null : <ChecksPanel projectId={p.id} offline={readOnly} />}
                 </>
+              ) : null}
+              {sheetTab === 'checks' && checksOn ? (
+                <ChecksPanel projectId={p.id} offline={readOnly} />
               ) : null}
               {chatFooter ? (
                 <ChatThread
@@ -1235,8 +1263,27 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   />
                 </View>
               ) : null}
-              {(chatShown && sheetTab === 'chat') || (sheetTab === 'spec' && spec.on) ? null : (
+              {(chatShown && sheetTab === 'chat') ||
+              (sheetTab === 'spec' && spec.on) ||
+              (sheetTab === 'checks' && checksOn) ? null : (
                 <>
+                  {studioUx ? (
+                    <StudioSteps
+                      steps={spineSteps(spineFacts(p, { spec: spec.on, checks: checksOn }))}
+                      onStep={(id) => {
+                        setCompare(false);
+                        if (id === 'room') {
+                          if (p.source_file_id) ws.select({ kind: 'original' });
+                        } else if (id === 'designs') ws.select(null);
+                        else if (id === 'saved') {
+                          const saved = p.versions.filter((v) => v.kind !== 'original');
+                          const current =
+                            saved.find((v) => v.id === p.current_version_id) ?? saved.at(-1);
+                          if (current) ws.select({ kind: 'version', versionId: current.id });
+                        } else setSheetTab(id);
+                      }}
+                    />
+                  ) : null}
                   {conceptSelected ? (
                     <>
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
