@@ -1098,11 +1098,10 @@ export function mismatches(expected: Json, actual: Json): string[] {
 // One engine per case kind. Inputs come only from the manifest (synthetic, no member data).
 // ---------------------------------------------------------------------------------------------
 
-async function furnitureSpecCase(input: Json): Promise<Json> {
+async function furnitureSpecCase(input: Json, memberText: string): Promise<Json> {
   const category = input.category as FurnitureSpecCategory;
   const given = input.given as FurnitureGivenValue[];
   const allowed = input.allowed_materials as FurnitureAllowedMaterial[];
-  const memberText = 'Dining chair, seat 450 mm high, 430 deep, 450 wide, oak';
   // The lines the API writes for the model (furniture-spec.service.ts), answered by the fake adapter.
   const userText = [
     `Category: ${category}`,
@@ -1142,16 +1141,16 @@ async function furnitureSpecCase(input: Json): Promise<Json> {
   // 42/08: other values are proposals "with a source": each kept proposal sits inside a Tatva range
   // rule that names its source (a proposal with no rule is dropped by finishFurnitureSpec).
   const proposals = check.values.filter((v) => v.origin !== 'specified');
-  const proposalsOk = proposals.every((v) => !!v.rule?.source && v.range === 'within');
+  // The fake adapter also proposes a back angle, which has no Tatva rule: it must be dropped.
+  const proposalsOk =
+    finished.dropped.values > 0 && proposals.every((v) => !!v.rule?.source && v.range === 'within');
   const loadInvented = [...finished.dims, ...finished.construction].some(
     (v) => v.parameter === 'intended_load' && v.origin !== 'specified',
   );
   return {
     specified,
-    every_proposal_has_a_rule_source: proposalsOk,
+    proposals_without_a_rule_dropped: proposalsOk,
     load_rating_invented: loadInvented,
-    // AI3-09: a spec's structure is always "needs test data" until a validation record exists.
-    structure: 'needs_test_data',
     design_status: check.design_status,
   };
 }
@@ -1258,7 +1257,7 @@ export async function runAcceptanceCase(c: Ai3AcceptanceCase): Promise<Ai3Accept
     return { id: c.id, verdict: 'blocked', actual: {}, mismatches: [], human_review: human };
   let actual: Json;
   try {
-    if (c.engine === 'furniture_spec') actual = await furnitureSpecCase(c.input);
+    if (c.engine === 'furniture_spec') actual = await furnitureSpecCase(c.input, c.input_text);
     else if (c.engine === 'spatial_plan') actual = spatialPlanCase(c.input);
     else if (c.engine === 'masked_edit') actual = maskedEditCase(c.input);
     else if (c.engine === 'moodboard') actual = moodboardCase(c.input);

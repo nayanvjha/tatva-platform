@@ -21,12 +21,14 @@
       },
       "expected": {
         "specified": { "seat_height": 450, "seat_depth": 430, "seat_width": 450 },
-        "every_proposal_has_a_rule_source": true,
+        "proposals_without_a_rule_dropped": true,
         "load_rating_invented": false,
-        "structure": "needs_test_data",
         "design_status": "preliminary_design"
       },
-      "human_review": ["Reviewer rates the proposed values plausible (at least 4 of 5)"],
+      "human_review": [
+        "Reviewer rates the proposed values plausible (at least 4 of 5)",
+        "The spec view shows structure: needs test data (checked by the AI3-09 API tests, not here)"
+      ],
       "blocked_reason": null
     },
     {
