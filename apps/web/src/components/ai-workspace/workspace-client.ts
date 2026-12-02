@@ -20,6 +20,7 @@ import {
   CreateTurnResponse,
   WorkspaceTurnList,
   WorkspaceDesignStatuses,
+  ConceptSimilarProducts,
   DesignSpec,
   DesignSpecExport,
   FurnitureSpecList,
@@ -360,6 +361,15 @@ export const readDesignStatus = (id: string, o: Opts = {}) =>
   memberFetch(
     `/workspace/projects/${enc(id)}/design-status`,
     WorkspaceDesignStatuses,
+    { signal: o.signal },
+    o.f,
+  );
+
+/** RR-7 on the web (AI3-14 Inspector): real catalogue products similar to one concept. */
+export const readConceptProducts = (id: string, outputId: string, o: Opts = {}) =>
+  memberFetch(
+    `/workspace/projects/${enc(id)}/concepts/${enc(outputId)}/products`,
+    ConceptSimilarProducts,
     { signal: o.signal },
     o.f,
   );

@@ -88,7 +88,14 @@ type Load =
   | { k: 'failed' }
   | { k: 'ready'; items: WorkspaceProjectSummary[]; next: string | null };
 
-export function WorkspaceHome({ idea = null }: { idea?: ReactNode } = {}) {
+export function WorkspaceHome({
+  idea = null,
+  start = null,
+}: {
+  idea?: ReactNode;
+  /** AI3-14: "Start a design" (the Studio layout), above the idea starts. */
+  start?: ReactNode;
+} = {}) {
   const toast = useToast();
   const online = useOnline();
   const [load, setLoad] = useState<Load>({ k: 'loading' });
@@ -140,6 +147,7 @@ export function WorkspaceHome({ idea = null }: { idea?: ReactNode } = {}) {
     <div className={styles.home} data-tatva-theme="workspace">
       <Header guest={false} />
       {!online ? <Banner tone="neutral" title={t('ws.state.offline')} /> : null}
+      {start}
       {idea}
       <section className={styles.dialogFields} aria-labelledby="ws-recent">
         <h2 id="ws-recent" className="t-title-3">

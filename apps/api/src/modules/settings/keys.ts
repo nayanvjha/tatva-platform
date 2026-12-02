@@ -409,6 +409,8 @@ export const SETTING = {
   spatialPlanFeatures: { key: 'features.spatial_plan', schema: FeatureSwitchSetting },
   // AI3-12 (seed 109): revision reason picker and preference pairs, kept only with consent.
   datasetSignalsFeatures: { key: 'features.dataset_signals', schema: FeatureSwitchSetting },
+  // AI3-14: the Studio layout (web three panels, phone sheet tabs); no route of its own.
+  studioUxFeatures: { key: 'features.studio_ux', schema: FeatureSwitchSetting },
   productionApprovers: {
     key: 'validation.production_approvers',
     schema: ProductionApproversSetting,
