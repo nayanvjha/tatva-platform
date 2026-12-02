@@ -67251,11 +67251,49 @@
               "additionalProperties": false
             },
             "maxItems": 1000
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "room_floor",
+                    "wall_face",
+                    "ceiling",
+                    "element"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "room_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "room_id",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
           }
         },
         "required": [
           "current_version",
-          "lines"
+          "lines",
+          "subjects"
         ],
         "additionalProperties": false
       },

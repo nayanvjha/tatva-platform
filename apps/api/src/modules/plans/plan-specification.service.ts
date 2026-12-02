@@ -194,11 +194,16 @@ export class PlanSpecificationService {
   }
 
   /** The subjects of the plan's current version: `kind|id` to the room id (null for an element). */
-  private static subjects(scene: unknown): Map<string, string | null> {
+  private static subjectList(scene: unknown) {
     const parsed = PlanSceneAny.safeParse(scene);
-    if (!parsed.success) return new Map();
+    return parsed.success ? specSubjects(upgradePlan(parsed.data)) : [];
+  }
+
+  private static subjects(scene: unknown): Map<string, string | null> {
     return new Map(
-      specSubjects(upgradePlan(parsed.data)).map((s) => [`${s.kind}|${s.id}`, s.room_id] as const),
+      PlanSpecificationService.subjectList(scene).map(
+        (s) => [`${s.kind}|${s.id}`, s.room_id] as const,
+      ),
     );
   }
 
@@ -208,10 +213,12 @@ export class PlanSpecificationService {
     const rows = (await this.db.execute(sql`${LINE_SELECT}
       WHERE s.plan_id = ${planId}
       ORDER BY s.subject_kind, s.subject_id, s.created_at, s.id`)) as unknown as LineRow[];
-    const subjects = PlanSpecificationService.subjects(plan.scene);
+    const list = PlanSpecificationService.subjectList(plan.scene);
+    const subjects = new Map(list.map((x) => [`${x.kind}|${x.id}`, x.room_id] as const));
     return {
       current_version: plan.current_version,
       lines: rows.map((r) => PlanSpecificationService.view(r, subjects)),
+      subjects: list,
     };
   }
 

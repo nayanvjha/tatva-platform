@@ -172,8 +172,24 @@ export const SpecificationLine = z
   .strict();
 export type SpecificationLine = z.infer<typeof SpecificationLine>;
 
+/** A surface or element of the current version a line may name (W2.08 surface model). */
+export const SpecSubject = z
+  .object({
+    kind: SpecSubjectKind,
+    id: z.string(),
+    room_id: z.string().nullable(),
+    label: z.string(),
+  })
+  .strict();
+export type SpecSubject = z.infer<typeof SpecSubject>;
+
 export const SpecificationList = z
-  .object({ current_version: z.number().int().min(1), lines: z.array(SpecificationLine).max(1000) })
+  .object({
+    current_version: z.number().int().min(1),
+    lines: z.array(SpecificationLine).max(1000),
+    /** The subjects of the current version, for the picker and the room names. */
+    subjects: z.array(SpecSubject).max(2000),
+  })
   .strict();
 export type SpecificationList = z.infer<typeof SpecificationList>;
 
