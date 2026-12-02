@@ -1878,6 +1878,9 @@ export const AI3_09_FURNITURE_TABLES = ['furniture_specs'] as const;
 /** AI3-10 (0107): the engineering methods library and the validation records. */
 export const AI3_10_VALIDATION_TABLES = ['validation_methods', 'validation_records'] as const;
 
+/** AI3-12 (0108): dataset signals kept only with consent. */
+export const AI3_12_DATASET_TABLES = ['design_revisions', 'ai_preference_pairs'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1947,6 +1950,7 @@ export const ALL_TABLES = [
   ...IE_M4_RELATION_TABLES,
   ...AI3_09_FURNITURE_TABLES,
   ...AI3_10_VALIDATION_TABLES,
+  ...AI3_12_DATASET_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2224,6 +2228,8 @@ export const contentLicences = pgTable('content_licences', {
   allowedEdit: boolean('allowed_edit').notNull(),
   allowedAiFeatures: boolean('allowed_ai_features').notNull().default(false),
   allowedAiTraining: boolean('allowed_ai_training').notNull().default(false),
+  // AI3-12 (0108): the evaluation purpose (42/03 section 3), off by default.
+  allowedEval: boolean('allowed_eval').notNull().default(false),
   /** 0094 (W0.06): a right no licence recorded before; false until a licence says so. */
   allowedRedistribution: boolean('allowed_redistribution').notNull().default(false),
   attributionRequired: boolean('attribution_required').notNull(),
@@ -4677,5 +4683,49 @@ export const validationRecords = pgTable('validation_records', {
   result: jsonb('result').notNull(),
   status: text('status').notNull(),
   needsEngineer: boolean('needs_engineer').notNull().default(false),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** AI3-12 (0108): why a professional changed a version (one tapped reason code, consented). */
+export const designRevisions = pgTable('design_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  objectKind: text('object_kind').notNull(),
+  objectId: uuid('object_id').notNull(),
+  fromVersion: integer('from_version'),
+  toVersion: integer('to_version').notNull(),
+  actorId: uuid('actor_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  actorRole: text('actor_role').notNull(),
+  reasonCode: text('reason_code').notNull(),
+  findingIds: text('finding_ids').array().notNull().default([]),
+  consentState: text('consent_state').notNull().default('granted'),
+  consentBasis: text('consent_basis').notNull(),
+  consentVersion: text('consent_version').notNull(),
+  withdrawnAt: tstz('withdrawn_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** AI3-12 (0108): a kept Tatva AI concept against another output of the same run, with consent. */
+export const aiPreferencePairs = pgTable('ai_preference_pairs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  capability: text('capability').notNull().default('room_redesign'),
+  source: text('source').notNull().default('keep'),
+  chosenOutputId: uuid('chosen_output_id')
+    .notNull()
+    .references(() => aiRunOutputs.id, { onDelete: 'cascade' }),
+  rejectedOutputId: uuid('rejected_output_id')
+    .notNull()
+    .references(() => aiRunOutputs.id, { onDelete: 'cascade' }),
+  consentState: text('consent_state').notNull().default('granted'),
+  consentBasis: text('consent_basis').notNull().default('account_consent'),
+  consentVersion: text('consent_version').notNull(),
+  withdrawnAt: tstz('withdrawn_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

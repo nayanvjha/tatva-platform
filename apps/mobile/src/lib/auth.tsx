@@ -111,6 +111,12 @@ export function useSignedInName(): string | null {
   return value?.state.kind === 'signed_in' ? value.state.me.name?.trim() || null : null;
 }
 
+/** AI3-12: the signed-in account's active role, or null outside a session (never throws). */
+export function useActiveRole(): 'homeowner' | 'professional' | null {
+  const value = useContext(AuthContext);
+  return value?.state.kind === 'signed_in' ? (value.state.me.active_role ?? null) : null;
+}
+
 export function useAuth(): AuthValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error('useAuth must be used inside AuthProvider');

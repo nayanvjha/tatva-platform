@@ -12,6 +12,23 @@ Records every contract change with date and reason (08 §1.18).
   a plan the caller cannot read, 413 when embedded models exceed the export budget).
 
 
+## Unreleased (2 Dec 2026, prompt AI3-12; version bump at merge)
+
+- Dataset signals and the AI3 acceptance set. Additive only; no existing field changed or removed,
+  and no payload an installed phone parses gains a field.
+- `dataset-signals.ts` (new): `RevisionReasonCode` (42/03 section 3: `client_request`, `clearance`,
+  `budget`, `style`, `error_fix`, `validator`) with `REVISION_REASON_LABELS`, `RevisionObjectKind`,
+  `DatasetConsentState`, `DatasetConsentBasis`, the versioned picker words
+  (`REVISION_REASON_CONSENT_VERSION`, `REVISION_REASON_PROMPT`, `REVISION_REASON_CONSENT_WORDS`,
+  PROPOSED until counsel), `AI_EVALUATION_PURPOSE`, `PREFERENCE_PAIR_CONSENT_VERSION`, the strict
+  `CreateRevisionReason` (one code, no free text) and `DesignRevisionView`; the acceptance set
+  schemas `Ai3AcceptanceManifest`, `Ai3AcceptanceCase` and `Ai3AcceptanceCaseResult` (T1 to T7 of
+  42/08 section 3).
+- `feature-flags.ts`: flag `dataset_signals` (`features.dataset_signals`, `testingDefault: false`
+  because it is a consent gate; seed 109 stores it off). Flag owners with `features.`: 62.
+- OpenAPI: `POST /design/projects/{id}/versions/{version}/revision-reason` and
+  `POST /canvas/documents/{id}/versions/{n}/revision-reason`.
+
 ## Unreleased (2 Dec 2026, prompt AI3-11; version bump at merge)
 
 - Dimensions-first spatial flow. Additive only; no existing field changed or removed, and no

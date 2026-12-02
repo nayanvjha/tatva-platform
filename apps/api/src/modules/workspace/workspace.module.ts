@@ -25,6 +25,8 @@ import { FurnitureSpecController } from './furniture-spec.controller';
 import { SpatialPlanController } from './spatial-plan.controller';
 import { SpatialPlanService } from './spatial-plan.service';
 import { FurnitureSpecService } from './furniture-spec.service';
+import { DatasetSignalsController } from './dataset-signals.controller';
+import { DatasetSignalsService } from './dataset-signals.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -41,6 +43,8 @@ import { FurnitureSpecService } from './furniture-spec.service';
     FurnitureSpecController,
     EngineeringChecksController,
     SpatialPlanController,
+    // AI3-12: revision reasons (design and canvas paths) and preference pairs on keep.
+    DatasetSignalsController,
   ],
   providers: [
     SpatialPlanService,
@@ -56,6 +60,7 @@ import { FurnitureSpecService } from './furniture-spec.service';
     WorkspaceSpecService,
     FurnitureSpecService,
     EngineeringChecksService,
+    DatasetSignalsService,
   ],
   exports: [WorkspaceStylesService],
 })

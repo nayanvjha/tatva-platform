@@ -93,6 +93,8 @@ export const FeatureFlagId = z.enum([
   'validation_records',
   // AI3-11: the dimensions-first spatial flow (typed sizes, room, clearances, layout words, concept).
   'spatial_plan',
+  // AI3-12: dataset signals (revision reasons from professionals, preference pairs with consent).
+  'dataset_signals',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -768,6 +770,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('spatial_plan')],
     requires: ['ai_workspace_scene'],
     note: "AI3-11: POST /workspace/spatial-plans (no screen yet). The member types the room sizes and names the furniture; code makes a room designer room from the sizes (the ARD 11 typed-room path, no photo needed), places the named pieces from demo templates, measures up to three clearance lines, and writes the layout in words from the scene positions. The explanation is the engine's template, reworded by Tatva AI only when spatial_explain is switched on (it may not add a number). A concept picture whose words carry the layout starts only when features.image_generate, its capability switch, a route and the spatial_plan.p1 prompt row exist. Every size is an estimate; the status stays Early design.",
+  },
+
+  // AI3-12: kept only with consent, so ON in testing must not bypass the stored switch.
+  {
+    id: 'dataset_signals',
+    title: 'Revision reasons and preference pairs',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('dataset_signals')],
+    testingDefault: false,
+    note: 'AI3-12: after a professional saves a new version of a room designer design (phone) or a canvas (web), a one-tap picker asks why it changed (client asked, space or clearance, budget, look and style, fixing a mistake, a Tatva check). The tap is the consent for that one answer; only the code is kept (design_revisions), never free text. When a member keeps a Tatva AI concept, the kept output and the others of that run are kept as preference pairs (ai_preference_pairs) only while the member has an ai_evaluation consent; no screen asks for it yet (notice text waits for counsel), so no pair is written. A withdrawal of that consent marks every row of the person withdrawn.',
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every

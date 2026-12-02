@@ -104,6 +104,7 @@ import { LOCKS_KEY, dedupeLocks, storedLocks } from './element-locks';
 import { WorkspaceStylesService } from './workspace-styles.service';
 import { WorkspaceEditsService, segmentLabels } from './workspace-edits.service';
 import { WorkspaceReferencesService, toWorkspaceReference } from './workspace-references.service';
+import { DatasetSignalsService } from './dataset-signals.service';
 
 /**
  * ARD 07: workspace runs use compiler 3 and read the `room_redesign c3` fragments by version
@@ -319,6 +320,7 @@ export class WorkspaceService {
     private readonly turns: WorkspaceTurnsService,
     private readonly scenes: WorkspaceSceneService,
     private readonly conceptProducts: ConceptProductsService,
+    private readonly signals: DatasetSignalsService,
   ) {}
 
   /** 404 unless `ai_workspace` is on; every route calls it first. */
@@ -731,6 +733,9 @@ export class WorkspaceService {
     await this.redesigns.keep(actor, output.run_id, output.file_id, (tx) =>
       rememberKeep(tx, outputId),
     );
+    // AI3-12: "chose A over B" pairs, only with the flag and the member's evaluation consent; after
+    // the keep has committed and never failing it.
+    await this.signals.pairsOnKeep(actor, projectId, outputId);
     return this.payload(actor, await this.own(actor, projectId));
   }
 

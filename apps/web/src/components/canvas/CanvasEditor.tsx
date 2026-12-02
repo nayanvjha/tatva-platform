@@ -164,6 +164,8 @@ export interface CanvasFeatures {
   roomImage?: boolean;
   /** Scenario 2 W2.04: Plan this on an approved brief (`features.plan_studio`). */
   planThis?: boolean;
+  /** AI3-12: ask a professional why after a saved version (`features.dataset_signals`). */
+  revisionReasons?: boolean;
 }
 
 export function CanvasEditor({
@@ -1870,6 +1872,7 @@ export function CanvasEditor({
           <VersionsPanel
             docId={id}
             canEdit={canEdit}
+            askReasons={!!features.revisionReasons}
             onRestored={(r) => {
               update(() => fromServer(r.version, r.elements));
               setSelected([]);

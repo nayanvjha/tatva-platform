@@ -26,6 +26,7 @@ import { ApiError } from '@/lib/api';
 import { designApi } from '@/lib/design';
 import { useAssistantAvailable } from '@/lib/design-assistant';
 import { useDesignRules } from '@/lib/design-rules';
+import { useActiveRole } from '@/lib/auth';
 import { useFeatureSnapshot } from '@/lib/features';
 import { space } from '@/theme';
 import { DS, SERVICE_LABEL, saveErrorText } from './copy';
@@ -36,6 +37,7 @@ import { Inspector } from './Inspector';
 import { ApproximateBanner, ApproximateLabel } from './ApproximateBanner';
 import { IsoView } from './IsoView';
 import { PlanView } from './PlanView';
+import { RevisionReasonPicker } from './RevisionReasonPicker';
 import { RoomFinishes } from './RoomFinishes';
 import { StructureAdd, StructureInspector } from './Structure';
 
@@ -96,12 +98,16 @@ export function DesignEditor({
     text: string;
   } | null>(null);
   const [savedScene, setSavedScene] = useState<DesignSceneV2>(opened);
+  // AI3-12: after a professional saves version 2 or later, ask once why it changed (one tap or Skip).
+  const role = useActiveRole();
+  const [askReason, setAskReason] = useState<number | null>(null);
   // TB-9 (D-TB-82): "Talk it through" only when the assistant answers 200 for this project.
   const assistant = useAssistantAvailable(project.id);
   // EC-012 stage 3 (D-EC-1214): `editor_2d` off opens the room to look at only. A server that does
   // not answer for the switch (older, or offline) leaves editing as it was.
   const features = useFeatureSnapshot();
   const editable = features.editor_2d?.state !== 'off';
+  const reasonsOn = features.dataset_signals?.state === 'on' && role === 'professional';
   const scene = history.present;
   // AI3-03: the same active rules the server validates with (compiled defaults until fetched).
   const liveRules = useDesignRules();
@@ -179,6 +185,7 @@ export function DesignEditor({
       setBase(saved.version);
       setSavedScene(scene);
       setMessage({ tone: 'success', text: DS.saved });
+      setAskReason(reasonsOn && saved.version >= 2 ? saved.version : null);
       onSaved(saved);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : null;
@@ -246,6 +253,13 @@ export function DesignEditor({
       {editable ? null : <Banner tone="info" title={DS.viewOnly} />}
       <ApproximateBanner scene={scene} />
       {message ? <Banner tone={message.tone} title={message.text} /> : null}
+      {askReason !== null ? (
+        <RevisionReasonPicker
+          key={askReason}
+          send={(code) => designApi.revisionReason(project.id, askReason, code)}
+          onDone={() => setAskReason(null)}
+        />
+      ) : null}
       <ExportSheet
         projectId={project.id}
         visible={exporting}
