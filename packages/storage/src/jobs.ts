@@ -218,6 +218,12 @@ export const SPATIAL_SNAPSHOT_JOB = 'j39-spatial-snapshot';
 export interface SpatialSnapshotData {
   export_id: string;
 }
+/** Scenario 2 W2.10: the combined A3 drawing set of one `plan_exports` row (kind `a3_set`), on
+ * the `exports` queue; job id `j39a-<export id>`. The J-39 sweep removes its files. */
+export const A3_SET_JOB = 'j39-plan-a3-set';
+export interface A3SetData {
+  export_id: string;
+}
 /**
  * J-41 (EC-011a, D-EC-11A01): one redesign version as a PNG with the "Made with AI" mark, on the same
  * `exports` queue. The API produces it with jobId `j41-{export_id}`; the worker routes by name.

@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import {
   CreatePlan,
+  CreateA3Set,
   CreatePlanSheets,
   CreateSpatialSnapshot,
   GeneratePlanRequest,
@@ -372,6 +373,22 @@ export class PlansController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<PlanExport> {
     const result = await this.exports.createSpatialSnapshot(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  /** Scenario 2 W2.10: the combined A3 drawing set made on the server (owner or editor; a viewer
+   * gets 403). Read and remove it with the export routes below. 201 new, 200 the active one. */
+  @Post(':id/exports/a3-set')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async createA3Set(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateA3Set)) body: CreateA3Set,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PlanExport> {
+    const result = await this.exports.createA3Set(actor, id, body);
     res.status(result.status);
     return result.body;
   }

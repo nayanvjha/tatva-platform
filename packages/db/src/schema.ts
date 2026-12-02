@@ -2511,6 +2511,8 @@ export const planExports = pgTable('plan_exports', {
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   /** 0095 (W1.01): the output level printed on the file at issue time (1 to 5). */
   outputLevel: smallint('output_level'),
+  /** 0109 (Scenario 2 W2.10): the drawing issue an a3_set prints (a3_set rows only). */
+  issueId: uuid('issue_id').references(() => drawingIssues.id, { onDelete: 'set null' }),
 });
 
 /**

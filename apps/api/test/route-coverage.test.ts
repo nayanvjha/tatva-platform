@@ -667,6 +667,7 @@ describe('route coverage', () => {
       'POST /api/v1/plans/:id/execution-approval/approve session',
       'POST /api/v1/plans/:id/execution-approval/withdraw session',
       'POST /api/v1/plans/:id/explain session',
+      'POST /api/v1/plans/:id/exports/a3-set session',
       'POST /api/v1/plans/:id/exports/sheets session',
       'POST /api/v1/plans/:id/exports/spatial-snapshot session',
       'POST /api/v1/plans/:id/issues session',
