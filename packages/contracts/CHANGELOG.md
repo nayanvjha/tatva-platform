@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W2.10, combined A3 drawing set; version bump at merge)
+
+- Additive only. `PlanExportKind` gains `a3_set`. `A3SetInclude` (`plans`, `elevations`,
+  `sections`, `rcp`, `schedules`) and `CreateA3Set` (`version` optional, `issue_id` optional,
+  `include`) for `POST /plans/{id}/exports/a3-set` (201 new, 200 the active one; 403 a viewer or
+  commenter, 404 no access or exports off, 409 `PLAN_VERSION_NOT_FOUND`, 422 `A3_SET_EMPTY` or
+  `ISSUE_NOT_FOR_VERSION`). `PlanExport` gains optional `issue_id` (set on a3_set rows only).
+- Errors `A3_SET_EMPTY` (422) and `ISSUE_NOT_FOR_VERSION` (422). OpenAPI: the new path and the
+  `PlanExport` schema; regenerated.
+
 ## Unreleased (2 December 2026, Scenario 2 W2.09, real 3D furniture; version bump at merge)
 
 - Additive only. `VariantModelsQuery` (`ids`, 1 to 50 comma-separated uuids), `VariantModel`
