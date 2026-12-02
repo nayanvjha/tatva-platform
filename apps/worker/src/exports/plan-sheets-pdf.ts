@@ -155,11 +155,11 @@ export const SHEET_SIZE: Record<SheetPaper, readonly [number, number]> = {
 export const STANDARD_SCALES = [20, 25, 50, 75, 100, 200, 500] as const;
 export type StandardScale = (typeof STANDARD_SCALES)[number];
 
-const PT_PER_MM = 72 / 25.4;
+export const PT_PER_MM = 72 / 25.4;
 /** Room around the walls for the overall dimensions and labels, in plan millimetres. */
 export const FRAME_MARGIN_MM = 1_500;
 
-interface Geometry {
+export interface Geometry {
   w: number;
   h: number;
   margin: number;
@@ -174,12 +174,16 @@ interface Geometry {
   barBand: number;
 }
 
-function geometry(paper: SheetPaper): Geometry {
+/**
+ * The sheet layout. `set`: the W2.10 combined set, whose title block also holds the sheet number,
+ * project, revision, output level and approval, so it is wider and taller (plain sheets unchanged).
+ */
+export function geometry(paper: SheetPaper, set = false): Geometry {
   const [w, h] = SHEET_SIZE[paper];
   const a3 = paper === 'A3';
   const margin = a3 ? 28 : 20;
-  const titleW = a3 ? 330 : 250;
-  const titleH = a3 ? 156 : 124;
+  const titleW = set ? (a3 ? 420 : 320) : a3 ? 330 : 250;
+  const titleH = set ? (a3 ? 172 : 140) : a3 ? 156 : 124;
   const pad = 10;
   return {
     w,
@@ -202,8 +206,25 @@ function geometry(paper: SheetPaper): Geometry {
 
 /** The plan's drawing area on a plan sheet (the area less the scale bar band and the heading). */
 export function planDrawingArea(paper: SheetPaper): { w: number; h: number } {
-  const g = geometry(paper);
+  return drawingAreaOf(geometry(paper));
+}
+
+/** The drawing area of a sheet layout less the scale bar band and the heading. */
+export function drawingAreaOf(g: Geometry): { w: number; h: number } {
   return { w: g.area.w, h: g.area.h - g.barBand - g.title * 2 };
+}
+
+/** The largest standard scale at which `widthMm` by `depthMm` fits an area in points (W2.10). */
+export function chooseScaleIn(
+  widthMm: number,
+  depthMm: number,
+  area: { w: number; h: number },
+): StandardScale {
+  for (const s of STANDARD_SCALES) {
+    const k = PT_PER_MM / s;
+    if (widthMm * k <= area.w && depthMm * k <= area.h) return s;
+  }
+  return 500;
 }
 
 /**
@@ -211,12 +232,7 @@ export function planDrawingArea(paper: SheetPaper): { w: number; h: number } {
  * fits a plan sheet of this paper; 1:500 when nothing fits (D-DS-250). Unit-tested.
  */
 export function chooseScale(widthMm: number, depthMm: number, paper: SheetPaper): StandardScale {
-  const area = planDrawingArea(paper);
-  for (const s of STANDARD_SCALES) {
-    const k = PT_PER_MM / s;
-    if (widthMm * k <= area.w && depthMm * k <= area.h) return s;
-  }
-  return 500;
+  return chooseScaleIn(widthMm, depthMm, planDrawingArea(paper));
 }
 
 /** "1:100 at A3". */
@@ -444,9 +460,12 @@ export interface ScheduleBlock {
 
 /** Splits the tables over sheets: a title and a header always come with at least one row, and a
  * table that runs over continues on the next sheet under "(continued)". */
-export function paginateSchedules(tables: ScheduleTable[], paper: SheetPaper): ScheduleBlock[][] {
+export function paginateSchedules(
+  tables: ScheduleTable[],
+  paper: SheetPaper,
+  g: Geometry = geometry(paper),
+): ScheduleBlock[][] {
   if (!tables.length) return [];
-  const g = geometry(paper);
   const row = g.body * 1.9;
   const titleH = g.body * 3.2;
   const capacity = g.area.h - g.title * 2.4;
@@ -501,8 +520,10 @@ const WALL = hex(C['ink-2']);
 const SOFT = hex(C['ink-3']);
 const RULE = hex(C.n2);
 const GOLD = hex(C.brand);
+/** The sheet colours, from the tokens (W2.10 draws the set with the same ones). */
+export const SHEET_COLOURS = { PAPER, ROOM, INK, WALL, SOFT, RULE, GOLD } as const;
 
-interface Fonts {
+export interface Fonts {
   spectral: PDFFont;
   plex: PDFFont;
   plexMedium: PDFFont;
@@ -521,7 +542,7 @@ export function printable(text: string, chars: ReadonlySet<number>): string {
   return out;
 }
 
-class Sheet {
+export class Sheet {
   readonly texts: string[] = [];
   constructor(
     readonly page: PDFPage,
@@ -616,7 +637,7 @@ class Sheet {
   }
 }
 
-const polyPath = (pts: Point[]) =>
+export const polyPath = (pts: Point[]) =>
   pts.length ? `M ${pts.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} Z` : '';
 
 interface SheetHead {
@@ -684,7 +705,7 @@ function frame(sheet: Sheet, spec: PlanSheetsSpec, head: SheetHead, replaced: bo
   }
 }
 
-function northArrow(sheet: Sheet, bearing: number) {
+export function northArrow(sheet: Sheet, bearing: number) {
   const { g, fonts } = sheet;
   const r = g.title * 1.3;
   const cx = g.area.x + g.area.w - r - 6;
@@ -717,7 +738,7 @@ function northArrow(sheet: Sheet, bearing: number) {
   );
 }
 
-function drawScaleBar(sheet: Sheet, s: number, k: number) {
+export function drawScaleBar(sheet: Sheet, s: number, k: number) {
   const { g, fonts } = sheet;
   const { metres, step } = scaleBar(s);
   const x0 = g.area.x;
@@ -739,9 +760,8 @@ function drawScaleBar(sheet: Sheet, s: number, k: number) {
   sheet.text(`${metres} m, scale 1:${s}`, x0 + metres * unit + 8, y0, g.small, fonts.plex, SOFT);
 }
 
-function drawLevel(
+export function drawLevel(
   sheet: Sheet,
-  paper: SheetPaper,
   scene: PlanScene,
   level: PlanLevel,
   an: PlanAnalysis,
@@ -750,7 +770,8 @@ function drawLevel(
 ): number {
   const { g, fonts } = sheet;
   const k = PT_PER_MM / s;
-  const area = planDrawingArea(paper);
+  // The sheet's own layout (the same as `planDrawingArea(paper)` on plain sheets).
+  const area = drawingAreaOf(g);
   const top = g.area.y + g.title * 2;
   const ox = g.area.x + (area.w - (frameBounds.maxX - frameBounds.minX) * k) / 2;
   const oy = top + (area.h - (frameBounds.maxY - frameBounds.minY) * k) / 2;
@@ -956,7 +977,7 @@ function drawLevel(
   return k;
 }
 
-function drawSchedules(sheet: Sheet, tables: ScheduleTable[], blocks: ScheduleBlock[]) {
+export function drawSchedules(sheet: Sheet, tables: ScheduleTable[], blocks: ScheduleBlock[]) {
   const { g, fonts } = sheet;
   const row = g.body * 1.9;
   const x0 = g.area.x;
@@ -1009,7 +1030,7 @@ function drawSchedules(sheet: Sheet, tables: ScheduleTable[], blocks: ScheduleBl
 }
 
 /** Shortens a cell to its column with an ellipsis-free "..." ending when it does not fit. */
-function clip(
+export function clip(
   text: string,
   font: PDFFont,
   size: number,
@@ -1050,17 +1071,9 @@ export function northInfo(scene: Pick<PlanScene, 'north' | 'facing'>): {
   return { bearing: n.bearing_deg, line: `North ${how}` };
 }
 
-export async function renderPlanSheets(
-  spec: PlanSheetsSpec,
-  fontBytes: PlanSheetFonts,
-  hooks: PlanSheetsHooks = {},
-): Promise<PlanSheetsResult> {
-  const { scene } = spec;
-  const pdf = await PDFDocument.create();
+/** Embeds the sheet fonts and works out the characters all three can print. */
+export async function embedSheetFonts(pdf: PDFDocument, fontBytes: PlanSheetFonts): Promise<Fonts> {
   pdf.registerFontkit(fontkit);
-  pdf.setTitle(spec.planName);
-  pdf.setCreator('Tatva');
-  pdf.setProducer('Tatva');
   // Spectral is embedded whole: pdf-lib's subsetting drops some of its glyphs (seen on a test
   // render: "Ground floor" printed as "Gro d floor"). Plex subsets cleanly, as in J-25.
   const spectral = await pdf.embedFont(fontBytes.spectral, { subset: false });
@@ -1068,7 +1081,20 @@ export async function renderPlanSheets(
   const plexMedium = await pdf.embedFont(fontBytes.plexMedium, { subset: true });
   const sets = [spectral, plex, plexMedium].map((f) => new Set(f.getCharacterSet()));
   const chars = new Set([...sets[0]!].filter((c) => sets[1]!.has(c) && sets[2]!.has(c)));
-  const fonts: Fonts = { spectral, plex, plexMedium, chars };
+  return { spectral, plex, plexMedium, chars };
+}
+
+export async function renderPlanSheets(
+  spec: PlanSheetsSpec,
+  fontBytes: PlanSheetFonts,
+  hooks: PlanSheetsHooks = {},
+): Promise<PlanSheetsResult> {
+  const { scene } = spec;
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(spec.planName);
+  pdf.setCreator('Tatva');
+  pdf.setProducer('Tatva');
+  const fonts = await embedSheetFonts(pdf, fontBytes);
 
   const levels = sheetLevels(scene, spec.levelIds);
   const analyses = new Map(spec.analyses ?? []);
@@ -1117,7 +1143,7 @@ export async function renderPlanSheets(
     ...scene.rooms.map((r) => r.name),
     ...tables.flatMap((t) => t.rows.flat()),
   ];
-  const replaced = planTexts.some((t) => printable(t, chars) !== t.replace(/[\n\t]/g, ' '));
+  const replaced = planTexts.some((t) => printable(t, fonts.chars) !== t.replace(/[\n\t]/g, ' '));
 
   await hooks.onTotal?.(total);
   const g = geometry(spec.paper);
@@ -1145,7 +1171,7 @@ export async function renderPlanSheets(
       replaced,
     );
     sheet.text(`${level.name} plan`, g.area.x, g.area.y + g.title * 1.2, g.title, fonts.spectral);
-    const k = drawLevel(sheet, spec.paper, scene, level, analyses.get(level.id)!, frameBounds, s);
+    const k = drawLevel(sheet, scene, level, analyses.get(level.id)!, frameBounds, s);
     drawScaleBar(sheet, s, k);
     if (north.bearing !== null) northArrow(sheet, north.bearing);
     await finish(sheet, {

@@ -30,9 +30,10 @@ import { planVersionLevel } from '../exports/output-level';
  */
 export const PLAN_SHEETS_SWEEP_JOB = 'j39-plan-sheets-sweep';
 
-/** The status step labels the web shows (`apps/web/.../plan-studio/format.ts` `STEP_LABEL`). */
+/** The status step labels the web shows (`apps/web/.../plan-studio/format.ts` `STEP_LABEL`);
+ * Tatva's own AI is named "Tatva AI" in print too (founder, 29 Nov 2026). */
 export const PLAN_STATUS_LABEL: Record<PlanStatusStep, string> = {
-  ai_generated: 'AI generated',
+  ai_generated: 'Tatva AI generated',
   user_edited: 'User edited',
   rule_checked: 'Rule checked',
   geometry_validated: 'Geometry validated',
