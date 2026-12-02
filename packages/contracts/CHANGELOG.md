@@ -12,6 +12,25 @@ Records every contract change with date and reason (08 §1.18).
   a plan the caller cannot read, 413 when embedded models exceed the export budget).
 
 
+## Unreleased (2 Dec 2026, prompt AI3-11; version bump at merge)
+
+- Dimensions-first spatial flow. Additive only; no existing field changed or removed, and no
+  payload an installed phone parses gains a field.
+- `spatial-plan.ts` (new): the strict `SpatialPlanRequest` (typed sizes within
+  `APPROXIMATE_ROOM_BOUNDS`, `entered_unit`, doors and windows by wall, the brief with one to six
+  furniture lines, optional style, materials, colours and notes, optional `workspace_project_id`
+  and `home_project_id`, optional `concept` with a count and aspect), `SpatialPlanOpening`,
+  `SpatialPlanBrief`, `SpatialPlanExplanation` (reader `rules` or `model`, the SI-008 fallback
+  reasons), `SpatialPlanConceptReason` and `SpatialPlanResult` (room designer project, readiness,
+  design status, pieces, up to three clearance lines, the layout in words, the explanation, the
+  concept run or why none started, estimate label).
+- `image-engine.ts`: `ImageRunParams.image_generate` gains optional `spatial_plan`
+  (`design_project_id`, `prompt_version`, `layout_lines`, `rules`); the worker then puts no generic
+  template in front of the compiled words.
+- `feature-flags.ts`: flag `spatial_plan` (`features.spatial_plan`, requires `ai_workspace_scene`;
+  seed 108 stores it off). Flag owners with `features.`: 61.
+- OpenAPI: `POST /workspace/spatial-plans`.
+
 ## Unreleased (2 December 2026, AI3-10, engineering validation records and approvals; version bump at merge)
 
 - Additive only; no existing field changed or removed. `Approval` (the history list) is unchanged,

@@ -263,7 +263,8 @@ describe('seeds', () => {
     // AI3-08 adds `features.design_spec` (seed 105).
     // AI3-09 adds `features.furniture_spec` (seed 106).
     // AI3-10 adds `features.validation_records` and `validation.production_approvers` (seed 107).
-    expect(settingsCount?.n).toBe(170);
+    // AI3-11 adds `features.spatial_plan` (seed 108; no migration).
+    expect(settingsCount?.n).toBe(171);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -293,6 +294,25 @@ describe('seeds', () => {
       { version: 'furniture_concept.p1', active: false },
       { version: 'wall_concept.p1', active: false },
     ]);
+  });
+
+  it('AI3-11 seed 108: features.spatial_plan off and the spatial_plan.p1 concept prompt inactive', async () => {
+    await seed(temp.sql);
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.spatial_plan'`;
+    const value = typeof flag?.value === 'string' ? JSON.parse(flag.value) : flag?.value;
+    expect(value).toEqual({ enabled: false });
+    const prompts = await temp.sql<{ version: string; active: boolean; template: string }[]>`
+      SELECT version, active, template FROM ai_prompts
+       WHERE capability = 'image_generate' AND version = 'spatial_plan.p1'`;
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]!.active).toBe(false);
+    expect(prompts[0]!.template).toMatch(/layout/);
+    // Seeding again changes nothing (idempotent).
+    await seed(temp.sql);
+    const [again] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_prompts WHERE version = 'spatial_plan.p1'`;
+    expect(again?.n).toBe(1);
   });
 
   it('seeds vocabulary v1: 67 active tags in six kinds, with synonyms (MB-2)', async () => {

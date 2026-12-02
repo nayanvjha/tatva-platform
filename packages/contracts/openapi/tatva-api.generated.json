@@ -1994,6 +1994,34 @@
                   "missing"
                 ]
               },
+              "spatial_plan": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "dark_theme": {
                 "type": "object",
                 "properties": {
@@ -2888,6 +2916,7 @@
                     "design_spec",
                     "furniture_spec",
                     "validation_records",
+                    "spatial_plan",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3001,6 +3030,7 @@
                     "design_spec",
                     "furniture_spec",
                     "validation_records",
+                    "spatial_plan",
                     "dark_theme",
                     "web_member_shell",
                     "site_editorial",
@@ -3093,6 +3123,7 @@
                       "design_spec",
                       "furniture_spec",
                       "validation_records",
+                      "spatial_plan",
                       "dark_theme",
                       "web_member_shell",
                       "site_editorial",
@@ -64695,6 +64726,493 @@
         },
         "required": [
           "run"
+        ],
+        "additionalProperties": false
+      },
+      "SpatialPlanResult": {
+        "type": "object",
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "enum": [
+              "spatial_plan"
+            ]
+          },
+          "design_project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "concept_only",
+              "needs_site_verification",
+              "ready_for_review"
+            ]
+          },
+          "design_status": {
+            "type": "string",
+            "enum": [
+              "visual_concept",
+              "preliminary_design",
+              "dimensioned_design",
+              "auto_checked",
+              "professionally_reviewed",
+              "approved_for_production"
+            ]
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "pattern": "^concept-\\d{1,2}$"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    null
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "placed",
+                    "not_placed"
+                  ]
+                },
+                "size": {
+                  "type": "string",
+                  "enum": [
+                    "estimated"
+                  ]
+                }
+              },
+              "required": [
+                "ref",
+                "words",
+                "category",
+                "state",
+                "size"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 6
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "walkway",
+                    "bed_side",
+                    "bed_foot",
+                    "front",
+                    "sofa_table"
+                  ]
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "bed",
+                    "wardrobe",
+                    "side_table",
+                    "desk",
+                    "chair",
+                    "dresser",
+                    "bench",
+                    "sofa",
+                    "coffee_table",
+                    "tv_unit",
+                    "rug",
+                    "other",
+                    null
+                  ]
+                },
+                "measured_mm": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "at_least": {
+                  "type": "boolean"
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "fine",
+                    "tight"
+                  ]
+                },
+                "estimate": {
+                  "type": "boolean"
+                },
+                "rule_id": {
+                  "type": "string",
+                  "maxLength": 20
+                }
+              },
+              "required": [
+                "kind",
+                "category",
+                "measured_mm",
+                "at_least",
+                "verdict",
+                "estimate",
+                "rule_id"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 3
+          },
+          "clearances": {
+            "type": "string",
+            "enum": [
+              "fine",
+              "tight",
+              "none"
+            ]
+          },
+          "layout": {
+            "type": "object",
+            "properties": {
+              "facing": {
+                "type": "string",
+                "enum": [
+                  "north",
+                  "east",
+                  "south",
+                  "west"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxItems": 12
+              }
+            },
+            "required": [
+              "facing",
+              "lines"
+            ],
+            "additionalProperties": false
+          },
+          "explanation": {
+            "type": "object",
+            "properties": {
+              "reader": {
+                "type": "string",
+                "enum": [
+                  "rules",
+                  "model"
+                ]
+              },
+              "fallback_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "ai_off",
+                  "not_set_up",
+                  "model_failed",
+                  "consent_required",
+                  "limit_reached",
+                  null
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "finding_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    }
+                  },
+                  "required": [
+                    "finding_id",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "reader",
+              "fallback_reason",
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "concept": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "not_started"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "not_requested",
+                  "off",
+                  "not_set_up",
+                  "consent_required",
+                  "limit_reached",
+                  null
+                ]
+              },
+              "run": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "capability": {
+                    "type": "string",
+                    "enum": [
+                      "room_analysis",
+                      "room_redesign",
+                      "design_brief",
+                      "moodboard",
+                      "pro_brief",
+                      "boq_draft",
+                      "client_update",
+                      "design_assistant",
+                      "plan_brief",
+                      "plan_edit",
+                      "plan_explain",
+                      "plan_render",
+                      "reference_analysis",
+                      "design_spec",
+                      "room_edit",
+                      "room_segment",
+                      "design_turn",
+                      "room_check",
+                      "spatial_explain",
+                      "image_generate",
+                      "image_outpaint",
+                      "image_enhance",
+                      "image_upscale",
+                      "image_to_video",
+                      "furniture_spec"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "partial",
+                      "done",
+                      "failed",
+                      "cancelled",
+                      "blocked_policy",
+                      "unclear_photo"
+                    ]
+                  },
+                  "error_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "PROVIDER_UNAVAILABLE",
+                      "PROVIDER_RATE_LIMITED",
+                      "TIMED_OUT",
+                      "EMPTY_OUTPUT",
+                      "VALIDATION_REMOVED_CONTENT",
+                      "POLICY_BLOCKED",
+                      "UNCLEAR_PHOTO",
+                      "CANCELLED",
+                      "INPUT_UNAVAILABLE",
+                      "NO_ADAPTER",
+                      "INTERNAL",
+                      "STALE_RUN",
+                      "PROVIDER_BAD_REQUEST",
+                      "INPUT_REJECTED",
+                      "CHECK_FAILED",
+                      null
+                    ]
+                  },
+                  "outputs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "output_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "file_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "variant_index": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "output_id",
+                        "file_id",
+                        "variant_index"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "made_with_ai",
+                        "adjusted_no_ai",
+                        "enlarged_no_detail",
+                        "variations_not_reproducible"
+                      ]
+                    }
+                  },
+                  "notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "home_project_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "concept_category": {
+                    "type": "string",
+                    "enum": [
+                      "furniture",
+                      "ceiling",
+                      "wall",
+                      "exterior"
+                    ]
+                  },
+                  "design_status": {
+                    "type": "string",
+                    "enum": [
+                      "visual_concept",
+                      "preliminary_design",
+                      "dimensioned_design",
+                      "auto_checked",
+                      "professionally_reviewed",
+                      "approved_for_production"
+                    ]
+                  }
+                },
+                "required": [
+                  "run_id",
+                  "capability",
+                  "status",
+                  "error_code",
+                  "outputs",
+                  "labels",
+                  "notes",
+                  "home_project_id",
+                  "created_at"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "reason",
+              "run"
+            ],
+            "additionalProperties": false
+          },
+          "labels": {
+            "type": "object",
+            "properties": {
+              "estimate": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "estimate"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "workflow",
+          "design_project_id",
+          "readiness",
+          "design_status",
+          "pieces",
+          "lines",
+          "clearances",
+          "layout",
+          "explanation",
+          "concept",
+          "labels"
         ],
         "additionalProperties": false
       },
@@ -132811,6 +133329,370 @@
           },
           "404": {
             "description": "NOT_FOUND (not yours, or the design spec or engineering checks are off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspace/spatial-plans": {
+      "post": {
+        "operationId": "createSpatialPlan",
+        "summary": "Plan a room from typed sizes: the room designer room, the brief furniture from templates, up to three clearance lines, the layout in words, the engine explanation and an optional concept picture whose words carry the layout (Idempotency-Key required with a concept). Every size is an estimate (AI3-11)",
+        "tags": [
+          "Workspace"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspace_project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "home_project_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "room_type": {
+                    "type": "string",
+                    "enum": [
+                      "living",
+                      "bedroom",
+                      "master_bedroom",
+                      "kids_bedroom",
+                      "kitchen",
+                      "dining",
+                      "bathroom",
+                      "balcony",
+                      "study",
+                      "pooja",
+                      "foyer",
+                      "utility",
+                      "other"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "dimensions": {
+                    "type": "object",
+                    "properties": {
+                      "width_mm": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 20000
+                      },
+                      "depth_mm": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 20000
+                      },
+                      "ceiling_height_mm": {
+                        "type": "integer",
+                        "minimum": 2100,
+                        "maximum": 6000
+                      }
+                    },
+                    "required": [
+                      "width_mm",
+                      "depth_mm",
+                      "ceiling_height_mm"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "entered_unit": {
+                    "type": "string",
+                    "enum": [
+                      "mm",
+                      "cm",
+                      "m",
+                      "ft_in"
+                    ]
+                  },
+                  "on_site_confirmed": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "openings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "door",
+                            "window"
+                          ]
+                        },
+                        "wall": {
+                          "type": "string",
+                          "enum": [
+                            "north",
+                            "east",
+                            "south",
+                            "west"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "wall"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 6,
+                    "default": []
+                  },
+                  "brief": {
+                    "type": "object",
+                    "properties": {
+                      "furniture": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "minItems": 1,
+                        "maxItems": 6
+                      },
+                      "style": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "materials": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "maxItems": 5
+                      },
+                      "colours": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "maxItems": 5
+                      },
+                      "notes": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "furniture"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "concept": {
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4
+                      },
+                      "aspect": {
+                        "type": "string",
+                        "enum": [
+                          "1:1",
+                          "4:3",
+                          "3:4",
+                          "3:2",
+                          "2:3",
+                          "16:9",
+                          "9:16"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "room_type",
+                  "name",
+                  "dimensions",
+                  "entered_unit",
+                  "brief"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The plan",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpatialPlanResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a homeowner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (the spatial plan is off, or the workspace project is not yours)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "WORKSPACE_SCENE_INVALID (sizes missing or out of range, openings that do not fit)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
