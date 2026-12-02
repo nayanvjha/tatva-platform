@@ -1,9 +1,13 @@
-import type { PlanScene, PlanToolCall, RoomType } from '@tatva/contracts';
+import { PlanScene, type PlanToolCall, type RoomType } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyPlanCommands } from '../commands';
 import { createBlankPlan } from '../model';
 import { BENCH_IE_ROOMS, runBenchIe } from '../bench-ie';
 import { checkToolStep } from '../tool-step';
+import { validatePlan } from '../validate';
+import { furnitureBoxes } from './boxes';
+import { GENERIC_ESTIMATE_LABEL, genericFurniture, genericSizeLine } from './generic';
+import { furnitureBadge } from './kinds';
 import {
   furnishPlacement,
   parsePlacementConfig,
@@ -165,5 +169,30 @@ describe('IE-M1c/d/e placement config (PLAN_STUDIO_PLACEMENT)', () => {
     expect(all.pieces_placed).toBe(all.pieces_requested);
     expect(all.pieces_placed).toBeGreaterThan(off.pieces_placed);
     expect(all.rooms_without_a_set).toEqual([]);
+  });
+
+  it('a furnished bathroom saves, draws in 3D and labels every fixture as an estimate', () => {
+    const p = plan('bathroom', 2_400, 1_800);
+    const r = furnitureToolCommands(
+      call('furnish_room', { room: { name: 'R' }, style: 'standard' }),
+      p,
+      'furnish the bathroom',
+      { placement: ALL },
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const after = applyPlanCommands(p, r.commands);
+    expect(after.furniture.map((f) => f.category).sort()).toEqual(['shower', 'vanity', 'wc']);
+    // The stored plan passes the same schema the local and account saves check.
+    expect(PlanScene.safeParse(after).success).toBe(true);
+    expect(validatePlan(after).filter((f) => f.severity === 'error')).toEqual([]);
+    expect(furnitureBoxes(after)).toHaveLength(3);
+    for (const f of after.furniture) {
+      expect(furnitureBadge(f)).toBe('Generic, not a real product');
+      // The piece's own panel line (FurniturePanels: genericSizeLine of the generic item).
+      const item = genericFurniture(f.item.ref);
+      expect(item).toBeDefined();
+      expect(genericSizeLine(item!)).toContain(GENERIC_ESTIMATE_LABEL);
+    }
   });
 });
