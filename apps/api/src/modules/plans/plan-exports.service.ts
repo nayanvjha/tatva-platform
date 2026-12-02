@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   PlanSceneAny,
+  type CreateA3Set,
   type CreatePlanSheets,
   type CreateSpatialSnapshot,
   type PlanExport,
@@ -8,6 +9,8 @@ import {
 import { upgradePlan } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import {
+  A3_SET_JOB,
+  type A3SetData,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
   SPATIAL_SNAPSHOT_JOB,
@@ -23,7 +26,7 @@ import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { planAccess } from './plan-access';
+import { planAccess, roleCan } from './plan-access';
 import { PlansService } from './plans.service';
 
 interface ExportRow {
@@ -43,6 +46,8 @@ interface ExportRow {
   file_id: string | null;
   title: string;
   paper: string | null;
+  issue_id: string | null;
+  revision: string | null;
 }
 
 /** "Our house, drawing sheets v3 A3.pdf", safe for a phone's or a laptop's file system. */
@@ -53,6 +58,14 @@ export function planSheetsFileName(title: string, version: number, paper: string
     .replace(/\s+/g, ' ')
     .trim();
   return `${safe || 'Plan'}, drawing sheets v${version}${paper ? ` ${paper}` : ''}.pdf`;
+}
+
+/** W2.10: "Our house, drawing set v3 rev B A3.pdf". */
+export function a3SetFileName(title: string, version: number, revision: string | null): string {
+  return planSheetsFileName(title, version, null).replace(
+    /, drawing sheets v(\d+)\.pdf$/,
+    `, drawing set v$1${revision ? ` rev ${revision}` : ''} A3.pdf`,
+  );
 }
 
 /** SI-006: "Our house, spatial snapshot v3.pdf". */
@@ -96,20 +109,34 @@ export class PlanExportsService {
     return s;
   }
 
-  private async row(me: string, planId: string, exportId: string): Promise<ExportRow> {
-    // BF-140 / DS-059: sheets stay owner only, through the one permission check.
-    await planAccess(this.db, me, planId, 'owner');
+  /**
+   * BF-140 / DS-059: sheets and the snapshot stay owner only, through the one permission check.
+   * W2.10: an a3_set is read by anyone who can read the plan (a viewer downloads it) and removed by
+   * anyone who can write it; a viewer removing one is refused with 403 (they know the plan exists).
+   */
+  private async row(
+    me: string,
+    planId: string,
+    exportId: string,
+    use: 'read' | 'remove' = 'read',
+  ): Promise<ExportRow> {
+    const { role } = await planAccess(this.db, me, planId, 'read');
     const rows = (await this.db.execute(sql`
       SELECT e.id, e.plan_id, e.version, e.kind, e.status, e.stage, e.progress_done, e.progress_total,
              e.page_count, e.byte_size, e.failure_reason,
              to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
-             f.storage_key, e.file_id, p.title, e.options->>'paper' AS paper
+             f.storage_key, e.file_id, p.title, e.options->>'paper' AS paper,
+             e.issue_id, i.revision
         FROM plan_exports e
         JOIN home_plans p ON p.id = e.plan_id AND p.deleted_at IS NULL
         LEFT JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
+        LEFT JOIN drawing_issues i ON i.id = e.issue_id
        WHERE e.id = ${exportId} AND e.plan_id = ${planId}`)) as unknown as ExportRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
+    if (row.kind !== 'a3_set') {
+      if (!roleCan(role, 'owner')) throw new ApiError('NOT_FOUND');
+    } else if (use === 'remove' && !roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
     return row;
   }
 
@@ -139,10 +166,13 @@ export class PlanExportsService {
       file_name:
         row.kind === 'spatial_snapshot'
           ? spatialSnapshotFileName(row.title, row.version)
-          : planSheetsFileName(row.title, row.version, row.paper),
+          : row.kind === 'a3_set'
+            ? a3SetFileName(row.title, row.version, row.revision)
+            : planSheetsFileName(row.title, row.version, row.paper),
       url,
       url_expires_at: expires,
       failure_reason: row.failure_reason,
+      ...(row.kind === 'a3_set' ? { issue_id: row.issue_id } : {}),
       created_at: row.created_at,
     };
   }
@@ -243,6 +273,69 @@ export class PlanExportsService {
     };
   }
 
+  /**
+   * Scenario 2 W2.10: the combined A3 drawing set, made by the worker (`j39-plan-a3-set`) from the
+   * stored version and kept like a drawing-sheet export (same table, link life and sweep). Anyone who
+   * can write the plan asks for one (owner or editor); a viewer or commenter is refused with 403, and
+   * a person without the plan gets 404 as on every plan route. The parts asked for are resolved here
+   * and stored: ceiling plans need `plan_ceilings` (dropped with a note when it is off), so a
+   * switched-off view never reaches the set. `issue_id` must be an issue of the same plan version
+   * (422 otherwise). 201 for a new export, 200 for the active one.
+   */
+  async createA3Set(
+    actor: UserActor,
+    planId: string,
+    body: CreateA3Set,
+  ): Promise<{ status: number; body: PlanExport }> {
+    const s = await this.setting();
+    const me = actor.userId;
+    const inc = body.include;
+    if (!inc.plans && !inc.elevations && !inc.sections && !inc.rcp && !inc.schedules)
+      throw new ApiError('A3_SET_EMPTY');
+    const ceilingsOn = inc.rcp ? await this.flags.isOn('plan_ceilings') : false;
+    const created = await this.db.transaction(async (tx) => {
+      const { plan, role } = await planAccess(tx, me, planId, 'read', true);
+      if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
+      const [active] = (await tx.execute(sql`
+        SELECT id FROM plan_exports
+         WHERE plan_id = ${planId} AND kind = 'a3_set'
+           AND status IN ('queued', 'preparing')`)) as unknown as { id: string }[];
+      if (active) return { id: active.id, fresh: false };
+      const version = body.version ?? plan.current_version;
+      const [stored] = (await tx.execute(sql`
+        SELECT 1 AS ok FROM home_plan_versions
+         WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as { ok: number }[];
+      if (!stored) throw new ApiError('PLAN_VERSION_NOT_FOUND');
+      if (body.issue_id) {
+        const [issue] = (await tx.execute(sql`
+          SELECT 1 AS ok FROM drawing_issues
+           WHERE id = ${body.issue_id} AND plan_id = ${planId} AND version = ${version}`)) as unknown as {
+          ok: number;
+        }[];
+        if (!issue) throw new ApiError('ISSUE_NOT_FOR_VERSION');
+      }
+      const options = {
+        paper: 'A3',
+        include: { ...inc, rcp: inc.rcp && ceilingsOn },
+        ...(inc.rcp && !ceilingsOn ? { rcp_off: true } : {}),
+      };
+      const [row] = (await tx.execute(sql`
+        INSERT INTO plan_exports (plan_id, version, kind, requested_by_user_id, options, issue_id)
+        VALUES (${planId}, ${version}, 'a3_set', ${me}, ${JSON.stringify(options)}::jsonb,
+                ${body.issue_id ?? null})
+        RETURNING id`)) as unknown as { id: string }[];
+      return { id: row!.id, fresh: true };
+    });
+    if (created.fresh) {
+      const data: A3SetData = { export_id: created.id };
+      await this.jobs.add(A3_SET_JOB, data, { jobId: `j39a-${created.id}` });
+    }
+    return {
+      status: created.fresh ? 201 : 200,
+      body: await this.view(await this.row(me, planId, created.id), s.url_ttl_seconds),
+    };
+  }
+
   /** The export with a fresh signed URL while the file exists; 404 after the sweep. */
   async get(actor: UserActor, planId: string, exportId: string): Promise<PlanExport> {
     const s = await this.setting();
@@ -257,7 +350,7 @@ export class PlanExportsService {
   async remove(actor: UserActor, planId: string, exportId: string): Promise<void> {
     await this.setting();
     const me = actor.userId;
-    const row = await this.row(me, planId, exportId);
+    const row = await this.row(me, planId, exportId, 'remove');
     let key: string | null = null;
     await this.db.transaction(async (tx) => {
       const [cancelled] = (await tx.execute(sql`

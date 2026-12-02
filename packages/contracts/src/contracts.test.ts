@@ -308,6 +308,7 @@ describe('openapi', () => {
       '/me/supplier-enquiries/{id}/replies',
       '/notifications',
       '/notifications/read',
+      '/plans/{id}/exports/a3-set',
       '/plans/{id}/exports/glb',
       '/portfolio-projects/{id}',
       '/pro-documents/{id}',

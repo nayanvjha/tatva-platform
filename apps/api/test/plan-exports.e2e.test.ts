@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PlanDetail, PlanExport, type PlanScene } from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan } from '@tatva/design';
-import { PLAN_SHEETS_JOB, type Storage } from '@tatva/storage';
+import { A3_SET_JOB, PLAN_SHEETS_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -310,6 +310,144 @@ describe('plan drawing sheets API (DS-063)', () => {
       } finally {
         await setSwitch(key, on);
       }
+    }
+  });
+});
+
+describe('combined A3 drawing set API (Scenario 2 W2.10)', () => {
+  const include = { plans: true, elevations: true, sections: true, rcp: true, schedules: true };
+  const startSet = (token: string, id: string, b: object = { include }) =>
+    request(server()).post(`${BASE}/${id}/exports/a3-set`).set(bearer(token)).send(b);
+  const member = (planId: string, userId: string, role: 'editor' | 'commenter' | 'viewer') =>
+    h.db.sql`INSERT INTO plan_members (plan_id, user_id, role, status, invited_by)
+             VALUES (${planId}, ${userId}, ${role}, 'active', ${ho.userId})`;
+  const issue = async (planId: string, version: number, revision: string, sequence: number) => {
+    const [row] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO drawing_issues (plan_id, version, sequence, revision, purpose, paper, lint_summary,
+                                  status_at_issue, issued_by)
+      VALUES (${planId}, ${version}, ${sequence}, ${revision}, 'client_approval', 'A3',
+              '{"errors":0,"warnings":0}'::jsonb, 'user_edited', ${ho.userId})
+      RETURNING id`;
+    return row!.id;
+  };
+  let editor: { token: string; userId: string };
+  let viewer: { token: string; userId: string };
+  let commenter: { token: string; userId: string };
+  beforeAll(async () => {
+    editor = await k.homeowner('Nisha Verma', 'homeowner');
+    viewer = await k.homeowner('Kabir Shah', 'homeowner');
+    commenter = await k.homeowner('Ira Menon', 'homeowner');
+  });
+
+  it('AC-06: queues one set (201), returns the active one (200), and keeps the issue on the row', async () => {
+    const p = await plan(ho.token, 'Set house');
+    const rev = await issue(p.id, 1, 'A', 1);
+    const first = await startSet(ho.token, p.id, { include, issue_id: rev }).expect(201);
+    const exp = PlanExport.parse(first.body);
+    expect(exp).toMatchObject({
+      kind: 'a3_set',
+      status: 'queued',
+      issue_id: rev,
+      file_name: 'Set house, drawing set v1 rev A A3.pdf',
+    });
+    const job = await jobs.getJob(`j39a-${exp.id}`);
+    expect(job?.name).toBe(A3_SET_JOB);
+    expect(job?.data).toEqual({ export_id: exp.id });
+    const again = await startSet(ho.token, p.id).expect(200);
+    expect(again.body.id).toBe(exp.id);
+    expect(
+      await h.db.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${p.id} AND kind = 'a3_set'`,
+    ).toHaveLength(1);
+    // Ceiling plans are switched off in the seed: the stored parts drop them and say so.
+    const [row] = await h.db.sql<{ options: { include: { rcp: boolean }; rcp_off?: boolean } }[]>`
+      SELECT options FROM plan_exports WHERE id = ${exp.id}`;
+    expect(row!.options.include.rcp).toBe(false);
+    expect(row!.options.rcp_off).toBe(true);
+    // A sheets export of the same plan is a different kind and is not affected.
+    await start(ho.token, p.id).expect(201);
+  });
+
+  it('AC-05: an editor queues a set; a viewer and a commenter get 403; a stranger gets 404', async () => {
+    const p = await plan(ho.token);
+    await member(p.id, editor.userId, 'editor');
+    await member(p.id, viewer.userId, 'viewer');
+    await member(p.id, commenter.userId, 'commenter');
+    const before = await h.db.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${p.id}`;
+    const refused = await startSet(viewer.token, p.id).expect(403);
+    expect(errorOf(refused.body).code).toBe('FORBIDDEN');
+    await startSet(commenter.token, p.id).expect(403);
+    await startSet(other.token, p.id).expect(404);
+    expect(await h.db.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${p.id}`).toHaveLength(
+      before.length,
+    );
+    const made = PlanExport.parse((await startSet(editor.token, p.id).expect(201)).body);
+    // The viewer reads the set (and downloads it once ready) but cannot remove it.
+    await request(server())
+      .get(`${BASE}/${p.id}/exports/${made.id}`)
+      .set(bearer(viewer.token))
+      .expect(200);
+    await request(server())
+      .delete(`${BASE}/${p.id}/exports/${made.id}`)
+      .set(bearer(viewer.token))
+      .expect(403);
+    // A sheets export stays the owner's only: the editor's GET of one is 404.
+    const sheets = PlanExport.parse((await start(ho.token, p.id).expect(201)).body);
+    await request(server())
+      .get(`${BASE}/${p.id}/exports/${sheets.id}`)
+      .set(bearer(editor.token))
+      .expect(404);
+    // DELETE by the editor cancels the running set.
+    await request(server())
+      .delete(`${BASE}/${p.id}/exports/${made.id}`)
+      .set(bearer(editor.token))
+      .expect(204);
+    const [row] = await h.db.sql<{ status: string }[]>`
+      SELECT status FROM plan_exports WHERE id = ${made.id}`;
+    expect(row!.status).toBe('cancelled');
+  });
+
+  it('AC-04: an issue of another version, or of another plan, is 422 and writes no row', async () => {
+    const p = await plan(ho.token);
+    await request(server())
+      .put(`${BASE}/${p.id}`)
+      .set(bearer(ho.token))
+      .send({ base_version: 1, scene: twoLevels('Version two'), kind: 'autosave' })
+      .expect(200);
+    const v1Issue = await issue(p.id, 1, 'A', 1);
+    const q = await plan(ho.token);
+    const otherPlanIssue = await issue(q.id, 1, 'A', 1);
+    for (const issueId of [v1Issue, otherPlanIssue]) {
+      const res = await startSet(ho.token, p.id, { version: 2, include, issue_id: issueId }).expect(
+        422,
+      );
+      expect(errorOf(res.body).code).toBe('ISSUE_NOT_FOR_VERSION');
+    }
+    expect(await h.db.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${p.id}`).toHaveLength(0);
+    // The same issue with its own version is accepted.
+    await startSet(ho.token, p.id, { version: 1, include, issue_id: v1Issue }).expect(201);
+  });
+
+  it('refuses a set with nothing included (422) and a missing version (409)', async () => {
+    const p = await plan(ho.token);
+    const none = { plans: false, elevations: false, sections: false, rcp: false, schedules: false };
+    const res = await startSet(ho.token, p.id, { include: none }).expect(422);
+    expect(errorOf(res.body).code).toBe('A3_SET_EMPTY');
+    await startSet(ho.token, p.id, { version: 9, include }).expect(409);
+    await startSet(ho.token, p.id, { include: { plans: true } }).expect(400);
+    expect(await h.db.sql`SELECT 1 FROM plan_exports WHERE plan_id = ${p.id}`).toHaveLength(0);
+  });
+
+  it('keeps the ceiling plans when plan_ceilings is on', async () => {
+    const p = await plan(ho.token);
+    await setSwitch('features.plan_ceilings', { enabled: true });
+    try {
+      const exp = PlanExport.parse((await startSet(ho.token, p.id).expect(201)).body);
+      const [row] = await h.db.sql<{ options: { include: { rcp: boolean }; rcp_off?: boolean } }[]>`
+        SELECT options FROM plan_exports WHERE id = ${exp.id}`;
+      expect(row!.options.include.rcp).toBe(true);
+      expect(row!.options.rcp_off).toBeUndefined();
+    } finally {
+      await setSwitch('features.plan_ceilings', { enabled: false });
     }
   });
 });

@@ -35,6 +35,7 @@ import {
   runCanvasExport,
   runCanvasExportSweep,
 } from './jobs/canvas-export';
+import { runA3Set } from './jobs/a3-set';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -132,6 +133,8 @@ import {
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
+  A3_SET_JOB,
+  type A3SetData,
   DRAWING_ISSUE_JOB,
   type DrawingIssueData,
   REDESIGN_EXPORT_JOB,
@@ -864,6 +867,12 @@ async function main(): Promise<void> {
           export_id,
         );
         exportLog.info({ job: job.name, exportId: export_id, outcome }, 'redesign export');
+        return { outcome };
+      }
+      if (job.name === A3_SET_JOB) {
+        const { export_id } = job.data as A3SetData;
+        const outcome = await runA3Set({ sql: db.sql, storage, log }, export_id);
+        log.info({ job: job.name, exportId: export_id, outcome }, 'plan a3 set');
         return { outcome };
       }
       if (job.name === SPATIAL_SNAPSHOT_JOB) {

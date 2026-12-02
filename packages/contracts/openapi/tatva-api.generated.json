@@ -235,6 +235,8 @@
                   "PLAN_LOCK_EXISTS",
                   "ISSUE_PURPOSE_NOT_ALLOWED",
                   "ISSUE_NOT_FAILED",
+                  "A3_SET_EMPTY",
+                  "ISSUE_NOT_FOR_VERSION",
                   "PLAN_REVIEW_NOT_ELIGIBLE",
                   "PLAN_REVIEW_DUPLICATE",
                   "PLAN_REVIEW_STATE",
@@ -66631,6 +66633,134 @@
         "required": [
           "data",
           "refused"
+        ],
+        "additionalProperties": false
+      },
+      "PlanExport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sheets",
+              "spatial_snapshot",
+              "a3_set"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "preparing",
+              "ready",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "reading_plan",
+              "drawing_sheets",
+              "writing_file",
+              "ready",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "progress_done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "progress_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "byte_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "file_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "failure_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "render",
+              "plan_gone",
+              "cancelled",
+              null
+            ]
+          },
+          "issue_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "version",
+          "kind",
+          "status",
+          "stage",
+          "progress_done",
+          "progress_total",
+          "page_count",
+          "byte_size",
+          "file_name",
+          "url",
+          "url_expires_at",
+          "failure_reason",
+          "created_at"
         ],
         "additionalProperties": false
       }
@@ -136766,6 +136896,247 @@
           },
           "422": {
             "description": "ASSET_REJECTED (details.reasons: each with the measured value and the cap)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/exports/a3-set": {
+      "post": {
+        "operationId": "createPlanA3Set",
+        "summary": "Queue the combined A3 drawing set of a saved plan version (cover and index, plans, elevations, sections, ceiling plans, schedules)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "issue_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "include": {
+                    "type": "object",
+                    "properties": {
+                      "plans": {
+                        "type": "boolean"
+                      },
+                      "elevations": {
+                        "type": "boolean"
+                      },
+                      "sections": {
+                        "type": "boolean"
+                      },
+                      "rcp": {
+                        "type": "boolean"
+                      },
+                      "schedules": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "plans",
+                      "elevations",
+                      "sections",
+                      "rcp",
+                      "schedules"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "include"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active set export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanExport"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new set export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, or exports are switched off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLAN_VERSION_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A3_SET_EMPTY (nothing included) or ISSUE_NOT_FOR_VERSION",
             "headers": {
               "X-Request-Id": {
                 "schema": {

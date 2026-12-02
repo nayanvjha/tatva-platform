@@ -235,9 +235,13 @@ export const PLAN_ROUTE_NEEDS: Record<
   'PUT /plans/:id/spatial-capture': 'write',
   'POST /plans/:id/exports/spatial-snapshot': 'owner',
   'POST /plans/:id/exports/sheets': 'owner',
+  // W2.10: loads with read, then refuses a viewer or commenter with 403 (write needed).
+  'POST /plans/:id/exports/a3-set': 'write',
   'GET /plans/:id/exports/glb': 'read',
-  'GET /plans/:id/exports/:exportId': 'owner',
-  'DELETE /plans/:id/exports/:exportId': 'owner',
+  // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
+  // read by any reader of the plan and removed by a writer.
+  'GET /plans/:id/exports/:exportId': 'read',
+  'DELETE /plans/:id/exports/:exportId': 'read',
   'PUT /plans/:id': 'write',
   'DELETE /plans/:id': 'owner',
   'GET /plans/:id/shares': 'owner',

@@ -267,6 +267,9 @@ export const ERROR_STATUS = {
   // that has not failed. A missing version answers the existing PLAN_VERSION_NOT_FOUND.
   ISSUE_PURPOSE_NOT_ALLOWED: 422,
   ISSUE_NOT_FAILED: 409,
+  // W2.10: a combined A3 set with no part included; an issue that is not of the asked version.
+  A3_SET_EMPTY: 422,
+  ISSUE_NOT_FOR_VERSION: 422,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -393,6 +396,8 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   ISSUE_PURPOSE_NOT_ALLOWED:
     'Drawings are issued for construction only after a professional has reviewed the plan.',
   ISSUE_NOT_FAILED: 'Only an issue whose drawing failed can be made again.',
+  A3_SET_EMPTY: 'Choose at least one kind of sheet for the drawing set.',
+  ISSUE_NOT_FOR_VERSION: 'That drawing issue is not of this plan version.',
   PLAN_LOCK_NOT_ALLOWED: 'Only the plan owner or the person who added this can stop keeping it.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',

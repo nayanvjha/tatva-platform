@@ -1,4 +1,4 @@
-import { PlanExport } from '@tatva/contracts';
+import { DrawingIssueList, PlanExport } from '@tatva/contracts';
 import { memberFetch } from '@/lib/member-api';
 import {
   SHEETS_POLL_MS,
@@ -46,6 +46,22 @@ export function memberSheetsClient(fetcher?: typeof fetch): SheetsClient {
         { method: 'DELETE' },
         fetcher,
       );
+    },
+    async createSet(planId, body) {
+      const r = await memberFetch(
+        `/plans/${planId}/exports/a3-set`,
+        PlanExport,
+        { method: 'POST', body },
+        fetcher,
+      );
+      if (r.ok) return r.data;
+      if (r.status === 404) return 'off';
+      if (r.status === 403) return 'forbidden';
+      throw new Error(r.code);
+    },
+    async issues(planId) {
+      const r = await memberFetch(`/plans/${planId}/issues`, DrawingIssueList, {}, fetcher);
+      return r.ok ? r.data.items : [];
     },
   };
 }
