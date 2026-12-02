@@ -196,6 +196,8 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/versions/:version/views/elevation': 'read',
   // Scenario 2 W2.06: a section of a version, computed on read (same rule as elevations).
   'GET /plans/:id/versions/:version/views/section': 'read',
+  // Scenario 2 W2.07: the reflected ceiling plan of a level, computed on read (same rule).
+  'GET /plans/:id/versions/:version/views/rcp': 'read',
   // BF-141 / DS-053: the validation report, as the plan; `?version=` needs `history`.
   'GET /plans/:id/report': 'read',
   // BF-141 / DS-054: review requests are the owner's; reviewers use `/plan-reviews` (their own grant).

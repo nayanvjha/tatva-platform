@@ -22,6 +22,14 @@ Records every contract change with date and reason (08 §1.18).
   `design_spec`; seed 107 stores it off).
 - OpenAPI: `GET /workspace/projects/{id}/validation` and `POST /workspace/projects/{id}/validate`;
   `POST /home-projects/{id}/approvals` documents 400 and 403.
+## Unreleased (2 December 2026, Scenario 2 W2.07, ceiling plans; version bump at merge)
+
+- Additive only. `PlanCeilingFeature` (`id`, `kind` cove | drop, `offset_mm` 50 to 3,000,
+  `depth_mm` 25 to 1,500, `finish` id or null), `CEILING_FEATURES_MAX` = 4, optional
+  `PlanRoom.ceiling_features` (ids join the scene's unique-id check). Rooms without the key read
+  unchanged.
+- `RcpViewQuery` (`level`) for `GET /plans/{id}/versions/{version}/views/rcp` (image/svg+xml, 404 while
+  `features.plan_ceilings` is off).
 
 ## Unreleased (2 December 2026, AI3-09, furniture and material intelligence; version bump at merge)
 

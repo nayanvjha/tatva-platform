@@ -157,6 +157,24 @@ export const PlanRoomDado = z
   .strict();
 export type PlanRoomDado = z.infer<typeof PlanRoomDado>;
 
+/**
+ * Scenario 2 W2.07: a cove or a drop in a room's ceiling, kept inside the room so deleting the room
+ * removes it. A cove is a lowered band `offset_mm` wide round the walls with a light trough along its
+ * inner edge; a drop is a lowered panel set `offset_mm` in from the walls. Both hang `depth_mm` below
+ * the room's ceiling. Lighting points are not modelled.
+ */
+export const PlanCeilingFeature = z
+  .object({
+    id: PlanId,
+    kind: z.enum(['cove', 'drop']),
+    offset_mm: z.number().int().min(50).max(3_000),
+    depth_mm: z.number().int().min(25).max(1_500),
+    finish: z.string().max(40).nullable(),
+  })
+  .strict();
+export type PlanCeilingFeature = z.infer<typeof PlanCeilingFeature>;
+export const CEILING_FEATURES_MAX = 4;
+
 export const PlanRoom = z
   .object({
     id: PlanId,
@@ -171,6 +189,8 @@ export const PlanRoom = z
     face_finishes: z.record(PlanFaceRef, z.string().max(40)).optional(),
     /** Scenario 2 W2.08: a dado band on every wall face of the room. */
     dado: PlanRoomDado.optional(),
+    /** Scenario 2 W2.07: coves and drops in this room's ceiling. */
+    ceiling_features: z.array(PlanCeilingFeature).max(CEILING_FEATURES_MAX).optional(),
   })
   .strict();
 export type PlanRoom = z.infer<typeof PlanRoom>;
@@ -1110,6 +1130,7 @@ export const PlanScene = z
       ...plan.dimensions,
       ...plan.layers,
       ...(plan.section_lines ?? []),
+      ...plan.rooms.flatMap((r) => r.ceiling_features ?? []),
     ]) {
       if (ids.has(item.id)) ctx.addIssue({ code: 'custom', message: `Duplicate id ${item.id}` });
       ids.add(item.id);
@@ -1910,3 +1931,7 @@ export type ElevationViewQuery = z.infer<typeof ElevationViewQuery>;
 /** Scenario 2 W2.06: `GET /plans/{id}/versions/{version}/views/section?line=` (SVG). */
 export const SectionViewQuery = z.object({ line: PlanId }).strict();
 export type SectionViewQuery = z.infer<typeof SectionViewQuery>;
+
+/** Scenario 2 W2.07: `GET /plans/{id}/versions/{version}/views/rcp?level=` (SVG). */
+export const RcpViewQuery = z.object({ level: PlanId }).strict();
+export type RcpViewQuery = z.infer<typeof RcpViewQuery>;
