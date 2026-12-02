@@ -76,7 +76,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // Scenario 2 W0.06 adds the five design asset routes (list, read, file, register, review).
     // Scenario 2 W1.02 adds the five Tatva AI scorecard routes.
     // IE-M4 adds the two /admin/ai/knowledge/relations routes (list, review).
-    expect(staffRoutes().length).toBe(205);
+    // Scenario 2 W3.01 adds the two colour code routes (list, add).
+    expect(staffRoutes().length).toBe(207);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {
