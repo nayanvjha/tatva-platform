@@ -250,17 +250,18 @@ export function View3D({
   // W2.09: the real 3D models of the plan's catalogue pieces (read once per set of variants), and
   // each piece's words once its model has loaded or failed ("Real model", or why it is a box).
   const variantKey = furnitureOn ? planVariantIds(shown).join(',') : '';
-  const [variantModels, setVariantModels] = useState<VariantModels>(NO_VARIANT_MODELS);
+  const [modelsRead, setModelsRead] = useState<{ key: string; models: VariantModels }>({
+    key: '',
+    models: NO_VARIANT_MODELS,
+  });
+  const variantModels = modelsRead.key === variantKey ? modelsRead.models : NO_VARIANT_MODELS;
   const [pieceNotes, setPieceNotes] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
-    if (!variantKey) {
-      setVariantModels(NO_VARIANT_MODELS);
-      return;
-    }
+    if (!variantKey) return;
     let live = true;
     readVariantModels(variantKey.split(','))
-      .then((m) => live && setVariantModels(m))
-      .catch(() => live && setVariantModels(NO_VARIANT_MODELS));
+      .then((m) => live && setModelsRead({ key: variantKey, models: m }))
+      .catch(() => live && setModelsRead({ key: variantKey, models: NO_VARIANT_MODELS }));
     return () => {
       live = false;
     };
@@ -462,6 +463,7 @@ export function View3D({
     // BF-090: each piece as a box of its true width, depth and height, in a neutral colour, from
     // the same plan as the 2D view. Its label shows on hover (and on focus in the list below).
     const furnMeshes: THREE.Mesh[] = [];
+    const meshById = new Map<string, THREE.Mesh>();
     if (furnitureOn) {
       const furnMat = new THREE.MeshStandardMaterial({
         color: SCENE_COLOURS.furniture,
@@ -475,14 +477,13 @@ export function View3D({
         mesh.userData.solid = { id: `furniture:${b.id}`, kind: 'furniture', label: b.label };
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
+        meshById.set(b.id, mesh);
       }
       // W2.09: the box stays until the real model has loaded, then the model takes its place (the
       // hidden box still answers hover and taps). A failure, a refusal or the room budget keeps
       // the box and says why. Models past the budget per room stay boxes (fewer on a slow device).
       const notes = new Map<string, string>();
-      const pieces = plan.furniture.filter((f) =>
-        furnMeshes.some((m) => m.userData.solid.id === `furniture:${f.id}`),
-      );
+      const pieces = plan.furniture.filter((f) => meshById.has(f.id));
       const budget = withinBudget(
         pieces.map((f) => ({
           id: f.id,
@@ -497,7 +498,7 @@ export function View3D({
         notes.set(id, words);
       };
       for (const f of pieces) {
-        const mesh = furnMeshes.find((m) => m.userData.solid.id === `furniture:${f.id}`)!;
+        const mesh = meshById.get(f.id)!;
         const variant = f.item.kind === 'catalogue' ? f.item.variant_ref : null;
         if (!variant) continue;
         const refused = variantModels.refused.get(variant);
@@ -526,7 +527,9 @@ export function View3D({
           },
         );
       }
-      setPieceNotes(new Map(notes));
+      queueMicrotask(() => {
+        if (!gone) setPieceNotes(new Map(notes));
+      });
     }
     // BF-100: each floor is tagged with its room id, for a tap to select it.
     // DS-033 task 14 (BF-092, D-DS-313): a room with its own floor finish shows that swatch colour;

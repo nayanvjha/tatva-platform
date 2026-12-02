@@ -114,7 +114,7 @@ function furnished(vs: Variant[]): PlanScene {
       layer_id: null,
       locked: false,
     })),
-  } as PlanScene;
+  };
 }
 
 beforeAll(async () => {

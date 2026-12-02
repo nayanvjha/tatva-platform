@@ -74,7 +74,12 @@ describe('W2.09 model placement in three.js (AC-01)', () => {
 describe('W2.09 model loading falls back to the box (AC-04)', () => {
   it('loads once per asset and reuses the cached model', async () => {
     let calls = 0;
-    const loader = { loadAsync: async () => ((calls += 1), { scene: template() }) };
+    const loader = {
+      loadAsync: () => {
+        calls += 1;
+        return Promise.resolve({ scene: template() });
+      },
+    };
     const m = { asset_id: 'a1', url: 'https://files.example/a1.glb' };
     const a = await loadModel(m, 1000, loader);
     const b = await loadModel({ ...m, url: 'https://files.example/a1-new.glb' }, 1000, loader);
@@ -84,12 +89,14 @@ describe('W2.09 model loading falls back to the box (AC-04)', () => {
 
   it('says why when a model fails or times out, and tries again next time', async () => {
     const failing = { loadAsync: () => Promise.reject(new Error('404')) };
-    const err = await loadModel({ asset_id: 'a2', url: 'u' }, 1000, failing).catch((e) => e);
+    const err = await loadModel({ asset_id: 'a2', url: 'u' }, 1000, failing).catch(
+      (e: unknown) => e,
+    );
     expect(failWords(err)).toBe(MODEL_COPY.failed);
     const never = { loadAsync: () => new Promise<{ scene: THREE.Object3D }>(() => {}) };
-    const late = await loadModel({ asset_id: 'a3', url: 'u' }, 10, never).catch((e) => e);
+    const late = await loadModel({ asset_id: 'a3', url: 'u' }, 10, never).catch((e: unknown) => e);
     expect(failWords(late)).toBe(MODEL_COPY.timeout);
-    const ok = { loadAsync: async () => ({ scene: template() }) };
+    const ok = { loadAsync: () => Promise.resolve({ scene: template() }) };
     await expect(loadModel({ asset_id: 'a2', url: 'u' }, 1000, ok)).resolves.toBeTruthy();
   });
 });
@@ -135,12 +142,14 @@ describe('W2.09 reading the models', () => {
       ],
     };
     const seen: string[] = [];
-    const fetcher = (async (url: string) => {
+    const fetcher = ((url: string) => {
       seen.push(url);
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
     }) as unknown as typeof fetch;
     const r = await readVariantModels(['11111111-1111-4111-8111-111111111111'], fetcher);
     expect(seen[0]).toContain(
@@ -148,7 +157,8 @@ describe('W2.09 reading the models', () => {
     );
     expect(r.models.size).toBe(1);
     expect(r.refused.get('33333333-3333-4333-8333-333333333333')).toBe(MODEL_COPY.sizeOff);
-    const down = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
+    const down = (() =>
+      Promise.resolve(new Response('{}', { status: 500 }))) as unknown as typeof fetch;
     const none = await readVariantModels(['11111111-1111-4111-8111-111111111111'], down);
     expect(none.models.size).toBe(0);
   });

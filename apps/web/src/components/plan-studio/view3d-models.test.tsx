@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushFrames, installDom } from './canvas/test-harness';
 import { FurnitureFlag } from './furniture-flag';
+import type * as FurnitureModels from './3d/furniture-models';
 import { View3D } from './View3D';
 
 /**
@@ -38,7 +39,7 @@ vi.mock('three', async (orig) => {
 
 const load = vi.hoisted(() => ({ next: null as null | (() => Promise<unknown>) }));
 vi.mock('./3d/furniture-models', async (orig) => {
-  const real = await orig<typeof import('./3d/furniture-models')>();
+  const real = await orig<typeof FurnitureModels>();
   return { ...real, loadModel: () => load.next!() };
 });
 
@@ -75,7 +76,7 @@ function withSofa(): PlanScene {
       { ...sofa, item: { kind: 'catalogue', ref: VARIANT, variant_ref: VARIANT, label: 'Sofa' } },
       side,
     ],
-  } as PlanScene;
+  };
 }
 
 function models() {
@@ -100,6 +101,7 @@ async function mount(plan: PlanScene) {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
+  // eslint-disable-next-line @typescript-eslint/require-await -- act flushes the effects it starts
   await act(async () =>
     root!.render(
       createElement(
@@ -124,12 +126,13 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
+    vi.fn(() =>
+      Promise.resolve(
         new Response(JSON.stringify(models()), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         }),
+      ),
     ),
   );
 });
