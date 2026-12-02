@@ -234,11 +234,14 @@ export class EngineeringChecksService {
     for (const r of rows) {
       if (r.decision === 'rejected') continue;
       if (r.decision !== 'approved' || Number(r.subject_version) !== version) return [];
+      // Only a scoped approval with a staff-checked credential counts (AI3-10); the generic W0.04
+      // design approval does not check verification, so it never lifts the status.
+      if (!r.design_scope || !r.credential_ref) return [];
       return [
         {
-          scope: (r.design_scope ?? 'aesthetic') as DesignApprovalInput['scope'],
+          scope: r.design_scope as DesignApprovalInput['scope'],
           decision: 'approved',
-          approver_role: r.credential_ref?.startsWith('coa:') ? 'architect' : 'designer',
+          approver_role: r.credential_ref.startsWith('coa-checked:') ? 'architect' : 'designer',
         },
       ];
     }

@@ -10,6 +10,7 @@ import {
   WorkspaceProject,
   certificationClaims,
 } from '@tatva/contracts';
+import { createBlankScene, measurement } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -270,6 +271,73 @@ describe('AI3-10 engineering checks', () => {
     expect(run.design_status).toBe('preliminary_design');
   });
 
+  it('checks the room made from the project; only a scoped, credentialed approval lifts its status', async () => {
+    const id = await workspace(ho);
+    const onSite = { onSite: true };
+    const scene = {
+      ...createBlankScene({
+        name: 'Bedroom',
+        roomType: 'master_bedroom',
+        width: measurement(3_600, 'tape', onSite),
+        depth: measurement(4_200, 'tape', onSite),
+        ceilingHeight: measurement(2_900, 'tape', onSite),
+      }),
+    };
+    scene.objects = [
+      {
+        id: 'wardrobe-1',
+        catalog_id: 'wardrobe',
+        category: 'wardrobe',
+        label: 'Wardrobe',
+        x_mm: 900,
+        y_mm: 300,
+        rotation_deg: 0,
+        width_mm: 1_200,
+        depth_mm: 600,
+        height_mm: 2_100,
+        elevation_mm: 0,
+        material_id: null,
+        front_access: 'sliding_doors',
+        floor_layer: false,
+        locked: false,
+        group_id: null,
+      },
+    ];
+    const [room] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, kind, title, room_type, source_workspace_project_id, current_version)
+      VALUES (${ho.userId}, 'design', 'Bedroom', 'master_bedroom', ${id}, 1) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO design_versions (project_id, version, scene, validation, errors, warnings, readiness, created_by)
+      VALUES (${room!.id}, 1, ${JSON.stringify(scene)}::jsonb, '{}'::jsonb, 0, 0, 'ready_for_review', ${ho.userId})`;
+    const validate = async () =>
+      EngineeringCheckRun.parse(
+        (await api('post', `/workspace/projects/${id}/validate`, ho.token).send({}).expect(201))
+          .body,
+      );
+    const run = await validate();
+    expect(run.room).toEqual({ design_project_id: room!.id, version: 1 });
+    expect(run.records.map((r) => r.method_id)).toEqual(['rules.scene', 'storage.tip.ratio']);
+    expect(run.records[1]!.status).toBe('fail');
+    expect(run.records[1]!.inputs.find((i) => i.key === 'height_mm')!.source).toBe('template');
+    // Every size measured, but draft indicators never make it "Checked by Tatva".
+    expect(run.design_status).toBe('dimensioned_design');
+
+    const approval = (scope: string | null, credential: string | null, supersedes: string | null) =>
+      h.db.sql<{ id: string }[]>`
+        INSERT INTO approvals (subject_kind, subject_id, subject_version, scope, decision, approver_user_id,
+                               approver_role, approver_name_snapshot, wording_version, content_hash,
+                               supersedes_id, design_scope, credential_ref)
+        VALUES ('design_version', ${room!.id}, 1, 'design', 'approved', ${pro.userId}, 'professional',
+                'Sunil Rao', 'design-approve-v1', ${'b'.repeat(64)}, ${supersedes}, ${scope}, ${credential})
+        RETURNING id`;
+    // The generic W0.04 approval (no scope, no checked credential) does not lift it.
+    const [first] = await approval(null, null, null);
+    expect((await validate()).design_status).toBe('dimensioned_design');
+    // A scoped approval with a staff-checked credential does.
+    await approval('aesthetic', `verified-professional:${pro.proId}`, first!.id);
+    expect((await validate()).design_status).toBe('professionally_reviewed');
+  });
+
   it('with nothing to check it answers an empty run and records nothing', async () => {
     const id = await workspace(ho);
     const run = EngineeringCheckRun.parse(
@@ -382,7 +450,8 @@ describe('AI3-10 scoped approvals on the one approvals record', () => {
         ['superseded', 'aesthetic'],
         ['approved', 'structural'],
       ]);
-      expect(rows[2]!.credential_ref).toBe('coa:CA/2019/12345');
+      expect(rows[2]!.credential_ref).toBe(`coa-checked:${pro.proId}`);
+      expect(JSON.stringify(rows)).not.toContain('CA/2019/12345');
       expect(rows[2]!.validation_record_ids).toEqual([record]);
       const [audit] = await h.db.sql<{ after: { design_scope?: string } }[]>`
         SELECT after FROM audit_log WHERE entity_id = ${made.id} AND action = 'approval.record'`;

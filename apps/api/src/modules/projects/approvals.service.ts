@@ -411,8 +411,10 @@ export class ApprovalsService {
           fields: [{ field: 'validation_record_ids', rule: 'unknown' }],
         });
     }
+    // A reference to the staff-checked profile, never the registration number itself: the row is
+    // frozen, so a number written here could never be cleared on erasure.
     const credentialRef = checked
-      ? `coa:${pro.coa_registration_no}`.slice(0, 120)
+      ? `coa-checked:${pro.professional_id}`
       : `verified-professional:${pro.professional_id}`;
     return { designScope, credentialRef, validationRecordIds: ids };
   }
