@@ -76,8 +76,16 @@ export function SpecificationPanel({ accountPlanId }: { accountPlanId: string })
     else if (r.status === 404) setOff(true);
   }, [accountPlanId]);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let stopped = false;
+    void memberFetch(`/plans/${accountPlanId}/specification`, SpecificationList).then((r) => {
+      if (stopped) return;
+      if (r.ok) setList(r.data);
+      else if (r.status === 404) setOff(true);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [accountPlanId]);
 
   const subjectKind = (subject.split('|')[0] || null) as SpecSubjectKind | null;
   useEffect(() => {
