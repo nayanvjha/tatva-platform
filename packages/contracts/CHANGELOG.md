@@ -2,6 +2,21 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.01, exact product specification; version bump at merge)
+
+- Additive only. `specification.ts`: `SpecSubjectKind`, `SPEC_SUBJECT_SURFACE`, `SpecColourSystem`,
+  `SpecSourceKind`, `SpecLineState`, `SpecColourIn` with `colourSourceProblem`, `SpecColour`,
+  `SpecColourList`, `SpecColourQuery`, `SpecificationLineIn` (exactly one of variant, finish,
+  colour), `SpecProduct`, `SpecificationLine`, `SpecSubject`, `SpecificationList`,
+  `SpecOptionsQuery`, `SpecOptions`, `SPEC_CSV_COLUMNS`.
+- Routes: `GET /plans/{id}/specification`, `GET /plans/{id}/specification.csv`,
+  `GET /plans/{id}/specification/options`, `PUT` and `DELETE /plans/{id}/specification/lines/{lineId}`,
+  staff `GET` and `POST /admin/studio/catalogue/colours`.
+- Errors: `SPEC_CODE_UNSOURCED`, `SPEC_EXACT_REQUIRED`, `SPEC_SURFACE_MISMATCH`,
+  `SPEC_PRODUCT_RETIRED`, `SPEC_PRODUCT_NOT_FOUND`, `SPEC_SUBJECT_NOT_FOUND` (422), `SPEC_LOCKED`,
+  `SPEC_STALE` (409). Flag `plan_specification` (`features.plan_specification`, seed 111, off);
+  flag owners with `features.`: 64. OpenAPI regenerated.
+
 ## Unreleased (3 December 2026, Scenario 2 W2.10, combined A3 drawing set; version bump at merge)
 
 - Additive only. `PlanExportKind` gains `a3_set`. `A3SetInclude` (`plans`, `elevations`,

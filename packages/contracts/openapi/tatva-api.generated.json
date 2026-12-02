@@ -237,6 +237,14 @@
                   "ISSUE_NOT_FAILED",
                   "A3_SET_EMPTY",
                   "ISSUE_NOT_FOR_VERSION",
+                  "SPEC_CODE_UNSOURCED",
+                  "SPEC_EXACT_REQUIRED",
+                  "SPEC_SURFACE_MISMATCH",
+                  "SPEC_PRODUCT_RETIRED",
+                  "SPEC_PRODUCT_NOT_FOUND",
+                  "SPEC_SUBJECT_NOT_FOUND",
+                  "SPEC_LOCKED",
+                  "SPEC_STALE",
                   "PLAN_REVIEW_NOT_ELIGIBLE",
                   "PLAN_REVIEW_DUPLICATE",
                   "PLAN_REVIEW_STATE",
@@ -2724,6 +2732,34 @@
                   "missing"
                 ]
               },
+              "plan_specification": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "plan_saved_cameras": {
                 "type": "object",
                 "properties": {
@@ -3000,6 +3036,7 @@
                     "plan_input",
                     "plan_tape_measure",
                     "plan_ceilings",
+                    "plan_specification",
                     "plan_saved_cameras",
                     "plan_export_ifc",
                     "plan_export_boq_xlsx",
@@ -3116,6 +3153,7 @@
                     "plan_input",
                     "plan_tape_measure",
                     "plan_ceilings",
+                    "plan_specification",
                     "plan_saved_cameras",
                     "plan_export_ifc",
                     "plan_export_boq_xlsx",
@@ -3211,6 +3249,7 @@
                       "plan_input",
                       "plan_tape_measure",
                       "plan_ceilings",
+                      "plan_specification",
                       "plan_saved_cameras",
                       "plan_export_ifc",
                       "plan_export_boq_xlsx",
@@ -66761,6 +66800,643 @@
           "url_expires_at",
           "failure_reason",
           "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "SpecificationLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "room_floor",
+              "wall_face",
+              "ceiling",
+              "element"
+            ]
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "room_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orphan": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "proposed",
+              "locked"
+            ]
+          },
+          "requires_exact": {
+            "type": "boolean"
+          },
+          "sheen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coats": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_at_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "locked_at_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "variant",
+                  "finish",
+                  "colour"
+                ]
+              },
+              "maker": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sku": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "finish": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "family": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size_mm": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "width": {
+                    "type": "integer"
+                  },
+                  "depth": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "width",
+                  "depth",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "sheen": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retired": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "maker",
+              "code",
+              "sku",
+              "name",
+              "finish",
+              "family",
+              "size_mm",
+              "sheen",
+              "source",
+              "retired"
+            ],
+            "additionalProperties": false
+          },
+          "availability": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "as_of": {
+                "type": "string"
+              },
+              "cities": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "status",
+              "as_of",
+              "cities"
+            ],
+            "additionalProperties": false
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "subject_kind",
+          "subject_id",
+          "room_id",
+          "orphan",
+          "state",
+          "requires_exact",
+          "sheen",
+          "coats",
+          "notes",
+          "proposed_at_version",
+          "locked_at_version",
+          "product",
+          "availability",
+          "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "SpecificationList": {
+        "type": "object",
+        "properties": {
+          "current_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "plan_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject_kind": {
+                  "type": "string",
+                  "enum": [
+                    "room_floor",
+                    "wall_face",
+                    "ceiling",
+                    "element"
+                  ]
+                },
+                "subject_id": {
+                  "type": "string"
+                },
+                "room_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "orphan": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "proposed",
+                    "locked"
+                  ]
+                },
+                "requires_exact": {
+                  "type": "boolean"
+                },
+                "sheen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coats": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "proposed_at_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "locked_at_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "product": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "variant",
+                        "finish",
+                        "colour"
+                      ]
+                    },
+                    "maker": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sku": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "finish": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "family": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "size_mm": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "width": {
+                          "type": "integer"
+                        },
+                        "depth": {
+                          "type": "integer"
+                        },
+                        "height": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "width",
+                        "depth",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "sheen": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "retired": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "maker",
+                    "code",
+                    "sku",
+                    "name",
+                    "finish",
+                    "family",
+                    "size_mm",
+                    "sheen",
+                    "source",
+                    "retired"
+                  ],
+                  "additionalProperties": false
+                },
+                "availability": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "cities": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "as_of",
+                    "cities"
+                  ],
+                  "additionalProperties": false
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "plan_id",
+                "subject_kind",
+                "subject_id",
+                "room_id",
+                "orphan",
+                "state",
+                "requires_exact",
+                "sheen",
+                "coats",
+                "notes",
+                "proposed_at_version",
+                "locked_at_version",
+                "product",
+                "availability",
+                "updated_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 1000
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "room_floor",
+                    "wall_face",
+                    "ceiling",
+                    "element"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "room_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "room_id",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "current_version",
+          "lines",
+          "subjects"
+        ],
+        "additionalProperties": false
+      },
+      "SpecColour": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maker_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maker": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string",
+            "enum": [
+              "maker",
+              "ral",
+              "ncs"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sheen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "maker_published",
+              "licensed_table"
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maker_id",
+          "maker",
+          "system",
+          "code",
+          "name",
+          "base",
+          "sheen",
+          "source_kind",
+          "source_ref"
+        ],
+        "additionalProperties": false
+      },
+      "SpecColourList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maker_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maker": {
+                  "type": "string"
+                },
+                "system": {
+                  "type": "string",
+                  "enum": [
+                    "maker",
+                    "ral",
+                    "ncs"
+                  ]
+                },
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sheen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_kind": {
+                  "type": "string",
+                  "enum": [
+                    "maker_published",
+                    "licensed_table"
+                  ]
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "maker_id",
+                "maker",
+                "system",
+                "code",
+                "name",
+                "base",
+                "sheen",
+                "source_kind",
+                "source_ref"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       }
@@ -137155,6 +137831,1165 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification": {
+      "get": {
+        "operationId": "listPlanSpecification",
+        "summary": "The exact product lines of a plan, with an orphan flag against the current version",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecificationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification.csv": {
+      "get": {
+        "operationId": "planSpecificationCsv",
+        "summary": "The specification schedule as CSV (maker, code, SKU, finish, size, state)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The CSV file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification/options": {
+      "get": {
+        "operationId": "planSpecificationOptions",
+        "summary": "What a specification line may name for one kind of surface",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "room_floor",
+                "wall_face",
+                "ceiling",
+                "element"
+              ]
+            },
+            "required": true,
+            "name": "subject_kind",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Finishes, sourced colour codes and variants",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "finishes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": "string"
+                          },
+                          "sheen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "family",
+                          "sheen"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "string",
+                            "enum": [
+                              "maker",
+                              "ral",
+                              "ncs"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "base": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sheen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "enum": [
+                              "maker_published",
+                              "licensed_table"
+                            ]
+                          },
+                          "source_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "maker_id",
+                          "maker",
+                          "system",
+                          "code",
+                          "name",
+                          "base",
+                          "sheen",
+                          "source_kind",
+                          "source_ref"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "maker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "maker",
+                          "name",
+                          "code",
+                          "sku"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": [
+                    "finishes",
+                    "colours",
+                    "variants"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification/lines/{lineId}": {
+      "put": {
+        "operationId": "putPlanSpecificationLine",
+        "summary": "Create or replace one specification line that is not locked",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject_kind": {
+                    "type": "string",
+                    "enum": [
+                      "room_floor",
+                      "wall_face",
+                      "ceiling",
+                      "element"
+                    ]
+                  },
+                  "subject_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "variant_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "finish_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "colour_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "requires_exact": {
+                    "type": "boolean"
+                  },
+                  "sheen": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "coats": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "proposed"
+                    ]
+                  },
+                  "expected_updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "subject_kind",
+                  "subject_id",
+                  "requires_exact",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved line",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecificationLine"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (not exactly one product)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SPEC_LOCKED or SPEC_STALE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SPEC_EXACT_REQUIRED, SPEC_SURFACE_MISMATCH, SPEC_PRODUCT_RETIRED, SPEC_PRODUCT_NOT_FOUND or SPEC_SUBJECT_NOT_FOUND",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlanSpecificationLine",
+        "summary": "Remove a specification line that is not locked",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SPEC_LOCKED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/studio/catalogue/colours": {
+      "get": {
+        "operationId": "adminListSpecColours",
+        "summary": "Colour codes with their sources",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "maker_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "maker",
+                "ral",
+                "ncs"
+              ]
+            },
+            "required": false,
+            "name": "system",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The colour codes",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecColourList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminCreateSpecColour",
+        "summary": "Add a colour code with its source (a code without one is refused)",
+        "tags": [
+          "Admin Studio"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "maker_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "system": {
+                    "type": "string",
+                    "enum": [
+                      "maker",
+                      "ral",
+                      "ncs"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "base": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "sheen": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "source_kind": {
+                    "type": "string",
+                    "enum": [
+                      "maker_published",
+                      "licensed_table"
+                    ]
+                  },
+                  "source_ref": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "maker_id",
+                  "system",
+                  "code",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The colour code",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecColour"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (also a missing X-Action-Reason)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session, or it ended",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ROLE_REQUIRED or CSRF_REJECTED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such maker)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_EXISTS (the maker already has this code)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "SPEC_CODE_UNSOURCED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "headers": {
               "X-Request-Id": {
                 "schema": {

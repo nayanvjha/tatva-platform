@@ -1881,6 +1881,9 @@ export const AI3_10_VALIDATION_TABLES = ['validation_methods', 'validation_recor
 /** AI3-12 (0108): dataset signals kept only with consent. */
 export const AI3_12_DATASET_TABLES = ['design_revisions', 'ai_preference_pairs'] as const;
 
+/** Scenario 2 W3.01 (0110): exact product specification lines and sourced colour codes. */
+export const W3_01_SPECIFICATION_TABLES = ['spec_colours', 'spec_items'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1951,6 +1954,7 @@ export const ALL_TABLES = [
   ...AI3_09_FURNITURE_TABLES,
   ...AI3_10_VALIDATION_TABLES,
   ...AI3_12_DATASET_TABLES,
+  ...W3_01_SPECIFICATION_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4730,4 +4734,43 @@ export const aiPreferencePairs = pgTable('ai_preference_pairs', {
   consentVersion: text('consent_version').notNull(),
   withdrawnAt: tstz('withdrawn_at'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W3.01 (0110): one paint or colour code of a maker, always with its source. */
+export const specColours = pgTable('spec_colours', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  makerId: uuid('maker_id')
+    .notNull()
+    .references(() => catalogueMakers.id, { onDelete: 'restrict' }),
+  system: text('system').notNull(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  base: text('base'),
+  sheen: text('sheen'),
+  sourceKind: text('source_kind').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W3.01 (0110): one specification line of a plan (exactly one product reference). */
+export const specItems = pgTable('spec_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  proposedAtVersion: integer('proposed_at_version'),
+  lockedAtVersion: integer('locked_at_version'),
+  subjectKind: text('subject_kind').notNull(),
+  subjectId: text('subject_id').notNull(),
+  variantId: uuid('variant_id').references(() => catalogueVariants.id, { onDelete: 'restrict' }),
+  finishId: uuid('finish_id').references(() => catalogueFinishes.id, { onDelete: 'restrict' }),
+  colourId: uuid('colour_id').references(() => specColours.id, { onDelete: 'restrict' }),
+  requiresExact: boolean('requires_exact').notNull().default(false),
+  sheen: text('sheen'),
+  coats: smallint('coats'),
+  notes: text('notes'),
+  state: text('state').notNull().default('draft'),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
