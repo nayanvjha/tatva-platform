@@ -128,6 +128,33 @@ export class WorkspaceSpecService {
     return buildDesignSpec({ ...input, knowledge });
   }
 
+  /**
+   * AI3-10: the room the spec reads (same fixed rule), with its current version, for the
+   * engineering checks. Null when the project has no room yet.
+   */
+  async specRoom(
+    userId: string,
+    project: ProjectRow,
+  ): Promise<{
+    designProjectId: string;
+    title: string;
+    version: number;
+    scene: DesignSceneAny;
+  } | null> {
+    const { room } = await this.pick(userId, project);
+    if (!room) return null;
+    const [row] = await this.db.sql<{ current_version: number }[]>`
+      SELECT current_version FROM design_projects
+       WHERE id = ${room.designProjectId} AND owner_user_id = ${userId} AND deleted_at IS NULL`;
+    if (!row) return null;
+    return {
+      designProjectId: room.designProjectId,
+      title: room.title,
+      version: Number(row.current_version),
+      scene: room.scene,
+    };
+  }
+
   private async pick(
     userId: string,
     project: ProjectRow,

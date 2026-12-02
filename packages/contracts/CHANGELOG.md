@@ -11,6 +11,27 @@ Records every contract change with date and reason (08 §1.18).
 - `PlanGlbQuery` (`version`, optional) for `GET /plans/{id}/exports/glb` (model/gltf-binary; 404 for
   a plan the caller cannot read, 413 when embedded models exceed the export budget).
 
+
+## Unreleased (2 December 2026, AI3-10, engineering validation records and approvals; version bump at merge)
+
+- Additive only; no existing field changed or removed. `Approval` (the history list) is unchanged,
+  so installed phones that parse it strictly are not affected.
+- `engineering-checks.ts` (new): the methods library ids and versions (`beam.ss.udl`,
+  `storage.tip.ratio`, `chair.base.overhang`, `rules.scene`, `rules.furniture`, all version 1),
+  `EngineeringMethodStatus`, `EngineeringCheckStatus` (`pass`, `fail`, `incomplete`),
+  `EngineeringInputSource` (an `estimate` or a Tatva AI `proposal` never supports a pass),
+  `EngineeringCheckRecord`, `EngineeringCheckRun`, `EngineeringCheckLatest`, the strict
+  `ValidateProjectRequest` with `MemberCheckItem` (shelf with books only, storage unit, chair),
+  `ProductionApproversSetting` (`nobody` or `verified_with_checked_registration`) and the member
+  words (`ENGINEERING_STATUS_LABELS`, `ENGINEERING_NEEDS_ENGINEER`, `ENGINEERING_INDICATOR_NOTE`;
+  never "passes", "safe" or "certified").
+- `approvals.ts`: `ApprovalCreate` gains optional `design_scope` (`DesignApprovalScope`) and
+  `validation_record_ids` (1 to 50 uuids), for a verified professional's scoped design approval
+  with wording `design-scope-approve-v1` (`@tatva/core`).
+- `feature-flags.ts`: flag `validation_records` (`features.validation_records`, requires
+  `design_spec`; seed 107 stores it off).
+- OpenAPI: `GET /workspace/projects/{id}/validation` and `POST /workspace/projects/{id}/validate`;
+  `POST /home-projects/{id}/approvals` documents 400 and 403.
 ## Unreleased (2 December 2026, Scenario 2 W2.07, ceiling plans; version bump at merge)
 
 - Additive only. `PlanCeilingFeature` (`id`, `kind` cove | drop, `offset_mm` 50 to 3,000,

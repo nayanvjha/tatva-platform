@@ -18,6 +18,8 @@ import { WorkspaceMoodboardService } from './workspace-moodboard.service';
 import { WorkspaceSpatialController } from './workspace-spatial.controller';
 import { WorkspaceSpecController } from './workspace-spec.controller';
 import { WorkspaceSpecService } from './workspace-spec.service';
+import { EngineeringChecksController } from './engineering-checks.controller';
+import { EngineeringChecksService } from './engineering-checks.service';
 import { FurnitureSpecController } from './furniture-spec.controller';
 import { FurnitureSpecService } from './furniture-spec.service';
 
@@ -33,6 +35,7 @@ import { FurnitureSpecService } from './furniture-spec.service';
     WorkspaceSpatialController,
     WorkspaceSpecController,
     FurnitureSpecController,
+    EngineeringChecksController,
   ],
   providers: [
     WorkspaceService,
@@ -46,6 +49,7 @@ import { FurnitureSpecService } from './furniture-spec.service';
     ConceptProductsService,
     WorkspaceSpecService,
     FurnitureSpecService,
+    EngineeringChecksService,
   ],
   exports: [WorkspaceStylesService],
 })

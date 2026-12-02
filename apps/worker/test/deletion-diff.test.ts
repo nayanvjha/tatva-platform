@@ -439,6 +439,12 @@ async function seedEverything(): Promise<void> {
   // AI3-09 (0106): a furniture spec in the person's project (their words).
   await sql`INSERT INTO furniture_specs (owner_id, project_id, category, title, brief)
             VALUES (${erased}, ${project!.id}, 'chair', 'Oak chair', 'Dining chair in oak')`;
+  // AI3-10 (0107): a check record of a shelf the person typed.
+  await sql`INSERT INTO validation_records (owner_id, project_id, run_id, subject_kind, subject_label, layer,
+                                            method_id, method_version, code_version, inputs, input_sources,
+                                            result, status)
+            VALUES (${erased}, ${project!.id}, gen_random_uuid(), 'member_item', 'Shelf', 4, 'beam.ss.udl', '1',
+                    'checks-1', '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 'incomplete')`;
   await sql`INSERT INTO ai_run_events (run_id, step, started_at) VALUES (${aiRun!.id}, 'resolve_inputs', now())`;
 
   // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the

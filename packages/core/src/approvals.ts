@@ -54,6 +54,28 @@ export const DESIGN_APPROVAL_WORDING_VERSION = 'design-approve-v1';
 export const designApprovalWording = (title: string, version: number) =>
   `I approve ${title}, version ${version}, as the design to work from. This is my own choice; it is not a contract and no money moves through Tatva.`;
 
+/**
+ * AI3-10: a verified professional's approval of a studio design version with a named scope
+ * (42/05 layer 6). The scope words say how far it reaches. Structural and construction scopes use
+ * the same words but stay closed (`validation.production_approvers` nobody) until counsel reviews
+ * this wording (B-14). The words never say "certified" or "safe".
+ */
+export const DESIGN_SCOPE_APPROVAL_WORDING_VERSION = 'design-scope-approve-v1';
+export const DESIGN_SCOPE_WORDS = {
+  aesthetic: 'its look and finishes',
+  dimensional: 'its sizes and layout',
+  structural: 'its structure, as a qualified professional, after reading its Tatva check records',
+  construction:
+    'making and building it, as a qualified professional, after reading its Tatva check records',
+} as const;
+export type DesignScopeWord = keyof typeof DESIGN_SCOPE_WORDS;
+export const designScopeApprovalWording = (
+  title: string,
+  version: number,
+  scope: DesignScopeWord,
+) =>
+  `I approve ${title}, version ${version}, for ${DESIGN_SCOPE_WORDS[scope]}. Tatva checks are indicators, not tests; this approval is my own professional decision.`;
+
 /** The estimate's wording version for approvals rows (the accept route has no wording of its own). */
 export const ESTIMATE_APPROVAL_WORDING_VERSION = 'estimate-accept-v1';
 export const REDESIGN_APPROVAL_WORDING_VERSION = 'redesign-approve-v1';

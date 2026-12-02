@@ -23,6 +23,8 @@ import {
   ROOM_ANALYSIS_JSON_SCHEMA,
   SPATIAL_EXPLANATION_JSON_SCHEMA,
   FURNITURE_SPEC_PROMPT_SCHEMA,
+  ENGINEERING_METHOD_IDS,
+  ENGINEERING_METHOD_VERSIONS,
 } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
@@ -153,6 +155,7 @@ describe('migrations', () => {
       '0104',
       '0105',
       '0106',
+      '0107',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -259,7 +262,8 @@ describe('seeds', () => {
     // AI3-07's seed 102 adds prompt rows only (no settings row, no route).
     // AI3-08 adds `features.design_spec` (seed 105).
     // AI3-09 adds `features.furniture_spec` (seed 106).
-    expect(settingsCount?.n).toBe(168);
+    // AI3-10 adds `features.validation_records` and `validation.production_approvers` (seed 107).
+    expect(settingsCount?.n).toBe(170);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
@@ -3828,6 +3832,102 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
     const [left] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM furniture_specs WHERE owner_id = ${u!.id}`;
+    expect(left!.n).toBe(0);
+  });
+  it('AI3-10 (0107, seed 107): validation methods and records, scoped approvals', async () => {
+    const [flag] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'features.validation_records'`;
+    expect(flag!.value).toEqual({ enabled: false });
+    const [policy] = await temp.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'validation.production_approvers'`;
+    expect(policy!.value).toEqual({ policy: 'nobody' });
+    const methods = await temp.sql<{ id: string; version: string; status: string }[]>`
+      SELECT id, version, status FROM validation_methods ORDER BY id`;
+    expect(methods.map((m) => m.id)).toEqual([...ENGINEERING_METHOD_IDS].sort());
+    for (const m of methods) {
+      expect(m.version).toBe(
+        ENGINEERING_METHOD_VERSIONS[m.id as keyof typeof ENGINEERING_METHOD_VERSIONS],
+      );
+      expect(m.status).toBe('draft');
+    }
+    // An approved method names who approved it.
+    await expect(temp.sql`
+      INSERT INTO validation_methods (id, version, title, layer, description, status)
+      VALUES ('test.method', '1', 'Test', 4, 'Test', 'approved')`).rejects.toThrow(
+      /validation_methods_approved_ck/,
+    );
+
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001071') RETURNING id`;
+    const [p] = await temp.sql<{ id: string }[]>`
+      INSERT INTO design_projects (owner_user_id, kind, title, room_type)
+      VALUES (${u!.id}, 'workspace', 'Shelves', 'living') RETURNING id`;
+    const record = (status: string, sources: unknown[], missing: unknown[] = []) => temp.sql`
+      INSERT INTO validation_records (owner_id, project_id, run_id, subject_kind, subject_label, layer,
+                                      method_id, method_version, code_version, inputs, input_sources,
+                                      missing, result, status)
+      VALUES (${u!.id}, ${p!.id}, gen_random_uuid(), 'member_item', 'Shelf', 4, 'beam.ss.udl', '1',
+              'checks-1', '[]'::jsonb, ${JSON.stringify(sources)}::jsonb, ${JSON.stringify(missing)}::jsonb,
+              '{}'::jsonb, ${status})
+      RETURNING id`;
+    // A pass never rests on an estimate, a Tatva AI proposal or a missing input.
+    await expect(record('pass', [{ key: 'span_mm', source: 'estimate' }])).rejects.toThrow(
+      /validation_records_pass_ck/,
+    );
+    await expect(record('pass', [{ key: 'span_mm', source: 'proposal' }])).rejects.toThrow(
+      /validation_records_pass_ck/,
+    );
+    await expect(record('pass', [{ key: 'span_mm', source: null }])).rejects.toThrow(
+      /validation_records_pass_ck/,
+    );
+    await expect(record('pass', [{ key: 'span_mm', source: 'member' }], ['Depth'])).rejects.toThrow(
+      /validation_records_pass_ck/,
+    );
+    const [ok] = await record('pass', [{ key: 'span_mm', source: 'member' }]);
+    await record('incomplete', [{ key: 'span_mm', source: 'estimate' }], ['Span']);
+    // Records are never changed.
+    await expect(
+      temp.sql`UPDATE validation_records SET status = 'fail' WHERE id = ${ok!.id}`,
+    ).rejects.toThrow(/never changed/);
+
+    // Scoped approvals live on the one approvals table.
+    const hash = 'a'.repeat(64);
+    const approval = (
+      role: string,
+      scope: string | null,
+      credential: string | null,
+      ids: string[],
+    ) =>
+      temp.sql`
+        INSERT INTO approvals (subject_kind, subject_id, subject_version, scope, decision, approver_user_id,
+                               approver_role, approver_name_snapshot, wording_version, content_hash,
+                               design_scope, credential_ref, validation_record_ids)
+        VALUES ('design_version', gen_random_uuid(), 1, 'design', 'approved', ${u!.id}, ${role}, 'A Person',
+                'design-scope-approve-v1', ${hash}, ${scope}, ${credential}, ${ids}::uuid[])
+        RETURNING id`;
+    await expect(approval('homeowner', 'aesthetic', null, [])).rejects.toThrow(
+      /approvals_design_scope_ck/,
+    );
+    await expect(approval('professional', 'structural', null, [ok!.id])).rejects.toThrow(
+      /approvals_production_ck/,
+    );
+    await expect(approval('professional', 'construction', 'coa:CA/2020/1', [])).rejects.toThrow(
+      /approvals_production_ck/,
+    );
+    const [a] = await approval('professional', 'structural', 'coa:CA/2020/1', [ok!.id]);
+    await approval('professional', 'aesthetic', null, []);
+    // The freeze trigger covers the new columns.
+    await expect(
+      temp.sql`UPDATE approvals SET design_scope = 'aesthetic' WHERE id = ${a!.id}`,
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      temp.sql`UPDATE approvals SET validation_record_ids = '{}' WHERE id = ${a!.id}`,
+    ).rejects.toThrow(/append-only/);
+
+    // The records go with the project.
+    await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM validation_records WHERE owner_id = ${u!.id}`;
     expect(left!.n).toBe(0);
   });
 });

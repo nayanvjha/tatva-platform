@@ -195,12 +195,18 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     path: '/home-projects/{id}/approvals',
     operationId: 'createProjectApproval',
     summary:
-      'The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04)',
+      'The owner or the project professional approves or rejects a plan or studio design version in the project (W0.04). AI3-10: a verified professional may name the design scope and the validation records read',
     tags,
     security,
     request: { params: project, body: json(ApprovalCreate) },
     responses: {
       201: ok('Recorded', registry.register('Approval', Approval)),
+      400: error(
+        'VALIDATION_FAILED (AI3-10: a scope on anything but a design version, by a homeowner, an unknown wording version or record id)',
+      ),
+      403: error(
+        'FORBIDDEN (AI3-10: the professional is not verified, or a structural or construction scope is closed)',
+      ),
       404: missing,
       409: error('APPROVAL_CONFLICT, APPROVAL_STALE'),
       429: limited,

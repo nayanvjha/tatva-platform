@@ -1,4 +1,5 @@
 import { z } from './zod';
+import { DesignApprovalScope } from './design-status';
 
 const isoInstant = z.iso.datetime({ offset: false });
 const id = z.uuid();
@@ -69,6 +70,16 @@ export const ApprovalCreate = z
     scope: z.literal('design'),
     decision: z.enum(['approved', 'rejected']),
     wording_version: z.string().min(1).max(40),
+    /**
+     * AI3-10: a verified professional's approval of a studio design version names how far it
+     * reaches (42/05 layer 6). Only with `design_version`, by the project's professional, while
+     * `features.validation_records` is on; the wording version is then `design-scope-approve-v1`.
+     * `structural` and `construction` also need `validation.production_approvers` (nobody by seed)
+     * and at least one validation record of that version.
+     */
+    design_scope: DesignApprovalScope.optional(),
+    /** AI3-10: the validation records of this design version the professional read. */
+    validation_record_ids: z.array(id).min(1).max(50).optional(),
   })
   .strict();
 export type ApprovalCreate = z.infer<typeof ApprovalCreate>;

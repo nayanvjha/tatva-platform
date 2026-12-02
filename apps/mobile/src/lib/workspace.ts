@@ -22,6 +22,9 @@ import {
   DesignSpec,
   DesignSpecExport,
   FurnitureSpecList,
+  EngineeringCheckLatest,
+  EngineeringCheckRun,
+  type ValidateProjectRequest,
   FurnitureSpecView,
   type CreateFurnitureSpecInput,
   type UpdateFurnitureSpec,
@@ -317,6 +320,26 @@ export const workspaceApi = {
       screenId: WS_SCREEN.project,
       signal: o.signal,
     }),
+  /** AI3-10: the newest engineering check run (404 while the switch is off). */
+  engineeringChecks: (id: string, o: Opts = {}) =>
+    call(`/workspace/projects/${enc(id)}/validation`, {
+      schema: EngineeringCheckLatest,
+      screenId: WS_SCREEN.project,
+      signal: o.signal,
+    }),
+  /** AI3-10: run the Tatva checks in code (no Tatva AI call); one key per press. */
+  validateProject: async (id: string, body: ValidateProjectRequest, pressId: string) => {
+    const action = `ws-validate:${id}:${pressId}`;
+    const r = await call(`/workspace/projects/${enc(id)}/validate`, {
+      method: 'POST',
+      body,
+      schema: EngineeringCheckRun,
+      idempotencyKey: keys.keyFor(action),
+      screenId: WS_SCREEN.project,
+    });
+    if (r.ok) keys.release(action);
+    return r;
+  },
   /** AI3-09: the project's furniture specs (404 while the switch is off). */
   furnitureSpecs: (id: string, o: Opts = {}) =>
     call(`/workspace/projects/${enc(id)}/furniture-specs`, {

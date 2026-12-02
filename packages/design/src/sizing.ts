@@ -1,5 +1,6 @@
 import type { DesignSceneAny, SceneObject, ValidationFinding, WallSide } from '@tatva/contracts';
 import { footprint, overlaps, polygonInsideRect, type Polygon } from './geometry';
+import { beamSsUdlDeflection } from './beam';
 import { libraryMaterial } from './library';
 import { solidPolygons, wallSpan } from './outline';
 import { type RuleSet, rulesForScene } from './rules';
@@ -258,11 +259,14 @@ function panelFor(materialId: string): SeatPanel {
 export function seatSpan(lengthMm: number, depthMm: number, panel: SeatPanel, people: number) {
   const a = BENCH_ASSUMPTIONS;
   const p = SEAT_PANELS[panel];
-  const deflect = (span: number) => {
-    const w = (Math.max(1, people) * a.load_per_person_n) / lengthMm;
-    const i = (depthMm * p.thickness_mm ** 3) / 12;
-    return (5 * w * span ** 4) / (384 * p.e_mpa * i);
-  };
+  // AI3-10: the formula is the recorded method `beam.ss.udl@1` (engineering-checks.ts).
+  const deflect = (span: number) =>
+    beamSsUdlDeflection({
+      w_n_per_mm: (Math.max(1, people) * a.load_per_person_n) / lengthMm,
+      span_mm: span,
+      e_mpa: p.e_mpa,
+      i_mm4: (depthMm * p.thickness_mm ** 3) / 12,
+    });
   const span = lengthMm - 2 * a.leg_inset_mm;
   const d = deflect(span);
   const limit = span / a.deflection_ratio;

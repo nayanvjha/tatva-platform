@@ -2,6 +2,7 @@ import {
   DESIGN_SPEC_MAX_OPEN_ITEMS,
   DESIGN_SPEC_MAX_PIECES,
   deriveDesignStatus,
+  type DesignStatusInput,
   styleSpec,
   type ConceptDirection,
   type DesignOutputStatus,
@@ -31,15 +32,19 @@ import { libraryItem, libraryMaterial } from './library';
  */
 
 /** AI3-02: the status of one room made from a concept (moved here from the API in AI3-08). */
-export function roomDesignStatus(scene: DesignSceneAny | null): DesignOutputStatus {
-  if (!scene) return deriveDesignStatus({ hasDesign: true, sizes: [] });
+export function roomDesignStatus(
+  scene: DesignSceneAny | null,
+  /** AI3-10: the room's recorded approvals and its Tatva check result, when known. */
+  extra: Pick<DesignStatusInput, 'approvals' | 'validation'> = {},
+): DesignOutputStatus {
+  if (!scene) return deriveDesignStatus({ hasDesign: true, sizes: [], ...extra });
   const room = scene.room;
   const sizes: MeasurementState[] = [room.width, room.depth, room.ceiling_height]
     .filter(Boolean)
     .map((m) => m.state);
   for (const o of room.openings ?? []) if (o.width) sizes.push(o.width.state);
   for (const o of scene.objects ?? []) if (/^concept-\d{1,2}$/.test(o.id)) sizes.push('estimated');
-  return deriveDesignStatus({ hasDesign: true, sizes });
+  return deriveDesignStatus({ hasDesign: true, sizes, ...extra });
 }
 
 export interface DesignSpecConceptInput {

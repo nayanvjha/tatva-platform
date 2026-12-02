@@ -44,6 +44,7 @@ import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
 import { useProjectMemory } from './MemoryPanel';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
+import { ChecksPanel } from './ChecksPanel';
 import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
@@ -1289,6 +1290,8 @@ export function ProjectWorkspace({
                   <SpecPanel projectId={p.id} spec={spec} online={online} />
                   {/* AI3-09: furniture specs (hidden while their switch is off). */}
                   <FurniturePanel projectId={p.id} online={online} />
+                  {/* AI3-10: Tatva checks (hidden while their switch is off). */}
+                  <ChecksPanel projectId={p.id} online={online} />
                 </>
               ) : null
             }
