@@ -16,6 +16,7 @@ import {
 } from '@tatva/design';
 import { useState } from 'react';
 import { printBoq } from './boq-print';
+import { DrawingSetCard } from './DrawingSetCard';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
@@ -266,6 +267,7 @@ export function ExportDialog({
       ) : null}
       <div className={styles.grid2}>
         <DrawingSheetsCard account={sheets} />
+        <DrawingSetCard account={sheets} />
         <button type="button" className={`${styles.card}`} onClick={pdf}>
           <span className={styles.cardTitle}>Quick print (this browser)</span>
           <span className={styles.caption}>

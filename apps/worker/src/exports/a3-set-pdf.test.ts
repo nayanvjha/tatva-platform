@@ -14,7 +14,13 @@ import {
 } from './a3-set-pdf';
 
 /** Scenario 2 W2.10: sheet numbering, index order, omission notes and title block lines. */
-const ALL: A3SetInclude = { plans: true, elevations: true, sections: true, rcp: true, schedules: true };
+const ALL: A3SetInclude = {
+  plans: true,
+  elevations: true,
+  sections: true,
+  rcp: true,
+  schedules: true,
+};
 
 /** The benchmark home with two section lines across it and a cove in the living room. */
 function benchmarkWithViews(): PlanScene {
@@ -79,7 +85,8 @@ describe('W2.10 set plan', () => {
     expect(sheets.filter((s) => s.kind === 'elevation').length).toBeGreaterThanOrEqual(5);
     expect(omitted).toEqual([]);
     // Drawing sheets have a standard scale; schedules have none.
-    for (const s of sheets) expect(s.kind === 'schedules' ? s.scale === null : s.scale! > 0).toBe(true);
+    for (const s of sheets)
+      expect(s.kind === 'schedules' ? s.scale === null : s.scale! > 0).toBe(true);
   });
 
   it('AC-03: with no section lines the index notes it and no section sheet is planned', () => {
@@ -105,11 +112,7 @@ describe('W2.10 set plan', () => {
       include: { ...ALL, elevations: false, rcp: false },
       rcpOff: true,
     });
-    expect(omitted).toEqual([
-      A3_NOT_INCLUDED('Elevations'),
-      a3SectionEmpty('Outside'),
-      A3_RCP_OFF,
-    ]);
+    expect(omitted).toEqual([A3_NOT_INCLUDED('Elevations'), a3SectionEmpty('Outside'), A3_RCP_OFF]);
     expect([...new Set(sheets.map((s) => s.kind))]).toEqual(['plan', 'schedules']);
   });
 });

@@ -236,7 +236,11 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
   const levels = sheetLevels(scene, null);
   const analyses = new Map(levels.map((l) => [l.id, analysePlan(scene, l.id)] as const));
   const frame = planFrame(scene, levels, analyses);
-  const planScale = chooseScaleIn(frame.maxX - frame.minX, frame.maxY - frame.minY, drawingAreaOf(g));
+  const planScale = chooseScaleIn(
+    frame.maxX - frame.minX,
+    frame.maxY - frame.minY,
+    drawingAreaOf(g),
+  );
   const sheets: PlannedSheet[] = [];
   const omitted: string[] = [];
   const add = (s: Omit<PlannedSheet, 'number'>) => {
@@ -306,7 +310,8 @@ export function planA3Set(spec: Pick<A3SetSpec, 'scene' | 'include' | 'rcpOff'>)
   }
 
   // Reflected ceiling plans: one per level with a closed room, at the plans' scale.
-  if (!include.rcp) omitted.push(spec.rcpOff ? A3_RCP_OFF : A3_NOT_INCLUDED('Reflected ceiling plans'));
+  if (!include.rcp)
+    omitted.push(spec.rcpOff ? A3_RCP_OFF : A3_NOT_INCLUDED('Reflected ceiling plans'));
   else {
     let any = false;
     for (const level of levels) {
@@ -374,10 +379,19 @@ interface SetHead {
 }
 
 /** The set frame: border, a title block with the set lines, and the notes strip. */
-function setFrame(sheet: Sheet, spec: A3SetSpec, head: SetHead, northLine: string, replaced: boolean) {
+function setFrame(
+  sheet: Sheet,
+  spec: A3SetSpec,
+  head: SetHead,
+  northLine: string,
+  replaced: boolean,
+) {
   const { g, fonts } = sheet;
   sheet.rect(0, 0, g.w, g.h, { fill: PAPER });
-  sheet.rect(g.margin, g.margin, g.w - 2 * g.margin, g.h - 2 * g.margin, { stroke: INK, width: 0.8 });
+  sheet.rect(g.margin, g.margin, g.w - 2 * g.margin, g.h - 2 * g.margin, {
+    stroke: INK,
+    width: 0.8,
+  });
   const tx = g.w - g.margin - g.titleW;
   const ty = g.h - g.margin - g.titleH;
   sheet.rect(tx, ty, g.titleW, g.titleH, { stroke: INK, width: 0.8 });
@@ -385,7 +399,13 @@ function setFrame(sheet: Sheet, spec: A3SetSpec, head: SetHead, northLine: strin
   const lh = g.body * 1.42;
   const width = g.titleW - 16;
   let y = ty + g.title + 8;
-  sheet.text(clip(spec.planName, fonts.spectral, g.title, width, fonts.chars), tx + 8, y, g.title, fonts.spectral);
+  sheet.text(
+    clip(spec.planName, fonts.spectral, g.title, width, fonts.chars),
+    tx + 8,
+    y,
+    g.title,
+    fonts.spectral,
+  );
   y += lh + 3;
   const lines = titleBlockLines(spec, head, northLine);
   for (const l of lines) {
@@ -408,7 +428,10 @@ function setFrame(sheet: Sheet, spec: A3SetSpec, head: SetHead, northLine: strin
     ...(replaced ? [SHEET_REPLACED_NOTE] : []),
   ];
   const room = Math.floor((g.titleH - g.body * 2.2 - lh - 2) / lh);
-  const shown = notes.length > room ? [...notes.slice(0, room - 1), `${notes.length - room + 1} more notes on the drawing.`] : notes;
+  const shown =
+    notes.length > room
+      ? [...notes.slice(0, room - 1), `${notes.length - room + 1} more notes on the drawing.`]
+      : notes;
   for (const n of shown) {
     sheet.text(clip(n, fonts.plex, g.body, nw - 16, fonts.chars), nx + 8, ny, g.body, fonts.plex);
     ny += lh;
@@ -420,7 +443,13 @@ function setFrame(sheet: Sheet, spec: A3SetSpec, head: SetHead, northLine: strin
 export function titleBlockLines(
   spec: Pick<
     A3SetSpec,
-    'projectName' | 'revision' | 'version' | 'date' | 'outputLevelLabel' | 'approvalLine' | 'statusLabel'
+    | 'projectName'
+    | 'revision'
+    | 'version'
+    | 'date'
+    | 'outputLevelLabel'
+    | 'approvalLine'
+    | 'statusLabel'
   >,
   head: Pick<SetHead, 'number' | 'n' | 'total' | 'title' | 'scale'>,
   northLine: string,
@@ -439,7 +468,13 @@ export function titleBlockLines(
 
 function heading(sheet: Sheet, text: string) {
   const { g, fonts } = sheet;
-  sheet.text(clip(text, fonts.spectral, g.title, g.area.w, fonts.chars), g.area.x, g.area.y + g.title * 1.2, g.title, fonts.spectral);
+  sheet.text(
+    clip(text, fonts.spectral, g.title, g.area.w, fonts.chars),
+    g.area.x,
+    g.area.y + g.title * 1.2,
+    g.title,
+    fonts.spectral,
+  );
 }
 
 function drawCover(
@@ -478,7 +513,8 @@ function drawCover(
   let row = g.body * 1.7;
   const perCol = Math.max(1, Math.floor(avail / row) - 1);
   const cols = index.length > perCol ? 2 : 1;
-  if (cols === 2 && index.length > perCol * 2) row = Math.max(g.small * 1.3, avail / (Math.ceil(index.length / 2) + 1));
+  if (cols === 2 && index.length > perCol * 2)
+    row = Math.max(g.small * 1.3, avail / (Math.ceil(index.length / 2) + 1));
   const per = cols === 2 ? Math.ceil(index.length / 2) : index.length;
   const colW = leftW / cols - (cols === 2 ? 8 : 0);
   let maxY = rowsTop;
@@ -492,7 +528,13 @@ function drawCover(
     for (const e of index.slice(c * per, (c + 1) * per)) {
       ry += row;
       sheet.text(e.number, cx + 2, ry, g.body, fonts.plexMedium);
-      sheet.text(clip(e.title, fonts.plex, g.body, colW * 0.52, fonts.chars), cx + 2 + colW * 0.18, ry, g.body, fonts.plex);
+      sheet.text(
+        clip(e.title, fonts.plex, g.body, colW * 0.52, fonts.chars),
+        cx + 2 + colW * 0.18,
+        ry,
+        g.body,
+        fonts.plex,
+      );
       sheet.text(e.scale, cx + 2 + colW * 0.72, ry, g.body, fonts.plex);
       sheet.line({ x: cx, y: ry + row * 0.3 }, { x: cx + colW, y: ry + row * 0.3 }, 0.3, RULE);
     }
@@ -535,7 +577,13 @@ function drawCover(
     cx = rx;
     r.forEach((cell, i) => {
       const w = heads[i]?.w ?? 0.1;
-      sheet.text(clip(cell, fonts.plex, g.body, w * rw - 4, fonts.chars), cx + 2, ry, g.body, fonts.plex);
+      sheet.text(
+        clip(cell, fonts.plex, g.body, w * rw - 4, fonts.chars),
+        cx + 2,
+        ry,
+        g.body,
+        fonts.plex,
+      );
       cx += w * rw;
     });
     sheet.line({ x: rx, y: ry + rrow * 0.3 }, { x: rx + rw, y: ry + rrow * 0.3 }, 0.3, RULE);
@@ -555,7 +603,13 @@ function drawCover(
     const h = g.body * 4.2;
     sheet.rect(rx, top, rw, h, { stroke: INK, width: 0.8 });
     sheet.text(label, rx + 8, top + g.body * 1.6, g.small, fonts.plexMedium, SOFT);
-    sheet.text(clip(value, fonts.plexMedium, g.body * 1.15, rw - 16, fonts.chars), rx + 8, top + g.body * 3.3, g.body * 1.15, fonts.plexMedium);
+    sheet.text(
+      clip(value, fonts.plexMedium, g.body * 1.15, rw - 16, fonts.chars),
+      rx + 8,
+      top + g.body * 3.3,
+      g.body * 1.15,
+      fonts.plexMedium,
+    );
     return top + h + 10;
   };
   let sy = ry + rrow * 1.5;
@@ -579,8 +633,14 @@ function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGri
     const yb = cy + CELL_CAPTION + (ch - CELL_CAPTION - CELL_BELOW - h) / 2 + h;
     const X = (x: number) => x0 + x * k;
     const Z = (z: number) => yb - z * k;
-    const caption = `Wall ${i + 1} of ${ds.length}${d.finish ? `, ${d.finish}` : ''}`;
-    sheet.text(clip(caption, fonts.plexMedium, g.body, cw - 8, fonts.chars), cx + 4, cy + g.body * 1.3, g.body, fonts.plexMedium);
+    const caption = `Wall ${i + 1} of ${ds.length}${d.finish ? `, finish: ${d.finish}` : ''}`;
+    sheet.text(
+      clip(caption, fonts.plexMedium, g.body, cw - 8, fonts.chars),
+      cx + 4,
+      cy + g.body * 1.3,
+      g.body,
+      fonts.plexMedium,
+    );
     // The wall face and the floor line.
     sheet.rect(x0, yb - h, w, h, { fill: PAPER, stroke: INK, width: 0.8 });
     sheet.line({ x: x0 - 6, y: yb }, { x: x0 + w + 6, y: yb }, 1.4, WALL);
@@ -589,10 +649,23 @@ function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGri
       const oh = (o.head - o.sill) * k;
       sheet.rect(X(o.x0), Z(o.head), ow, oh, { fill: ROOM, stroke: INK, width: 0.5 });
       if (o.kind === 'window')
-        sheet.line({ x: X(o.x0), y: Z((o.sill + o.head) / 2) }, { x: X(o.x1), y: Z((o.sill + o.head) / 2) }, 0.3, SOFT);
+        sheet.line(
+          { x: X(o.x0), y: Z((o.sill + o.head) / 2) },
+          { x: X(o.x1), y: Z((o.sill + o.head) / 2) },
+          0.3,
+          SOFT,
+        );
       const label = o.kind === 'door' ? 'Door' : o.kind === 'window' ? 'Window' : 'Opening';
       if (fonts.plex.widthOfTextAtSize(label, g.small) < ow - 2 && oh > g.small * 2)
-        sheet.text(label, X((o.x0 + o.x1) / 2), Z(o.head) + g.small * 1.4, g.small, fonts.plex, SOFT, { align: 'centre' });
+        sheet.text(
+          label,
+          X((o.x0 + o.x1) / 2),
+          Z(o.head) + g.small * 1.4,
+          g.small,
+          fonts.plex,
+          SOFT,
+          { align: 'centre' },
+        );
     }
     for (const f of d.furniture) {
       const fw = (f.x1 - f.x0) * k;
@@ -600,16 +673,23 @@ function drawElevations(sheet: Sheet, ds: ElevationDrawing[], grid: ElevationGri
       sheet.rect(X(f.x0), Z(f.z1), fw, fh, { fill: PAPER, stroke: RULE, width: 0.5 });
       if (fh > g.small * 1.6 && fw > 12) {
         const t = clip(f.label, fonts.plex, g.small, fw - 4, fonts.chars);
-        sheet.text(t, X((f.x0 + f.x1) / 2), Z(f.z1) + g.small * 1.3, g.small, fonts.plex, INK, { align: 'centre' });
+        sheet.text(t, X((f.x0 + f.x1) / 2), Z(f.z1) + g.small * 1.3, g.small, fonts.plex, INK, {
+          align: 'centre',
+        });
       }
     }
     // Overall width below, clear height beside.
     const dy = yb + g.small * 2.2;
     sheet.line({ x: x0, y: dy - g.small * 0.9 }, { x: x0 + w, y: dy - g.small * 0.9 }, 0.4, SOFT);
-    sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.4, g.small, fonts.plex, INK, { align: 'centre' });
+    sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.4, g.small, fonts.plex, INK, {
+      align: 'centre',
+    });
     const dx = x0 + w + g.small * 1.2;
     sheet.line({ x: dx, y: yb - h }, { x: dx, y: yb }, 0.4, SOFT);
-    sheet.text(mm(d.height_mm), dx + g.small * 1.1, yb - h / 2, g.small, fonts.plex, INK, { align: 'centre', rotate: 90 });
+    sheet.text(mm(d.height_mm), dx + g.small * 1.1, yb - h / 2, g.small, fonts.plex, INK, {
+      align: 'centre',
+      rotate: 90,
+    });
   });
   return k;
 }
@@ -627,9 +707,21 @@ function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale) {
   const X = (x: number) => x0 + x * k;
   const Z = (v: number) => yb - (v - z.min) * k;
   for (const l of d.levels) {
-    sheet.line({ x: x0 - 12, y: Z(l.elevation_mm) }, { x: x0 + w + 12, y: Z(l.elevation_mm) }, 0.4, SOFT, [4, 3]);
+    sheet.line(
+      { x: x0 - 12, y: Z(l.elevation_mm) },
+      { x: x0 + w + 12, y: Z(l.elevation_mm) },
+      0.4,
+      SOFT,
+      [4, 3],
+    );
     sheet.text(
-      clip(`${l.name}, FFL ${l.elevation_mm >= 0 ? '+' : ''}${mm(l.elevation_mm)}`, fonts.plex, g.small, CELL_SIDE * 2 + 60, fonts.chars),
+      clip(
+        `${l.name}, FFL ${l.elevation_mm >= 0 ? '+' : ''}${mm(l.elevation_mm)}`,
+        fonts.plex,
+        g.small,
+        CELL_SIDE * 2 + 60,
+        fonts.chars,
+      ),
       x0 - 14,
       Z(l.elevation_mm) - 3,
       g.small,
@@ -641,7 +733,11 @@ function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale) {
   for (const c of d.cuts) {
     sheet.rect(X(c.x0), Z(c.z1), (c.x1 - c.x0) * k, (c.z1 - c.z0) * k, { fill: WALL });
     for (const gap of c.gaps)
-      sheet.rect(X(c.x0), Z(gap.z1), (c.x1 - c.x0) * k, (gap.z1 - gap.z0) * k, { fill: PAPER, stroke: INK, width: 0.3 });
+      sheet.rect(X(c.x0), Z(gap.z1), (c.x1 - c.x0) * k, (gap.z1 - gap.z0) * k, {
+        fill: PAPER,
+        stroke: INK,
+        width: 0.3,
+      });
   }
   for (const c of d.ceilings) {
     if (!c.closed) continue;
@@ -649,15 +745,28 @@ function drawSection(sheet: Sheet, d: SectionDrawing, s: StandardScale) {
     const span = (c.x1 - c.x0) * k;
     const label = `${c.room}, CH ${mm(c.clear_mm)}`;
     const t = clip(label, fonts.plex, g.small, span - 6, fonts.chars);
-    if (span > 30) sheet.text(t, X((c.x0 + c.x1) / 2), Z(c.z) + g.small * 1.5, g.small, fonts.plex, INK, { align: 'centre' });
+    if (span > 30)
+      sheet.text(t, X((c.x0 + c.x1) / 2), Z(c.z) + g.small * 1.5, g.small, fonts.plex, INK, {
+        align: 'centre',
+      });
   }
   for (const st of d.stairs) {
     sheet.line({ x: X(st.x0), y: Z(st.z0) }, { x: X(st.x1), y: Z(st.z1) }, 0.8, INK);
-    sheet.text(`${st.risers} risers`, X((st.x0 + st.x1) / 2), Z((st.z0 + st.z1) / 2) - 4, g.small, fonts.plex, SOFT, { align: 'centre' });
+    sheet.text(
+      `${st.risers} risers`,
+      X((st.x0 + st.x1) / 2),
+      Z((st.z0 + st.z1) / 2) - 4,
+      g.small,
+      fonts.plex,
+      SOFT,
+      { align: 'centre' },
+    );
   }
   const dy = yb + g.small * 2.4;
   sheet.line({ x: x0, y: dy - g.small }, { x: x0 + w, y: dy - g.small }, 0.4, SOFT);
-  sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.3, g.small, fonts.plex, INK, { align: 'centre' });
+  sheet.text(mm(d.width_mm), x0 + w / 2, dy + g.small * 0.3, g.small, fonts.plex, INK, {
+    align: 'centre',
+  });
   return k;
 }
 
@@ -691,14 +800,31 @@ function drawRcp(sheet: Sheet, d: RcpDrawing, frame: Bounds, s: StandardScale) {
       `CH ${mm(r.height_mm)}`,
       ...(r.finish ? [r.finish] : []),
       ...r.features.map(
-        (f) => `${f.kind === 'cove' ? 'Cove' : 'Drop'} ${mm(f.offset_mm)} in, ${mm(f.depth_mm)} deep`,
+        (f) =>
+          `${f.kind === 'cove' ? 'Cove' : 'Drop'} ${mm(f.offset_mm)} in, ${mm(f.depth_mm)} deep`,
       ),
     ];
     const xs = r.outline.map((p) => T(p).x);
     const roomW = Math.max(...xs) - Math.min(...xs) - 6;
-    sheet.text(clip(r.name, fonts.plexMedium, g.small, roomW, fonts.chars), at.x, at.y - g.small * 0.6, g.small, fonts.plexMedium, INK, { align: 'centre' });
+    sheet.text(
+      clip(r.name, fonts.plexMedium, g.small, roomW, fonts.chars),
+      at.x,
+      at.y - g.small * 0.6,
+      g.small,
+      fonts.plexMedium,
+      INK,
+      { align: 'centre' },
+    );
     tags.forEach((t, i) =>
-      sheet.text(clip(t, fonts.plex, g.small, roomW, fonts.chars), at.x, at.y + g.small * (0.8 + i * 1.25), g.small, fonts.plex, SOFT, { align: 'centre' }),
+      sheet.text(
+        clip(t, fonts.plex, g.small, roomW, fonts.chars),
+        at.x,
+        at.y + g.small * (0.8 + i * 1.25),
+        g.small,
+        fonts.plex,
+        SOFT,
+        { align: 'centre' },
+      ),
     );
   }
   return k;
@@ -745,9 +871,7 @@ export async function renderA3Set(
     ...planned.tables.flatMap((t) => t.rows.flat()),
     ...spec.revisions.flat(),
   ];
-  const replaced = planTexts.some(
-    (t) => printable(t, fonts.chars) !== t.replace(/[\n\t]/g, ' '),
-  );
+  const replaced = planTexts.some((t) => printable(t, fonts.chars) !== t.replace(/[\n\t]/g, ' '));
 
   await hooks.onTotal?.(total);
   const drawn: A3DrawnSheet[] = [];
@@ -778,25 +902,43 @@ export async function renderA3Set(
     (sheet) => drawCover(sheet, spec, index, planned.omitted),
   );
   for (const s of planned.sheets) {
-    await page({ number: s.number, title: s.title, scale: s.scale, notes: s.notes }, s.kind, (sheet) => {
-      // The schedules print their own "Schedules" heading.
-      if (s.kind !== 'schedules') heading(sheet, s.title);
-      if (s.kind === 'plan' && s.level) {
-        const k = drawLevel(sheet, spec.scene, s.level, planned.analyses.get(s.level.id)!, planned.frame, s.scale!);
-        drawScaleBar(sheet, s.scale!, k);
-        if (north.bearing !== null) northArrow(sheet, north.bearing);
-      } else if (s.kind === 'elevation' && s.elevations && s.grid) {
-        drawScaleBar(sheet, s.scale!, drawElevations(sheet, s.elevations, s.grid));
-      } else if (s.kind === 'section' && s.section) {
-        drawScaleBar(sheet, s.scale!, drawSection(sheet, s.section, s.scale!));
-      } else if (s.kind === 'rcp' && s.rcp) {
-        const k = drawRcp(sheet, s.rcp, planned.frame, s.scale!);
-        drawScaleBar(sheet, s.scale!, k);
-        sheet.text(RCP_TITLE, g.area.x, g.area.y + g.title * 1.2 + g.small * 1.5, g.small, fonts.plex, SOFT);
-      } else if (s.kind === 'schedules' && s.blocks) {
-        drawSchedules(sheet, planned.tables, s.blocks);
-      }
-    });
+    await page(
+      { number: s.number, title: s.title, scale: s.scale, notes: s.notes },
+      s.kind,
+      (sheet) => {
+        // The schedules print their own "Schedules" heading.
+        if (s.kind !== 'schedules') heading(sheet, s.title);
+        if (s.kind === 'plan' && s.level) {
+          const k = drawLevel(
+            sheet,
+            spec.scene,
+            s.level,
+            planned.analyses.get(s.level.id)!,
+            planned.frame,
+            s.scale!,
+          );
+          drawScaleBar(sheet, s.scale!, k);
+          if (north.bearing !== null) northArrow(sheet, north.bearing);
+        } else if (s.kind === 'elevation' && s.elevations && s.grid) {
+          drawScaleBar(sheet, s.scale!, drawElevations(sheet, s.elevations, s.grid));
+        } else if (s.kind === 'section' && s.section) {
+          drawScaleBar(sheet, s.scale!, drawSection(sheet, s.section, s.scale!));
+        } else if (s.kind === 'rcp' && s.rcp) {
+          const k = drawRcp(sheet, s.rcp, planned.frame, s.scale!);
+          drawScaleBar(sheet, s.scale!, k);
+          sheet.text(
+            RCP_TITLE,
+            g.area.x,
+            g.area.y + g.title * 1.2 + g.small * 1.5,
+            g.small,
+            fonts.plex,
+            SOFT,
+          );
+        } else if (s.kind === 'schedules' && s.blocks) {
+          drawSchedules(sheet, planned.tables, s.blocks);
+        }
+      },
+    );
   }
   const bytes = await pdf.save();
   return {

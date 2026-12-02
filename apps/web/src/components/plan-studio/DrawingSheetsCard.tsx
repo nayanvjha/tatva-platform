@@ -1,6 +1,12 @@
 'use client';
 
-import type { CreatePlanSheets, PlanExport, PlanSheetPaper } from '@tatva/contracts';
+import type {
+  CreateA3Set,
+  CreatePlanSheets,
+  DrawingIssue,
+  PlanExport,
+  PlanSheetPaper,
+} from '@tatva/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -37,6 +43,10 @@ export interface SheetsClient {
   get(planId: string, exportId: string): Promise<PlanExport | 'gone'>;
   /** `DELETE /plans/:id/exports/:exportId`. */
   remove(planId: string, exportId: string): Promise<void>;
+  /** W2.10 `POST /plans/:id/exports/a3-set`; `'off'` on 404, `'forbidden'` on 403 (a viewer). */
+  createSet?: (planId: string, body: CreateA3Set) => Promise<PlanExport | 'off' | 'forbidden'>;
+  /** W1.09 `GET /plans/:id/issues`: the plan's drawing issues, newest first. */
+  issues?: (planId: string) => Promise<DrawingIssue[]>;
 }
 
 export interface SheetsAccount {
@@ -70,7 +80,7 @@ export function sheetsStageText(e: Pick<PlanExport, 'stage' | 'progress_done' | 
   }
 }
 
-type View =
+export type SheetsView =
   | { kind: 'idle' }
   | { kind: 'off' }
   | { kind: 'running'; exp: PlanExport }
@@ -78,24 +88,17 @@ type View =
   | { kind: 'delivered' }
   | { kind: 'failed'; text: string }
   | { kind: 'gone' };
+type View = SheetsView;
 
-const ALL = { doors: true, windows: true, furniture: true, materials: true };
-const SCHEDULES = [
-  ['doors', 'Doors'],
-  ['windows', 'Windows'],
-  ['furniture', 'Furniture'],
-  ['materials', 'Materials'],
-] as const;
-
-export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }) {
-  const name = useId();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [paper, setPaper] = useState<PlanSheetPaper>('A4');
-  const [schedules, setSchedules] = useState(ALL);
-  const [view, setView] = useState<View>({ kind: 'idle' });
-
-  // Poll the running export every SHEETS_POLL_MS until it ends.
-  const runningId = view.kind === 'running' ? view.exp.id : null;
+/**
+ * Polls a running export every SHEETS_POLL_MS until it ends, moving the card's view (shared by the
+ * drawing sheets card and the W2.10 drawing set card).
+ */
+export function useExportPoll(
+  account: SheetsAccount | null,
+  runningId: string | null,
+  setView: (v: SheetsView) => void,
+) {
   useEffect(() => {
     if (!account || !runningId) return undefined;
     let stopped = false;
@@ -117,7 +120,27 @@ export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }
       stopped = true;
       clearInterval(timer);
     };
-  }, [account, runningId]);
+  }, [account, runningId, setView]);
+}
+
+const ALL = { doors: true, windows: true, furniture: true, materials: true };
+const SCHEDULES = [
+  ['doors', 'Doors'],
+  ['windows', 'Windows'],
+  ['furniture', 'Furniture'],
+  ['materials', 'Materials'],
+] as const;
+
+export function DrawingSheetsCard({ account }: { account: SheetsAccount | null }) {
+  const name = useId();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [paper, setPaper] = useState<PlanSheetPaper>('A4');
+  const [schedules, setSchedules] = useState(ALL);
+  const [view, setView] = useState<View>({ kind: 'idle' });
+
+  // Poll the running export every SHEETS_POLL_MS until it ends.
+  const runningId = view.kind === 'running' ? view.exp.id : null;
+  useExportPoll(account, runningId, setView);
 
   if (!account) {
     return (

@@ -17,11 +17,13 @@ let owner: string;
 let stranger: string;
 const stored = new Map<string, Buffer>();
 const storage = {
-  write: async (key: string, body: Buffer) => {
+  write: (key: string, body: Buffer) => {
     stored.set(key, body);
+    return Promise.resolve();
   },
-  remove: async (key: string) => {
+  remove: (key: string) => {
     stored.delete(key);
+    return Promise.resolve();
   },
 };
 const ALL = { plans: true, elevations: true, sections: true, rcp: true, schedules: true };
@@ -47,7 +49,14 @@ function benchmarkWithViews(): PlanScene {
       name: 'Section B',
       id: 'sec-b',
     },
-    { type: 'add_ceiling_feature', room_id: 'room1', kind: 'cove', offset_mm: 300, depth_mm: 150, id: 'cove1' },
+    {
+      type: 'add_ceiling_feature',
+      room_id: 'room1',
+      kind: 'cove',
+      offset_mm: 300,
+      depth_mm: 150,
+      id: 'cove1',
+    },
   ]);
 }
 
@@ -106,7 +115,15 @@ async function setExport(planId: string, issueId: string | null, by = owner, inc
 const rowOf = async (id: string) =>
   (
     await temp.sql<
-      { status: string; stage: string; failure_reason: string | null; file_id: string | null; progress_done: number; progress_total: number; page_count: number | null }[]
+      {
+        status: string;
+        stage: string;
+        failure_reason: string | null;
+        file_id: string | null;
+        progress_done: number;
+        progress_total: number;
+        page_count: number | null;
+      }[]
     >`SELECT status, stage, failure_reason, file_id, progress_done, progress_total, page_count
         FROM plan_exports WHERE id = ${id}`
   )[0]!;
@@ -149,7 +166,8 @@ describe('runA3Set (W2.10)', () => {
     expect(pdf.getKeywords()).toContain('revision:B');
     // The index lists every sheet with the number in its title block, in order.
     expect(rendered.index.map((e) => e.number)).toEqual(rendered.drawn.map((d) => d.number));
-    for (const d of rendered.drawn) expect(d.title_block.join('\n')).toContain(`Sheet ${d.number},`);
+    for (const d of rendered.drawn)
+      expect(d.title_block.join('\n')).toContain(`Sheet ${d.number},`);
     expect(new Set(rendered.drawn.map((d) => d.kind))).toEqual(
       new Set(['cover', 'plan', 'elevation', 'section', 'rcp', 'schedules']),
     );
@@ -157,8 +175,8 @@ describe('runA3Set (W2.10)', () => {
     const file = await temp.sql<{ purpose: string; owner_user_id: string }[]>`
       SELECT purpose, owner_user_id FROM files WHERE id = ${row.file_id}`;
     expect(file[0]).toEqual({ purpose: 'plan_export', owner_user_id: owner });
-    // Recorded for the report: the benchmark set's size (vector only).
-    console.info(`W2.10 benchmark set: ${rendered.pageCount} pages, ${bytes.byteLength} bytes`);
+    // Vector only and small: 15 sheets came to about 0.2 MB when this was written (report).
+    expect(bytes.byteLength).toBeLessThan(2_000_000);
   });
 
   it('AC-02: every title block shows rev B, the version, the scale at A3, the level and approval; one revision table', () => {
@@ -188,7 +206,9 @@ describe('runA3Set (W2.10)', () => {
     const planId = await savedPlan(BENCHMARK_HOME);
     let r: A3SetResult | undefined;
     const id = await setExport(planId, null);
-    expect(await runA3Set({ sql: temp.sql, storage, onRendered: (x) => (r = x) }, id)).toBe('ready');
+    expect(await runA3Set({ sql: temp.sql, storage, onRendered: (x) => (r = x) }, id)).toBe(
+      'ready',
+    );
     expect(r!.drawn.some((d) => d.kind === 'section')).toBe(false);
     expect(r!.drawn[0]!.texts.some((t) => t.startsWith('Sections: no section lines'))).toBe(true);
     // Without an issue: not issued, and the approval reads as not issued.
@@ -206,14 +226,16 @@ describe('runA3Set (W2.10)', () => {
         sql: temp.sql,
         storage,
         log: { warn: (o) => warnings.push(o) },
-        afterSheet: async (done) => {
-          if (done === 7) throw new Error('boom');
-        },
+        afterSheet: (done) => (done === 7 ? Promise.reject(new Error('boom')) : Promise.resolve()),
       },
       id,
     );
     expect(outcome).toBe('failed');
-    expect(await rowOf(id)).toMatchObject({ status: 'failed', failure_reason: 'render', file_id: null });
+    expect(await rowOf(id)).toMatchObject({
+      status: 'failed',
+      failure_reason: 'render',
+      file_id: null,
+    });
     expect(stored.size).toBe(before);
     expect(JSON.stringify(warnings)).not.toContain('Living');
     const again = await setExport(planId, null);
@@ -247,14 +269,24 @@ describe('runA3Set (W2.10)', () => {
   });
 
   it('prints markup and unsupported characters in member text safely, and says so', async () => {
-    const scene = { ...BENCHMARK_HOME, rooms: BENCHMARK_HOME.rooms.map((r, i) => (i === 0 ? { ...r, name: '<b>Living</b> \u{1F600}' } : r)) };
-    const planId = await savedPlan(scene as PlanScene, 'Home <script>');
+    const scene = {
+      ...BENCHMARK_HOME,
+      rooms: BENCHMARK_HOME.rooms.map((r, i) =>
+        i === 0 ? { ...r, name: '<b>Living</b> \u{1F600}' } : r,
+      ),
+    };
+    const planId = await savedPlan(scene, 'Home <script>');
     let r: A3SetResult | undefined;
     const warnings: object[] = [];
     const id = await setExport(planId, null);
     expect(
       await runA3Set(
-        { sql: temp.sql, storage, log: { warn: (o) => warnings.push(o) }, onRendered: (x) => (r = x) },
+        {
+          sql: temp.sql,
+          storage,
+          log: { warn: (o) => warnings.push(o) },
+          onRendered: (x) => (r = x),
+        },
         id,
       ),
     ).toBe('ready');
@@ -265,7 +297,7 @@ describe('runA3Set (W2.10)', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('reads the approval state as the client\'s, never as Tatva approving', () => {
+  it("reads the approval state as the client's, never as Tatva approving", () => {
     expect(approvalLineOf(null)).toBe('Not issued for approval');
     const base = { name: null, role: null, at: null, decision: null };
     expect(approvalLineOf({ ...base, purpose: 'client_approval' })).toBe('Awaiting approval');
