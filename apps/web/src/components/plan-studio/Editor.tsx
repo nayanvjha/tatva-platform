@@ -2397,6 +2397,7 @@ export function Editor({
             planId={planId}
             run={run}
             readOnly={!!account.viewOnly}
+            ceilings={spatial.ceilings === true}
             onSelect={(s) => {
               setSelection(s);
               setView('2d');
