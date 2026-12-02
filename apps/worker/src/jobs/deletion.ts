@@ -338,6 +338,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // Their run step events go with the runs further down (ON DELETE CASCADE).
   // AI3-06 (0104): what Tatva AI remembers of the person's projects (the member's own words).
   await tx`DELETE FROM design_project_memory WHERE user_id = ${userId}`;
+  // AI3-09 (0106): the person's furniture specs (their words and values).
+  await tx`DELETE FROM furniture_specs WHERE owner_id = ${userId}`;
   await tx`DELETE FROM workspace_turns WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_edits WHERE user_id = ${userId}`;
   await tx`DELETE FROM workspace_references WHERE user_id = ${userId}`;

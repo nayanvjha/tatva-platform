@@ -436,6 +436,9 @@ async function seedEverything(): Promise<void> {
   // AI3-06 (0104): a remembered line of the person's project.
   await sql`INSERT INTO design_project_memory (project_id, user_id, kind, text, approved_by_member)
             VALUES (${project!.id}, ${erased}, 'requirement', 'Keep the pooja corner', true)`;
+  // AI3-09 (0106): a furniture spec in the person's project (their words).
+  await sql`INSERT INTO furniture_specs (owner_id, project_id, category, title, brief)
+            VALUES (${erased}, ${project!.id}, 'chair', 'Oak chair', 'Dining chair in oak')`;
   await sql`INSERT INTO ai_run_events (run_id, step, started_at) VALUES (${aiRun!.id}, 'resolve_inputs', now())`;
 
   // EC-017 (0064): their supplier membership ends with the phone cleared, their enquiries go (the

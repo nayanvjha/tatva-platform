@@ -97,6 +97,11 @@ describe('AI3-05 workflow registry', () => {
       expect(step?.executor).toBe('claude');
     }
     expect(stepForCapability('room_redesign', 'moodboard')).toBeNull();
+    // AI3-09: the furniture spec step names its capability.
+    expect(stepForCapability('furniture_concept', 'furniture_spec')).toMatchObject({
+      id: 'spec',
+      executor: 'claude',
+    });
   });
 });
 

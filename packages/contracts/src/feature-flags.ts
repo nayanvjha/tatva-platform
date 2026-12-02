@@ -87,6 +87,8 @@ export const FeatureFlagId = z.enum([
   'ai_project_chat',
   // AI3-08: the dimensioned design specification ("Spec" tab and its PDF).
   'design_spec',
+  // AI3-09: furniture specs with a "missing before it can be made" list.
+  'furniture_spec',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -731,6 +733,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('design_spec')],
     requires: ['ai_workspace'],
     note: 'AI3-08: the "Spec" tab and its PDF. Pieces with a size and where it comes from (measured, catalogue size or template estimate), materials by surface, switch boards, the concept\'s lighting ideas, open items for every missing or estimated size, and the design status. Built from the concept, the room made from it, catalogue matches and knowledge notes; no Tatva AI call, no price.',
+  },
+  {
+    id: 'furniture_spec',
+    title: 'Furniture spec',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('furniture_spec')],
+    requires: ['ai_workspace'],
+    note: 'AI3-09: "Design a dining chair" in the Spec tab. One Tatva AI call (furniture_spec, ai.capabilities switch and the active p1 prompt row) proposes values; code keeps the member\'s own values, keeps a proposal only inside a Tatva range rule (FUR-*, warnings only), lists every other required parameter as missing, and takes materials only from knowledge items and manufacturer-confirmed catalogue finishes. Structure always "needs test data"; status stays Early design. The concept picture uses the AI3-07 route (features.image_generate).',
   },
 
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every

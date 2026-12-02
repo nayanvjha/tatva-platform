@@ -115,7 +115,16 @@ describe('/admin/ai/rules', () => {
     const drafts = AdminAiRuleList.parse(
       (await admin(ops, 'get', '?status=draft').expect(200)).body,
     ).data;
-    expect(drafts.every((r) => r.status === 'draft' && r.kind === 'instruction')).toBe(true);
+    // AI3-09 (seed 106): the FUR-* furniture range rules are draft `check` rows beside the
+    // instruction drafts.
+    expect(
+      drafts.every(
+        (r) =>
+          r.status === 'draft' &&
+          (r.kind === 'instruction' || (r.kind === 'check' && r.domain === 'furniture')),
+      ),
+    ).toBe(true);
+    expect(drafts.filter((r) => r.kind === 'check')).toHaveLength(10);
     expect(code((await admin(support, 'get', '').expect(403)).body).code).toBe(
       'STAFF_ROLE_REQUIRED',
     );

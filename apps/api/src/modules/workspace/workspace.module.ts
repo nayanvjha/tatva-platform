@@ -18,6 +18,8 @@ import { WorkspaceMoodboardService } from './workspace-moodboard.service';
 import { WorkspaceSpatialController } from './workspace-spatial.controller';
 import { WorkspaceSpecController } from './workspace-spec.controller';
 import { WorkspaceSpecService } from './workspace-spec.service';
+import { FurnitureSpecController } from './furniture-spec.controller';
+import { FurnitureSpecService } from './furniture-spec.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -30,6 +32,7 @@ import { WorkspaceSpecService } from './workspace-spec.service';
     WorkspaceMoodboardController,
     WorkspaceSpatialController,
     WorkspaceSpecController,
+    FurnitureSpecController,
   ],
   providers: [
     WorkspaceService,
@@ -42,6 +45,7 @@ import { WorkspaceSpecService } from './workspace-spec.service';
     WorkspaceMoodboardService,
     ConceptProductsService,
     WorkspaceSpecService,
+    FurnitureSpecService,
   ],
   exports: [WorkspaceStylesService],
 })

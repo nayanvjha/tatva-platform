@@ -2,6 +2,34 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (2 December 2026, AI3-09, furniture and material intelligence; version bump at merge)
+
+- Additive only; no existing field changed or removed.
+- `ai.ts`: `AiCapability` gains `furniture_spec` (migration 0106); `AiCapabilitiesSetting` gains the
+  optional `furniture_spec` switch (seed 106 stores it false).
+- `furniture-spec.ts` (new): `FurnitureSpecCategory` (`chair`, `sofa`, `dining_table`, `bed`,
+  `wardrobe`, each an AI3-07 furniture subject) with labels; `FurnitureParameter` (16) with
+  `FURNITURE_PARAMETER_INFO` (label, unit `mm` | `deg` | `count` | `text`) and
+  `FURNITURE_REQUIRED_PARAMETERS` per category; `FurnitureGivenValue`, the strict
+  `CreateFurnitureSpec` (category, member words, typed values; at least one) and `UpdateFurnitureSpec`
+  (version check, values set or cleared with null); `FurnitureSpecQuery` (no keys).
+- The model answer `FurnitureSpecModelOutput` (sizes only in numeric fields, `from_member` claims
+  that code checks, material keys, `flags.injection_suspected`) and `FURNITURE_SPEC_PROMPT_SCHEMA`
+  (seed 106's p1 schema; a test keeps them equal).
+- Stored and shown: `FurnitureValueOrigin` (`specified` | `proposed`) with labels, `FURNITURE_MATERIAL_PART_LABELS`,
+  `FurnitureStoredValue`, `FurnitureStoredMaterial` (part, source `knowledge` | `catalogue`, row id),
+  `FurnitureRuleRef` (rule id, range, basis, assumption, source), `FurnitureRangeState`,
+  `FurnitureSpecValueView`, `FurnitureSpecMissing`, `FurnitureSpecMaterialView`, `FurnitureSpecView`
+  (with `missing`, `structure: needs_test_data` and the AI3-02 `design_status`) and
+  `FurnitureSpecList`; `furnitureValueText` and `furnitureConceptBrief` (the AI3-07 brief for a
+  concept picture; sizes left out).
+- Limits: `FURNITURE_VALUE_BOUNDS`, `FURNITURE_TEXT_MAX` 120, `FURNITURE_BRIEF_MAX` 600,
+  `FURNITURE_MAX_GIVEN` 16, `FURNITURE_MAX_MATERIALS` 6, `FURNITURE_SPECS_PER_PROJECT` 30 (estimate).
+- `feature-flags.ts`: `furniture_spec` (backed by `features.furniture_spec`, seed 106 off; requires
+  `ai_workspace`).
+- OpenAPI: the five `/workspace/projects/{id}/furniture-specs` routes, `FurnitureSpecView` and
+  `FurnitureSpecList`.
+
 ## Unreleased (2 December 2026, AI3-08, dimensioned design specification; version bump at merge)
 
 - Additive only; no existing field changed or removed. `RedesignExportKind` and
@@ -22,6 +50,7 @@ Records every contract change with date and reason (08 §1.18).
 - `feature-flags.ts`: `design_spec` (backed by `features.design_spec`, seed 105 off; requires
   `ai_workspace`).
 - OpenAPI: the three routes, `DesignSpec` and `DesignSpecExport`.
+
 ## Unreleased (1 December 2026, AI3-07, Gemini text to image and "Start from an idea"; version bump at merge)
 
 - Additive apart from one widened limit; no field removed or renamed.
@@ -35,6 +64,7 @@ Records every contract change with date and reason (08 §1.18).
 - `ImageGenerateRequest.references` widened from at most 3 to at most 10; each adapter still refuses more
   than its own `features.max_refs` (Gemini 10, OpenAI image 4).
 - `feature-flags.ts`: the `image_generate` note now names the concepts route and why seed 102 adds no route.
+
 ## Unreleased (1 December 2026, AI3-06, project-aware chat with engine tools; version bump at merge)
 
 - Additive only; no existing field changed or removed. `TurnStep` and `TURN_STEP_JSON_SCHEMA` are
@@ -54,6 +84,7 @@ Records every contract change with date and reason (08 §1.18).
   `PROJECT_MEMORY_TEXT_MAX` 300.
 - `feature-flags.ts`: `ai_project_chat` (backed by `features.ai_project_chat`, seed 104 off; requires
   `ai_workspace_chat`).
+
 ## Unreleased (1 December 2026, IE-M4 table half, Tatva design relations; version bump at merge)
 
 - Additive only; no existing field changed or removed.

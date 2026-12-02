@@ -3,8 +3,8 @@ import type { WorkflowDefinition, WorkflowId, WorkflowStep } from './types';
 
 /**
  * AI3-05: the six Tatva workflows (AI3-07 adds three "Start from an idea" workflows) (TATVA-AI-3-IMPLEMENTATION-PROMPTS.md, AI3-05). Steps run in the
- * order listed. Capabilities named here exist today; a step whose capability is built by a later
- * prompt (the furniture spec of AI3-09) names none yet and runs nowhere until it does.
+ * order listed. Capabilities named here exist today (AI3-09 added `furniture_spec` to the
+ * furniture spec step).
  *
  * Knowledge kinds: `furniture_size` carries sizes, so it stays out of workflows whose output guards
  * refuse numbers (the `design_spec` hook bans measurements; the turn guard allows only its own
@@ -130,8 +130,14 @@ export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
     domains: ['furniture', 'materials', 'manufacturing', 'engineering'],
     knowledgeKinds: [...DESIGN_KINDS, 'furniture_size'],
     steps: [
-      // AI3-09 adds the `furniture_spec` capability; until then this step has no capability.
-      { id: 'spec', executor: 'claude', optional: false, produces: 'furniture_spec' },
+      // AI3-09: the furniture spec (inline, `POST /workspace/projects/:id/furniture-specs`).
+      {
+        id: 'spec',
+        executor: 'claude',
+        capability: 'furniture_spec',
+        optional: false,
+        produces: 'furniture_spec',
+      },
       {
         id: 'parameter_check',
         executor: 'engine',

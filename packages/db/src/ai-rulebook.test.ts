@@ -23,11 +23,13 @@ const draft = (id: string, version: number, status = 'draft', approver: string |
             ${approver ? new Date().toISOString() : null})`;
 
 describe('0088 ai rulebook', () => {
-  it('seeds the nine live clearance rules active and the instruction rows as drafts', async () => {
+  it('seeds the nine live clearance rules active and the instruction and check rows as drafts', async () => {
     const rows = await temp.sql<{ kind: string; status: string; n: number }[]>`
       SELECT kind::text, status::text, count(*)::int AS n FROM ai_rules
        GROUP BY kind, status ORDER BY kind::text`;
     expect(rows).toEqual([
+      // AI3-09 (seed 106): the ten FUR-* furniture range rules, drafts for staff review.
+      { kind: 'check', status: 'draft', n: 10 },
       { kind: 'constraint', status: 'active', n: 9 },
       { kind: 'instruction', status: 'draft', n: 16 },
     ]);
@@ -43,7 +45,7 @@ describe('0088 ai rulebook', () => {
       SELECT status::text FROM ai_rules WHERE id = 'LGT-BED-01' AND version = 1`;
     expect(r!.status).toBe('retired');
     const [n] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ai_rules`;
-    expect(n!.n).toBe(25);
+    expect(n!.n).toBe(35);
   });
 
   it('keeps one active version per id', async () => {
