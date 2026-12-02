@@ -183,21 +183,35 @@ describe('AI3-09 furniture specs (phone)', () => {
     await flush();
     fireEvent.press(screen.getByTestId('ws-furn-picture'));
     await flush();
-    const body = (api.startConcept as jest.Mock).mock.calls[0][0];
-    expect(body).toEqual({
-      brief: {
-        category: 'furniture',
-        subject: 'chair',
-        materials: ['Oak'],
-        notes: 'Oak dining chair',
+    expect(api.startConcept).toHaveBeenCalledWith(
+      {
+        brief: {
+          category: 'furniture',
+          subject: 'chair',
+          materials: ['Oak'],
+          notes: 'Oak dining chair',
+        },
+        count: 1,
       },
-      count: 1,
-    });
+      expect.any(String),
+    );
     expect(onConcept).toHaveBeenCalledWith(ID);
     fireEvent.press(screen.getByTestId('ws-furn-remove'));
     await flush();
     expect(api.remove).toHaveBeenCalledWith(ID, SPEC_ID);
     expect(screen.getByText(t('ws.furn.none'))).toBeTruthy();
+  });
+
+  it('clears a value so it goes back on the missing list', async () => {
+    const api = fakeApi();
+    render(<FurniturePanel projectId={ID} api={api} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('ws-furn-clear-seat_width'));
+    await flush();
+    expect(api.update).toHaveBeenCalledWith(ID, SPEC_ID, {
+      version: 1,
+      values: [{ parameter: 'seat_width', value: null }],
+    });
   });
 
   it('reads typed values strictly and words failures plainly', () => {

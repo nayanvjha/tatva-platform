@@ -36,6 +36,8 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   image_enhance: 'Improve picture',
   image_upscale: 'Enlarge picture',
   image_to_video: 'Video',
+  // AI3-09: the furniture spec.
+  furniture_spec: 'Furniture spec',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

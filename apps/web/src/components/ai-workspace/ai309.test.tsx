@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
+import type { FurnitureApi } from './FurniturePanel';
 
 /**
  * AI3-09: furniture specs in the web Spec tab. Every id, size and name here is a TEST FIXTURE;
@@ -16,7 +17,6 @@ vi.mock('next/navigation', () => ({
 }));
 const { FurniturePanel, createFailureText, parseMissing, rangeLine } =
   await import('./FurniturePanel');
-type FurnitureApi = import('./FurniturePanel').FurnitureApi;
 const { t } = await import('./workspace-copy');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -89,7 +89,7 @@ function fakeApi(over: Partial<FurnitureApi> = {}): FurnitureApi {
       Promise.resolve({ ok: true as const, status: 202, data: { run_id: ID } as AiImageRun }),
     ),
     ...over,
-  } as FurnitureApi;
+  };
 }
 
 let root: Root;
@@ -208,6 +208,18 @@ describe('AI3-09 furniture specs (web)', () => {
     await flush();
     expect(api.remove).toHaveBeenCalledWith(ID, SPEC_ID);
     expect(host.textContent).toContain(t('ws.furn.none'));
+  });
+
+  it('clears a value so it goes back on the missing list', async () => {
+    const api = fakeApi();
+    act(() => root.render(<FurniturePanel projectId={ID} api={api} />));
+    await flush();
+    click(host.querySelector('[data-furn-clear="seat_width"]'));
+    await flush();
+    expect(api.update).toHaveBeenCalledWith(ID, SPEC_ID, {
+      version: 1,
+      values: [{ parameter: 'seat_width', value: null }],
+    });
   });
 
   it('reads typed values strictly and words failures plainly', () => {

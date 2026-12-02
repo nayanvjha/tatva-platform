@@ -523,6 +523,8 @@ export const WS = {
   'ws.furn.add': 'Add',
   'ws.furn.add_label': 'Add {label}',
   'ws.furn.add_failed': 'That could not be saved. Please try again.',
+  'ws.furn.clear': 'Clear',
+  'ws.furn.clear_label': 'Clear {label}',
   'ws.furn.changed': 'This spec changed. The list is up to date now.',
   'ws.furn.structure': 'Strength: needs test data. Tatva AI never rates how much load it takes.',
   'ws.furn.picture': 'Make a concept picture',

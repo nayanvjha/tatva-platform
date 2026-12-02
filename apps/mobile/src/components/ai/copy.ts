@@ -635,6 +635,8 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   image_enhance: { title: 'Improve picture', noun: 'picture' },
   image_upscale: { title: 'Enlarge picture', noun: 'picture' },
   image_to_video: { title: 'Video', noun: 'video' },
+  // AI3-09: the furniture spec.
+  furniture_spec: { title: 'Furniture spec', noun: 'spec' },
 };
 
 export const ACCOUNT_ROWS = {

@@ -58,8 +58,7 @@ const defaultApi: FurnitureApi = {
   list: (id, signal) => workspaceApi.furnitureSpecs(id, { signal }),
   create: (id, body, pressId) => workspaceApi.createFurnitureSpec(id, body, pressId),
   update: (id, specId, body) => workspaceApi.updateFurnitureSpec(id, specId, body),
-  remove: (id, specId) =>
-    workspaceApi.removeFurnitureSpec(id, specId) as Promise<WsResult<undefined>>,
+  remove: (id, specId) => workspaceApi.removeFurnitureSpec(id, specId),
   startConcept: (body, pressId) => workspaceApi.startConcept(body, pressId),
 };
 
@@ -198,7 +197,7 @@ export function FurnitureCard({
   disabled: boolean;
   onUpdate: (
     spec: FurnitureSpecView,
-    value: { parameter: string; value: number | string },
+    value: UpdateFurnitureSpec['values'][number],
   ) => Promise<boolean>;
   onRemove: (spec: FurnitureSpecView) => Promise<boolean>;
   onPicture: (spec: FurnitureSpecView) => Promise<boolean>;
@@ -244,6 +243,20 @@ export function FurnitureCard({
                   {FURNITURE_VALUE_ORIGIN_LABELS[v.origin]}
                 </WsText>
               </View>
+              <WsButton
+                testID={`ws-furn-clear-${v.parameter}`}
+                label={t('ws.furn.clear')}
+                accessibilityLabel={t('ws.furn.clear_label', { label: v.label })}
+                variant="tertiary"
+                small
+                disabled={disabled}
+                onPress={() => {
+                  setNote(null);
+                  void onUpdate(spec, { parameter: v.parameter, value: null }).then((ok) => {
+                    if (!ok) setNote(t('ws.furn.add_failed'));
+                  });
+                }}
+              />
             </View>
           ))
         )}
@@ -439,7 +452,7 @@ export function FurniturePanel({
             onUpdate={async (sp, v) => {
               const r = await api.update(projectId, sp.id, {
                 version: sp.version,
-                values: [v as UpdateFurnitureSpec['values'][number]],
+                values: [v],
               });
               if (r.ok) {
                 specs.put(sp.id, r.data);

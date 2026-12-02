@@ -237,6 +237,21 @@ export function FurnitureCard({
               <span className={styles.badge} data-furn-origin={v.origin}>
                 {FURNITURE_VALUE_ORIGIN_LABELS[v.origin]}
               </span>
+              <button
+                type="button"
+                className={buttonClass('tertiary')}
+                aria-label={t('ws.furn.clear_label', { label: v.label })}
+                disabled={disabled || busy !== null}
+                data-furn-clear={v.parameter}
+                onClick={() => {
+                  setNote(null);
+                  void onUpdate(spec, { parameter: v.parameter, value: null }).then((ok) => {
+                    if (!ok) setNote(t('ws.furn.add_failed'));
+                  });
+                }}
+              >
+                {t('ws.furn.clear')}
+              </button>
             </li>
           ))}
         </ul>
