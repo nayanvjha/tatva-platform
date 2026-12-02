@@ -85,6 +85,8 @@ export const FeatureFlagId = z.enum([
   'ai_workspace_scene',
   // AI3-06: the project-aware chat (engine tools, cited figures, "What Tatva remembers").
   'ai_project_chat',
+  // AI3-08: the dimensioned design specification ("Spec" tab and its PDF).
+  'design_spec',
   // G-01 (0.136.0): web dark theme tokens, built and shipped off (D-G-09).
   'dark_theme',
   // G-03 (0.137.0): the signed-in web member shell (rail, /home, /projects, /library, /account).
@@ -720,6 +722,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace_chat'],
     note: 'AI3-06: the workspace chat may name engine tools (size_pieces, check_clearances, compute_quantities, lookup_knowledge, get_project_memory) from a closed list; code runs them, at most four a turn, and every figure in the reply cites a tool result or is removed. "What Tatva remembers" lists the lines the member asked Tatva AI to keep. The tool loop also needs the design_turn t3 prompt row active (seed 104 stores it inactive), so switching this on alone leaves the planner as it is.',
   },
+  {
+    id: 'design_spec',
+    title: 'Design specification',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('design_spec')],
+    requires: ['ai_workspace'],
+    note: 'AI3-08: the "Spec" tab and its PDF. Pieces with a size and where it comes from (measured, catalogue size or template estimate), materials by surface, switch boards, the concept\'s lighting ideas, open items for every missing or estimated size, and the design status. Built from the concept, the room made from it, catalogue matches and knowledge notes; no Tatva AI call, no price.',
+  },
+
   // G-01: the dark token set (D-G-09). Built and shipped off: the stored switch decides in every
   // environment (testingDefault false) so staging never renders dark before the founder says so.
   {

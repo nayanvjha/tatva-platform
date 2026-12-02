@@ -74,7 +74,9 @@ export class RedesignExportsService {
         JOIN design_projects p ON p.id = e.project_id AND p.deleted_at IS NULL
                               AND p.owner_user_id = ${userId}
         LEFT JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
-       WHERE e.id = ${exportId} AND e.requested_by_user_id = ${userId}`;
+       WHERE e.id = ${exportId} AND e.requested_by_user_id = ${userId}
+         AND e.kind IN ('image', 'before_after')`;
+    // AI3-08: a spec PDF (`spec_pdf`) is read only through `/workspace/projects/:id/spec/exports`.
     if (!row) throw new ApiError('NOT_FOUND');
     return row;
   }

@@ -53,3 +53,5 @@ export * from './from-photo';
 // T2-7b and T2-7c: the concept's furniture in the approximate room, and plain clearance lines.
 export * from './from-concept';
 export * from './clearance-lines';
+// AI3-08: the dimensioned design specification (and AI3-02's room status, moved here).
+export * from './design-spec';

@@ -43,6 +43,7 @@ import { SAMPLES } from '@/components/wall-studio/copy';
 import { fileSrc, wallSampleSrc } from '@/components/wall-studio/paths';
 import { ChatPanel } from './ChatPanel';
 import { useProjectMemory } from './MemoryPanel';
+import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type SelectionDetails } from './ContextPanel';
 import { useDesignStatuses } from './DesignStatusChip';
@@ -497,6 +498,11 @@ export function ProjectWorkspace({
   const ws = useWorkspaceProject(id);
   // AI3-06: "What Tatva remembers", read again after each new turn (a "remember this" reply).
   const memory = useProjectMemory(id, ws.project?.turns.at(-1)?.id ?? '');
+  // AI3-08: the Spec tab (hidden while the switch is off), read again when a design is made or kept.
+  const spec = useDesignSpec(
+    id,
+    `${(ws.project?.runs ?? []).map((r) => `${r.run_id}:${r.status}`).join(',')}:${ws.project?.current_version_id ?? ''}`,
+  );
   const reading = useReadingControls(ws, features, online);
   const { roomTypes, styleLoad, retryStyles } = useWorkspaceData();
   // AI3-02: the honest status of each made concept, loaded again when the made concepts change.
@@ -1276,6 +1282,7 @@ export function ProjectWorkspace({
             keptOf={(v) => versionKept(p, v)}
             history={featureState(features, 'studio_workspace_v2') === 'on'}
             editAction={editAction}
+            spec={spec.on ? <SpecPanel projectId={p.id} spec={spec} online={online} /> : null}
             chat={
               chatOn ? (
                 <ChatPanel

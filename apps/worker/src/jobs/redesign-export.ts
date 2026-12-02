@@ -1,8 +1,10 @@
-import type { RedesignExportKind } from '@tatva/contracts';
+import { DesignSpec, type RedesignExportKind } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { renderBeforeAfterPng, renderRedesignPng, type PngResult } from '../exports/redesign-png';
 import { aiXmp } from '../media/ai-tag';
+import { renderSpecPdf } from '../exports/spec-pdf';
+import { loadFonts } from './board-export';
 
 /**
  * J-41 redesign export (EC-011a; D-EC-11A01 to D-EC-11A06), modelled step by step on J-39
@@ -31,7 +33,8 @@ interface ExportRow {
   id: string;
   version_id: string;
   requested_by_user_id: string;
-  kind: RedesignExportKind;
+  /** AI3-08 adds `spec_pdf`, which the image routes never ask for. */
+  kind: RedesignExportKind | 'spec_pdf';
 }
 
 interface SourceRow {
@@ -76,6 +79,7 @@ export async function runRedesignExport(
     >`SELECT status FROM redesign_exports WHERE id = ${row.id}`;
     return s?.status === 'preparing';
   };
+  if (row.kind === 'spec_pdf') return runSpecPdf(deps, row, stillPreparing);
   try {
     const [src] = await sql<SourceRow[]>`
       SELECT v.file_id, fa.storage_key AS after_key, fb.storage_key AS before_key, v.made_with_ai,
@@ -136,6 +140,74 @@ export async function runRedesignExport(
     deps.log?.warn(
       { exportId, err: err instanceof Error ? err.name : 'Error', reason },
       'redesign export failed',
+    );
+    await sql`
+      UPDATE redesign_exports SET status = 'failed', stage = 'failed', failure_reason = ${reason},
+                                  updated_at = now()
+       WHERE id = ${row.id} AND status = 'preparing'`;
+    return 'failed';
+  }
+}
+
+/**
+ * AI3-08: the design specification PDF. Reads the spec the API stored on the row (the spec as the
+ * member saw it), checks the version and project still exist, draws the PDF (stage `reading_image`
+ * then `writing_file`; there is no mark to add to a document) and stores it as a private
+ * `redesign_export` file drawn from the version's image, with the output level it prints.
+ */
+async function runSpecPdf(
+  deps: RedesignExportDeps,
+  row: ExportRow,
+  stillPreparing: () => Promise<boolean>,
+): Promise<'ready' | 'failed' | 'skipped'> {
+  const { sql, storage } = deps;
+  try {
+    const [src] = await sql<{ file_id: string; title: string; spec: unknown }[]>`
+      SELECT v.file_id, p.title, e.spec
+        FROM redesign_exports e
+        JOIN redesign_versions v ON v.id = e.version_id
+        JOIN design_projects p ON p.id = e.project_id AND p.deleted_at IS NULL
+                              AND p.owner_user_id = ${row.requested_by_user_id}
+       WHERE e.id = ${row.id}`;
+    if (!src) throw new DesignGone();
+    const raw: unknown = typeof src.spec === 'string' ? JSON.parse(src.spec) : src.spec;
+    const spec = DesignSpec.parse(raw);
+    const date = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata',
+    });
+    const pdf = await renderSpecPdf({ title: src.title, date, spec }, loadFonts());
+    await deps.afterRender?.();
+    if (!(await stillPreparing())) return 'skipped';
+
+    await sql`UPDATE redesign_exports SET stage = 'writing_file', updated_at = now()
+               WHERE id = ${row.id} AND status = 'preparing'`;
+    const key = `exports/redesigns/${row.id}.pdf`;
+    await storage.write(key, Buffer.from(pdf.bytes), 'application/pdf');
+    const [file] = await sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, sniffed_mime, size_bytes,
+                         scan_status, exif_stripped, moderation_status, derivation, source_file_id)
+      VALUES (${row.requested_by_user_id}, 'redesign_export', ${key}, 'application/pdf', 'application/pdf',
+              ${pdf.bytes.byteLength}, 'clean', true, 'approved', 'redesign_export', ${src.file_id})
+      RETURNING id`;
+    const [ok] = await sql<{ id: string }[]>`
+      UPDATE redesign_exports SET status = 'ready', stage = 'ready', file_id = ${file!.id},
+                                  byte_size = ${pdf.bytes.byteLength},
+                                  output_level = ${pdf.level.output_level}, updated_at = now()
+       WHERE id = ${row.id} AND status = 'preparing' RETURNING id`;
+    if (!ok) {
+      await storage.remove(key);
+      await sql`UPDATE files SET deleted_at = now() WHERE id = ${file!.id}`;
+      return 'skipped';
+    }
+    return 'ready';
+  } catch (err) {
+    const reason = err instanceof DesignGone ? 'design_gone' : 'render';
+    deps.log?.warn(
+      { exportId: row.id, err: err instanceof Error ? err.name : 'Error', reason },
+      'spec pdf export failed',
     );
     await sql`
       UPDATE redesign_exports SET status = 'failed', stage = 'failed', failure_reason = ${reason},

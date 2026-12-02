@@ -260,6 +260,8 @@ describe('cross-member access answers like a missing id (404)', () => {
 
   it('malformed ids answer 404 on every workspace route', async () => {
     for (const r of routes().filter((x) => x.path.startsWith('/api/v1/workspace/'))) {
+      // One rate-limit window per route, as above, so a shared write class never answers 429.
+      await h.valkey.flushdb();
       const res = await call(
         r.method.toLowerCase() as Method,
         build(r.path, () => 'not-a-uuid'),

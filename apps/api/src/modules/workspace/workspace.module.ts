@@ -16,6 +16,8 @@ import { WorkspaceSceneService } from './workspace-scene.service';
 import { WorkspaceMoodboardController } from './workspace-moodboard.controller';
 import { WorkspaceMoodboardService } from './workspace-moodboard.service';
 import { WorkspaceSpatialController } from './workspace-spatial.controller';
+import { WorkspaceSpecController } from './workspace-spec.controller';
+import { WorkspaceSpecService } from './workspace-spec.service';
 
 /**
  * ARD 03C: the AI Redesign workspace API (D-ARD-01, D-ARD-02). Reuses the redesign, versions and
@@ -23,7 +25,12 @@ import { WorkspaceSpatialController } from './workspace-spatial.controller';
  */
 @Module({
   imports: [AiModule, TaxonomyModule, DesignModule, BoardsModule, CatalogueModule],
-  controllers: [WorkspaceController, WorkspaceMoodboardController, WorkspaceSpatialController],
+  controllers: [
+    WorkspaceController,
+    WorkspaceMoodboardController,
+    WorkspaceSpatialController,
+    WorkspaceSpecController,
+  ],
   providers: [
     WorkspaceService,
     PromptAssistService,
@@ -34,6 +41,7 @@ import { WorkspaceSpatialController } from './workspace-spatial.controller';
     WorkspaceSceneService,
     WorkspaceMoodboardService,
     ConceptProductsService,
+    WorkspaceSpecService,
   ],
   exports: [WorkspaceStylesService],
 })

@@ -2,6 +2,26 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (2 December 2026, AI3-08, dimensioned design specification; version bump at merge)
+
+- Additive only; no existing field changed or removed. `RedesignExportKind` and
+  `CreateRedesignExport` are unchanged, so `POST /rooms/versions/:versionId/exports` cannot ask for a
+  spec PDF, and `GET`/`DELETE /rooms/exports/:exportId` never return one.
+- `design-spec.ts` (new): `DesignSpecSizeSource` (`measured` | `catalogue` | `template_estimate`)
+  with `DESIGN_SPEC_SOURCE_LABELS`; `DesignSpecSize`, `DesignSpecMeasure`, `DesignSpecPiece`,
+  `DesignSpecSurface` (`floor` | `walls` | `ceiling` | `furniture` | `not_set`) with
+  `DESIGN_SPEC_SURFACE_LABELS`, `DesignSpecKnowledgeNote`, `DesignSpecMaterial`,
+  `DesignSpecLightingPoint` (switch boards), `DesignSpecOpenItemKind`, `DesignSpecOpenItem`,
+  `DesignSpecOpening`, `DesignSpecRoom`, `DesignSpec` (with `design_status`, AI3-02) and the strict
+  `DesignSpecQuery` for `GET /workspace/projects/:id/spec`.
+- PDF through the existing J-41 export job: `CreateDesignSpecExport` (empty, strict) and
+  `DesignSpecExport` (kind `spec_pdf`; J-41's stages and failures) for
+  `POST /workspace/projects/:id/spec/exports` and `GET /workspace/projects/:id/spec/exports/:exportId`
+  (`redesign_exports.kind` `spec_pdf` with the stored `spec`, migration 0105).
+- Limits: `DESIGN_SPEC_MAX_PIECES` 40, `DESIGN_SPEC_MAX_OPEN_ITEMS` 40.
+- `feature-flags.ts`: `design_spec` (backed by `features.design_spec`, seed 105 off; requires
+  `ai_workspace`).
+- OpenAPI: the three routes, `DesignSpec` and `DesignSpecExport`.
 ## Unreleased (1 December 2026, AI3-07, Gemini text to image and "Start from an idea"; version bump at merge)
 
 - Additive apart from one widened limit; no field removed or renamed.

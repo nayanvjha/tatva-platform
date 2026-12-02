@@ -6,6 +6,7 @@ import {
   WorkspaceSceneSizes,
 } from '../workspace-spatial';
 import { WorkspaceDesignStatuses } from '../design-status';
+import { CreateDesignSpecExport, DesignSpec, DesignSpecExport } from '../design-spec';
 import { z } from '../zod';
 
 interface Helpers {
@@ -34,6 +35,56 @@ export function registerWorkspaceSpatial(
   const check = registry.register('ApproximateSceneCheck', ApproximateSceneCheck);
   const fromDesign = registry.register('FromThisDesign', FromThisDesign);
   const statuses = registry.register('WorkspaceDesignStatuses', WorkspaceDesignStatuses);
+  const designSpec = registry.register('DesignSpec', DesignSpec);
+  const specExport = registry.register('DesignSpecExport', DesignSpecExport);
+  const specOff = error('NOT_FOUND (not yours, or the workspace or the design spec is off)');
+
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/spec',
+    operationId: 'getWorkspaceDesignSpec',
+    summary:
+      'The dimensioned design specification: pieces with size and size source, materials by surface, switch boards, open items and the design status (AI3-08)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: ok('The design specification', designSpec),
+      400: error('VALIDATION_FAILED (the route takes no query)'),
+      ...common,
+      404: specOff,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/workspace/projects/{id}/spec/exports',
+    operationId: 'createWorkspaceDesignSpecExport',
+    summary: 'Make the design specification as a PDF through the J-41 export job (AI3-08)',
+    tags: ['Workspace'],
+    security: member,
+    request: {
+      params: z.object({ id: z.uuid() }),
+      body: { content: { 'application/json': { schema: CreateDesignSpecExport } } },
+    },
+    responses: {
+      201: ok('A new spec PDF export, queued', specExport),
+      200: ok('The spec PDF export already being made', specExport),
+      400: error('VALIDATION_FAILED (the body takes no keys)'),
+      ...common,
+      404: specOff,
+      409: error('INVALID_STATE (the project has no version yet)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/workspace/projects/{id}/spec/exports/{exportId}',
+    operationId: 'getWorkspaceDesignSpecExport',
+    summary: 'One spec PDF export, with a short-lived signed link once ready (AI3-08)',
+    tags: ['Workspace'],
+    security: member,
+    request: { params: z.object({ id: z.uuid(), exportId: z.uuid() }) },
+    responses: { 200: ok('The export', specExport), ...common, 404: specOff },
+  });
 
   registry.registerPath({
     method: 'get',

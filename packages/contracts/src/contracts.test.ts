@@ -432,6 +432,10 @@ describe('openapi', () => {
       '/workspace/projects/{id}/room-options',
       '/workspace/projects/{id}/scene-sizes',
       '/workspace/projects/{id}/scenes/{designId}/check',
+      // AI3-08: the design specification and its PDF.
+      '/workspace/projects/{id}/spec',
+      '/workspace/projects/{id}/spec/exports',
+      '/workspace/projects/{id}/spec/exports/{exportId}',
       '/workspace/projects/{id}/variations',
       '/workspace/projects/{id}/versions/{versionId}/keep',
       '/workspace/room-types',
