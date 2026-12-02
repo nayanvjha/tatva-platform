@@ -33,7 +33,8 @@ export class PlanGlbService {
     version?: number,
   ): Promise<{ glb: Uint8Array; embedded: PlanGlbEmbedded[]; version: number }> {
     const v =
-      version ?? (await planAccess(this.handle.db, actor.userId, planId, 'read')).current_version;
+      version ??
+      (await planAccess(this.handle.db, actor.userId, planId, 'read')).plan.current_version;
     const detail = await this.versions.get(actor, planId, v);
     const models = await this.assets.exportVariantModels(
       planVariantIds(detail.scene),
