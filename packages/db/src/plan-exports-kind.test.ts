@@ -16,8 +16,8 @@ afterAll(async () => {
 
 class Rollback extends Error {}
 
-async function tryInsert(kind: string, withIssue = false): Promise<'ok' | string> {
-  let outcome: 'ok' | string = 'ok';
+async function tryInsert(kind: string, withIssue = false): Promise<string> {
+  let outcome = 'ok';
   try {
     await temp.sql.begin(async (tx) => {
       await tx`SET LOCAL session_replication_role = replica`;
