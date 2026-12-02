@@ -16,9 +16,13 @@ import { useId, useState, type ReactNode } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
 import { DesignStatusChip } from './DesignStatusChip';
 import { VersionList, type VersionActions } from './VersionList';
+import { UX_COPY } from './studio-ux';
 import { t } from './workspace-copy';
 import { citedColours, type ConceptWhy } from './workspace-model';
 import styles from './workspace.module.css';
+
+/** The right panel's tabs; `checks` exists only in the Studio layout (AI3-14). */
+export type ContextTab = 'chat' | 'versions' | 'details' | 'spec' | 'checks';
 
 export interface SelectionDetails {
   name: string;
@@ -45,6 +49,11 @@ export function ContextPanel({
   scene = null,
   history = false,
   spec = null,
+  layout = 'classic',
+  checks = null,
+  inspector = null,
+  tab: controlledTab,
+  onTab,
 }: {
   versions: readonly RedesignVersion[];
   currentId: string | null;
@@ -74,10 +83,92 @@ export function ContextPanel({
   history?: boolean;
   /** AI3-08: the Spec tab's body (null: no Spec tab, as while the switch is off). */
   spec?: ReactNode;
+  /**
+   * AI3-14: `studio` is the Studio layout's right panel: the tabs Tatva AI (chat), Inspector (the
+   * selection's status, reasons, edit and details), Spec and Checks. The versions and the room move
+   * to the left panel, so this panel shows neither.
+   */
+  layout?: 'classic' | 'studio';
+  /** AI3-14: the Checks tab's body (null: no Checks tab, as while its switch is off). */
+  checks?: ReactNode;
+  /** AI3-14: more of the Inspector for the selection (similar products). */
+  inspector?: ReactNode;
+  /** AI3-14: the page can open a tab (a project step or a result action); otherwise internal. */
+  tab?: ContextTab;
+  onTab?: (tab: ContextTab) => void;
 }) {
   const prefix = useId();
-  const [chosen, setTab] = useState<'chat' | 'versions' | 'details' | 'spec'>('versions');
-  const tab = (chosen === 'chat' && !chat) || (chosen === 'spec' && !spec) ? 'versions' : chosen;
+  const [chosen, setChosen] = useState<ContextTab>(
+    layout === 'studio' ? (chat ? 'chat' : 'details') : 'versions',
+  );
+  const want = controlledTab ?? chosen;
+  const setTab = (next: ContextTab) => {
+    setChosen(next);
+    onTab?.(next);
+  };
+  if (layout === 'studio') {
+    const tab =
+      (want === 'chat' && !chat) ||
+      (want === 'spec' && !spec) ||
+      (want === 'checks' && !checks) ||
+      want === 'versions'
+        ? 'details'
+        : want;
+    return (
+      <div data-layout="studio">
+        <Tabs
+          label={t('ws.shell.context')}
+          idPrefix={prefix}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            ...(chat ? [{ key: 'chat' as const, label: UX_COPY.tabAssistant }] : []),
+            { key: 'details' as const, label: UX_COPY.tabInspector },
+            ...(spec ? [{ key: 'spec' as const, label: t('ws.spec.tab') }] : []),
+            ...(checks ? [{ key: 'checks' as const, label: UX_COPY.tabChecks }] : []),
+          ]}
+        />
+        <div
+          role="tabpanel"
+          id={tabPanelId(prefix, tab)}
+          aria-labelledby={tabId(prefix, tab)}
+          className={styles.section}
+        >
+          {tab === 'chat' ? (
+            chat
+          ) : tab === 'spec' ? (
+            spec
+          ) : tab === 'checks' ? (
+            checks
+          ) : (
+            <>
+              {designStatus ? <DesignStatusChip status={designStatus} /> : null}
+              {why ? <WhyThisDesign why={why} /> : null}
+              {editAction ? <div>{editAction}</div> : null}
+              {details ? (
+                <div className={styles.dialogFields}>
+                  <p className={styles.label}>{details.name}</p>
+                  <p className={styles.meta}>{details.kind}</p>
+                  {details.ai ? (
+                    <p className={styles.help}>
+                      {details.edit ? t('ws.level.ai_edit_help') : t('ws.level.ai_image_help')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className={styles.help}>{UX_COPY.inspectorEmpty}</p>
+              )}
+              {inspector}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+  const tab =
+    (want === 'chat' && !chat) || (want === 'spec' && !spec) || want === 'checks'
+      ? 'versions'
+      : want;
   return (
     <div>
       {reading}

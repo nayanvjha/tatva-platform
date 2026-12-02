@@ -47,7 +47,22 @@ import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { FurniturePanel } from './FurniturePanel';
 import { ApproximateRoomPanel } from './ApproximateRoomSheet';
-import { ContextPanel, type SelectionDetails } from './ContextPanel';
+import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
+import { ProjectSteps, SpineSection } from './ProjectSpine';
+import { SimilarProducts } from './SimilarProducts';
+import { StudioStart } from './StudioStart';
+import {
+  UX_COPY,
+  briefReadingId,
+  spineFacts,
+  spineSteps,
+  studioUxOn,
+  switchOn,
+  type SpineStepId,
+} from './studio-ux';
+import { VersionList, type VersionActions } from './VersionList';
+import Link from 'next/link';
+import { newBriefFromReading } from '@/components/ai-helpers/paths';
 import { useDesignStatuses } from './DesignStatusChip';
 import { ConceptStrip } from './ConceptStrip';
 import { StudioTools } from './StudioTools';
@@ -160,7 +175,16 @@ const notSetUpPanel = (
 
 // ---- entry pages -------------------------------------------------------------------------------
 
-export function WorkspaceHomePage({ sample, fresh }: { sample: string | null; fresh: boolean }) {
+export function WorkspaceHomePage({
+  sample,
+  fresh,
+  plan = false,
+}: {
+  sample: string | null;
+  fresh: boolean;
+  /** AI3-14: Plan Studio's server switch, for the "From a floor plan" start. */
+  plan?: boolean;
+}) {
   const valid = sampleOf(sample)?.file ?? null;
   const here = valid
     ? workspaceSamplePath(valid)
@@ -178,7 +202,13 @@ export function WorkspaceHomePage({ sample, fresh }: { sample: string | null; fr
           );
         if (valid || fresh) return <StartWorkspace ctx={ctx} sample={valid} />;
         // AI3-07: "Start from an idea" sits above the member's designs while its flag is not off.
-        return <WorkspaceHome idea={<IdeaEntry features={ctx.features} />} />;
+        // AI3-14: with the Studio layout, "Start a design" lists the starts that exist.
+        return (
+          <WorkspaceHome
+            idea={<IdeaEntry features={ctx.features} />}
+            start={studioUxOn(ctx.features) ? <StudioStart plan={plan} /> : null}
+          />
+        );
       }}
     </WorkspaceFrame>
   );
@@ -528,6 +558,10 @@ export function ProjectWorkspace({
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   const [openedRunning, setOpenedRunning] = useState<string | null | undefined>(undefined);
+  // AI3-14: the Studio layout's right panel tab, and a counter that opens the panel when a project
+  // step or a result action asks for a tab (on narrow screens the panel is a drawer).
+  const [ctxTab, setCtxTab] = useState<ContextTab | undefined>(undefined);
+  const [ctxRequest, setCtxRequest] = useState(0);
   // ARD 09: change one part. The marks, words and type are kept while the mode is closed, so a
   // failed edit can be tried again on the same base without drawing again.
   const narrowScreen = useMedia(NARROW_QUERY);
@@ -653,6 +687,15 @@ export function ProjectWorkspace({
   const before = p.source_file_id ? fileSrc(p.source_file_id) : null;
   const sharingOn = featureState(features, 'sharing') === 'on';
   const exportsOn = featureState(features, 'design_exports') === 'on';
+  // AI3-14: the Studio layout and the tabs and actions it may show (each behind its own switch).
+  const studioUx = studioUxOn(features);
+  const checksOn = studioUx && switchOn(features, 'validation_records');
+  const furnitureOn = studioUx && spec.on && switchOn(features, 'furniture_spec');
+  const briefFrom = studioUx ? briefReadingId(p, features) : null;
+  const openTab = (next: ContextTab) => {
+    setCtxTab(next);
+    setCtxRequest((n) => n + 1);
+  };
 
   const failedPanel =
     newest && !isActiveRun(newest) && runView(newest) === 'failure' && ws.selected === null ? (
@@ -1004,6 +1047,35 @@ export function ProjectWorkspace({
           {t('ws.canvas.export')}
         </button>
       ) : null}
+      {furnitureOn && sel.image ? (
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-studio-action="furniture"
+          onClick={() => openTab('spec')}
+        >
+          {UX_COPY.furnitureSpec}
+        </button>
+      ) : null}
+      {checksOn && sel.image ? (
+        <button
+          type="button"
+          className={styles.iconButton}
+          data-studio-action="checks"
+          onClick={() => openTab('checks')}
+        >
+          {UX_COPY.openChecks}
+        </button>
+      ) : null}
+      {briefFrom && online ? (
+        <Link
+          className={styles.iconButton}
+          data-studio-action="brief"
+          href={newBriefFromReading(briefFrom)}
+        >
+          {UX_COPY.writeBrief}
+        </Link>
+      ) : null}
     </div>
   );
 
@@ -1037,6 +1109,212 @@ export function ProjectWorkspace({
     const r = await ws.setTitle(next);
     if (r.ok) setTitleSaved(true);
     else setTitle(p.title);
+  };
+
+  const settingsPanel = (
+    <SettingsPanel
+      draft={ws.draft}
+      onChange={(next) => {
+        setTitleSaved(false);
+        if (refusal?.kind === 'message') setRefusal(null);
+        ws.saveDraft(next);
+      }}
+      roomTypes={roomTypes}
+      styleLoad={styleLoad}
+      onRetryStyles={retryStyles}
+      readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
+      memory={{
+        preferences: p.settings.preferences ?? null,
+        onEdit: async (next) => (await ws.editPreferences(next)).ok,
+      }}
+      vastu={p.vastu}
+      references={
+        p.references_state === 'off'
+          ? null
+          : {
+              items: p.references,
+              state: p.references_state,
+              max: p.limits.max_references,
+              add: ws.addReference,
+              patch: ws.patchReference,
+              remove: ws.removeReference,
+            }
+      }
+      cap={cap}
+      promptMax={p.limits.prompt_max_chars}
+      seedShown={p.seed_supported}
+      disabled={!online}
+      improve={improve}
+      promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
+      photo={
+        p.source_file_id ? (
+          <div className={styles.row}>
+            {/* A private image through the API; never next/image. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className={styles.versionThumb}
+              src={fileSrc(p.source_file_id, 'thumb')}
+              alt={t('ws.photo.alt')}
+            />
+            <span className={styles.meta}>{t('ws.photo.ready')}</span>
+          </div>
+        ) : (
+          <p className={styles.help}>{t('ws.gen.need_photo')}</p>
+        )
+      }
+    />
+  );
+  const specNode = spec.on ? (
+    <>
+      <SpecPanel projectId={p.id} spec={spec} online={online} />
+      {/* AI3-09: furniture specs (hidden while their switch is off). */}
+      <FurniturePanel projectId={p.id} online={online} />
+      {/* AI3-10: Tatva checks (hidden while their switch is off). */}
+      <ChecksPanel projectId={p.id} online={online} />
+    </>
+  ) : null;
+  // AI3-14: the Studio layout keeps the spec and furniture in Spec and moves the checks to Checks.
+  const studioSpecNode = spec.on ? (
+    <>
+      <SpecPanel projectId={p.id} spec={spec} online={online} />
+      <FurniturePanel projectId={p.id} online={online} />
+    </>
+  ) : null;
+  const checksNode = <ChecksPanel projectId={p.id} online={online} />;
+  const chatNode = chatOn ? (
+    <ChatPanel
+      project={p}
+      versionId={baseVersion?.id ?? null}
+      selection={chatSelection}
+      online={online}
+      send={ws.sendTurn}
+      earlier={ws.earlierTurns}
+      memory={memory}
+      withConsent={(go) => ai.withConsent(go)}
+      onConsentNeeded={ai.reloadStatus}
+      onSeeVersion={(versionId) => {
+        setCompare(false);
+        setCompareTwo(false);
+        ws.select({ kind: 'version', versionId });
+      }}
+      onSeeDesigns={() => {
+        setCompare(false);
+        setCompareTwo(false);
+        ws.select(null);
+      }}
+    />
+  ) : null;
+  const sceneNode = (
+    <ApproximateRoomPanel
+      project={p}
+      online={online}
+      photoSrc={p.source_file_id ? fileSrc(p.source_file_id, 'thumb') : null}
+      onCreated={ws.reload}
+    />
+  );
+  const readingNode = (
+    <ReadingPanel
+      reading={p.reading}
+      hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
+      notSetUp={reading.notSetUp}
+      offline={!online}
+      busy={reading.busy}
+      onRetry={reading.retry}
+      onCancel={reading.cancel}
+      onEdit={reading.edit}
+      onChooseAnother={() => router.push(`${WORKSPACE_PATH}?new=1`)}
+    />
+  );
+  const versionActions: VersionActions = {
+    onView: (v) => {
+      setCompare(false);
+      setCompareTwo(false);
+      ws.select(
+        v.kind === 'original' ? { kind: 'original' } : { kind: 'version', versionId: v.id },
+      );
+    },
+    onRestore: (v) =>
+      void (async () => {
+        setVersionBusy(true);
+        const previous = p.current_version_id;
+        const r = await ws.restore(v.id);
+        setVersionBusy(false);
+        if (r.ok) {
+          const prior = previous ? p.versions.find((x) => x.id === previous) : null;
+          // Undo for 10 seconds: restore the version that was current, from this one.
+          toast(
+            t('ws.versions.restored'),
+            prior
+              ? {
+                  label: t('ws.versions.undo_restore'),
+                  onClick: () =>
+                    void ws.restore(prior.id, v.id).then((u) => {
+                      if (!u.ok && u.code === 'DESIGN_VERSION_CONFLICT')
+                        setNote(t('ws.versions.conflict'));
+                    }),
+                }
+              : undefined,
+            { ms: UNDO_MS },
+          );
+        } else
+          setNote(
+            r.code === 'DESIGN_VERSION_CONFLICT' ? t('ws.versions.conflict') : refusalOf(r).text,
+          );
+      })(),
+    onBranch: (v) =>
+      void (async () => {
+        setVersionBusy(true);
+        const r = await ws.duplicate(v.id, true);
+        setVersionBusy(false);
+        if (!r.ok) return setNote(refusalOf(r).text);
+        if (r.data.project_id !== p.id) {
+          // An older server made a new project instead: open it, as Duplicate did.
+          toastAfterNavigation(t('ws.versions.duplicated'));
+          return router.push(workspacePath(r.data.project_id));
+        }
+        setCompare(false);
+        setCompareTwo(false);
+        if (r.data.current_version_id)
+          ws.select({ kind: 'version', versionId: r.data.current_version_id });
+        toast(t('ws.versions.branched'));
+      })(),
+    onRename: async (v, name) => {
+      const r = await ws.rename(v.id, name);
+      if (!r.ok) setNote(refusalOf(r).text);
+      return r.ok;
+    },
+    onKeep: online
+      ? (v) => {
+          const c = conceptOfVersion(p, v);
+          if (c) void ws.keep(c.output_id).then((r) => setNote(r.ok ? null : refusalOf(r).text));
+        }
+      : null,
+    onPick: (v) => {
+      setPicked((list) => {
+        const next = list.includes(v.id)
+          ? list.filter((x) => x !== v.id)
+          : [...list, v.id].slice(-2);
+        setCompareTwo(next.length === 2);
+        return next;
+      });
+    },
+    onShare: sharingOn ? setSharing : null,
+    onExport: exportsOn ? setExporting : null,
+  };
+
+  // AI3-14: the project steps (left panel) and what each step shows.
+  const steps = spineSteps(spineFacts(p, { spec: spec.on, checks: checksOn }));
+  const onStep = (id: SpineStepId) => {
+    setCompare(false);
+    setCompareTwo(false);
+    if (id === 'room') {
+      if (p.source_file_id) ws.select({ kind: 'original' });
+    } else if (id === 'designs') ws.select(null);
+    else if (id === 'saved') {
+      const saved = p.versions.filter((v) => v.kind !== 'original');
+      const current = saved.find((v) => v.id === p.current_version_id) ?? saved.at(-1);
+      if (current) ws.select({ kind: 'version', versionId: current.id });
+    } else openTab(id);
   };
 
   const canvasBody =
@@ -1154,6 +1432,8 @@ export function ProjectWorkspace({
         }
         saved={savedLine}
         modeKey={editing ? 'edit' : 'design'}
+        settingsLabel={studioUx ? UX_COPY.project : undefined}
+        contextRequest={ctxRequest}
         settings={
           editing ? (
             narrowScreen ? (
@@ -1161,58 +1441,29 @@ export function ProjectWorkspace({
             ) : (
               editBar
             )
+          ) : studioUx ? (
+            <>
+              <ProjectSteps steps={steps} onStep={onStep} />
+              <SpineSection title={UX_COPY.yourRoomSection}>
+                {readingNode}
+                {sceneNode}
+              </SpineSection>
+              <SpineSection title={UX_COPY.versions}>
+                <VersionList
+                  versions={p.versions}
+                  currentId={p.current_version_id}
+                  picked={picked}
+                  busy={versionBusy}
+                  readOnly={!online}
+                  actions={versionActions}
+                  keptOf={(v) => versionKept(p, v)}
+                  history={featureState(features, 'studio_workspace_v2') === 'on'}
+                />
+              </SpineSection>
+              <SpineSection title={UX_COPY.designSettings}>{settingsPanel}</SpineSection>
+            </>
           ) : (
-            <SettingsPanel
-              draft={ws.draft}
-              onChange={(next) => {
-                setTitleSaved(false);
-                if (refusal?.kind === 'message') setRefusal(null);
-                ws.saveDraft(next);
-              }}
-              roomTypes={roomTypes}
-              styleLoad={styleLoad}
-              onRetryStyles={retryStyles}
-              readingDone={['done', 'partly_read'].includes(workspaceReadingState(p.reading))}
-              memory={{
-                preferences: p.settings.preferences ?? null,
-                onEdit: async (next) => (await ws.editPreferences(next)).ok,
-              }}
-              vastu={p.vastu}
-              references={
-                p.references_state === 'off'
-                  ? null
-                  : {
-                      items: p.references,
-                      state: p.references_state,
-                      max: p.limits.max_references,
-                      add: ws.addReference,
-                      patch: ws.patchReference,
-                      remove: ws.removeReference,
-                    }
-              }
-              cap={cap}
-              promptMax={p.limits.prompt_max_chars}
-              seedShown={p.seed_supported}
-              disabled={!online}
-              improve={improve}
-              promptNote={descriptionDropped(p) ? t('ws.describe.not_used') : null}
-              photo={
-                p.source_file_id ? (
-                  <div className={styles.row}>
-                    {/* A private image through the API; never next/image. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      className={styles.versionThumb}
-                      src={fileSrc(p.source_file_id, 'thumb')}
-                      alt={t('ws.photo.alt')}
-                    />
-                    <span className={styles.meta}>{t('ws.photo.ready')}</span>
-                  </div>
-                ) : (
-                  <p className={styles.help}>{t('ws.gen.need_photo')}</p>
-                )
-              }
-            />
+            settingsPanel
           )
         }
         generate={
@@ -1284,146 +1535,20 @@ export function ProjectWorkspace({
             keptOf={(v) => versionKept(p, v)}
             history={featureState(features, 'studio_workspace_v2') === 'on'}
             editAction={editAction}
-            spec={
-              spec.on ? (
-                <>
-                  <SpecPanel projectId={p.id} spec={spec} online={online} />
-                  {/* AI3-09: furniture specs (hidden while their switch is off). */}
-                  <FurniturePanel projectId={p.id} online={online} />
-                  {/* AI3-10: Tatva checks (hidden while their switch is off). */}
-                  <ChecksPanel projectId={p.id} online={online} />
-                </>
+            spec={studioUx ? studioSpecNode : specNode}
+            checks={studioUx && checksOn ? checksNode : null}
+            chat={chatNode}
+            scene={studioUx ? null : sceneNode}
+            reading={studioUx ? null : readingNode}
+            actions={versionActions}
+            layout={studioUx ? 'studio' : 'classic'}
+            tab={studioUx ? ctxTab : undefined}
+            onTab={studioUx ? setCtxTab : undefined}
+            inspector={
+              studioUx && conceptSelected && switchOn(features, 'product_matching') ? (
+                <SimilarProducts projectId={p.id} outputId={conceptSelected.outputId} />
               ) : null
             }
-            chat={
-              chatOn ? (
-                <ChatPanel
-                  project={p}
-                  versionId={baseVersion?.id ?? null}
-                  selection={chatSelection}
-                  online={online}
-                  send={ws.sendTurn}
-                  earlier={ws.earlierTurns}
-                  memory={memory}
-                  withConsent={(go) => ai.withConsent(go)}
-                  onConsentNeeded={ai.reloadStatus}
-                  onSeeVersion={(versionId) => {
-                    setCompare(false);
-                    setCompareTwo(false);
-                    ws.select({ kind: 'version', versionId });
-                  }}
-                  onSeeDesigns={() => {
-                    setCompare(false);
-                    setCompareTwo(false);
-                    ws.select(null);
-                  }}
-                />
-              ) : null
-            }
-            scene={
-              <ApproximateRoomPanel
-                project={p}
-                online={online}
-                photoSrc={p.source_file_id ? fileSrc(p.source_file_id, 'thumb') : null}
-                onCreated={ws.reload}
-              />
-            }
-            reading={
-              <ReadingPanel
-                reading={p.reading}
-                hasPhoto={!!p.source_photo_set_id || !!p.source_file_id}
-                notSetUp={reading.notSetUp}
-                offline={!online}
-                busy={reading.busy}
-                onRetry={reading.retry}
-                onCancel={reading.cancel}
-                onEdit={reading.edit}
-                onChooseAnother={() => router.push(`${WORKSPACE_PATH}?new=1`)}
-              />
-            }
-            actions={{
-              onView: (v) => {
-                setCompare(false);
-                setCompareTwo(false);
-                ws.select(
-                  v.kind === 'original'
-                    ? { kind: 'original' }
-                    : { kind: 'version', versionId: v.id },
-                );
-              },
-              onRestore: (v) =>
-                void (async () => {
-                  setVersionBusy(true);
-                  const previous = p.current_version_id;
-                  const r = await ws.restore(v.id);
-                  setVersionBusy(false);
-                  if (r.ok) {
-                    const prior = previous ? p.versions.find((x) => x.id === previous) : null;
-                    // Undo for 10 seconds: restore the version that was current, from this one.
-                    toast(
-                      t('ws.versions.restored'),
-                      prior
-                        ? {
-                            label: t('ws.versions.undo_restore'),
-                            onClick: () =>
-                              void ws.restore(prior.id, v.id).then((u) => {
-                                if (!u.ok && u.code === 'DESIGN_VERSION_CONFLICT')
-                                  setNote(t('ws.versions.conflict'));
-                              }),
-                          }
-                        : undefined,
-                      { ms: UNDO_MS },
-                    );
-                  } else
-                    setNote(
-                      r.code === 'DESIGN_VERSION_CONFLICT'
-                        ? t('ws.versions.conflict')
-                        : refusalOf(r).text,
-                    );
-                })(),
-              onBranch: (v) =>
-                void (async () => {
-                  setVersionBusy(true);
-                  const r = await ws.duplicate(v.id, true);
-                  setVersionBusy(false);
-                  if (!r.ok) return setNote(refusalOf(r).text);
-                  if (r.data.project_id !== p.id) {
-                    // An older server made a new project instead: open it, as Duplicate did.
-                    toastAfterNavigation(t('ws.versions.duplicated'));
-                    return router.push(workspacePath(r.data.project_id));
-                  }
-                  setCompare(false);
-                  setCompareTwo(false);
-                  if (r.data.current_version_id)
-                    ws.select({ kind: 'version', versionId: r.data.current_version_id });
-                  toast(t('ws.versions.branched'));
-                })(),
-              onRename: async (v, name) => {
-                const r = await ws.rename(v.id, name);
-                if (!r.ok) setNote(refusalOf(r).text);
-                return r.ok;
-              },
-              onKeep: online
-                ? (v) => {
-                    const c = conceptOfVersion(p, v);
-                    if (c)
-                      void ws
-                        .keep(c.output_id)
-                        .then((r) => setNote(r.ok ? null : refusalOf(r).text));
-                  }
-                : null,
-              onPick: (v) => {
-                setPicked((list) => {
-                  const next = list.includes(v.id)
-                    ? list.filter((x) => x !== v.id)
-                    : [...list, v.id].slice(-2);
-                  setCompareTwo(next.length === 2);
-                  return next;
-                });
-              },
-              onShare: sharingOn ? setSharing : null,
-              onExport: exportsOn ? setExporting : null,
-            }}
           />
         }
       />
