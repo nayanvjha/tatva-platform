@@ -246,6 +246,7 @@
                   "SPEC_LOCKED",
                   "SPEC_STALE",
                   "MODULES_INVALID",
+                  "PANELS_INVALID",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -2798,6 +2799,34 @@
                   "missing"
                 ]
               },
+              "plan_panels": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "estimate_fill_from_plan": {
                 "type": "object",
                 "properties": {
@@ -3104,6 +3133,7 @@
                     "plan_ceilings",
                     "plan_specification",
                     "plan_modules",
+                    "plan_panels",
                     "estimate_fill_from_plan",
                     "plan_saved_cameras",
                     "plan_export_ifc",
@@ -3223,6 +3253,7 @@
                     "plan_ceilings",
                     "plan_specification",
                     "plan_modules",
+                    "plan_panels",
                     "estimate_fill_from_plan",
                     "plan_saved_cameras",
                     "plan_export_ifc",
@@ -3321,6 +3352,7 @@
                       "plan_ceilings",
                       "plan_specification",
                       "plan_modules",
+                      "plan_panels",
                       "estimate_fill_from_plan",
                       "plan_saved_cameras",
                       "plan_export_ifc",
@@ -46312,6 +46344,7 @@
                           "electrical",
                           "furniture",
                           "cabinets",
+                          "panels",
                           "walls"
                         ]
                       },
@@ -46681,6 +46714,7 @@
                     "electrical",
                     "furniture",
                     "cabinets",
+                    "panels",
                     "walls"
                   ]
                 },
@@ -68325,13 +68359,28 @@
                               "appliance_housing",
                               "wall",
                               "open",
-                              "filler"
+                              "filler",
+                              "wardrobe"
                             ]
                           },
                           "width_mm": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 3000
+                          },
+                          "inside": {
+                            "type": "string",
+                            "enum": [
+                              "long_hanging",
+                              "double_hanging",
+                              "shelves",
+                              "drawers"
+                            ]
+                          },
+                          "loft_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1200
                           }
                         },
                         "required": [
@@ -68371,6 +68420,30 @@
                         "standard",
                         "soft_close"
                       ]
+                    },
+                    "family": {
+                      "type": "string",
+                      "enum": [
+                        "kitchen",
+                        "wardrobe"
+                      ]
+                    },
+                    "shutter": {
+                      "type": "string",
+                      "enum": [
+                        "hinged",
+                        "sliding"
+                      ]
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 1200,
+                      "maximum": 3000
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 300,
+                      "maximum": 800
                     }
                   },
                   "required": [
@@ -68499,7 +68572,8 @@
                     "appliance_housing",
                     "wall",
                     "open",
-                    "filler"
+                    "filler",
+                    "wardrobe"
                   ]
                 },
                 "label": {
@@ -68516,6 +68590,12 @@
                 },
                 "bottom_mm": {
                   "type": "integer"
+                },
+                "inner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "material": {
                   "type": "string"
@@ -68632,7 +68712,9 @@
                     "drawer_channel",
                     "handle",
                     "leg",
-                    "wall_hanger"
+                    "wall_hanger",
+                    "sliding_track",
+                    "hanging_rail"
                   ]
                 },
                 "description": {
@@ -68699,6 +68781,327 @@
           "parts",
           "hardware",
           "sheets"
+        ],
+        "additionalProperties": false
+      },
+      "PanelsView": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "designs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "design": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "level_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "wall_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "family": {
+                      "type": "string",
+                      "enum": [
+                        "fluted",
+                        "slatted",
+                        "shaker",
+                        "wainscot",
+                        "stone_look",
+                        "pu_wpc",
+                        "acoustic",
+                        "metal_glass"
+                      ]
+                    },
+                    "start_mm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "length_mm": {
+                      "type": "integer",
+                      "minimum": 50,
+                      "maximum": 20000
+                    },
+                    "bottom_mm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 5000
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 50,
+                      "maximum": 6000
+                    },
+                    "module_mm": {
+                      "type": "integer",
+                      "minimum": 20,
+                      "maximum": 1220
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 150
+                    },
+                    "spacing_mm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "margin_mm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 300
+                    },
+                    "fixing": {
+                      "type": "string",
+                      "enum": [
+                        "adhesive",
+                        "batten",
+                        "clip",
+                        "screw"
+                      ]
+                    },
+                    "finish": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "level_id",
+                    "wall_id",
+                    "side",
+                    "family",
+                    "start_mm",
+                    "length_mm",
+                    "bottom_mm",
+                    "height_mm",
+                    "module_mm",
+                    "depth_mm",
+                    "spacing_mm",
+                    "margin_mm",
+                    "fixing",
+                    "finish"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "checked"
+                  ]
+                },
+                "orphan": {
+                  "type": "boolean"
+                },
+                "room_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pieces": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x_mm": {
+                        "type": "integer"
+                      },
+                      "z_mm": {
+                        "type": "integer"
+                      },
+                      "width_mm": {
+                        "type": "integer"
+                      },
+                      "height_mm": {
+                        "type": "integer"
+                      },
+                      "leftover": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "x_mm",
+                      "z_mm",
+                      "width_mm",
+                      "height_mm",
+                      "leftover"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "area_m2": {
+                  "type": "number"
+                },
+                "cut_out_m2": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "design",
+                "state",
+                "orphan",
+                "room_id",
+                "pieces",
+                "area_m2",
+                "cut_out_m2"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "geometric",
+                    "regulation",
+                    "guideline",
+                    "assumption",
+                    "preference"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "level_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rule_id",
+                "severity",
+                "basis",
+                "message",
+                "element_ids",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "design_id": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string",
+                  "enum": [
+                    "fluted",
+                    "slatted",
+                    "shaker",
+                    "wainscot",
+                    "stone_look",
+                    "pu_wpc",
+                    "acoustic",
+                    "metal_glass"
+                  ]
+                },
+                "width_mm": {
+                  "type": "integer"
+                },
+                "height_mm": {
+                  "type": "integer"
+                },
+                "depth_mm": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "area_m2": {
+                  "type": "number"
+                },
+                "finish": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fixing": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "design_id",
+                "family",
+                "width_mm",
+                "height_mm",
+                "depth_mm",
+                "count",
+                "area_m2",
+                "finish",
+                "fixing"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "plan_id",
+          "version",
+          "designs",
+          "findings",
+          "schedule"
         ],
         "additionalProperties": false
       }
@@ -141956,6 +142359,18 @@
             "required": false,
             "name": "version",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
+            "in": "query"
           }
         ],
         "responses": {
@@ -142128,13 +142543,28 @@
                                   "appliance_housing",
                                   "wall",
                                   "open",
-                                  "filler"
+                                  "filler",
+                                  "wardrobe"
                                 ]
                               },
                               "width_mm": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 3000
+                              },
+                              "inside": {
+                                "type": "string",
+                                "enum": [
+                                  "long_hanging",
+                                  "double_hanging",
+                                  "shelves",
+                                  "drawers"
+                                ]
+                              },
+                              "loft_mm": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1200
                               }
                             },
                             "required": [
@@ -142174,6 +142604,30 @@
                             "standard",
                             "soft_close"
                           ]
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "kitchen",
+                            "wardrobe"
+                          ]
+                        },
+                        "shutter": {
+                          "type": "string",
+                          "enum": [
+                            "hinged",
+                            "sliding"
+                          ]
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1200,
+                          "maximum": 3000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 300,
+                          "maximum": 800
                         }
                       },
                       "required": [
@@ -142446,13 +142900,28 @@
                                 "appliance_housing",
                                 "wall",
                                 "open",
-                                "filler"
+                                "filler",
+                                "wardrobe"
                               ]
                             },
                             "width_mm": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 3000
+                            },
+                            "inside": {
+                              "type": "string",
+                              "enum": [
+                                "long_hanging",
+                                "double_hanging",
+                                "shelves",
+                                "drawers"
+                              ]
+                            },
+                            "loft_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
                             }
                           },
                           "required": [
@@ -142492,6 +142961,30 @@
                           "standard",
                           "soft_close"
                         ]
+                      },
+                      "family": {
+                        "type": "string",
+                        "enum": [
+                          "kitchen",
+                          "wardrobe"
+                        ]
+                      },
+                      "shutter": {
+                        "type": "string",
+                        "enum": [
+                          "hinged",
+                          "sliding"
+                        ]
+                      },
+                      "height_mm": {
+                        "type": "integer",
+                        "minimum": 1200,
+                        "maximum": 3000
+                      },
+                      "depth_mm": {
+                        "type": "integer",
+                        "minimum": 300,
+                        "maximum": 800
                       }
                     },
                     "required": [
@@ -142595,13 +143088,28 @@
                                   "appliance_housing",
                                   "wall",
                                   "open",
-                                  "filler"
+                                  "filler",
+                                  "wardrobe"
                                 ]
                               },
                               "width_mm": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 3000
+                              },
+                              "inside": {
+                                "type": "string",
+                                "enum": [
+                                  "long_hanging",
+                                  "double_hanging",
+                                  "shelves",
+                                  "drawers"
+                                ]
+                              },
+                              "loft_mm": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1200
                               }
                             },
                             "required": [
@@ -142641,6 +143149,30 @@
                             "standard",
                             "soft_close"
                           ]
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "kitchen",
+                            "wardrobe"
+                          ]
+                        },
+                        "shutter": {
+                          "type": "string",
+                          "enum": [
+                            "hinged",
+                            "sliding"
+                          ]
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1200,
+                          "maximum": 3000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 300,
+                          "maximum": 800
                         }
                       },
                       "required": [
@@ -142852,6 +143384,18 @@
             "required": false,
             "name": "version",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
+            "in": "query"
           }
         ],
         "responses": {
@@ -142959,6 +143503,18 @@
             },
             "required": false,
             "name": "version",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
             "in": "query"
           }
         ],
@@ -143405,6 +143961,536 @@
           },
           "404": {
             "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/panels": {
+      "get": {
+        "operationId": "getPlanPanels",
+        "summary": "Wall panel designs with their pieces, schedule and findings",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The panels of the version",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or design, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putPlanPanels",
+        "summary": "Replace every wall panel design; saved as a new plan version",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "designs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "level_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "wall_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "fluted",
+                            "slatted",
+                            "shaker",
+                            "wainscot",
+                            "stone_look",
+                            "pu_wpc",
+                            "acoustic",
+                            "metal_glass"
+                          ]
+                        },
+                        "start_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "length_mm": {
+                          "type": "integer",
+                          "minimum": 50,
+                          "maximum": 20000
+                        },
+                        "bottom_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 5000
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 50,
+                          "maximum": 6000
+                        },
+                        "module_mm": {
+                          "type": "integer",
+                          "minimum": 20,
+                          "maximum": 1220
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 150
+                        },
+                        "spacing_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200
+                        },
+                        "margin_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 300
+                        },
+                        "fixing": {
+                          "type": "string",
+                          "enum": [
+                            "adhesive",
+                            "batten",
+                            "clip",
+                            "screw"
+                          ]
+                        },
+                        "finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "level_id",
+                        "wall_id",
+                        "side",
+                        "family",
+                        "start_mm",
+                        "length_mm",
+                        "bottom_mm",
+                        "height_mm",
+                        "module_mm",
+                        "depth_mm",
+                        "spacing_mm",
+                        "margin_mm",
+                        "fixing",
+                        "finish"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 48
+                  }
+                },
+                "required": [
+                  "base_version",
+                  "designs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The panels of the new version",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or design, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current) or PLAN_LOCKED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PANELS_INVALID (past the wall end or the floor height, or overlapping)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/panels/{panelId}/profile.dxf": {
+      "get": {
+        "operationId": "planPanelProfileDxf",
+        "summary": "The DXF profile of one design (layout outline and section, mm, no toolpaths)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "panelId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The DXF file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/dxf": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or design, no access, or the switch is off)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

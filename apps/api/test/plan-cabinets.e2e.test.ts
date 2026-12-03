@@ -12,6 +12,7 @@ import {
   createBlankPlan,
   kitchenLayoutCandidates,
   runsFromCandidate,
+  splitSections,
 } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -235,6 +236,37 @@ describe('plan cabinets (Scenario 2 W3.03)', () => {
     const e = PlanExport.parse(res.body);
     expect(e.kind).toBe('cabinet_schedule');
     expect(e.file_name).toBe('Kitchen flat, cabinet schedule v2.pdf');
+  });
+
+  it('W3.04: a wardrobe run saves beside the kitchen and has its own cut list', async () => {
+    const p = await plan();
+    const kitchenRuns = lShapedRuns(p.scene);
+    const wall = kitchenRuns[0]!;
+    const wardrobe = splitSections({
+      ...wall,
+      id: 'wr-1',
+      tier: 'base',
+      modules: [],
+      family: 'wardrobe',
+      shutter: 'sliding',
+      length_mm: 1_800,
+    }).run;
+    const res = await put(owner.token, p.id, { base_version: 1, runs: [...kitchenRuns, wardrobe] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const cut = await request(server())
+      .get(`/api/v1/plans/${p.id}/cabinets/cut-list.csv?family=wardrobe`)
+      .set(bearer(owner.token))
+      .expect(200);
+    const rows = cut.text.trim().split('\r\n').slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.startsWith('wr-1,'))).toBe(true);
+    // A wardrobe section in a kitchen run is refused.
+    const bad = await put(owner.token, p.id, {
+      base_version: 2,
+      runs: [{ ...kitchenRuns[0]!, modules: [{ id: 'x1', kind: 'wardrobe', width_mm: 600 }] }],
+    });
+    expect(bad.status).toBe(422);
+    expect(errorOf(bad.body).code).toBe('MODULES_INVALID');
   });
 
   it('every cabinet route answers 404 while the switch is off', async () => {

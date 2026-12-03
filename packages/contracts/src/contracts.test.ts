@@ -316,6 +316,8 @@ describe('openapi', () => {
       '/plans/{id}/exports/a3-set',
       '/plans/{id}/exports/cabinet-schedule',
       '/plans/{id}/exports/glb',
+      '/plans/{id}/panels',
+      '/plans/{id}/panels/{panelId}/profile.dxf',
       '/plans/{id}/specification',
       '/plans/{id}/specification.csv',
       '/plans/{id}/specification/lines/{lineId}',

@@ -99,6 +99,7 @@ export default async function PlanStudioPage({
     runningDims: webFlagOn('plan_tape_measure', process.env),
     ceilings: webFlagOn('plan_ceilings', process.env),
     modules: webFlagOn('plan_modules', process.env),
+    panels: webFlagOn('plan_panels', process.env),
     cameras: webFlagOn('plan_saved_cameras', process.env),
     exportIfc: webFlagOn('plan_export_ifc', process.env),
     exportXlsx: webFlagOn('plan_export_boq_xlsx', process.env),

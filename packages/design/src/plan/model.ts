@@ -300,6 +300,7 @@ export function planIds(plan: PlanScene): Set<string> {
       plan.rooms.flatMap((r) => r.ceiling_features ?? []),
       plan.cabinet_runs ?? [],
       (plan.cabinet_runs ?? []).flatMap((r) => r.modules),
+      plan.panel_designs ?? [],
     ].flatMap((list: readonly { id: string }[]) => list.map((x) => x.id)),
   );
 }

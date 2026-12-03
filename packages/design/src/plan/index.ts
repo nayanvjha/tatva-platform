@@ -97,3 +97,4 @@ export * from './glb-merge';
 export * from './export-plan-gltf';
 export * from './cabinet-runs';
 export * from './estimate-staleness';
+export * from './panel-designs';
