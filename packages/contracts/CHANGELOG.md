@@ -2,6 +2,20 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.02, physical sample approval; version bump at merge)
+
+- `specification.ts`: `SpecSampleState`, `SpecSample`, `SpecSampleRecordIn`; `SpecificationLine`
+  gains `sample_state` and `sample`; `SpecificationList` gains `project_id`, `can_write` and
+  `can_decide_samples` (required fields on a response: clients read them).
+- `approvals.ts`: subject kind `sample`, scope `material`; `ApprovalCreate` takes `sample` with
+  scope `material` and an optional `reason` (required to reject a sample).
+- `files.ts`: purpose `spec_sample`. Errors: `FILE_NOT_ALLOWED`, `SAMPLE_ALREADY_RECORDED`,
+  `SAMPLE_PHOTO_REQUIRED`, `SAMPLE_STALE`, `SAMPLE_NO_PROJECT`, `SAMPLE_PENDING`, `SAMPLE_DECIDED`,
+  `SPEC_SAMPLE_REQUIRED`, `SPEC_HAS_SAMPLES`.
+- Routes: `POST /plans/{id}/specification/lines/{lineId}/samples`,
+  `PUT /plans/{id}/specification/lines/{lineId}/samples/{sampleId}/record`,
+  `POST /plans/{id}/specification/lines/{lineId}/lock`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.01, exact product specification; version bump at merge)
 
 - Additive only. `specification.ts`: `SpecSubjectKind`, `SPEC_SUBJECT_SURFACE`, `SpecColourSystem`,
