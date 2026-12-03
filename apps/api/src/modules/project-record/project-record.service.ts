@@ -1201,7 +1201,7 @@ export class ProjectRecordService {
           ...l,
           label: b.item.trim().slice(0, 120) || l.label,
           quantity: Math.min(1_000_000, Math.round(b.quantity * 100) / 100),
-          unit: b.unit as LineIn['unit'],
+          unit: b.unit,
           spec:
             code || l.spec
               ? { ...(l.spec ?? {}), ...(code ? { finish: code } : { finish: null }) }
