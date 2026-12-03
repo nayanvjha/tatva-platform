@@ -389,6 +389,11 @@ export const SETTING = {
   planSpecificationFeatures: { key: 'features.plan_specification', schema: FeatureSwitchSetting },
   // Scenario 2 W3.03: modular kitchen cabinets.
   planModulesFeatures: { key: 'features.plan_modules', schema: FeatureSwitchSetting },
+  // Scenario 2 W3.06: estimate fill from plan.
+  estimateFillFromPlanFeatures: {
+    key: 'features.estimate_fill_from_plan',
+    schema: FeatureSwitchSetting,
+  },
   planSavedCamerasFeatures: { key: 'features.plan_saved_cameras', schema: FeatureSwitchSetting },
   // G-23 (seed 087): professional exports (the web reads its own variables; these are the console record).
   planExportIfcFeatures: { key: 'features.plan_export_ifc', schema: FeatureSwitchSetting },

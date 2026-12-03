@@ -128,6 +128,37 @@ beforeEach(() => {
           ],
         }),
       );
+    if (path === `/projects/${PID}/estimates/draft/fill-from-plan`)
+      return Promise.resolve({
+        estimate: echo({
+          ...draft,
+          lines: [
+            ...draft.lines,
+            {
+              room: 'Living',
+              kind: 'item',
+              label: 'Floor finish area',
+              quantity: 11.36,
+              unit: 'sq_m',
+              rate_paise: 0,
+              spec: null,
+              source: {
+                kind: 'plan',
+                plan_id: DESIGN,
+                plan_version: 7,
+                boq_line_id: 'r1:flooring',
+                caution: false,
+                rate_card_id: null,
+                band: null,
+              },
+            },
+          ],
+        }),
+        plan_id: DESIGN,
+        plan_version: 7,
+        added: 1,
+        skipped: [],
+      });
     if (path === `/projects/${PID}/estimates/draft/fill-from-quotation`)
       return Promise.resolve(
         echo({
@@ -256,6 +287,21 @@ describe('PR-11 estimate editor', () => {
     );
     expect(screen.getByText('TV unit')).toBeTruthy();
     expect(screen.getByText('No rate')).toBeTruthy();
+  });
+
+  it('Fill from plan (W3.06): adds the plan lines with their quantity, marked From plan', async () => {
+    await show();
+    fireEvent.press(screen.getByTestId('fill-plan'));
+    fireEvent.press(screen.getByTestId('fill-plan-go'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/projects/${PID}/estimates/draft/fill-from-plan`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.getByText('Floor finish area')).toBeTruthy();
+    fireEvent.press(screen.getByText('Floor finish area'));
+    expect(screen.getByTestId('line-from-plan')).toBeTruthy();
+    expect(screen.getByText('From plan v7')).toBeTruthy();
   });
 
   it('Fill from quotation: shown only with a sent quotation; to-be-confirmed lines arrive with no rate', async () => {

@@ -334,6 +334,14 @@ export const EDITOR = {
   fillAdded: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'} added. Add the rates.`,
   fillFailed: 'The lines could not be added. Try again.',
   fillDesignGone: 'The linked design is no longer available.',
+  // Scenario 2 W3.06: fill from the linked plan's measured quantities.
+  fillPlan: 'Fill from plan',
+  fillPlanBody:
+    'Each measured item of the home plan (floors, walls, ceilings, doors, windows, furniture, cabinets) is added with its quantity and unit, marked "From plan". Lines already filled from this plan version are not added again. You add the rates.',
+  fillPlanGo: 'Add the plan lines',
+  fillPlanNone:
+    'No plan is linked to this job yet. Ask the homeowner to add their plan to the home project.',
+  fromPlan: (v: number) => `From plan v${v}`,
 };
 
 export const LIST = {

@@ -12,6 +12,7 @@ import {
   type EstimateLineInput,
   type ProjectSummary,
   type QuotationUnit,
+  FillFromPlanResult,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -113,6 +114,14 @@ export const projectRecordApi = {
       method: 'POST',
       body: {},
       schema: Estimate,
+      screenId: RECORD_SCREEN.editor,
+    }),
+  /** Scenario 2 W3.06: lines from the linked plan's BOQ. */
+  fillFromPlan: (id: string) =>
+    api.request(`/projects/${enc(id)}/estimates/draft/fill-from-plan`, {
+      method: 'POST',
+      body: {},
+      schema: FillFromPlanResult,
       screenId: RECORD_SCREEN.editor,
     }),
   fillFromQuotation: (id: string, documentId: string) =>

@@ -723,6 +723,7 @@ describe('route coverage', () => {
       'POST /api/v1/projects/:id/estimates/:v/accept session',
       'POST /api/v1/projects/:id/estimates/:v/decline session',
       'POST /api/v1/projects/:id/estimates/draft/fill-from-design session',
+      'POST /api/v1/projects/:id/estimates/draft/fill-from-plan session',
       'POST /api/v1/projects/:id/estimates/draft/fill-from-quotation session',
       'POST /api/v1/projects/:id/estimates/draft/send session',
       'POST /api/v1/projects/:id/nudge session',

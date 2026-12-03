@@ -124,6 +124,19 @@ export const LineSource = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('quotation'), document_id: id }).strict(),
+  /** Scenario 2 W3.06: a line filled from the plan BOQ (the BOQ line id is its source_ref). */
+  z
+    .object({
+      kind: z.literal('plan'),
+      plan_id: id,
+      plan_version: z.number().int().min(1),
+      boq_line_id: z.string().min(1).max(160),
+      /** True when the BOQ line rests on an estimated length ("measured from an estimate"). */
+      caution: z.boolean(),
+      rate_card_id: id.nullable(),
+      band: z.enum(['low', 'high']).nullable(),
+    })
+    .strict(),
 ]);
 export type LineSource = z.infer<typeof LineSource>;
 
@@ -708,3 +721,40 @@ export const SpineIntegrity = z
   })
   .strict();
 export type SpineIntegrity = z.infer<typeof SpineIntegrity>;
+
+// ---------------------------------------------------------------------------------------------
+// Scenario 2 W3.06: fill from plan
+// ---------------------------------------------------------------------------------------------
+
+/** `POST /projects/{id}/estimates/draft/fill-from-plan`. */
+export const FillFromPlan = z
+  .object({
+    /** A plan of the job's home project; the newest one when absent. */
+    plan_id: id.optional(),
+    plan_version: z.number().int().min(1).optional(),
+    rate_card_id: id.optional(),
+    /** The card's low or high rate; without a band every rate stays 0 (unpriced). */
+    band: z.enum(['low', 'high']).optional(),
+  })
+  .strict();
+export type FillFromPlan = z.infer<typeof FillFromPlan>;
+
+export const FillFromPlanSkip = z
+  .object({
+    boq_line_id: z.string(),
+    item: z.string(),
+    reason: z.enum(['zero_quantity', 'unit', 'already_filled']),
+  })
+  .strict();
+export type FillFromPlanSkip = z.infer<typeof FillFromPlanSkip>;
+
+export const FillFromPlanResult = z
+  .object({
+    estimate: Estimate,
+    plan_id: id,
+    plan_version: z.number().int().min(1),
+    added: z.number().int().min(0),
+    skipped: z.array(FillFromPlanSkip),
+  })
+  .strict();
+export type FillFromPlanResult = z.infer<typeof FillFromPlanResult>;

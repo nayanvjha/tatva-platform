@@ -140,6 +140,8 @@ export const FeatureFlagId = z.enum([
   'plan_specification',
   // Scenario 2 W3.03: modular kitchen cabinets on plan walls.
   'plan_modules',
+  // Scenario 2 W3.06: fill a project estimate from the plan BOQ.
+  'estimate_fill_from_plan',
   'plan_saved_cameras',
   // G-23 (0.155.0): professional exports from Plan Studio.
   'plan_export_ifc',
@@ -1082,6 +1084,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_modules')],
     requires: ['plan_generation'],
     note: 'Scenario 2 W3.03: cabinet runs on kitchen walls filled with library modules and fillers, checked against windows, doors, furniture and the work aisle, with a cabinet schedule (PDF), parts, hardware and cut list (CSV). No machine code. Off in production.',
+  },
+  {
+    id: 'estimate_fill_from_plan',
+    title: 'Estimate fill from plan',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('estimate_fill_from_plan')],
+    requires: ['plan_generation'],
+    note: 'Scenario 2 W3.06: the professional fills a project estimate draft from the linked plan\'s BOQ quantities (room, quantity, unit, a "From plan vN" source per line, the specification code where one exists, and a rate card band when chosen). Needs the project record. Off in production.',
   },
   {
     id: 'plan_saved_cameras',
