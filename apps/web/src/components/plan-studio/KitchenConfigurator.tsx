@@ -73,7 +73,7 @@ export const CABINET_COPY = {
 
 const runPrefix = (roomId: string) => `kc-${roomId.slice(0, 20)}`;
 
-function download(name: string, text: string) {
+export function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
@@ -97,7 +97,7 @@ const NEXT_STEP: Record<string, string> = {
   'CAB-16': 'Select the generic kitchen base unit piece and delete it.',
 };
 
-function card(f: PlanFinding, i: number): FindingCardData {
+export function card(f: PlanFinding, i: number): FindingCardData {
   return {
     key: `${f.rule_id}-${i}`,
     status: findingStatus(f),

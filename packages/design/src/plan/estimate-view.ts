@@ -55,6 +55,7 @@ export const ESTIMATE_TRADE_OF: Readonly<Record<BoqCategory, EstimateSection>> =
   ceiling: 'building',
   furniture: 'interior',
   cabinets: 'interior',
+  panels: 'interior',
   electrical: 'interior',
   area: 'facts',
   schedule: 'facts',
@@ -72,6 +73,7 @@ export const ESTIMATE_TRADE_ORDER: readonly BoqCategory[] = [
   'ceiling',
   'furniture',
   'cabinets',
+  'panels',
   'electrical',
 ];
 

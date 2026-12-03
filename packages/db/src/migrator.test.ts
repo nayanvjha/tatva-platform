@@ -161,6 +161,7 @@ describe('migrations', () => {
       '0110',
       '0111',
       '0112',
+      '0113',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -272,7 +273,7 @@ describe('seeds', () => {
     // AI3-12 adds `features.dataset_signals` (seed 109).
     // AI3-14 adds `features.studio_ux` (seed 110; no migration).
     // W3.01 adds `features.plan_specification` (seed 111).
-    expect(settingsCount?.n).toBe(175);
+    expect(settingsCount?.n).toBe(176);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.05, wall panel designer; version bump at merge)
+
+- Additive only. `plan.ts`: `PanelFamily`, `PlanPanelDesign`, optional `PlanScene.panel_designs`
+  (ids unique with the rest of the plan, level checked), `PlanLimits.panel_designs` (48).
+- `panels.ts`: `PanelPiece`, `PanelScheduleRow`, `PanelDesignView`, `PanelsView`, `PanelsQuery`,
+  `SavePanels`. `BoqCategory` gains `panels`. Error `PANELS_INVALID`. Feature flag `plan_panels`.
+- Routes: `GET` and `PUT /plans/{id}/panels`, `GET /plans/{id}/panels/{panelId}/profile.dxf`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.03, modular kitchen cabinets; version bump at merge)
 
 - Additive only. `plan.ts`: `CabinetModuleKind`, `PlanCabinetModule`, `CabinetCarcass`,
