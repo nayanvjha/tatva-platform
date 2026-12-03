@@ -112,7 +112,10 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-75': { title: 'A project was cancelled', body: 'Open Tatva to see the project.' },
   'NTF-76': { title: 'An estimate is waiting for you', body: 'Open Tatva to review it.' },
   // W3.02: fixed lines with no name, no product and no photo.
-  'NTF-91': { title: 'Sample ready for your approval', body: 'Screen colour is not approval. Open Tatva to see the photo.' },
+  'NTF-91': {
+    title: 'Sample ready for your approval',
+    body: 'Screen colour is not approval. Open Tatva to see the photo.',
+  },
   'NTF-92': { title: 'A sample was decided', body: 'Open Tatva to see the line.' },
 };
 

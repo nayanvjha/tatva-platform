@@ -107,9 +107,9 @@ describe('0111 spec_samples', () => {
                              approver_role, approver_name_snapshot, wording_version, content_hash)
       VALUES ('sample', ${sample}, 1, 'material', 'approved', ${user}, 'homeowner', 'Asha Rao',
               'sample-approve-v1', ${HASH})`;
-    await expect(
-      temp.sql`DELETE FROM approvals WHERE subject_id = ${sample}`,
-    ).rejects.toThrow(/never deleted/);
+    await expect(temp.sql`DELETE FROM approvals WHERE subject_id = ${sample}`).rejects.toThrow(
+      /never deleted/,
+    );
   });
 
   it('samples go with their plan', async () => {

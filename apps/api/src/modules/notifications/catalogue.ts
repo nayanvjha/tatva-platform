@@ -392,7 +392,9 @@ export const NTF = {
     group: 'messages',
     priority: 'normal',
     title: approved ? `Sample approved for ${planTitle}` : `Sample not approved for ${planTitle}`,
-    body: approved ? 'The line is now locked.' : 'Open it to see the reason and record a new sample.',
+    body: approved
+      ? 'The line is now locked.'
+      : 'Open it to see the reason and record a new sample.',
     deepLink: `/plans/${planId}`,
   }),
 };

@@ -596,7 +596,7 @@ export class ApprovalsService {
         await tx.execute(sql`
           UPDATE spec_samples SET reject_reason = ${body.reason ?? null} WHERE id = ${sample.id}`);
       }
-      await this.audit.write(tx as Tx, {
+      await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },
         action: approve ? 'plan.sample_approve' : 'plan.sample_reject',
         entityType: 'home_plan',
@@ -604,7 +604,7 @@ export class ApprovalsService {
         after: { line_id: sample.line_id, sample_id: sample.id, approval_id: id },
       });
       if (sample.recorded_by && sample.recorded_by !== me)
-        await this.notifications.emit(tx as Tx, {
+        await this.notifications.emit(tx, {
           userId: sample.recorded_by,
           copy: NTF.sampleDecided(sample.plan_title, sample.plan_id, approve),
           entity: { type: 'home_plan', id: sample.plan_id },

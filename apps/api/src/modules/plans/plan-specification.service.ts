@@ -255,9 +255,7 @@ export class PlanSpecificationService {
       project_id: plan.project_id,
       can_write: roleCan(role, 'write'),
       can_decide_samples: owner?.owner_user_id === actor.userId,
-      lines: rows.map((r) =>
-        PlanSpecificationService.view(r, subjects, samples.get(r.id) ?? null),
-      ),
+      lines: rows.map((r) => PlanSpecificationService.view(r, subjects, samples.get(r.id) ?? null)),
       subjects: list,
     };
   }

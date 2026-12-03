@@ -8,13 +8,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
 import { pickRoomPhoto } from '@/lib/room-photo';
-import {
-  lineWords,
-  photoUri,
-  SAMPLE_COPY,
-  sampleAction,
-  samplesApi,
-} from '@/lib/spec-samples';
+import { lineWords, photoUri, SAMPLE_COPY, sampleAction, samplesApi } from '@/lib/spec-samples';
 import { uploadFile, type PickedImage } from '@/lib/upload';
 import { space } from '@/theme';
 

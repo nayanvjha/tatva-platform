@@ -90,7 +90,8 @@ export class PlanSamplesService {
     currentHash: string | null,
   ): Promise<SpecSample> {
     let photo: { url: string; path: string } | null = null;
-    if (r.file_id) photo = await this.files.readerLink(reader, r.file_id, 'display').catch(() => null);
+    if (r.file_id)
+      photo = await this.files.readerLink(reader, r.file_id, 'display').catch(() => null);
     return {
       id: r.id,
       line_id: r.line_id,
@@ -129,7 +130,8 @@ export class PlanSamplesService {
       sampleSelect(sql`ss.plan_id = ${planId}`),
     )) as unknown as SampleRow[];
     const out = new Map<string, SpecSample>();
-    for (const r of rows) out.set(r.line_id, await this.view(reader, r, hashes.get(r.line_id) ?? null));
+    for (const r of rows)
+      out.set(r.line_id, await this.view(reader, r, hashes.get(r.line_id) ?? null));
     return out;
   }
 

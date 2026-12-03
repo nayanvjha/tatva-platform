@@ -95,7 +95,9 @@ it('takes the photo, and a retry after a failed send records the same photo once
   expect(screen.getByText(SAMPLE_COPY.screenNote)).toBeTruthy();
   fireEvent.press(screen.getByText(SAMPLE_COPY.record));
   fireEvent.press(screen.getByText(SAMPLE_COPY.takePhoto));
-  await waitFor(() => expect(screen.getAllByLabelText(/Sample photo: Fixture Paints/)).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.getAllByLabelText(/Sample photo: Fixture Paints/)).toHaveLength(1),
+  );
   fireEvent.press(screen.getByTestId('send-sample'));
   expect(await screen.findByText(SAMPLE_COPY.uploadFailed)).toBeTruthy();
   fireEvent.press(screen.getByText(SAMPLE_COPY.retry));
@@ -135,5 +137,7 @@ it('the homeowner sees the photo with the line as its alt text and approves', as
   expect(screen.getByLabelText(/Sample photo: Fixture Paints, FX 1001 Chalk/)).toBeTruthy();
   expect(screen.queryByText(SAMPLE_COPY.record)).toBeNull();
   fireEvent.press(screen.getByText(SAMPLE_COPY.approve));
-  await waitFor(() => expect(mockApi.decide).toHaveBeenCalledWith(expect.any(String), SAMPLE, true, undefined));
+  await waitFor(() =>
+    expect(mockApi.decide).toHaveBeenCalledWith(expect.any(String), SAMPLE, true, undefined),
+  );
 });

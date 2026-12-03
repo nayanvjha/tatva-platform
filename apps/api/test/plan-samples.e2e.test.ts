@@ -87,17 +87,29 @@ async function newLine(colour = paintA) {
   return id;
 }
 const lineOf = async (lineId: string, token = ho.token) =>
-  SpecificationList.parse((await as(token).get(`/plans/${planId}/specification`).expect(200)).body)
-    .lines.find((l) => l.id === lineId)!;
+  SpecificationList.parse(
+    (await as(token).get(`/plans/${planId}/specification`).expect(200)).body,
+  ).lines.find((l) => l.id === lineId)!;
 const requestSample = async (lineId: string, token = pro.token) =>
-  SpecSample.parse((await as(token).post(`${lineUrl(lineId)}/samples`).expect(201)).body);
+  SpecSample.parse(
+    (
+      await as(token)
+        .post(`${lineUrl(lineId)}/samples`)
+        .expect(201)
+    ).body,
+  );
 const record = (lineId: string, sampleId: string, fileId: string, token = pro.token) =>
   as(token).put(`${lineUrl(lineId)}/samples/${sampleId}/record`, {
     file_id: fileId,
     note: 'North wall, morning light',
     batch_ref: 'B-2611',
   });
-const decide = (sampleId: string, decision: 'approved' | 'rejected', token = ho.token, extra = {}) =>
+const decide = (
+  sampleId: string,
+  decision: 'approved' | 'rejected',
+  token = ho.token,
+  extra = {},
+) =>
   as(token).post(`/home-projects/${projectId}/approvals`, {
     subject_kind: 'sample',
     subject_id: sampleId,
@@ -172,7 +184,11 @@ describe('physical sample approval (W3.02)', () => {
     expect((await requestSample(lineId)).id).toBe(sample.id);
     const file = await photo(pro.userId);
     const rec = SpecSample.parse((await record(lineId, sample.id, file).expect(200)).body);
-    expect(rec).toMatchObject({ state: 'recorded', note: 'North wall, morning light', stale: false });
+    expect(rec).toMatchObject({
+      state: 'recorded',
+      note: 'North wall, morning light',
+      stale: false,
+    });
 
     // AC-04: the professional who recorded it cannot approve; a viewer cannot either.
     expect(errorOf((await decide(sample.id, 'approved', pro.token).expect(403)).body).code).toBe(
@@ -189,7 +205,12 @@ describe('physical sample approval (W3.02)', () => {
     const expected = createHash('sha256')
       .update(
         canonicalJson(
-          sampleSnapshot({ sample_id: sample.id, line_id: lineId, file_id: file, line_hash: lineHash }),
+          sampleSnapshot({
+            sample_id: sample.id,
+            line_id: lineId,
+            file_id: file,
+            line_hash: lineHash,
+          }),
         ),
       )
       .digest('hex');
@@ -207,7 +228,9 @@ describe('physical sample approval (W3.02)', () => {
     expect(after.sample_state).toBe('approved');
     expect(after.sample?.approval?.approver_name).toBe('Priya Kapoor');
     // The lock route answers a locked line as it is; the line cannot change.
-    await as(pro.token).post(`${lineUrl(lineId)}/lock`).expect(200);
+    await as(pro.token)
+      .post(`${lineUrl(lineId)}/lock`)
+      .expect(200);
     await decide(sample.id, 'approved').expect(409);
     // The history on the project shows it.
     const history = ApprovalList.parse(
@@ -223,7 +246,9 @@ describe('physical sample approval (W3.02)', () => {
 
   it('AC-02: lock without an approved sample is SPEC_SAMPLE_REQUIRED and the line stays proposed', async () => {
     const lineId = await newLine();
-    const r = await as(pro.token).post(`${lineUrl(lineId)}/lock`).expect(409);
+    const r = await as(pro.token)
+      .post(`${lineUrl(lineId)}/lock`)
+      .expect(409);
     expect(errorOf(r.body).code).toBe('SPEC_SAMPLE_REQUIRED');
     expect((await lineOf(lineId)).state).toBe('proposed');
   });
@@ -322,9 +347,13 @@ describe('physical sample approval (W3.02)', () => {
     );
     const wrongPurpose = await photo(pro.userId, 'site_photo');
     await record(lineId, sample.id, wrongPurpose).expect(422);
-    await as(viewer.token).post(`${lineUrl(lineId)}/samples`).expect(403);
+    await as(viewer.token)
+      .post(`${lineUrl(lineId)}/samples`)
+      .expect(403);
     // A line with samples is never removed.
-    const del = await request(server()).delete(`${API}${lineUrl(lineId)}`).set(bearer(pro.token));
+    const del = await request(server())
+      .delete(`${API}${lineUrl(lineId)}`)
+      .set(bearer(pro.token));
     expect(errorOf(del.body).code).toBe('SPEC_HAS_SAMPLES');
   });
 
@@ -338,7 +367,9 @@ describe('physical sample approval (W3.02)', () => {
       name: 'Bed',
       room_type: 'bedroom',
     });
-    const loose = PlanDetail.parse((await as(ho.token).post('/plans', { scene: s }).expect(201)).body);
+    const loose = PlanDetail.parse(
+      (await as(ho.token).post('/plans', { scene: s }).expect(201)).body,
+    );
     // A plan may be filed into a project on save; this one is made loose (0048 allows null).
     await h.db.sql`UPDATE home_plans SET project_id = NULL WHERE id = ${loose.id}`;
     const id = randomUUID();
@@ -351,7 +382,9 @@ describe('physical sample approval (W3.02)', () => {
         state: 'proposed',
       })
       .expect(200);
-    const r = await as(ho.token).post(`/plans/${loose.id}/specification/lines/${id}/samples`).expect(409);
+    const r = await as(ho.token)
+      .post(`/plans/${loose.id}/specification/lines/${id}/samples`)
+      .expect(409);
     expect(errorOf(r.body).code).toBe('SAMPLE_NO_PROJECT');
   });
 });
