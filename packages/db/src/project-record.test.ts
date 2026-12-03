@@ -458,3 +458,149 @@ describe('seed 032 (D-PR1-20, D-PR1-21)', () => {
     expect(flag!.value).toEqual({ enabled: true });
   });
 });
+
+describe('0115 and 0116 agreed milestones (Scenario 2 W4.04)', () => {
+  async function accepted(): Promise<{ projectId: string; p: Pair }> {
+    const p = await pair();
+    const projectId = await project(p);
+    await draft(projectId);
+    await addLine(projectId, 1, 1, '1', 100_000);
+    return { projectId, p };
+  }
+
+  async function proposed(projectId: string, version: number, seq: number, date = '2026-12-20') {
+    return temp.sql`
+      INSERT INTO project_estimate_milestones (project_id, version, seq, title, planned_date, agreed_amount_paise)
+      VALUES (${projectId}, ${version}, ${seq}, 'Carcass installed', ${date}, 50000)`;
+  }
+
+  async function milestone(projectId: string): Promise<string> {
+    const [m] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date, estimate_version)
+      VALUES (${projectId}, ${randomUUID()}, 1, 'Carcass installed', '2026-12-12', '2026-12-12', 1) RETURNING id`;
+    return m!.id;
+  }
+
+  async function photo(owner: string): Promise<string> {
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+      VALUES (${owner}, 'project_evidence', ${`project-evidence/${randomUUID()}.jpg`}, 'image/jpeg', 1000, 'clean')
+      RETURNING id`;
+    return f!.id;
+  }
+
+  it('adds the four tables to the Drizzle mirror', () => {
+    expect(schema.W4_04_MILESTONE_TABLES).toEqual([
+      'project_estimate_milestones',
+      'project_milestones',
+      'project_milestone_date_changes',
+      'project_evidence',
+    ]);
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining([...schema.W4_04_MILESTONE_TABLES]));
+  });
+
+  it('freezes proposed milestones once their version is sent', async () => {
+    const { projectId } = await accepted();
+    await proposed(projectId, 1, 1);
+    await temp.sql`UPDATE project_estimate_milestones SET title = 'Carcass fixed' WHERE project_id = ${projectId}`;
+    await send(projectId, 1);
+    await expect(
+      temp.sql`UPDATE project_estimate_milestones SET title = 'Other' WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_estimate_milestones_frozen/);
+    await expect(proposed(projectId, 1, 2)).rejects.toThrow(/project_estimate_milestones_frozen/);
+    await expect(
+      temp.sql`DELETE FROM project_estimate_milestones WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_estimate_milestones_frozen/);
+  });
+
+  it('checks a milestone title, amount and state fields', async () => {
+    const { projectId } = await accepted();
+    await expect(
+      temp.sql`INSERT INTO project_estimate_milestones (project_id, version, seq, title, planned_date, agreed_amount_paise)
+               VALUES (${projectId}, 1, 1, 'Paint', '2026-12-20', -1)`,
+    ).rejects.toThrow(/project_estimate_milestones_amount_ck/);
+    const id = await milestone(projectId);
+    await expect(
+      temp.sql`UPDATE project_milestones SET status = 'submitted', started_at = now() WHERE id = ${id}`,
+    ).rejects.toThrow(/project_milestones_submitted_ck/);
+    await expect(
+      temp.sql`UPDATE project_milestones SET status = 'confirmed', started_at = now(), submitted_at = now()
+                WHERE id = ${id}`,
+    ).rejects.toThrow(/project_milestones_confirmed_ck/);
+    await expect(
+      temp.sql`UPDATE project_milestones SET planned_date = '2027-01-03' WHERE id = ${id}`,
+    ).rejects.toThrow(/project_milestones_frozen/);
+    await temp.sql`UPDATE project_milestones SET status = 'confirmed', started_at = now(), submitted_at = now(),
+                     confirmed_at = now() WHERE id = ${id}`;
+    await expect(
+      temp.sql`UPDATE project_milestones SET due_date = '2027-01-03' WHERE id = ${id}`,
+    ).rejects.toThrow(/project_milestones_frozen/);
+  });
+
+  it('keeps date history append-only; only the mover link clears', async () => {
+    const { projectId, p } = await accepted();
+    const id = await milestone(projectId);
+    await expect(
+      temp.sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason, changed_by_user_id)
+               VALUES (${id}, '2026-12-12', '2027-01-03', 'Late', ${p.pro.userId})`,
+    ).rejects.toThrow(/project_milestone_date_changes_reason_ck/);
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason, changed_by_user_id)
+      VALUES (${id}, '2026-12-12', '2027-01-03', 'Material delayed by supplier', ${p.pro.userId}) RETURNING id`;
+    await expect(
+      temp.sql`UPDATE project_milestone_date_changes SET reason = 'Something else' WHERE id = ${c!.id}`,
+    ).rejects.toThrow(/project_milestone_date_changes_frozen/);
+    await expect(
+      temp.sql`DELETE FROM project_milestone_date_changes WHERE id = ${c!.id}`,
+    ).rejects.toThrow(/project_milestone_date_changes_frozen/);
+    await temp.sql`UPDATE project_milestone_date_changes SET changed_by_user_id = NULL WHERE id = ${c!.id}`;
+  });
+
+  it('puts evidence on exactly one target, and removes it with its file', async () => {
+    const { projectId, p } = await accepted();
+    const id = await milestone(projectId);
+    const file = await photo(p.homeownerId);
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, milestone_id, line_key, file_id, uploaded_by_user_id)
+               VALUES (${projectId}, ${id}, ${randomUUID()}, ${file}, ${p.homeownerId})`,
+    ).rejects.toThrow(/project_evidence_target_ck/);
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, file_id, uploaded_by_user_id)
+               VALUES (${projectId}, ${file}, ${p.homeownerId})`,
+    ).rejects.toThrow(/project_evidence_target_ck/);
+    await temp.sql`INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
+                   VALUES (${projectId}, ${id}, ${file}, ${p.homeownerId})`;
+    await temp.sql`DELETE FROM files WHERE id = ${file}`;
+    expect(await temp.sql`SELECT 1 FROM project_evidence WHERE milestone_id = ${id}`).toHaveLength(
+      0,
+    );
+    expect(await temp.sql`SELECT 1 FROM project_milestones WHERE id = ${id}`).toHaveLength(1);
+  });
+
+  it('takes milestone as an approvals subject kind', async () => {
+    const [c] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'approvals_kind_ck'`;
+    expect(c!.def).toMatch(/'milestone'/);
+    expect(c!.def).toMatch(/'sample'/);
+  });
+
+  it('keeps date history append-only for the app and the milestones read-only for staff', async () => {
+    const held = async (table: string, role: string) => {
+      const got: string[] = [];
+      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const [r] = await temp.sql<{ ok: boolean }[]>`
+          SELECT has_table_privilege(${role}, ${table}, ${priv}) AS ok`;
+        if (r!.ok) got.push(priv[0]!);
+      }
+      return got.join('');
+    };
+    expect(await held('project_milestone_date_changes', 'tatva_app')).toBe('SI');
+    expect(await held('project_evidence', 'tatva_app')).toBe('SI');
+    expect(await held('project_milestones', 'tatva_app')).toBe('SIU');
+    expect(await held('project_estimate_milestones', 'tatva_app')).toBe('SIUD');
+    for (const t of schema.W4_04_MILESTONE_TABLES) {
+      expect(await held(t, 'tatva_admin'), t).toBe('S');
+      expect(await held(t, 'tatva_ai'), t).toBe('');
+    }
+  });
+});
