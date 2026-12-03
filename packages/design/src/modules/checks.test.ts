@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PlanScene, type PlanCabinetRun } from '@tatva/contracts';
 import { analysePlan } from '../plan/analyse';
+import { BENCHMARK_HOME } from '../plan/benchmark-home';
+import { planBoq } from '../plan/boq';
+import { applyPlanCommand } from '../plan/commands';
 import { blank, opening, rect, wallAt } from '../plan/fixtures/wet-plans';
 import { kitchenLayoutCandidates } from '../plan/kitchen';
 import { cabinetsView } from './index';
@@ -151,5 +154,57 @@ describe('W3.03 cabinet checks', () => {
     const run = runOn(p, 1_800, 0, 'wall', [{ id: 'u1', kind: 'wall', width_mm: 900 }]);
     const f = checkCabinets(withRuns(p, [run])).findings.find((x) => x.rule_id === 'CAB-14');
     expect(f?.message).toMatch(/^Needs professional review/);
+  });
+});
+
+describe('W3.03 cabinets with the rest of the plan', () => {
+  it('the benchmark home kitchen: every fitting layout fills, and its findings name real clashes only', () => {
+    const p = BENCHMARK_HOME;
+    const kitchenRoom = p.rooms.find((r) => r.type === 'kitchen')!;
+    expect(kitchenRoom).toBeDefined();
+    const an = analysePlan(p, kitchenRoom.level_id);
+    const fits = kitchenLayoutCandidates(p, an, kitchenRoom.id).candidates.filter((c) => c.fits);
+    expect(fits.length).toBeGreaterThan(0);
+    for (const c of fits) {
+      const made = runsFromCandidate(c, an, kitchenRoom.level_id, 'kb');
+      for (const r of made.runs)
+        expect(r.modules.reduce((s, m) => s + m.width_mm, 0)).toBe(r.length_mm);
+      const check = checkCabinets(withRuns(p, made.runs));
+      // No run is lost or left an orphan, and every blocking finding names a module or a run.
+      expect(check.runs.filter((r) => r.orphan)).toEqual([]);
+      for (const f of check.findings.filter((x) => x.severity === 'error'))
+        expect(['CAB-07', 'CAB-08', 'CAB-09', 'CAB-10', 'CAB-13']).toContain(f.rule_id);
+      // The generator's placeholder counter piece is a warning to remove, not a clash.
+      expect(check.findings.some((f) => f.rule_id === 'CAB-16')).toBe(true);
+      expect(check.findings.filter((f) => f.rule_id === 'CAB-10')).toEqual([]);
+    }
+  });
+
+  it('deleting a floor removes its cabinet runs with it, so the plan still saves', () => {
+    let p = room();
+    p = applyPlanCommand(p, { type: 'add_level', name: 'First', height_mm: 3_000 });
+    const upper = p.levels.find((l) => l.id !== p.levels[0]!.id)!;
+    const run = {
+      ...runOn(p, 1_800, 0, 'base', [{ id: 'b1', kind: 'base', width_mm: 900 }]),
+      level_id: upper.id,
+    };
+    p = applyPlanCommand(p, { type: 'set_cabinet_runs', runs: [run] });
+    const after = applyPlanCommand(p, { type: 'delete_level', id: upper.id } as never);
+    expect(after.cabinet_runs).toBeUndefined();
+    expect(PlanScene.safeParse(after).success).toBe(true);
+  });
+
+  it('the plan BOQ counts cabinet modules and board sheets with stable ids', () => {
+    const p = room();
+    const run = runOn(p, 1_800, 0, 'base', [
+      { id: 'b1', kind: 'base', width_mm: 600 },
+      { id: 'b2', kind: 'base', width_mm: 600 },
+      { id: 'b3', kind: 'sink_base', width_mm: 900 },
+    ]);
+    const boq = planBoq(withRuns(p, [run]), { generated_at: '2026-12-03T00:00:00.000Z' });
+    const lines = boq.home_lines.filter((l) => l.category === 'cabinets');
+    expect(lines.find((l) => l.id === 'home:cabinets:base:600')?.quantity).toBe(2);
+    expect(lines.find((l) => l.id === 'home:cabinets:sink_base:900')?.quantity).toBe(1);
+    expect(lines.some((l) => l.id.startsWith('home:cabinets:sheet:'))).toBe(true);
   });
 });

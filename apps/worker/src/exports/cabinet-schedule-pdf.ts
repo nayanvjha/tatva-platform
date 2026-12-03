@@ -5,7 +5,7 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { wrap, type PdfFonts } from './board-pdf';
 
 /**
- * Scenario 2 W3.03: the cabinet schedule as an A4 PDF (`j40-plan-cabinet-schedule`). Pure: the job
+ * Scenario 2 W3.03: the cabinet schedule as an A4 PDF (`j39-plan-cabinet-schedule`). Pure: the job
  * hands in the cabinets view computed from the stored version by `@tatva/design`; this prints the
  * schedule (one line per module), the findings, the hardware list and the board sheet estimate.
  * Engineering notes say "Needs professional review". No price, no machine code (D-RM-06).

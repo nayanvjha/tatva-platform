@@ -94,6 +94,7 @@ const NEXT_STEP: Record<string, string> = {
   'CAB-12': 'Make one run shallower or move it to widen the aisle.',
   'CAB-13': 'Remove one of the two runs.',
   'CAB-14': 'Ask a professional to confirm the shelf, or use a narrower unit.',
+  'CAB-16': 'Select the generic kitchen base unit piece and delete it.',
 };
 
 function card(f: PlanFinding, i: number): FindingCardData {

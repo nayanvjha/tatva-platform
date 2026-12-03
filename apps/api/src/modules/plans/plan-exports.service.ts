@@ -350,7 +350,7 @@ export class PlanExportsService {
   }
 
   /**
-   * Scenario 2 W3.03: the cabinet schedule PDF, made by the worker (`j40-plan-cabinet-schedule`)
+   * Scenario 2 W3.03: the cabinet schedule PDF, made by the worker (`j39-plan-cabinet-schedule`)
    * from the stored version and kept like the A3 set (same table, link life, sweep and access: an
    * owner or editor asks for one, a viewer is refused with 403 and reads it, a stranger gets 404).
    * 404 while `features.plan_modules` is off. 201 for a new export, 200 for the active one.
@@ -384,7 +384,7 @@ export class PlanExportsService {
     });
     if (created.fresh) {
       const data: CabinetScheduleData = { export_id: created.id };
-      await this.jobs.add(CABINET_SCHEDULE_JOB, data, { jobId: `j40c-${created.id}` });
+      await this.jobs.add(CABINET_SCHEDULE_JOB, data, { jobId: `j39c-${created.id}` });
     }
     return {
       status: created.fresh ? 201 : 200,

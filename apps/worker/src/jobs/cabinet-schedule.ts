@@ -10,7 +10,7 @@ import { planVersionLevel } from '../exports/output-level';
 import { loadFonts, pdfDate } from './board-export';
 
 /**
- * Scenario 2 W3.03: the cabinet schedule PDF (`j40-plan-cabinet-schedule` on the `exports` queue),
+ * Scenario 2 W3.03: the cabinet schedule PDF (`j39-plan-cabinet-schedule` on the `exports` queue),
  * step by step as the A3 set (`a3-set.ts`): claims the `cabinet_schedule` row; reads only the
  * requested version, joined to a requester who can still reach the plan; computes the cabinets view
  * with the same pure package the API uses; stores the PDF as a private `plan_export` file owned by

@@ -225,8 +225,8 @@ export interface A3SetData {
   export_id: string;
 }
 /** Scenario 2 W3.03: the cabinet schedule PDF of one `plan_exports` row (kind `cabinet_schedule`),
- * on the `exports` queue; job id `j40c-<export id>`. The J-39 sweep removes its files. */
-export const CABINET_SCHEDULE_JOB = 'j40-plan-cabinet-schedule';
+ * on the `exports` queue; job id `j39c-<export id>`. The J-39 sweep removes its files. */
+export const CABINET_SCHEDULE_JOB = 'j39-plan-cabinet-schedule';
 export interface CabinetScheduleData {
   export_id: string;
 }

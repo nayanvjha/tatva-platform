@@ -80,6 +80,7 @@ export const BOQ_CATEGORY_ORDER: readonly BoqCategory[] = [
   'ventilators',
   'electrical',
   'furniture',
+  'cabinets',
   'area',
   'walls',
   'schedule',

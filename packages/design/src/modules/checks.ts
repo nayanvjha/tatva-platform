@@ -27,6 +27,7 @@ import { CABINET_FIGURES, MODULE_LIBRARY, TIER_KINDS, widthAllowed } from './lib
  * CAB-12 facing floor runs closer than the work aisle (warning, NKBA Guideline 6).
  * CAB-13 two runs on the same wall face and tier overlap.
  * CAB-14 a shelf span a professional should review (warning, "Needs professional review").
+ * CAB-16 a floor run over the generic kitchen base unit piece it replaces (warning, once a run).
  */
 
 const TOL = 1;
@@ -205,17 +206,40 @@ export function checkCabinets(scene: PlanScene): CabinetCheck {
               null,
             ),
           );
-      for (const f of furniture)
-        if (overlaps(p.poly, furnitureFootprint(f), TOL))
-          findings.push(
-            finding(
-              'CAB-10',
-              'error',
-              `The ${label(p)} clashes with ${f.item.label}.`,
-              [run.id, p.module.id, f.id],
-              null,
-            ),
-          );
+      for (const f of furniture) {
+        if (!overlaps(p.poly, furnitureFootprint(f), TOL)) continue;
+        // The generic "kitchen base unit run" piece stands in for the counter the cabinets now
+        // replace: one warning per run asks the person to remove it, not a clash per module.
+        if (f.category === 'kitchen_base') {
+          if (
+            !findings.some(
+              (x) =>
+                x.rule_id === 'CAB-16' &&
+                x.element_ids.includes(run.id) &&
+                x.element_ids.includes(f.id),
+            )
+          )
+            findings.push(
+              finding(
+                'CAB-16',
+                'warning',
+                `This run stands where the generic ${f.item.label.toLowerCase()} is drawn; remove that piece, the cabinets replace it.`,
+                [run.id, f.id],
+                null,
+              ),
+            );
+          continue;
+        }
+        findings.push(
+          finding(
+            'CAB-10',
+            'error',
+            `The ${label(p)} clashes with ${f.item.label}.`,
+            [run.id, p.module.id, f.id],
+            null,
+          ),
+        );
+      }
       const c = centre(p.poly);
       const room = roomAt(an, c);
       if (!room || !insideRoom(p.poly, room))
