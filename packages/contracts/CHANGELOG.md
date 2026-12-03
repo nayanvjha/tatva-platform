@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.07, estimate staleness; version bump at merge)
+
+- Additive only. `project-record.ts`: `StaleLine`, `StaleSpec`, `EstimateStaleness`.
+- Routes: `GET /projects/{id}/estimates/{v}/staleness`,
+  `POST /projects/{id}/estimates/draft/recalculate-from-plan`. `ESTIMATE_STALE` details may carry
+  `reason` `plan_changed` or `newer_version`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.06, plan-derived estimates; version bump at merge)
 
 - Additive only. `project-record.ts`: `LineSource` gains kind `plan` (plan_id, plan_version,

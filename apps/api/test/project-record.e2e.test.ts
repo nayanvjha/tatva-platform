@@ -11,8 +11,10 @@ import {
   ProjectEventCardPayload,
   ProjectList,
   projectEventFallbackText,
+  EstimateStaleness,
   FillFromPlanResult,
   PlanDetail,
+  type PlanScene,
 } from '@tatva/contracts';
 import request from 'supertest';
 import { applyPlanCommands, createBlankPlan } from '@tatva/design';
@@ -1274,5 +1276,120 @@ describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
     const { id } = await linked();
     await setting('features.estimate_fill_from_plan', { enabled: false });
     expect(err(await fillPlan(id).expect(404)).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
+  const fillPlan = (id: string, token = pro.token) =>
+    call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, {});
+  const report = (id: string, v: number, token = ho.token) =>
+    call('get', `/projects/${id}/estimates/${v}/staleness`, token);
+  const recalc = (id: string, token = pro.token) =>
+    call('post', `/projects/${id}/estimates/draft/recalculate-from-plan`, token, {});
+
+  /** A job linked to a 4 by 3 m living room plan, filled, priced and sent as version 1. */
+  async function sentFromPlan(): Promise<{
+    id: string;
+    planId: string;
+    scene: PlanScene;
+    total: number;
+  }> {
+    await setting('features.plan_studio', { enabled: true });
+    await setting('features.estimate_fill_from_plan', { enabled: true });
+    const p = await newProject();
+    const scene = applyPlanCommands(createBlankPlan('Stale flat'), [
+      {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 4_000,
+        h_mm: 3_000,
+        name: 'Living',
+        room_type: 'living',
+      },
+    ]);
+    const plan = PlanDetail.parse((await call('post', '/plans', ho.token, { scene })).body);
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Stale home') RETURNING id`;
+    await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
+    await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    const filled = FillFromPlanResult.parse((await fillPlan(p.id).expect(200)).body).estimate;
+    const priced = filled.lines.map(({ line_no: _n, amount_paise: _a, ...l }) => ({
+      ...l,
+      rate_paise: 50_000,
+    }));
+    await putDraft(
+      p.id,
+      draftBody([...priced, line({ label: 'Manual line', rate_paise: 10_000 })]),
+    ).expect(200);
+    const sent = Estimate.parse((await send(p.id).expect(200)).body);
+    return { id: p.id, planId: plan.id, scene, total: sent.total_paise };
+  }
+  const saveScene = (planId: string, base: number, scene: PlanScene) =>
+    call('put', `/plans/${planId}`, ho.token, { base_version: base, scene }).expect(200);
+
+  it('AC-02: a plan change that touches no filled line leaves the estimate current', async () => {
+    const s = await sentFromPlan();
+    await saveScene(s.planId, 1, { ...s.scene, name: 'Stale flat renamed' });
+    const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
+    expect(r.stale).toBe(false);
+    expect(r.to_plan_version).toBe(2);
+  });
+
+  it('AC-01, AC-03: a smaller room makes the estimate stale and blocks accepting it', async () => {
+    const s = await sentFromPlan();
+    const shrunk = {
+      ...s.scene,
+      nodes: s.scene.nodes.map((n) => (n.x_mm === 4_000 ? { ...n, x_mm: 3_500 } : n)),
+    };
+    await saveScene(s.planId, 1, shrunk);
+    const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
+    expect(r.stale).toBe(true);
+    expect(r.reason).toBe('plan_changed');
+    const floor = r.changed.find((c) => c.boq_line_id.endsWith(':flooring'))!;
+    expect(floor.new_quantity!).toBeLessThan(floor.old_quantity!);
+    const acc = await accept(s.id, 1, s.total);
+    expect(acc.status).toBe(409);
+    expect(JSON.stringify(acc.body)).toMatch(/plan_changed/);
+    const [st] = await h.db.sql<{ status: string }[]>`
+      SELECT status FROM project_estimates WHERE project_id = ${s.id} AND version = 1`;
+    expect(st!.status).toBe('sent');
+  });
+
+  it('AC-04, AC-05: only the professional recalculates; quantities move, rates and manual lines stay', async () => {
+    const s = await sentFromPlan();
+    const shrunk = {
+      ...s.scene,
+      nodes: s.scene.nodes.map((n) => (n.x_mm === 4_000 ? { ...n, x_mm: 3_500 } : n)),
+    };
+    await saveScene(s.planId, 1, shrunk);
+    expect((await recalc(s.id, ho.token)).status).toBe(403);
+    const e = Estimate.parse((await recalc(s.id).expect(200)).body);
+    expect(e.version).toBe(2);
+    const planLines = e.lines.filter((l) => l.source?.kind === 'plan');
+    expect(planLines.every((l) => l.source?.kind === 'plan' && l.source.plan_version === 2)).toBe(
+      true,
+    );
+    expect(planLines.every((l) => l.rate_paise === 50_000)).toBe(true);
+    expect(e.lines.find((l) => l.label === 'Manual line')?.rate_paise).toBe(10_000);
+    const r = EstimateStaleness.parse((await report(s.id, 2, pro.token).expect(200)).body);
+    expect(r.stale).toBe(false);
+  });
+
+  it('AC-06: accepting an older version when a newer one was sent says newer_version', async () => {
+    const s = await sentFromPlan();
+    await putDraft(s.id, draftBody([line({ rate_paise: 70_000 })])).expect(200);
+    await send(s.id, { change_reason: 'Rates updated' }).expect(200);
+    const acc = await accept(s.id, 1, s.total);
+    expect(acc.status).toBe(409);
+    expect(JSON.stringify(acc.body)).toMatch(/newer_version/);
+  });
+
+  it('AC-08: a deleted plan gives plan_unavailable and leaves the estimate untouched', async () => {
+    const s = await sentFromPlan();
+    await h.db.sql`UPDATE home_plans SET deleted_at = now() WHERE id = ${s.planId}`;
+    const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
+    expect(r.reason).toBe('plan_unavailable');
+    expect(r.stale).toBe(false);
   });
 });

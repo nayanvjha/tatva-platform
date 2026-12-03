@@ -1,4 +1,4 @@
-import type { Estimate, Project } from '@tatva/contracts';
+import type { Estimate, EstimateStaleness, Project } from '@tatva/contracts';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -65,6 +65,20 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  // Scenario 2 W3.07: the plan staleness report (null until read, or when it cannot be read).
+  const [planStale, setPlanStale] = useState<EstimateStaleness | null>(null);
+  useEffect(() => {
+    let live = true;
+    projectRecordApi.staleness(id, version).then(
+      (r) => {
+        if (live) setPlanStale(r);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, version, attempt]);
 
   useEffect(() => {
     let live = true;
@@ -136,7 +150,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
     e.status === 'sent' &&
     !p.frozen &&
     (p.needs_me.includes('review_estimate') || p.needs_me.includes('review_change'));
-  const canAct = waiting && !stale && !accepted;
+  const canAct = waiting && !stale && !accepted && !planStale?.stale;
 
   const meta =
     e.status === 'accepted' && e.decided_at
@@ -288,6 +302,24 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           meta={meta}
         />
         {top ? <View style={styles.block}>{top}</View> : null}
+        {planStale?.stale ? (
+          <View style={styles.block} testID="plan-stale">
+            <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
+            <Text variant="body">
+              {homeowner ? ESTIMATE.planChangedBody(first) : ESTIMATE.planChangedPro}
+            </Text>
+            {[...planStale.changed, ...planStale.removed].map((c) => (
+              <Text key={c.boq_line_id} variant="caption" tone="secondary">
+                {ESTIMATE.planLineChange(c.label, c.old_quantity, c.new_quantity, c.unit)}
+              </Text>
+            ))}
+            {planStale.spec_changed.map((c) => (
+              <Text key={`spec-${c.boq_line_id}`} variant="caption" tone="secondary">
+                {ESTIMATE.planCodeChange(c.label, c.old_code, c.new_code)}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <RoomGroups lines={e.lines} />
         <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
         <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />

@@ -150,6 +150,16 @@ export const ESTIMATE = {
     `This is now the agreed amount. A card was posted in your chat with ${first}.`,
   acceptedToast: 'Estimate accepted',
   staleTitle: 'A newer estimate arrived',
+  // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
+  planChangedTitle: 'Plan changed since this estimate',
+  planChangedBody: (first: string) =>
+    `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
+  planChangedPro:
+    'Some measured quantities or codes changed. Recalculate from the plan in the draft, check it and send it again.',
+  planLineChange: (label: string, from: number | null, to: number | null, unit: string) =>
+    `${label}: ${from ?? 'none'} ${unit} before, ${to ?? 'none'} ${unit} now`,
+  planCodeChange: (label: string, from: string | null, to: string | null) =>
+    `${label}: code ${from ?? 'none'} before, ${to ?? 'none'} now`,
   staleBody: (first: string, v: number) =>
     `${first} sent version ${v} while you were reading. Nothing was accepted.`,
   staleBodyUnknown: (first: string) =>
@@ -342,6 +352,8 @@ export const EDITOR = {
   fillPlanNone:
     'No plan is linked to this job yet. Ask the homeowner to add their plan to the home project.',
   fromPlan: (v: number) => `From plan v${v}`,
+  recalculatePlan: 'Recalculate from plan',
+  recalculated: 'Quantities updated from the plan. Check the rates and send.',
 };
 
 export const LIST = {

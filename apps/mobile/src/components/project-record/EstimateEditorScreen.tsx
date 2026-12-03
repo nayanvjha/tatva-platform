@@ -473,6 +473,21 @@ export function EstimateEditorScreen({ id }: { id: string }) {
               testID="fill-design"
             />
           </View>
+          {draft?.lines.some((l) => l.source?.kind === 'plan') ? (
+            <View style={styles.tool}>
+              <Button
+                label={EDITOR.recalculatePlan}
+                variant="secondary"
+                size="md"
+                icon="document"
+                disabled={offline || busy}
+                onPress={() =>
+                  void fill(() => projectRecordApi.recalculateFromPlan(id), EDITOR.fillPlanNone)
+                }
+                testID="recalculate-plan"
+              />
+            </View>
+          ) : null}
           <View style={styles.tool}>
             <Button
               label={EDITOR.fillPlan}
