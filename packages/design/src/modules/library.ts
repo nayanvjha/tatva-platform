@@ -92,6 +92,30 @@ export const CABINET_FIGURES = {
     value: [2_440, 1_220] as const,
     basis: assume('the common 8 by 4 ft board sheet sold in India'),
   },
+  wardrobe_height_mm: {
+    value: 2_100,
+    basis: assume('a wardrobe carcass on a 100 mm plinth, its top at 2,200 mm; a loft goes above'),
+  },
+  wardrobe_depth_mm: {
+    value: 600,
+    basis: assume('a hanging wardrobe depth: a coat hanger is about 450 to 500 mm wide'),
+  },
+  hanging_depth_min_mm: {
+    value: 530,
+    basis: assume('the least inside depth for clothes on hangers facing the door'),
+  },
+  long_hanging_min_mm: {
+    value: 1_400,
+    basis: assume('the least clear height for long clothes (dresses, coats)'),
+  },
+  double_hanging_min_mm: {
+    value: 850,
+    basis: assume('the least clear height of each rail for shirts and folded trousers'),
+  },
+  hanging_top_zone_mm: {
+    value: 350,
+    basis: assume('a top shelf over the rail, with room to lift a hanger off'),
+  },
   sheet_yield: {
     value: 0.8,
     basis: assume('80 percent of a sheet ends up in parts (no nesting is done, D-RM-06)'),
@@ -217,6 +241,20 @@ export const MODULE_LIBRARY: Record<CabinetModuleKind, ModuleSpec> = {
     refillable: false,
     basis: assume('space left free over a window, a chimney or a counter; any width'),
   },
+  wardrobe: {
+    kind: 'wardrobe',
+    label: 'Wardrobe section',
+    tier: 'base',
+    widths_mm: [1_000, 900, 800, 750, 600, 500, 450],
+    height_mm: 2_100,
+    depth_mm: 600,
+    bottom_mm: 100,
+    carcass: true,
+    refillable: true,
+    basis: assume(
+      'wardrobe section widths in 50 mm steps (450 to 1,000 mm); no maker sheet read, D-RM-07',
+    ),
+  },
   filler: {
     kind: 'filler',
     label: 'Filler',
@@ -247,12 +285,30 @@ export const TIER_KINDS: Record<CabinetTier, readonly CabinetModuleKind[]> = {
   wall: ['wall', 'open', 'filler'],
 };
 
-/** The size of a module on its tier (fillers and open spaces take the tier's height). */
+/** W3.04: the kinds a run may hold: its family's for a wardrobe, its tier's for a kitchen. */
+export function runKinds(
+  run: Pick<PlanCabinetRun, 'tier' | 'family'>,
+): readonly CabinetModuleKind[] {
+  return run.family === 'wardrobe' ? ['wardrobe', 'open', 'filler'] : TIER_KINDS[run.tier];
+}
+
+/** The size of a module on its tier (fillers and open spaces take the tier's height). A wardrobe
+ * run's sections, fillers and open spaces take the run's height and depth (W3.04). */
 export function moduleSize(
   kind: CabinetModuleKind,
   tier: CabinetTier,
+  run?: Pick<PlanCabinetRun, 'family' | 'height_mm' | 'depth_mm'>,
 ): { height_mm: number; depth_mm: number; bottom_mm: number } {
   const spec = MODULE_LIBRARY[kind];
+  if (run?.family === 'wardrobe') {
+    const h = run.height_mm ?? F.wardrobe_height_mm.value;
+    const d = run.depth_mm ?? F.wardrobe_depth_mm.value;
+    return {
+      height_mm: h,
+      depth_mm: kind === 'wardrobe' ? d : kind === 'filler' ? F.shutter_mm.value : 0,
+      bottom_mm: MODULE_LIBRARY.wardrobe.bottom_mm,
+    };
+  }
   if (kind === 'filler' || kind === 'open') {
     const host = MODULE_LIBRARY[tier === 'wall' ? 'wall' : 'base'];
     return {

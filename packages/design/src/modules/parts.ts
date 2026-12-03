@@ -6,6 +6,7 @@ import type {
   PlanCabinetModule,
   PlanCabinetRun,
 } from '@tatva/contracts';
+import { wardrobeInner, wardrobeParts } from './wardrobe';
 import { CABINET_FIGURES as F, CARCASS_LABEL, MODULE_LIBRARY, moduleSize } from './library';
 
 /**
@@ -91,7 +92,9 @@ export function moduleFronts(
 
 /** The parts of one module, grouped by identical size. */
 export function moduleParts(run: PlanCabinetRun, m: PlanCabinetModule): CabinetPart[] {
-  const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier);
+  if (m.kind === 'wardrobe')
+    return wardrobeParts(run, m, carcassMaterial(run), shutterMaterial(run));
+  const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier, run);
   const W = m.width_mm;
   const t = run.board_mm;
   const out: CabinetPart[] = [];
@@ -151,7 +154,7 @@ export function runParts(run: PlanCabinetRun): CabinetPart[] {
 export function cabinetSchedule(runs: readonly PlanCabinetRun[]): CabinetScheduleRow[] {
   return runs.flatMap((run) =>
     run.modules.map((m, i) => {
-      const size = moduleSize(m.kind, run.tier);
+      const size = moduleSize(m.kind, run.tier, run);
       const spec = MODULE_LIBRARY[m.kind];
       return {
         run_id: run.id,
@@ -170,6 +173,7 @@ export function cabinetSchedule(runs: readonly PlanCabinetRun[]): CabinetSchedul
               ? shutterMaterial(run)
               : carcassMaterial(run),
         finish: m.kind === 'open' ? null : run.shutter_finish,
+        inner: m.kind === 'wardrobe' ? wardrobeInner(run, m).text : null,
       };
     }),
   );

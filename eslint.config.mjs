@@ -90,6 +90,8 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/Canvas2D.tsx',
   'apps/web/src/components/plan-studio/CompassPicker.tsx',
   'apps/web/src/components/plan-studio/ExportDialog.tsx',
+  // W3.04: the wardrobe front view is a scaled drawing of the sections, not an icon.
+  'apps/web/src/components/plan-studio/WardrobeConfigurator.tsx',
   'apps/web/src/components/plan-studio/GetDrawingsDialog.tsx',
   'apps/web/src/components/plan-studio/PlanThumb.tsx',
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
