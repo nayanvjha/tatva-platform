@@ -33,6 +33,8 @@ export const BoqCategory = z.enum([
   'ventilators',
   'electrical',
   'furniture',
+  /** Scenario 2 W3.03: modular cabinet modules and carcass board sheets. */
+  'cabinets',
   'area',
   'walls',
   'schedule',
@@ -49,6 +51,7 @@ export const BOQ_CATEGORY_LABEL: Record<BoqCategory, string> = {
   ventilators: 'Ventilators',
   electrical: 'Electrical points',
   furniture: 'Furniture',
+  cabinets: 'Cabinets',
   area: 'Areas',
   walls: 'Walls',
   schedule: 'Door and window schedule',

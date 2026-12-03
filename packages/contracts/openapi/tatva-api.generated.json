@@ -245,6 +245,7 @@
                   "SPEC_SUBJECT_NOT_FOUND",
                   "SPEC_LOCKED",
                   "SPEC_STALE",
+                  "MODULES_INVALID",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -2769,6 +2770,34 @@
                   "missing"
                 ]
               },
+              "plan_modules": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "plan_saved_cameras": {
                 "type": "object",
                 "properties": {
@@ -3046,6 +3075,7 @@
                     "plan_tape_measure",
                     "plan_ceilings",
                     "plan_specification",
+                    "plan_modules",
                     "plan_saved_cameras",
                     "plan_export_ifc",
                     "plan_export_boq_xlsx",
@@ -3163,6 +3193,7 @@
                     "plan_tape_measure",
                     "plan_ceilings",
                     "plan_specification",
+                    "plan_modules",
                     "plan_saved_cameras",
                     "plan_export_ifc",
                     "plan_export_boq_xlsx",
@@ -3259,6 +3290,7 @@
                       "plan_tape_measure",
                       "plan_ceilings",
                       "plan_specification",
+                      "plan_modules",
                       "plan_saved_cameras",
                       "plan_export_ifc",
                       "plan_export_boq_xlsx",
@@ -46248,6 +46280,7 @@
                           "ventilators",
                           "electrical",
                           "furniture",
+                          "cabinets",
                           "walls"
                         ]
                       },
@@ -46616,6 +46649,7 @@
                     "ventilators",
                     "electrical",
                     "furniture",
+                    "cabinets",
                     "walls"
                   ]
                 },
@@ -66708,7 +66742,8 @@
             "enum": [
               "sheets",
               "spatial_snapshot",
-              "a3_set"
+              "a3_set",
+              "cabinet_schedule"
             ]
           },
           "status": {
@@ -67850,6 +67885,459 @@
           "stale",
           "reject_reason",
           "approval"
+        ],
+        "additionalProperties": false
+      },
+      "CabinetsView": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "level_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "wall_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "side": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "base",
+                        "wall"
+                      ]
+                    },
+                    "start_mm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200000
+                    },
+                    "length_mm": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20000
+                    },
+                    "modules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]{1,40}$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "base",
+                              "sink_base",
+                              "hob_base",
+                              "drawer_base",
+                              "corner_base",
+                              "tall",
+                              "appliance_housing",
+                              "wall",
+                              "open",
+                              "filler"
+                            ]
+                          },
+                          "width_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "width_mm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 40
+                    },
+                    "carcass": {
+                      "type": "string",
+                      "enum": [
+                        "bwp_ply",
+                        "mr_ply",
+                        "hdhmr",
+                        "particle_board"
+                      ]
+                    },
+                    "board_mm": {
+                      "type": "integer",
+                      "minimum": 12,
+                      "maximum": 25
+                    },
+                    "shutter_finish": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "hardware": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "soft_close"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "level_id",
+                    "wall_id",
+                    "side",
+                    "tier",
+                    "start_mm",
+                    "length_mm",
+                    "modules",
+                    "carcass",
+                    "board_mm",
+                    "shutter_finish",
+                    "hardware"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "checked"
+                  ]
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "modules_mm": {
+                  "type": "integer"
+                },
+                "orphan": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "run",
+                "state",
+                "closed",
+                "modules_mm",
+                "orphan"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "geometric",
+                    "regulation",
+                    "guideline",
+                    "assumption",
+                    "preference"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "level_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rule_id",
+                "severity",
+                "basis",
+                "message",
+                "element_ids",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string"
+                },
+                "module_id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "base",
+                    "sink_base",
+                    "hob_base",
+                    "drawer_base",
+                    "corner_base",
+                    "tall",
+                    "appliance_housing",
+                    "wall",
+                    "open",
+                    "filler"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "width_mm": {
+                  "type": "integer"
+                },
+                "height_mm": {
+                  "type": "integer"
+                },
+                "depth_mm": {
+                  "type": "integer"
+                },
+                "bottom_mm": {
+                  "type": "integer"
+                },
+                "material": {
+                  "type": "string"
+                },
+                "finish": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "run_id",
+                "module_id",
+                "position",
+                "kind",
+                "label",
+                "width_mm",
+                "height_mm",
+                "depth_mm",
+                "bottom_mm",
+                "material",
+                "finish"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "run_id": {
+                  "type": "string"
+                },
+                "module_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "material": {
+                  "type": "string"
+                },
+                "thickness_mm": {
+                  "type": "integer"
+                },
+                "length_mm": {
+                  "type": "integer"
+                },
+                "width_mm": {
+                  "type": "integer"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "grain": {
+                  "type": "string",
+                  "enum": [
+                    "length",
+                    "none"
+                  ]
+                },
+                "edges": {
+                  "type": "object",
+                  "properties": {
+                    "l1": {
+                      "type": "boolean"
+                    },
+                    "l2": {
+                      "type": "boolean"
+                    },
+                    "w1": {
+                      "type": "boolean"
+                    },
+                    "w2": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "l1",
+                    "l2",
+                    "w1",
+                    "w2"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "run_id",
+                "module_id",
+                "name",
+                "material",
+                "thickness_mm",
+                "length_mm",
+                "width_mm",
+                "quantity",
+                "grain",
+                "edges"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hardware": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "enum": [
+                    "hinge",
+                    "drawer_channel",
+                    "handle",
+                    "leg",
+                    "wall_hanger"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maker_sku": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "item",
+                "description",
+                "quantity",
+                "maker_sku"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string"
+                },
+                "thickness_mm": {
+                  "type": "integer"
+                },
+                "parts_area_m2": {
+                  "type": "number"
+                },
+                "sheets": {
+                  "type": "integer"
+                },
+                "basis": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "material",
+                "thickness_mm",
+                "parts_area_m2",
+                "sheets",
+                "basis"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "plan_id",
+          "version",
+          "runs",
+          "findings",
+          "schedule",
+          "parts",
+          "hardware",
+          "sheets"
         ],
         "additionalProperties": false
       }
@@ -139899,6 +140387,1522 @@
           },
           "429": {
             "description": "Rate limited",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/cabinets": {
+      "get": {
+        "operationId": "getPlanCabinets",
+        "summary": "Cabinet runs with the computed schedule, parts, hardware, sheets and findings",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cabinets of the version",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CabinetsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putPlanCabinets",
+        "summary": "Replace every cabinet run; saved as a new plan version",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "runs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "level_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "wall_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "tier": {
+                          "type": "string",
+                          "enum": [
+                            "base",
+                            "wall"
+                          ]
+                        },
+                        "start_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "length_mm": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20000
+                        },
+                        "modules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_-]{1,40}$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "sink_base",
+                                  "hob_base",
+                                  "drawer_base",
+                                  "corner_base",
+                                  "tall",
+                                  "appliance_housing",
+                                  "wall",
+                                  "open",
+                                  "filler"
+                                ]
+                              },
+                              "width_mm": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3000
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "width_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 40
+                        },
+                        "carcass": {
+                          "type": "string",
+                          "enum": [
+                            "bwp_ply",
+                            "mr_ply",
+                            "hdhmr",
+                            "particle_board"
+                          ]
+                        },
+                        "board_mm": {
+                          "type": "integer",
+                          "minimum": 12,
+                          "maximum": 25
+                        },
+                        "shutter_finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "hardware": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "soft_close"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "level_id",
+                        "wall_id",
+                        "side",
+                        "tier",
+                        "start_mm",
+                        "length_mm",
+                        "modules",
+                        "carcass",
+                        "board_mm",
+                        "shutter_finish",
+                        "hardware"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 24
+                  }
+                },
+                "required": [
+                  "base_version",
+                  "runs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cabinets of the new version",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CabinetsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current) or PLAN_LOCKED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MODULES_INVALID (a module kind not allowed on its tier, or a missing level)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/cabinets/fill": {
+      "post": {
+        "operationId": "fillPlanCabinetRun",
+        "summary": "Propose library modules and fillers for one run (nothing is saved)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "run": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,40}$"
+                      },
+                      "level_id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,40}$"
+                      },
+                      "wall_id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_-]{1,40}$"
+                      },
+                      "side": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
+                      },
+                      "tier": {
+                        "type": "string",
+                        "enum": [
+                          "base",
+                          "wall"
+                        ]
+                      },
+                      "start_mm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 200000
+                      },
+                      "length_mm": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20000
+                      },
+                      "modules": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "base",
+                                "sink_base",
+                                "hob_base",
+                                "drawer_base",
+                                "corner_base",
+                                "tall",
+                                "appliance_housing",
+                                "wall",
+                                "open",
+                                "filler"
+                              ]
+                            },
+                            "width_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 3000
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "width_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 40
+                      },
+                      "carcass": {
+                        "type": "string",
+                        "enum": [
+                          "bwp_ply",
+                          "mr_ply",
+                          "hdhmr",
+                          "particle_board"
+                        ]
+                      },
+                      "board_mm": {
+                        "type": "integer",
+                        "minimum": 12,
+                        "maximum": 25
+                      },
+                      "shutter_finish": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "hardware": {
+                        "type": "string",
+                        "enum": [
+                          "standard",
+                          "soft_close"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "level_id",
+                      "wall_id",
+                      "side",
+                      "tier",
+                      "start_mm",
+                      "length_mm",
+                      "modules",
+                      "carcass",
+                      "board_mm",
+                      "shutter_finish",
+                      "hardware"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "run"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The proposed run with its findings",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "level_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "wall_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "left",
+                            "right"
+                          ]
+                        },
+                        "tier": {
+                          "type": "string",
+                          "enum": [
+                            "base",
+                            "wall"
+                          ]
+                        },
+                        "start_mm": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200000
+                        },
+                        "length_mm": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20000
+                        },
+                        "modules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_-]{1,40}$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "sink_base",
+                                  "hob_base",
+                                  "drawer_base",
+                                  "corner_base",
+                                  "tall",
+                                  "appliance_housing",
+                                  "wall",
+                                  "open",
+                                  "filler"
+                                ]
+                              },
+                              "width_mm": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3000
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "width_mm"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 40
+                        },
+                        "carcass": {
+                          "type": "string",
+                          "enum": [
+                            "bwp_ply",
+                            "mr_ply",
+                            "hdhmr",
+                            "particle_board"
+                          ]
+                        },
+                        "board_mm": {
+                          "type": "integer",
+                          "minimum": 12,
+                          "maximum": 25
+                        },
+                        "shutter_finish": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "hardware": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "soft_close"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "level_id",
+                        "wall_id",
+                        "side",
+                        "tier",
+                        "start_mm",
+                        "length_mm",
+                        "modules",
+                        "carcass",
+                        "board_mm",
+                        "shutter_finish",
+                        "hardware"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rule_id": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "basis": {
+                            "type": "string",
+                            "enum": [
+                              "geometric",
+                              "regulation",
+                              "guideline",
+                              "assumption",
+                              "preference"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "element_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "level_id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rule_id",
+                          "severity",
+                          "basis",
+                          "message",
+                          "element_ids",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "findings",
+                    "closed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "MODULES_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/cabinets/cut-list.csv": {
+      "get": {
+        "operationId": "planCabinetCutListCsv",
+        "summary": "The cut list in the Tatva generic columns (no machine code)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The CSV file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/cabinets/hardware.csv": {
+      "get": {
+        "operationId": "planCabinetHardwareCsv",
+        "summary": "The hardware list (hinges, channels, handles, legs, hangers)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false,
+            "name": "version",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The CSV file",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/exports/cabinet-schedule": {
+      "post": {
+        "operationId": "createPlanCabinetSchedule",
+        "summary": "Make the cabinet schedule PDF on the server",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The export already running",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "sheets",
+                        "spatial_snapshot",
+                        "a3_set",
+                        "cabinet_schedule"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "preparing",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "reading_plan",
+                        "drawing_sheets",
+                        "writing_file",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "progress_done": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "progress_total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page_count": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "byte_size": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "file_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url_expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "failure_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "render",
+                        "plan_gone",
+                        "cancelled",
+                        null
+                      ]
+                    },
+                    "issue_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "plan_id",
+                    "version",
+                    "kind",
+                    "status",
+                    "stage",
+                    "progress_done",
+                    "progress_total",
+                    "page_count",
+                    "byte_size",
+                    "file_name",
+                    "url",
+                    "url_expires_at",
+                    "failure_reason",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "plan_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "sheets",
+                        "spatial_snapshot",
+                        "a3_set",
+                        "cabinet_schedule"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "preparing",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "reading_plan",
+                        "drawing_sheets",
+                        "writing_file",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "progress_done": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "progress_total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "page_count": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "byte_size": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "file_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url_expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "failure_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "render",
+                        "plan_gone",
+                        "cancelled",
+                        null
+                      ]
+                    },
+                    "issue_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "plan_id",
+                    "version",
+                    "kind",
+                    "status",
+                    "stage",
+                    "progress_done",
+                    "progress_total",
+                    "page_count",
+                    "byte_size",
+                    "file_name",
+                    "url",
+                    "url_expires_at",
+                    "failure_reason",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan or version, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

@@ -464,6 +464,10 @@ export const PlanLimits = {
   layers: 32,
   /** Scenario 2 W2.05/W2.06: section lines per plan (a Tatva assumption: enough for a home set). */
   section_lines: 12,
+  /** Scenario 2 W3.03: cabinet runs per plan and modules per run (Tatva assumptions: a large
+   * kitchen and utility have under ten runs; 40 modules is a 12 m run of 300 mm units). */
+  cabinet_runs: 24,
+  cabinet_modules: 40,
 } as const;
 
 /** BF-043 (0.77.0): which layout generator made a plan and its version (`v2-mf` is generator
@@ -1052,6 +1056,57 @@ export const PlanSectionLine = z
   .strict();
 export type PlanSectionLine = z.infer<typeof PlanSectionLine>;
 
+/**
+ * Scenario 2 W3.03: modular cabinets. A run stands against one face of one wall (`side` is left or
+ * right of the wall's a to b direction, maths axes) from `start_mm` (along the wall from its node a)
+ * for `length_mm`; its modules follow one another from the start in the a to b direction, so a
+ * module's position is the sum of the widths before it. Sizes other than width come from the
+ * module library in `@tatva/design` (`modules/library.ts`). A run whose wall is gone is kept and
+ * shown as an orphan finding (never dropped). `tier` is the floor run (base, tall and housings)
+ * or the wall-hung run above it. Optional, so older plans read unchanged (still `plan-2`).
+ */
+export const CabinetModuleKind = z.enum([
+  'base',
+  'sink_base',
+  'hob_base',
+  'drawer_base',
+  'corner_base',
+  'tall',
+  'appliance_housing',
+  'wall',
+  'open',
+  'filler',
+]);
+export type CabinetModuleKind = z.infer<typeof CabinetModuleKind>;
+
+export const PlanCabinetModule = z
+  .object({ id: PlanId, kind: CabinetModuleKind, width_mm: mm.min(1).max(3_000) })
+  .strict();
+export type PlanCabinetModule = z.infer<typeof PlanCabinetModule>;
+
+export const CabinetCarcass = z.enum(['bwp_ply', 'mr_ply', 'hdhmr', 'particle_board']);
+export type CabinetCarcass = z.infer<typeof CabinetCarcass>;
+
+export const PlanCabinetRun = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    wall_id: PlanId,
+    side: z.enum(['left', 'right']),
+    tier: z.enum(['base', 'wall']),
+    start_mm: mm.min(0).max(200_000),
+    length_mm: mm.min(1).max(20_000),
+    modules: z.array(PlanCabinetModule).max(PlanLimits.cabinet_modules),
+    carcass: CabinetCarcass,
+    /** Carcass board thickness. */
+    board_mm: mm.min(12).max(25),
+    /** The shutter laminate or paint as its exact code text (W3.01), or null while unchosen. */
+    shutter_finish: z.string().trim().min(1).max(80).nullable(),
+    hardware: z.enum(['standard', 'soft_close']),
+  })
+  .strict();
+export type PlanCabinetRun = z.infer<typeof PlanCabinetRun>;
+
 export const PlanCamera = z
   .object({
     name: z.string().trim().min(1).max(40),
@@ -1109,6 +1164,8 @@ export const PlanScene = z
     cameras: z.array(PlanCamera).max(20).optional(),
     /** Scenario 2 W2.06: section lines; optional, so older plans read unchanged (still `plan-2`). */
     section_lines: z.array(PlanSectionLine).max(PlanLimits.section_lines).optional(),
+    /** Scenario 2 W3.03: modular cabinet runs; optional, so older plans read unchanged. */
+    cabinet_runs: z.array(PlanCabinetRun).max(PlanLimits.cabinet_runs).optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {
@@ -1131,6 +1188,8 @@ export const PlanScene = z
       ...plan.layers,
       ...(plan.section_lines ?? []),
       ...plan.rooms.flatMap((r) => r.ceiling_features ?? []),
+      ...(plan.cabinet_runs ?? []),
+      ...(plan.cabinet_runs ?? []).flatMap((r) => r.modules),
     ]) {
       if (ids.has(item.id)) ctx.addIssue({ code: 'custom', message: `Duplicate id ${item.id}` });
       ids.add(item.id);
@@ -1160,6 +1219,9 @@ export const PlanScene = z
       if (Math.hypot(l.b.x_mm - l.a.x_mm, l.b.y_mm - l.a.y_mm) < SECTION_MIN_MM)
         issue(`Section line ${l.id} is shorter than ${SECTION_MIN_MM} mm`, ['section_lines', i]);
     });
+    (plan.cabinet_runs ?? []).forEach((r, i) =>
+      onLevel(r.level_id, ['cabinet_runs', i, 'level_id'], `Cabinet run ${r.id}`),
+    );
     const wallLevel = new Map<string, string>();
     plan.walls.forEach((w, i) => {
       if (!nodeLevel.has(w.a) || !nodeLevel.has(w.b) || w.a === w.b) {

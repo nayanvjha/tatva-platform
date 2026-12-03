@@ -18,6 +18,7 @@ import {
   typedCorner,
   tracedSource,
   analysePlan,
+  cabinetFootprints,
   assembleSpatialIndex,
   selectFindings,
   circulationHeatmap,
@@ -449,6 +450,14 @@ export function Editor({
   }, []);
 
   const analysis = useMemo(() => analysePlan(plan), [plan]);
+  // Scenario 2 W3.03: the stored cabinet modules of this level, drawn on the plan.
+  const cabinetDrawing = useMemo(
+    () =>
+      spatial.modules === true && plan.cabinet_runs?.length
+        ? cabinetFootprints(plan.cabinet_runs, analysis, activeLevel)
+        : undefined,
+    [spatial.modules, plan.cabinet_runs, analysis, activeLevel],
+  );
   // SI-004: the findings overlay for the active level. Computed on the deterministic engine only
   // when the person turns it on and the flag is on; the same findings the panel shows.
   const spatialOverlay = useMemo(() => {
@@ -1577,6 +1586,7 @@ export function Editor({
           snapBack={snapBack}
           showSite={showSite}
           wetDrawing={wetDrawing(plan, analysis, wetOn, kitchenPick)}
+          cabinets={cabinetDrawing}
           spatialOverlay={spatialOverlay}
           spatialSimOverlay={spatialSimOverlay}
           onSelect={(s) => {
@@ -2555,6 +2565,8 @@ export function Editor({
             onKitchenPick={setKitchenPick}
             roomDesigner={account.roomDesigner}
             ceilings={spatial.ceilings === true}
+            modules={spatial.modules === true}
+            readOnly={!!account.viewOnly}
           />
         </aside>
       </div>

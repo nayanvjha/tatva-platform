@@ -59,6 +59,7 @@ import { RoomDadoField, WallFaceFinishFields } from './FinishFields';
 import { CeilingHeightField } from './CeilingHeightField';
 import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
+import { KitchenConfigurator } from './KitchenConfigurator';
 import type { KitchenPick } from './wet-overlay';
 import styles from './studio.module.css';
 
@@ -148,6 +149,8 @@ export function Inspector({
   onKitchenPick = () => {},
   roomDesigner = null,
   ceilings = false,
+  modules = false,
+  readOnly = false,
 }: {
   plan: PlanScene;
   analysis: PlanAnalysis;
@@ -178,6 +181,10 @@ export function Inspector({
   roomDesigner?: RoomDesignerAccess | null;
   /** G-22 (`features.plan_ceilings`): the room's own ceiling height field. */
   ceilings?: boolean;
+  /** Scenario 2 W3.03 (`features.plan_modules`): the kitchen cabinet configurator. */
+  modules?: boolean;
+  /** A viewer reads the cabinets without edit controls. */
+  readOnly?: boolean;
 }) {
   // Scenario 2 W0.06 (AS-3): the Style finishes read the catalogue finishes by slug.
   const finishes = useCatalogueFinishes();
@@ -315,6 +322,17 @@ export function Inspector({
             units={units}
             pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
             onPick={(kind) => onKitchenPick(kind ? { roomId: room.id, kind } : null)}
+          />
+        ) : null}
+        {room.type === 'kitchen' && modules ? (
+          <KitchenConfigurator
+            plan={plan}
+            analysis={analysis}
+            roomId={room.id}
+            pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
+            units={units}
+            run={run}
+            readOnly={readOnly}
           />
         ) : null}
         {room.type === 'bathroom' || room.type === 'kitchen' || room.type === 'utility' ? (

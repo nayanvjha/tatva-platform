@@ -204,6 +204,15 @@ export interface CanvasProps {
   proposalOutline?: { x: number; y: number }[][] | null;
   /** DS-052: the "Wet areas" overlay and the picked kitchen layout (computed, never stored). */
   wetDrawing?: WetDrawing | null;
+  /** Scenario 2 W3.03: the stored cabinet modules of this level (floor units filled, wall units
+   * outlined), each labelled with its width in mm. */
+  cabinets?: readonly {
+    module_id: string;
+    tier: 'base' | 'wall';
+    kind: string;
+    width_mm: number;
+    poly: { x: number; y: number }[];
+  }[];
   /** DS-015: a stair or floor opening was clicked with the Select tool. */
   onPickPart?: (part: { kind: 'stair' | 'void'; id: string }) => void;
   /** DS-015: the Stair tool: the foot point and the way the stair goes up (quarter turns). */
@@ -2156,6 +2165,40 @@ export function Canvas2D(props: CanvasProps) {
             focus={props.vastuZones.focus}
             fontMm={fontMm}
           />
+        ) : null}
+        {props.cabinets?.length ? (
+          <g data-testid="cabinet-modules">
+            {props.cabinets.map((m) => {
+              const cx = m.poly.reduce((s, q) => s + q.x, 0) / m.poly.length;
+              const cy = m.poly.reduce((s, q) => s + q.y, 0) / m.poly.length;
+              return (
+                <g key={m.module_id} data-module={m.kind} data-tier={m.tier}>
+                  <polygon
+                    className={
+                      m.kind === 'filler'
+                        ? styles.kitchenFiller
+                        : m.tier === 'wall'
+                          ? styles.kitchenModule
+                          : styles.kitchenRun
+                    }
+                    strokeDasharray={m.tier === 'wall' ? '4 3' : undefined}
+                    points={m.poly.map((q) => `${q.x},${q.y}`).join(' ')}
+                  />
+                  {m.tier === 'base' && m.kind !== 'filler' ? (
+                    <text
+                      className={styles.kitchenPointLabel}
+                      x={cx}
+                      y={cy}
+                      fontSize={fontMm * 0.8}
+                      textAnchor="middle"
+                    >
+                      {m.width_mm}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })}
+          </g>
         ) : null}
         {props.wetDrawing ? (
           <g aria-hidden="true" data-testid="wet-overlay">

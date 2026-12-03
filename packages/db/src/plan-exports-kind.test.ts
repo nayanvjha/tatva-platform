@@ -48,6 +48,10 @@ describe('0109 plan_exports a3_set kind', () => {
     expect(await tryInsert('dwg')).toBe('plan_exports_kind_ck');
   });
 
+  it('accepts cabinet_schedule (0112, W3.03)', async () => {
+    expect(await tryInsert('cabinet_schedule')).toBe('ok');
+  });
+
   it('lets only an a3_set row name a drawing issue', async () => {
     expect(await tryInsert('a3_set', true)).toBe('ok');
     expect(await tryInsert('sheets', true)).toBe('plan_exports_issue_kind_ck');
