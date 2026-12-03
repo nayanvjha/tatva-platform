@@ -130,6 +130,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   plans: null,
   'plans/[id]': null,
   'plans/visit/[visitId]': null,
+  // Scenario 2 W3.02: the plan's specification lines and their physical samples.
+  'plans/samples/[id]': null,
   // EC-019: a home project's people and checklist (EC-J-06); products (EC-P-02 to EC-P-06).
   'plans/project/[id]': null,
   'products/browse': null,
