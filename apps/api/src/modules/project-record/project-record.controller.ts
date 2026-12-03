@@ -20,6 +20,7 @@ import {
   FillFromDesignBody,
   FillFromPlan,
   type FillFromPlanResult,
+  type EstimateStaleness,
   FillFromQuotationBody,
   LinkProjectDesignBody,
   PatchProjectBody,
@@ -222,6 +223,28 @@ export class ProjectRecordController {
     @Param('v', version) v: number,
   ): Promise<Estimate> {
     return this.projects.getEstimate(actor, id, v);
+  }
+
+  /** Scenario 2 W3.07: has the plan changed since this version was filled from it? */
+  @Get('projects/:id/estimates/:v/staleness')
+  @Access(READ)
+  staleness(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('v', version) v: number,
+  ): Promise<EstimateStaleness> {
+    return this.projects.staleness(actor, id, v);
+  }
+
+  /** Scenario 2 W3.07: the draft's plan lines take the plan's current quantities (professional). */
+  @Post('projects/:id/estimates/draft/recalculate-from-plan')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  recalculateFromPlan(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<Estimate> {
+    return this.projects.recalculateFromPlan(actor, id);
   }
 
   @Get('projects/:id/estimates/:v/diff')

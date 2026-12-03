@@ -9,6 +9,8 @@ import {
   PlanSceneAny,
   QuotationBody,
   QuotationUnit,
+  type BoqLine,
+  type EstimateStaleness,
   type FillFromPlan,
   type FillFromPlanResult,
   type FillFromPlanSkip,
@@ -32,7 +34,7 @@ import {
   type SendEstimateBody,
 } from '@tatva/contracts';
 import { ESTIMATE_APPROVAL_WORDING_VERSION, estimateSnapshot, screenText } from '@tatva/core';
-import { libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
+import { estimateStaleness, libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -942,39 +944,7 @@ export class ProjectRecordService {
         units: 'metric',
       });
 
-      // The specification code per surface (W3.01), as text.
-      const specs = (await tx.execute(sql`
-        SELECT s.subject_kind, s.subject_id, coalesce(m1.name, m2.name) AS maker, v.maker_sku,
-               c.code, f.label AS finish
-          FROM spec_items s
-          LEFT JOIN catalogue_variants v ON v.id = s.variant_id
-          LEFT JOIN catalogue_products cp ON cp.id = v.product_id
-          LEFT JOIN catalogue_makers m1 ON m1.id = cp.maker_id
-          LEFT JOIN spec_colours c ON c.id = s.colour_id
-          LEFT JOIN catalogue_makers m2 ON m2.id = c.maker_id
-          LEFT JOIN catalogue_finishes f ON f.id = s.finish_id
-         WHERE s.plan_id = ${plan.id}`)) as unknown as {
-        subject_kind: string;
-        subject_id: string;
-        maker: string | null;
-        maker_sku: string | null;
-        code: string | null;
-        finish: string | null;
-      }[];
-      const specOf = new Map<string, string>();
-      for (const sp of specs) {
-        const ref =
-          sp.subject_kind === 'room_floor'
-            ? `room:${sp.subject_id}:floor`
-            : sp.subject_kind === 'ceiling'
-              ? `room:${sp.subject_id}:ceiling`
-              : sp.subject_kind === 'wall_face'
-                ? `room:${sp.subject_id.split(':')[0]}:wall:${sp.subject_id.split(':').slice(1).join(':')}`
-                : null;
-        if (!ref) continue;
-        const text = [sp.maker, sp.code ?? sp.maker_sku ?? sp.finish].filter(Boolean).join(', ');
-        if (text) specOf.set(ref, text.slice(0, 120));
-      }
+      const specOf = await this.planSpecText(tx, plan.id);
 
       // Rates: a published card's item of the same category and unit, low or high.
       let items: {
@@ -1084,6 +1054,173 @@ export class ProjectRecordService {
         added: added.length,
         skipped,
       };
+    });
+  }
+
+  /** W3.06/W3.07: the specification code text per BOQ surface ref (W3.01 lines of the plan). */
+  private async planSpecText(tx: Tx, planId: string): Promise<Map<string, string>> {
+    const specs = (await tx.execute(sql`
+      SELECT s.subject_kind, s.subject_id, coalesce(m1.name, m2.name) AS maker, v.maker_sku,
+             c.code, f.label AS finish
+        FROM spec_items s
+        LEFT JOIN catalogue_variants v ON v.id = s.variant_id
+        LEFT JOIN catalogue_products cp ON cp.id = v.product_id
+        LEFT JOIN catalogue_makers m1 ON m1.id = cp.maker_id
+        LEFT JOIN spec_colours c ON c.id = s.colour_id
+        LEFT JOIN catalogue_makers m2 ON m2.id = c.maker_id
+        LEFT JOIN catalogue_finishes f ON f.id = s.finish_id
+       WHERE s.plan_id = ${planId}`)) as unknown as {
+      subject_kind: string;
+      subject_id: string;
+      maker: string | null;
+      maker_sku: string | null;
+      code: string | null;
+      finish: string | null;
+    }[];
+    const specOf = new Map<string, string>();
+    for (const sp of specs) {
+      const [room, ...face] = sp.subject_id.split(':');
+      const ref =
+        sp.subject_kind === 'room_floor'
+          ? `room:${sp.subject_id}:floor`
+          : sp.subject_kind === 'ceiling'
+            ? `room:${sp.subject_id}:ceiling`
+            : sp.subject_kind === 'wall_face'
+              ? `room:${room}:wall:${face.join(':')}`
+              : null;
+      if (!ref) continue;
+      const text = [sp.maker, sp.code ?? sp.maker_sku ?? sp.finish].filter(Boolean).join(', ');
+      if (text) specOf.set(ref, text.slice(0, 120));
+    }
+    return specOf;
+  }
+
+  /** W3.07: the plan's current version, BOQ and spec text, or null when the plan or version is gone. */
+  private async planNow(tx: Tx, planId: string) {
+    const [plan] = (await tx.execute(sql`
+      SELECT p.current_version, v.scene, v.created_at FROM home_plans p
+        JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
+       WHERE p.id = ${planId} AND p.deleted_at IS NULL`)) as unknown as {
+      current_version: number;
+      scene: unknown;
+      created_at: string | Date;
+    }[];
+    if (!plan) return null;
+    const parsed = PlanSceneAny.safeParse(plan.scene);
+    if (!parsed.success) return null;
+    const version = Number(plan.current_version);
+    const boq = planBoq(upgradePlan(parsed.data), {
+      generated_at: new Date(plan.created_at).toISOString(),
+      plan_id: planId,
+      version,
+      units: 'metric',
+    });
+    const spec = await this.planSpecText(tx, planId);
+    return {
+      version,
+      boq,
+      specOf: (l: BoqLine) => (l.surface_ref ? (spec.get(l.surface_ref) ?? null) : null),
+    };
+  }
+
+  /** W3.07: the staleness of one estimate version's lines against the plan as it is now. */
+  private async stalenessOf(tx: Tx, lines: readonly EstimateLine[]): Promise<EstimateStaleness> {
+    const first = lines.find((l) => l.source?.kind === 'plan');
+    const empty: EstimateStaleness = {
+      stale: false,
+      reason: null,
+      plan_id: null,
+      from_plan_version: null,
+      to_plan_version: null,
+      changed: [],
+      removed: [],
+      added: [],
+      spec_changed: [],
+    };
+    if (!first || first.source?.kind !== 'plan') return empty;
+    const planId = first.source.plan_id;
+    const now = await this.planNow(tx, planId);
+    if (!now) return { ...empty, reason: 'plan_unavailable', plan_id: planId };
+    return estimateStaleness(lines, { plan_id: planId, ...now });
+  }
+
+  /** `GET /projects/{id}/estimates/{v}/staleness`: both seats read it (W3.07). */
+  async staleness(actor: UserActor, id: string, version: number): Promise<EstimateStaleness> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.project(tx, actor, id);
+      const e = await loadEstimate(tx, row.id, version);
+      if (!e) throw new ApiError('NOT_FOUND');
+      return this.stalenessOf(tx, await loadLines(tx, row.id, version));
+    });
+  }
+
+  /**
+   * `POST /projects/{id}/estimates/draft/recalculate-from-plan` (W3.07): the draft (made from the
+   * newest sent version when there is none) gets the plan's current quantities, units and items on
+   * every plan line, its rate kept and its source moved to the current version; a line whose BOQ
+   * line is gone is dropped (it is in the report); manual lines are unchanged. Only the job's
+   * professional; a closed or cancelled job is PROJECT_STATE; a gone plan is NOT_FOUND
+   * `plan_unavailable`. A `project_updated` history row records the old and new plan versions.
+   */
+  async recalculateFromPlan(actor: UserActor, id: string): Promise<Estimate> {
+    await this.assertOn();
+    const flag = await this.settings.get(
+      SETTING.estimateFillFromPlanFeatures.key,
+      SETTING.estimateFillFromPlanFeatures.schema,
+    );
+    if (!flag.enabled) throw new ApiError('NOT_FOUND');
+    return this.db.db.transaction(async (tx) => {
+      const { row, side } = await this.project(tx, actor, id, { lock: true });
+      if (side !== 'professional') throw new ApiError('FORBIDDEN');
+      this.assertWritable(row);
+      const version = await this.ensureDraft(tx, row.id);
+      const current = await this.estimateOut(tx, row.id, version);
+      const first = current.lines.find((l) => l.source?.kind === 'plan');
+      if (!first || first.source?.kind !== 'plan')
+        throw new ApiError('NOT_FOUND', { reason: 'no_plan_lines' });
+      const planId = first.source.plan_id;
+      const now = await this.planNow(tx, planId);
+      if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
+      const byId = new Map<string, BoqLine>();
+      for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
+      for (const l of now.boq.home_lines) byId.set(l.id, l);
+      const fromVersions = new Set<number>();
+      const lines: LineIn[] = [];
+      for (const l of this.asInputs(current.lines)) {
+        const src = l.source;
+        if (src?.kind !== 'plan' || src.plan_id !== planId) {
+          lines.push(l);
+          continue;
+        }
+        fromVersions.add(src.plan_version);
+        const b = byId.get(src.boq_line_id);
+        if (!b || !(b.quantity > 0) || !QuotationUnit.safeParse(b.unit).success) continue;
+        const code = now.specOf(b);
+        lines.push({
+          ...l,
+          label: b.item.trim().slice(0, 120) || l.label,
+          quantity: Math.min(1_000_000, Math.round(b.quantity * 100) / 100),
+          unit: b.unit,
+          spec:
+            code || l.spec
+              ? { ...(l.spec ?? {}), ...(code ? { finish: code } : { finish: null }) }
+              : null,
+          source: { ...src, plan_version: now.version, caution: b.caution },
+        });
+      }
+      await this.writeLines(tx, row.id, version, lines, {
+        payment_terms: current.payment_terms,
+        gst_mode: current.gst_mode,
+        gst_rate_percent: current.gst_rate_percent,
+      });
+      await this.history(tx, row.id, 'project_updated', actor.userId, {
+        change: 'estimate_recalculated_from_plan',
+        plan_id: planId,
+        from_plan_versions: [...fromVersions].sort((x, y) => x - y),
+        to_plan_version: now.version,
+      });
+      return this.estimateOut(tx, row.id, version);
     });
   }
 
@@ -1255,6 +1392,7 @@ export class ProjectRecordService {
     id: string,
     version: number,
     body: { version: number; total_paise: number },
+    checkPlan = false,
   ) {
     const { row } = await this.project(tx, actor, id, { seat: 'homeowner', lock: true });
     this.assertWritable(row);
@@ -1263,6 +1401,9 @@ export class ProjectRecordService {
     const [newest] = (await tx.execute(sql`
       SELECT max(version) AS v FROM project_estimates
        WHERE project_id = ${row.id} AND status <> 'draft'`)) as unknown as { v: number | null }[];
+    // W3.07: a newer sent version says so (the phone shows "A newer estimate arrived").
+    if (Number(newest?.v) > version)
+      throw new ApiError('ESTIMATE_STALE', { reason: 'newer_version' });
     if (
       body.version !== version ||
       e.status !== 'sent' ||
@@ -1270,6 +1411,11 @@ export class ProjectRecordService {
       Number(e.total_paise) !== body.total_paise
     ) {
       throw new ApiError('ESTIMATE_STALE');
+    }
+    // W3.07: a sent estimate filled from a plan that has changed since cannot be accepted.
+    if (checkPlan) {
+      const st = await this.stalenessOf(tx, await loadLines(tx, row.id, version));
+      if (st.stale) throw new ApiError('ESTIMATE_STALE', { reason: 'plan_changed' });
     }
     return { row, e };
   }
@@ -1283,7 +1429,7 @@ export class ProjectRecordService {
     await this.assertOn();
     const me = actor.userId;
     return this.db.db.transaction(async (tx) => {
-      const { row, e } = await this.answerable(tx, actor, id, version, body);
+      const { row, e } = await this.answerable(tx, actor, id, version, body, true);
       const change = row.accepted_estimate_version !== null;
       await tx.execute(sql`
         UPDATE project_estimates SET status = 'superseded'

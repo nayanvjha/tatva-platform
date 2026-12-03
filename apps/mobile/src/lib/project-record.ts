@@ -12,6 +12,7 @@ import {
   type EstimateLineInput,
   type ProjectSummary,
   type QuotationUnit,
+  EstimateStaleness,
   FillFromPlanResult,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
@@ -111,6 +112,20 @@ export const projectRecordApi = {
     }),
   fillFromDesign: (id: string) =>
     api.request(`/projects/${enc(id)}/estimates/draft/fill-from-design`, {
+      method: 'POST',
+      body: {},
+      schema: Estimate,
+      screenId: RECORD_SCREEN.editor,
+    }),
+  /** Scenario 2 W3.07: has the plan changed since this version was filled from it? */
+  staleness: (id: string, version: number) =>
+    api.request(`/projects/${enc(id)}/estimates/${version}/staleness`, {
+      schema: EstimateStaleness,
+      screenId: RECORD_SCREEN.estimate,
+    }),
+  /** Scenario 2 W3.07: the draft's plan lines take the plan's current quantities. */
+  recalculateFromPlan: (id: string) =>
+    api.request(`/projects/${enc(id)}/estimates/draft/recalculate-from-plan`, {
       method: 'POST',
       body: {},
       schema: Estimate,

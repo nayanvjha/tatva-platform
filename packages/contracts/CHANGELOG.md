@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.07, estimate staleness; version bump at merge)
+
+- Additive only. `project-record.ts`: `StaleLine`, `StaleSpec`, `EstimateStaleness`.
+- Routes: `GET /projects/{id}/estimates/{v}/staleness`,
+  `POST /projects/{id}/estimates/draft/recalculate-from-plan`. `ESTIMATE_STALE` details may carry
+  `reason` `plan_changed` or `newer_version`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.04, wardrobe designer; version bump at merge)
 
 - Additive only. `plan.ts`: `CabinetModuleKind` gains `wardrobe`; `WardrobeInside`;

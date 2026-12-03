@@ -25,6 +25,7 @@ let p: Project;
 let e: Estimate;
 let accept: () => Promise<unknown>;
 
+let planReport: unknown = null;
 beforeEach(() => {
   jest.clearAllMocks();
   e = estimate();
@@ -37,9 +38,11 @@ beforeEach(() => {
       accepted_estimate_version: 1,
       accepted_at: LATER,
     });
+  planReport = null;
   mockRequest.mockImplementation((path, opts) => {
     if (path === `/projects/${PID}`) return Promise.resolve(p);
     if (path === `/projects/${PID}/estimates/1`) return Promise.resolve(e);
+    if (path === `/projects/${PID}/estimates/1/staleness`) return Promise.resolve(planReport);
     if (path === `/projects/${PID}/estimates/1/accept`) return accept();
     if (path === `/projects/${PID}/estimates/1/decline`)
       return Promise.resolve({ ...p, needs_me: [] });
@@ -53,6 +56,34 @@ const show = async (width = 390) => {
 };
 
 describe('PR-02 estimate', () => {
+  it('W3.07: a plan change since the fill shows the change list and holds Accept', async () => {
+    planReport = {
+      stale: true,
+      reason: 'plan_changed',
+      plan_id: PID,
+      from_plan_version: 1,
+      to_plan_version: 2,
+      changed: [
+        {
+          line_key: null,
+          boq_line_id: 'r1:flooring',
+          label: 'Floor finish area',
+          room: 'Living',
+          old_quantity: 11.36,
+          new_quantity: 9.9,
+          unit: 'sq_m',
+        },
+      ],
+      removed: [],
+      added: [],
+      spec_changed: [],
+    };
+    await show();
+    expect(screen.getByTestId('plan-stale')).toBeTruthy();
+    expect(screen.getByText('Plan changed since this estimate')).toBeTruthy();
+    expect(screen.getByText('Floor finish area: 11.36 sq_m before, 9.9 sq_m now')).toBeTruthy();
+  });
+
   it('Sent: lines by room with quantity, rate, amount and spec; totals; terms; the two actions', async () => {
     await show();
     expect(screen.getByText('Version 1, sent 6 Nov')).toBeTruthy();

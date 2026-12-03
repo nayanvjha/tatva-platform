@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  EstimateStaleness,
   FillFromPlan,
   FillFromPlanResult,
   AcceptEstimateBody,
@@ -182,6 +183,32 @@ export function registerProjectRecord(
     request: { params: pid, body: json(FillFromPlan) },
     responses: {
       200: ok('The draft with what was added and skipped', FillFromPlanResult),
+      403: error('FORBIDDEN (not the job professional)'),
+      ...common,
+      ...writes,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/estimates/{v}/staleness',
+    operationId: 'getEstimateStaleness',
+    summary: 'Whether the plan changed since this version was filled from it, line by line',
+    tags,
+    security,
+    request: { params: z.object({ id: z.uuid(), v: z.coerce.number().int().min(1) }) },
+    responses: { 200: ok('The report', EstimateStaleness), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/draft/recalculate-from-plan',
+    operationId: 'recalculateEstimateFromPlan',
+    summary:
+      "The draft's plan lines take the plan's current quantities; rates and manual lines kept",
+    tags,
+    security,
+    request: { params: pid },
+    responses: {
+      200: ok('The draft', estimate),
       403: error('FORBIDDEN (not the job professional)'),
       ...common,
       ...writes,

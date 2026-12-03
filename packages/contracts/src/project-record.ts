@@ -758,3 +758,48 @@ export const FillFromPlanResult = z
   })
   .strict();
 export type FillFromPlanResult = z.infer<typeof FillFromPlanResult>;
+
+// ---------------------------------------------------------------------------------------------
+// Scenario 2 W3.07: estimate staleness
+// ---------------------------------------------------------------------------------------------
+
+export const StaleLine = z
+  .object({
+    line_key: id.nullable(),
+    boq_line_id: z.string(),
+    label: z.string(),
+    room: z.string().nullable(),
+    old_quantity: z.number().nullable(),
+    new_quantity: z.number().nullable(),
+    unit: z.string(),
+  })
+  .strict();
+export type StaleLine = z.infer<typeof StaleLine>;
+
+export const StaleSpec = z
+  .object({
+    line_key: id,
+    boq_line_id: z.string(),
+    label: z.string(),
+    old_code: z.string().nullable(),
+    new_code: z.string().nullable(),
+  })
+  .strict();
+export type StaleSpec = z.infer<typeof StaleSpec>;
+
+/** `GET /projects/{id}/estimates/{v}/staleness`: computed on every read, never stored. */
+export const EstimateStaleness = z
+  .object({
+    stale: z.boolean(),
+    /** Null when current; `plan_changed`; `plan_unavailable` (the plan or its version is gone). */
+    reason: z.enum(['plan_changed', 'plan_unavailable']).nullable(),
+    plan_id: id.nullable(),
+    from_plan_version: z.number().int().nullable(),
+    to_plan_version: z.number().int().nullable(),
+    changed: z.array(StaleLine),
+    removed: z.array(StaleLine),
+    added: z.array(StaleLine),
+    spec_changed: z.array(StaleSpec),
+  })
+  .strict();
+export type EstimateStaleness = z.infer<typeof EstimateStaleness>;
