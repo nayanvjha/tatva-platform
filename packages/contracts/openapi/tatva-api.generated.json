@@ -67964,13 +67964,28 @@
                               "appliance_housing",
                               "wall",
                               "open",
-                              "filler"
+                              "filler",
+                              "wardrobe"
                             ]
                           },
                           "width_mm": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 3000
+                          },
+                          "inside": {
+                            "type": "string",
+                            "enum": [
+                              "long_hanging",
+                              "double_hanging",
+                              "shelves",
+                              "drawers"
+                            ]
+                          },
+                          "loft_mm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1200
                           }
                         },
                         "required": [
@@ -68010,6 +68025,30 @@
                         "standard",
                         "soft_close"
                       ]
+                    },
+                    "family": {
+                      "type": "string",
+                      "enum": [
+                        "kitchen",
+                        "wardrobe"
+                      ]
+                    },
+                    "shutter": {
+                      "type": "string",
+                      "enum": [
+                        "hinged",
+                        "sliding"
+                      ]
+                    },
+                    "height_mm": {
+                      "type": "integer",
+                      "minimum": 1200,
+                      "maximum": 3000
+                    },
+                    "depth_mm": {
+                      "type": "integer",
+                      "minimum": 300,
+                      "maximum": 800
                     }
                   },
                   "required": [
@@ -68138,7 +68177,8 @@
                     "appliance_housing",
                     "wall",
                     "open",
-                    "filler"
+                    "filler",
+                    "wardrobe"
                   ]
                 },
                 "label": {
@@ -68155,6 +68195,12 @@
                 },
                 "bottom_mm": {
                   "type": "integer"
+                },
+                "inner": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "material": {
                   "type": "string"
@@ -68271,7 +68317,9 @@
                     "drawer_channel",
                     "handle",
                     "leg",
-                    "wall_hanger"
+                    "wall_hanger",
+                    "sliding_track",
+                    "hanging_rail"
                   ]
                 },
                 "description": {
@@ -140436,6 +140484,18 @@
             "required": false,
             "name": "version",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
+            "in": "query"
           }
         ],
         "responses": {
@@ -140608,13 +140668,28 @@
                                   "appliance_housing",
                                   "wall",
                                   "open",
-                                  "filler"
+                                  "filler",
+                                  "wardrobe"
                                 ]
                               },
                               "width_mm": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 3000
+                              },
+                              "inside": {
+                                "type": "string",
+                                "enum": [
+                                  "long_hanging",
+                                  "double_hanging",
+                                  "shelves",
+                                  "drawers"
+                                ]
+                              },
+                              "loft_mm": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1200
                               }
                             },
                             "required": [
@@ -140654,6 +140729,30 @@
                             "standard",
                             "soft_close"
                           ]
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "kitchen",
+                            "wardrobe"
+                          ]
+                        },
+                        "shutter": {
+                          "type": "string",
+                          "enum": [
+                            "hinged",
+                            "sliding"
+                          ]
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1200,
+                          "maximum": 3000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 300,
+                          "maximum": 800
                         }
                       },
                       "required": [
@@ -140926,13 +141025,28 @@
                                 "appliance_housing",
                                 "wall",
                                 "open",
-                                "filler"
+                                "filler",
+                                "wardrobe"
                               ]
                             },
                             "width_mm": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 3000
+                            },
+                            "inside": {
+                              "type": "string",
+                              "enum": [
+                                "long_hanging",
+                                "double_hanging",
+                                "shelves",
+                                "drawers"
+                              ]
+                            },
+                            "loft_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1200
                             }
                           },
                           "required": [
@@ -140972,6 +141086,30 @@
                           "standard",
                           "soft_close"
                         ]
+                      },
+                      "family": {
+                        "type": "string",
+                        "enum": [
+                          "kitchen",
+                          "wardrobe"
+                        ]
+                      },
+                      "shutter": {
+                        "type": "string",
+                        "enum": [
+                          "hinged",
+                          "sliding"
+                        ]
+                      },
+                      "height_mm": {
+                        "type": "integer",
+                        "minimum": 1200,
+                        "maximum": 3000
+                      },
+                      "depth_mm": {
+                        "type": "integer",
+                        "minimum": 300,
+                        "maximum": 800
                       }
                     },
                     "required": [
@@ -141075,13 +141213,28 @@
                                   "appliance_housing",
                                   "wall",
                                   "open",
-                                  "filler"
+                                  "filler",
+                                  "wardrobe"
                                 ]
                               },
                               "width_mm": {
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 3000
+                              },
+                              "inside": {
+                                "type": "string",
+                                "enum": [
+                                  "long_hanging",
+                                  "double_hanging",
+                                  "shelves",
+                                  "drawers"
+                                ]
+                              },
+                              "loft_mm": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1200
                               }
                             },
                             "required": [
@@ -141121,6 +141274,30 @@
                             "standard",
                             "soft_close"
                           ]
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "kitchen",
+                            "wardrobe"
+                          ]
+                        },
+                        "shutter": {
+                          "type": "string",
+                          "enum": [
+                            "hinged",
+                            "sliding"
+                          ]
+                        },
+                        "height_mm": {
+                          "type": "integer",
+                          "minimum": 1200,
+                          "maximum": 3000
+                        },
+                        "depth_mm": {
+                          "type": "integer",
+                          "minimum": 300,
+                          "maximum": 800
                         }
                       },
                       "required": [
@@ -141332,6 +141509,18 @@
             "required": false,
             "name": "version",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
+            "in": "query"
           }
         ],
         "responses": {
@@ -141439,6 +141628,18 @@
             },
             "required": false,
             "name": "version",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kitchen",
+                "wardrobe"
+              ]
+            },
+            "required": false,
+            "name": "family",
             "in": "query"
           }
         ],

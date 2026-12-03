@@ -5,8 +5,9 @@ import { doorSweeps, furnitureFootprint, insideRoom, roomAt } from '../plan/furn
 import { KITCHEN_FIGURES } from '../plan/india';
 import { sourceLine } from '../plan/india/sources';
 import { smallestModule } from './fill';
+import { wardrobeFindings } from './wardrobe';
 import { placeModules, runAxis, type PlacedModule } from './geometry';
-import { CABINET_FIGURES, MODULE_LIBRARY, TIER_KINDS, widthAllowed } from './library';
+import { CABINET_FIGURES, MODULE_LIBRARY, runKinds, widthAllowed } from './library';
 
 /**
  * Scenario 2 W3.03: the checks run on every change, in the browser and on the server from this one
@@ -106,12 +107,12 @@ export function checkCabinets(scene: PlanScene): CabinetCheck {
         ),
       );
     for (const p of placed) {
-      if (!TIER_KINDS[run.tier].includes(p.module.kind))
+      if (!runKinds(run).includes(p.module.kind))
         findings.push(
           finding(
             'CAB-05',
             'error',
-            `A ${MODULE_LIBRARY[p.module.kind].label.toLowerCase()} cannot hang in a wall run.`,
+            `A ${MODULE_LIBRARY[p.module.kind].label.toLowerCase()} does not belong in this ${run.family === 'wardrobe' ? 'wardrobe' : run.tier === 'wall' ? 'wall' : 'floor'} run.`,
             [run.id, p.module.id],
             null,
           ),
@@ -190,6 +191,7 @@ export function checkCabinets(scene: PlanScene): CabinetCheck {
           );
       }
     }
+    if (run.family === 'wardrobe') findings.push(...wardrobeFindings(scene, run, placed, an));
     if (run.tier !== 'base') continue;
     const sweeps = doorSweeps(an);
     const furniture = scene.furniture.filter((f) => f.level_id === run.level_id);
