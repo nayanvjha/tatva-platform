@@ -642,6 +642,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'design_asset',
   // 0099 (Scenario 2 W1.09): an issued or stamped drawing PDF, private.
   'drawing_issue',
+  // 0111 (Scenario 2 W3.02): a photo of a physical sample, private, never sent to Tatva AI.
+  'spec_sample',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1884,6 +1886,9 @@ export const AI3_12_DATASET_TABLES = ['design_revisions', 'ai_preference_pairs']
 /** Scenario 2 W3.01 (0110): exact product specification lines and sourced colour codes. */
 export const W3_01_SPECIFICATION_TABLES = ['spec_colours', 'spec_items'] as const;
 
+/** Scenario 2 W3.02 (0111): physical sample requests and recordings (decisions live in approvals). */
+export const W3_02_SAMPLE_TABLES = ['spec_samples'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1955,6 +1960,7 @@ export const ALL_TABLES = [
   ...AI3_10_VALIDATION_TABLES,
   ...AI3_12_DATASET_TABLES,
   ...W3_01_SPECIFICATION_TABLES,
+  ...W3_02_SAMPLE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -4773,4 +4779,24 @@ export const specItems = pgTable('spec_items', {
   createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W3.02 (0111): one sample of a line; record fields written once (trigger). */
+export const specSamples = pgTable('spec_samples', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  lineId: uuid('line_id')
+    .notNull()
+    .references(() => specItems.id, { onDelete: 'cascade' }),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  requestedAt: tstz('requested_at').notNull().defaultNow(),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+  recordedAt: tstz('recorded_at'),
+  note: text('note'),
+  batchRef: text('batch_ref'),
+  contentHash: text('content_hash'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
 });
