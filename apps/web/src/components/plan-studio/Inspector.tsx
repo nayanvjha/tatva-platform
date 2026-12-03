@@ -60,6 +60,7 @@ import { CeilingHeightField } from './CeilingHeightField';
 import { OpenInRoomDesigner, type RoomDesignerAccess } from './account/OpenInRoomDesigner';
 import { KitchenLayoutCards, WET_NOTE, WetAreasToggle } from './WetAreasPanel';
 import { KitchenConfigurator } from './KitchenConfigurator';
+import { WardrobeConfigurator } from './WardrobeConfigurator';
 import type { KitchenPick } from './wet-overlay';
 import styles from './studio.module.css';
 
@@ -322,6 +323,16 @@ export function Inspector({
             units={units}
             pick={kitchenPick?.roomId === room.id ? kitchenPick.kind : null}
             onPick={(kind) => onKitchenPick(kind ? { roomId: room.id, kind } : null)}
+          />
+        ) : null}
+        {room.type === 'bedroom' && modules ? (
+          <WardrobeConfigurator
+            plan={plan}
+            analysis={analysis}
+            roomId={room.id}
+            units={units}
+            run={run}
+            readOnly={readOnly}
           />
         ) : null}
         {room.type === 'kitchen' && modules ? (

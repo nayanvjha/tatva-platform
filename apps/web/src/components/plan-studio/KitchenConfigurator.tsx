@@ -11,7 +11,6 @@ import {
   CARCASS_LABEL,
   CABINET_FIGURES,
   MODULE_LIBRARY,
-  TIER_KINDS,
   cabinetHardware,
   cabinetSchedule,
   checkCabinets,
@@ -20,6 +19,7 @@ import {
   findingStatus,
   hardwareCsv,
   kitchenLayoutCandidates,
+  runKinds,
   runParts,
   runsFromCandidate,
   scheduleCsv,
@@ -95,6 +95,9 @@ const NEXT_STEP: Record<string, string> = {
   'CAB-13': 'Remove one of the two runs.',
   'CAB-14': 'Ask a professional to confirm the shelf, or use a narrower unit.',
   'CAB-16': 'Select the generic kitchen base unit piece and delete it.',
+  'CAB-17': 'Choose sliding shutters, or move the furniture away from the front.',
+  'CAB-18': 'Make the section taller or deeper, or use shelves there.',
+  'CAB-19': 'Make the loft lower, or leave it out.',
 };
 
 export function card(f: PlanFinding, i: number): FindingCardData {
@@ -279,7 +282,7 @@ export function KitchenConfigurator({
                               }));
                             }}
                           >
-                            {TIER_KINDS[r.tier].map((k) => (
+                            {runKinds(r).map((k) => (
                               <option key={k} value={k}>
                                 {MODULE_LIBRARY[k].label}
                               </option>

@@ -3,17 +3,18 @@ import type {
   CabinetsView,
   FillCabinetResult,
   FillCabinetRun,
+  PlanCabinetRun,
   PlanScene,
   SaveCabinets,
 } from '@tatva/contracts';
 import {
-  TIER_KINDS,
   cabinetHardware,
   cabinetsView,
   checkCabinets,
   cutListCsv,
   fillRun,
   hardwareCsv,
+  runKinds,
   runParts,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
@@ -79,7 +80,7 @@ export class PlanCabinetsService {
     for (const r of runs) {
       if (!levels.has(r.level_id))
         throw new ApiError('MODULES_INVALID', { run_id: r.id, field: 'level_id' });
-      const bad = r.modules.find((m) => !TIER_KINDS[r.tier].includes(m.kind));
+      const bad = r.modules.find((m) => !runKinds(r).includes(m.kind));
       if (bad) throw new ApiError('MODULES_INVALID', { run_id: r.id, module_id: bad.id });
     }
   }
@@ -123,15 +124,37 @@ export class PlanCabinetsService {
     return { run: filled.run, findings, closed: filled.closed };
   }
 
-  async cutList(actor: UserActor, planId: string, version?: number): Promise<string> {
-    await this.on();
-    const s = await this.scene(actor, planId, version);
-    return cutListCsv((s.scene.cabinet_runs ?? []).flatMap(runParts));
+  /** W3.04: the runs of one family (`kitchen` includes runs without a family), or all. */
+  private static family(
+    runs: readonly PlanCabinetRun[],
+    family?: 'kitchen' | 'wardrobe',
+  ): PlanCabinetRun[] {
+    return family ? runs.filter((r) => (r.family ?? 'kitchen') === family) : [...runs];
   }
 
-  async hardware(actor: UserActor, planId: string, version?: number): Promise<string> {
+  async cutList(
+    actor: UserActor,
+    planId: string,
+    version?: number,
+    family?: 'kitchen' | 'wardrobe',
+  ): Promise<string> {
     await this.on();
     const s = await this.scene(actor, planId, version);
-    return hardwareCsv(cabinetHardware(s.scene.cabinet_runs ?? []));
+    return cutListCsv(
+      PlanCabinetsService.family(s.scene.cabinet_runs ?? [], family).flatMap(runParts),
+    );
+  }
+
+  async hardware(
+    actor: UserActor,
+    planId: string,
+    version?: number,
+    family?: 'kitchen' | 'wardrobe',
+  ): Promise<string> {
+    await this.on();
+    const s = await this.scene(actor, planId, version);
+    return hardwareCsv(
+      cabinetHardware(PlanCabinetsService.family(s.scene.cabinet_runs ?? [], family)),
+    );
   }
 }

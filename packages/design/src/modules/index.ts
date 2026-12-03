@@ -18,6 +18,7 @@ export * from './hardware';
 export * from './cutlist';
 export * from './checks';
 export * from './from-candidate';
+export * from './wardrobe';
 
 /** Everything a cabinets read shows, computed from one scene. */
 export function cabinetsView(planId: string, version: number, scene: PlanScene): CabinetsView {

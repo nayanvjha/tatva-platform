@@ -104,7 +104,7 @@ export class PlanCabinetsController {
     @Query(new ZodPipe(CabinetsQuery)) q: CabinetsQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    const text = await this.cabinets.cutList(actor, id, q.version);
+    const text = await this.cabinets.cutList(actor, id, q.version, q.family);
     res.setHeader('Content-Disposition', 'attachment; filename="cut-list.csv"');
     return text;
   }
@@ -119,7 +119,7 @@ export class PlanCabinetsController {
     @Query(new ZodPipe(CabinetsQuery)) q: CabinetsQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    const text = await this.cabinets.hardware(actor, id, q.version);
+    const text = await this.cabinets.hardware(actor, id, q.version, q.family);
     res.setHeader('Content-Disposition', 'attachment; filename="hardware.csv"');
     return text;
   }

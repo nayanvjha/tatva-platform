@@ -59,7 +59,7 @@ export interface PlacedModule {
 export function placeModules(run: PlanCabinetRun, ax: RunAxis | null): PlacedModule[] {
   let t = 0;
   return run.modules.map((module, index) => {
-    const size = moduleSize(module.kind, run.tier);
+    const size = moduleSize(module.kind, run.tier, run);
     const s = t;
     t += module.width_mm;
     return {

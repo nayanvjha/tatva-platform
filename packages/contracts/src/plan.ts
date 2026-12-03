@@ -1078,11 +1078,25 @@ export const CabinetModuleKind = z.enum([
   'wall',
   'open',
   'filler',
+  /** Scenario 2 W3.04: one wardrobe section (its inside fitting on the module). */
+  'wardrobe',
 ]);
 export type CabinetModuleKind = z.infer<typeof CabinetModuleKind>;
 
+/** Scenario 2 W3.04: what a wardrobe section holds inside. */
+export const WardrobeInside = z.enum(['long_hanging', 'double_hanging', 'shelves', 'drawers']);
+export type WardrobeInside = z.infer<typeof WardrobeInside>;
+
 export const PlanCabinetModule = z
-  .object({ id: PlanId, kind: CabinetModuleKind, width_mm: mm.min(1).max(3_000) })
+  .object({
+    id: PlanId,
+    kind: CabinetModuleKind,
+    width_mm: mm.min(1).max(3_000),
+    /** W3.04: a wardrobe section's inside fitting (wardrobe sections only). */
+    inside: WardrobeInside.optional(),
+    /** W3.04: a loft box above the section (mm, 0 or absent for none). */
+    loft_mm: mm.min(0).max(1_200).optional(),
+  })
   .strict();
 export type PlanCabinetModule = z.infer<typeof PlanCabinetModule>;
 
@@ -1105,6 +1119,13 @@ export const PlanCabinetRun = z
     /** The shutter laminate or paint as its exact code text (W3.01), or null while unchosen. */
     shutter_finish: z.string().trim().min(1).max(80).nullable(),
     hardware: z.enum(['standard', 'soft_close']),
+    /** W3.04: a kitchen run (default when absent) or a wardrobe run. */
+    family: z.enum(['kitchen', 'wardrobe']).optional(),
+    /** W3.04: wardrobe shutters swing on hinges or slide on a track. */
+    shutter: z.enum(['hinged', 'sliding']).optional(),
+    /** W3.04: the wardrobe carcass height and depth (the library default when absent). */
+    height_mm: mm.min(1_200).max(3_000).optional(),
+    depth_mm: mm.min(300).max(800).optional(),
   })
   .strict();
 export type PlanCabinetRun = z.infer<typeof PlanCabinetRun>;
