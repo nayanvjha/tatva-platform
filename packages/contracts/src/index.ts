@@ -49,6 +49,7 @@ export * from './plan-project-file';
 export * from './plan-export';
 export * from './specification';
 export * from './cabinets';
+export * from './panels';
 export * from './plan-share';
 export * from './plan-comment';
 export * from './plan-review';

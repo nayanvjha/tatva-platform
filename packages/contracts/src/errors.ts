@@ -281,6 +281,8 @@ export const ERROR_STATUS = {
   SPEC_STALE: 409,
   // W3.03: modular cabinets (a module kind not allowed on its tier, or a run on a missing level).
   MODULES_INVALID: 422,
+  // W3.05: a wall panel region past its wall or the floor height, or two designs overlapping.
+  PANELS_INVALID: 422,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
   SAMPLE_ALREADY_RECORDED: 409,
@@ -429,6 +431,7 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   SPEC_LOCKED: 'This line is locked after an approved sample and cannot change.',
   SPEC_STALE: 'Someone changed this line since you opened it. Reload and try again.',
   MODULES_INVALID: 'These cabinets cannot be saved. Check the module types on each run.',
+  PANELS_INVALID: 'These wall panels cannot be saved. Check each region against its wall.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

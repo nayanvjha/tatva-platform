@@ -2408,6 +2408,7 @@ export function Editor({
             run={run}
             readOnly={!!account.viewOnly}
             ceilings={spatial.ceilings === true}
+            panels={spatial.panels === true}
             onSelect={(s) => {
               setSelection(s);
               setView('2d');

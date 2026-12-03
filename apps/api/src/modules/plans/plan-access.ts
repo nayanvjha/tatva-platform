@@ -256,6 +256,10 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/cabinets/cut-list.csv': 'read',
   'GET /plans/:id/cabinets/hardware.csv': 'read',
   'POST /plans/:id/exports/cabinet-schedule': 'write',
+  // W3.05: wall panels (PUT loads with read and refuses a viewer).
+  'GET /plans/:id/panels': 'read',
+  'PUT /plans/:id/panels': 'write',
+  'GET /plans/:id/panels/:panelId/profile.dxf': 'read',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
