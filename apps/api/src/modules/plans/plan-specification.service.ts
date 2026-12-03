@@ -232,7 +232,14 @@ export class PlanSpecificationService {
 
   async list(actor: UserActor, planId: string): Promise<SpecificationList> {
     await this.on();
-    const { plan } = await planAccess(this.db, actor.userId, planId, 'read');
+    const { plan, role } = await planAccess(this.db, actor.userId, planId, 'read');
+    const [owner] = plan.project_id
+      ? ((await this.db.execute(sql`
+          SELECT owner_user_id FROM home_projects
+           WHERE id = ${plan.project_id} AND deleted_at IS NULL`)) as unknown as {
+          owner_user_id: string;
+        }[])
+      : [];
     const rows = (await this.db.execute(sql`${LINE_SELECT}
       WHERE s.plan_id = ${planId}
       ORDER BY s.subject_kind, s.subject_id, s.created_at, s.id`)) as unknown as LineRow[];
@@ -245,6 +252,9 @@ export class PlanSpecificationService {
     );
     return {
       current_version: plan.current_version,
+      project_id: plan.project_id,
+      can_write: roleCan(role, 'write'),
+      can_decide_samples: owner?.owner_user_id === actor.userId,
       lines: rows.map((r) =>
         PlanSpecificationService.view(r, subjects, samples.get(r.id) ?? null),
       ),

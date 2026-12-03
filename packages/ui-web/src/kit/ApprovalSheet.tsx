@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Dialog } from '../ui/Dialog';
 
 /**
@@ -9,13 +10,15 @@ import { Dialog } from '../ui/Dialog';
  * then the confirm button that names the action. The dialog traps focus (`showModal`) and returns
  * it to the button that opened it. Decisions are written in words, never colour alone.
  */
-export type ApprovalScopeWord = 'commercial' | 'design' | 'execution';
+export type ApprovalScopeWord = 'commercial' | 'design' | 'execution' | 'material';
 
 export const APPROVAL_SHEET_COPY = {
   scope: {
     commercial: 'Price and terms',
     design: 'Design',
     execution: 'Ready to build',
+    // Scenario 2 W3.02: a physical sample of a material or finish.
+    material: 'The physical sample of this material',
   } satisfies Record<ApprovalScopeWord, string>,
   decision: {
     approved: 'Approved',
@@ -55,6 +58,8 @@ export interface ApprovalSheetProps {
   error?: string | null;
   onConfirm: () => void;
   onClose: () => void;
+  /** Extra fields under the summary (W3.02: the reason a sample is rejected). */
+  children?: ReactNode;
 }
 
 export function ApprovalSheet(p: ApprovalSheetProps) {
@@ -98,6 +103,7 @@ export function ApprovalSheet(p: ApprovalSheetProps) {
           ) : null}
         </dl>
       }
+      {p.children}
     </Dialog>
   );
 }

@@ -113,6 +113,7 @@ export const TEAM_APP = {
     plan_version: 'Plan',
     design_version: 'Studio design',
     drawing_issue: 'Issued drawings',
+    sample: 'Physical sample',
   } satisfies Record<Approval['subject_kind'], string>,
   approverRole: { homeowner: 'Homeowner', professional: 'Professional' } satisfies Record<
     Approval['approver_role'],

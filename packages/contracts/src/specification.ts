@@ -243,6 +243,11 @@ export type SpecSubject = z.infer<typeof SpecSubject>;
 export const SpecificationList = z
   .object({
     current_version: z.number().int().min(1),
+    /** W3.02: the home project the plan is filed in (samples need one), and what the caller may do. */
+    project_id: id.nullable(),
+    can_write: z.boolean(),
+    /** The caller owns the home project: they alone decide on samples. */
+    can_decide_samples: z.boolean(),
     lines: z.array(SpecificationLine).max(1000),
     /** The subjects of the current version, for the picker and the room names. */
     subjects: z.array(SpecSubject).max(2000),

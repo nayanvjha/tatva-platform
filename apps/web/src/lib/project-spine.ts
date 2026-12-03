@@ -73,6 +73,7 @@ export const APPROVAL_KIND_LABEL: Record<Approval['subject_kind'], string> = {
   plan_version: 'Plan',
   design_version: 'Studio design',
   drawing_issue: 'Issued drawings',
+  sample: 'Physical sample',
 };
 export const APPROVER_ROLE_LABEL: Record<Approval['approver_role'], string> = {
   homeowner: 'Homeowner',
