@@ -244,6 +244,10 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/specification/options': 'read',
   'PUT /plans/:id/specification/lines/:lineId': 'write',
   'DELETE /plans/:id/specification/lines/:lineId': 'write',
+  // W3.02: samples and the lock rule (writers; the decision is the approvals route).
+  'POST /plans/:id/specification/lines/:lineId/samples': 'write',
+  'PUT /plans/:id/specification/lines/:lineId/samples/:sampleId/record': 'write',
+  'POST /plans/:id/specification/lines/:lineId/lock': 'write',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.

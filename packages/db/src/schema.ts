@@ -4798,5 +4798,6 @@ export const specSamples = pgTable('spec_samples', {
   note: text('note'),
   batchRef: text('batch_ref'),
   contentHash: text('content_hash'),
+  rejectReason: text('reject_reason'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

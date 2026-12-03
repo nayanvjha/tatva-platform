@@ -50,6 +50,8 @@ const NOT_MODERATED = new Set([
   'data_export',
   'site_photo',
   'plan_input',
+  // Scenario 2 W3.02: a sample photo is private to the plan's members, as a site photo.
+  'spec_sample',
 ]);
 
 /** ARD 09: an uploaded region mask is at most 2 MiB (an estimate; a 2048 px grey PNG is far less). */
@@ -139,6 +141,14 @@ export class FilesService {
     if (body.purpose === 'plan_input') {
       await this.features.assertOn(
         'spatial_capture',
+        () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
+      );
+    }
+    // Scenario 2 W3.02: a physical sample photo only while the specification switch is on. Any
+    // member may upload one; the samples service lets only a writer of the plan attach it.
+    if (body.purpose === 'spec_sample') {
+      await this.features.assertOn(
+        'plan_specification',
         () => new ApiError('FILE_PURPOSE_NOT_ALLOWED', { purpose: body.purpose }),
       );
     }
@@ -395,6 +405,24 @@ export class FilesService {
   }
 
   /**
+   * Scenario 2 W3.02: `signedUrlForReader` plus the API `path` (as `signedLink` gives the owner),
+   * for a reader the caller has already shown may see the photo (a member of the plan). The phone
+   * loads the path, since a direct storage link did not show on iOS (LIVE-03). Never logged.
+   */
+  async readerLink(
+    readerUserId: string,
+    id: string,
+    variant: 'display' | 'thumb',
+  ): Promise<{ url: string; path: string }> {
+    const url = await this.signedUrlForReader(readerUserId, id, variant, 300);
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    return {
+      url,
+      path: `/files/${id}/content?variant=${variant}&exp=${exp}&sig=${this.contentSig(id, variant, exp)}`,
+    };
+  }
+
+  /**
    * LIVE-03: the bytes behind a `path` from `signedLink`. No session: the signature (keyed by the
    * server's OTP HMAC key with its own label) names the file, the variant and the expiry, and the
    * file must still be servable. A wrong, expired or too-long signature answers 404.
@@ -493,6 +521,12 @@ export class FilesService {
         ),
       );
     if (document) throw new ApiError('FILE_IN_USE', { used_as: 'verification' });
+    // Scenario 2 W3.02: a recorded sample photo stays with the plan's specification record.
+    const [sample] = await this.db.db
+      .select({ id: schema.specSamples.id })
+      .from(schema.specSamples)
+      .where(eq(schema.specSamples.fileId, id));
+    if (sample) throw new ApiError('FILE_IN_USE', { used_as: 'spec_sample' });
     await this.db.db
       .update(schema.files)
       .set({ deletedAt: sql`now()` })

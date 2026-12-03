@@ -12,6 +12,7 @@ import {
   type SpecOptions,
   type SpecificationLineIn,
   type SpecificationList,
+  type SpecSample,
   type SpecSubjectKind,
 } from '@tatva/contracts';
 import { specSubjects, upgradePlan } from '@tatva/design';
@@ -23,7 +24,9 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
+import { PlanSamplesService } from './plan-samples.service';
 import { PlansService } from './plans.service';
+import { lineHash } from './spec-line-hash';
 
 interface LineRow {
   id: string;
@@ -115,6 +118,7 @@ export class PlanSpecificationService {
     private readonly plans: PlansService,
     private readonly flags: FeatureFlagsService,
     private readonly audit: AuditService,
+    private readonly samples: PlanSamplesService,
   ) {}
 
   private get db() {
@@ -126,7 +130,24 @@ export class PlanSpecificationService {
     await this.flags.assertOn('plan_specification', () => new ApiError('NOT_FOUND'));
   }
 
-  private static view(r: LineRow, subjects: Map<string, string | null>): SpecificationLine {
+  /** W3.02: the line's content hash (maker, code, variant, finish, colour, sheen). */
+  private static hashOf(r: LineRow): string {
+    return lineHash({
+      id: r.id,
+      variant_id: r.variant_id,
+      finish_id: r.finish_id,
+      colour_id: r.colour_id,
+      sheen: r.sheen,
+      maker: r.vm_name ?? r.cm_name,
+      code: r.v_sku ?? r.v_code ?? r.c_code,
+    });
+  }
+
+  private static view(
+    r: LineRow,
+    subjects: Map<string, string | null>,
+    sample: SpecSample | null,
+  ): SpecificationLine {
     const kind = r.variant_id ? 'variant' : r.finish_id ? 'finish' : 'colour';
     const key = `${r.subject_kind}|${r.subject_id}`;
     return {
@@ -190,6 +211,8 @@ export class PlanSpecificationService {
           ? { status: r.av_status, as_of: r.av_as_of, cities: r.av_cities ?? 0 }
           : null,
       updated_at: r.updated_at,
+      sample_state: sample ? sample.state : 'none',
+      sample,
     };
   }
 
@@ -215,9 +238,16 @@ export class PlanSpecificationService {
       ORDER BY s.subject_kind, s.subject_id, s.created_at, s.id`)) as unknown as LineRow[];
     const list = PlanSpecificationService.subjectList(plan.scene);
     const subjects = new Map(list.map((x) => [`${x.kind}|${x.id}`, x.room_id] as const));
+    const samples = await this.samples.forPlan(
+      actor.userId,
+      planId,
+      new Map(rows.map((r) => [r.id, PlanSpecificationService.hashOf(r)] as const)),
+    );
     return {
       current_version: plan.current_version,
-      lines: rows.map((r) => PlanSpecificationService.view(r, subjects)),
+      lines: rows.map((r) =>
+        PlanSpecificationService.view(r, subjects, samples.get(r.id) ?? null),
+      ),
       subjects: list,
     };
   }
@@ -392,6 +422,8 @@ export class PlanSpecificationService {
            FOR UPDATE`)) as unknown as { state: string }[];
       if (!row) throw new ApiError('NOT_FOUND');
       if (row.state === 'locked') throw new ApiError('SPEC_LOCKED');
+      // W3.02: a line with sample records keeps them (0111 refuses the delete too).
+      if (await PlanSamplesService.hasSamples(tx, lineId)) throw new ApiError('SPEC_HAS_SAMPLES');
       await tx.execute(sql`DELETE FROM spec_items WHERE id = ${lineId}`);
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },
@@ -401,6 +433,13 @@ export class PlanSpecificationService {
         after: { line_id: lineId },
       });
     });
+  }
+
+  /** W3.02: lock a line after its approved sample (`SPEC_SAMPLE_REQUIRED` otherwise). */
+  async lock(actor: UserActor, planId: string, lineId: string): Promise<SpecificationLine> {
+    await this.samples.lock(actor, planId, lineId);
+    const { lines } = await this.list(actor, planId);
+    return lines.find((l) => l.id === lineId)!;
   }
 
   // ---------------------------------------------------------------------------------------------

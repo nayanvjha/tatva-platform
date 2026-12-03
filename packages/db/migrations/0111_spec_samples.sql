@@ -11,6 +11,7 @@
 --   trigger once the plan row is gone). The person links are SET NULL so another member's erasure
 --   never blocks; the photo link is SET NULL so J-15 can purge an erased recorder's files. The
 --   trigger allows exactly these three fields to clear to null. The approvals rows stay (0093).
+-- * `reject_reason` may be set once on a recorded sample (the rejection's reason).
 -- * `plan_id` is kept on the row so the trigger can tell a plan deletion from a line removal.
 -- * `spec_sample` file purpose: a private photo taken by the recorder, never moderated, never sent
 --   to Tatva AI (D-RW-01). ALTER TYPE ADD VALUE cannot be used in this same transaction, so nothing
@@ -43,9 +44,14 @@ CREATE TABLE spec_samples (
   note         text,
   batch_ref    text,
   content_hash text,
+  -- The homeowner's reason for a rejection, set once (the decision itself is the approvals row; a
+  -- reason is free text, so it stays here, where the plan's erasure reaches it, not in approvals).
+  reject_reason text,
   created_at   timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT spec_samples_note_ck  CHECK (note IS NULL OR char_length(note) BETWEEN 1 AND 300),
   CONSTRAINT spec_samples_batch_ck CHECK (batch_ref IS NULL OR char_length(batch_ref) BETWEEN 1 AND 60),
+  CONSTRAINT spec_samples_reason_ck CHECK (reject_reason IS NULL
+                                           OR (recorded_at IS NOT NULL AND char_length(reject_reason) BETWEEN 3 AND 300)),
   CONSTRAINT spec_samples_hash_ck  CHECK (content_hash IS NULL OR content_hash ~ '^[0-9a-f]{64}$'),
   -- Recorded means a time and a hash; the photo and recorder may later clear on erasure.
   CONSTRAINT spec_samples_recorded_ck CHECK ((recorded_at IS NULL) = (content_hash IS NULL))
@@ -78,8 +84,10 @@ BEGIN
     IF NEW.recorded_at IS NOT NULL AND (NEW.file_id IS NULL OR NEW.recorded_by IS NULL) THEN
       RAISE EXCEPTION 'spec_samples_frozen: a recording needs its photo and recorder' USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW.recorded_at IS NULL AND (NEW.file_id, NEW.recorded_by, NEW.note, NEW.batch_ref, NEW.content_hash)
-       IS DISTINCT FROM (OLD.file_id, OLD.recorded_by, OLD.note, OLD.batch_ref, OLD.content_hash) THEN
+    IF NEW.recorded_at IS NULL AND (NEW.file_id, NEW.recorded_by, NEW.note, NEW.batch_ref, NEW.content_hash,
+                                    NEW.reject_reason)
+       IS DISTINCT FROM (OLD.file_id, OLD.recorded_by, OLD.note, OLD.batch_ref, OLD.content_hash,
+                         OLD.reject_reason) THEN
       RAISE EXCEPTION 'spec_samples_frozen: record fields are set together' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
@@ -87,7 +95,8 @@ BEGIN
   IF (NEW.recorded_at, NEW.note, NEW.batch_ref, NEW.content_hash)
      IS DISTINCT FROM (OLD.recorded_at, OLD.note, OLD.batch_ref, OLD.content_hash)
      OR (NEW.file_id IS DISTINCT FROM OLD.file_id AND NEW.file_id IS NOT NULL)
-     OR (NEW.recorded_by IS DISTINCT FROM OLD.recorded_by AND NEW.recorded_by IS NOT NULL) THEN
+     OR (NEW.recorded_by IS DISTINCT FROM OLD.recorded_by AND NEW.recorded_by IS NOT NULL)
+     OR (NEW.reject_reason IS DISTINCT FROM OLD.reject_reason AND OLD.reject_reason IS NOT NULL) THEN
     RAISE EXCEPTION 'spec_samples_frozen: a recorded sample never changes; record a new one'
       USING ERRCODE = 'check_violation';
   END IF;

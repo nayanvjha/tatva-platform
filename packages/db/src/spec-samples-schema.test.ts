@@ -76,6 +76,11 @@ describe('0111 spec_samples', () => {
     await expect(
       temp.sql`UPDATE spec_samples SET requested_by = ${user} WHERE id = ${sample}`,
     ).rejects.toThrow(/only ever clears/);
+    // A rejection's reason is set once.
+    await temp.sql`UPDATE spec_samples SET reject_reason = 'Too yellow in daylight' WHERE id = ${sample}`;
+    await expect(
+      temp.sql`UPDATE spec_samples SET reject_reason = 'Other' WHERE id = ${sample}`,
+    ).rejects.toThrow(/never changes/);
   });
 
   it('refuses DELETE while the plan exists, and line removal with it', async () => {

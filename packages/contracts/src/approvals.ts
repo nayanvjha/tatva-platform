@@ -19,9 +19,11 @@ export const ApprovalSubjectKind = z.enum([
   'design_version',
   /** Scenario 2 W1.09: a formal drawing issue (subject_version is its plan version). */
   'drawing_issue',
+  /** Scenario 2 W3.02: a physical sample of a specification line (scope `material`, version 1). */
+  'sample',
 ]);
 export type ApprovalSubjectKind = z.infer<typeof ApprovalSubjectKind>;
-export const ApprovalScope = z.enum(['commercial', 'design', 'execution']);
+export const ApprovalScope = z.enum(['commercial', 'design', 'execution', 'material']);
 export type ApprovalScope = z.infer<typeof ApprovalScope>;
 export const ApprovalDecision = z.enum(['approved', 'rejected', 'withdrawn', 'superseded']);
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
@@ -64,10 +66,11 @@ export type ApprovalList = z.infer<typeof ApprovalList>;
 export const ApprovalCreate = z
   .object({
     /** W1.09: `drawing_issue` (the homeowner only; `version` is the issue's plan version). */
-    subject_kind: z.enum(['plan_version', 'design_version', 'drawing_issue']),
+    /** W3.02: `sample` (the project owner only; scope `material`, version 1). */
+    subject_kind: z.enum(['plan_version', 'design_version', 'drawing_issue', 'sample']),
     subject_id: id,
     version: z.number().int().min(1),
-    scope: z.literal('design'),
+    scope: z.enum(['design', 'material']),
     decision: z.enum(['approved', 'rejected']),
     wording_version: z.string().min(1).max(40),
     /**
@@ -80,6 +83,16 @@ export const ApprovalCreate = z
     design_scope: DesignApprovalScope.optional(),
     /** AI3-10: the validation records of this design version the professional read. */
     validation_record_ids: z.array(id).min(1).max(50).optional(),
+    /** W3.02: why a sample is rejected (required to reject a sample; kept on the sample record). */
+    reason: z.string().trim().min(3).max(300).optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => (b.subject_kind === 'sample') === (b.scope === 'material'), {
+    message: 'A sample is decided with the material scope, and only a sample is',
+    path: ['scope'],
+  })
+  .refine((b) => b.subject_kind !== 'sample' || b.decision !== 'rejected' || !!b.reason, {
+    message: 'Say why the sample is rejected',
+    path: ['reason'],
+  });
 export type ApprovalCreate = z.infer<typeof ApprovalCreate>;
