@@ -67175,6 +67175,19 @@
             "type": "integer",
             "minimum": 1
           },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "can_write": {
+            "type": "boolean"
+          },
+          "can_decide_samples": {
+            "type": "boolean"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -67571,6 +67584,9 @@
         },
         "required": [
           "current_version",
+          "project_id",
+          "can_write",
+          "can_decide_samples",
           "lines",
           "subjects"
         ],
