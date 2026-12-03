@@ -11,8 +11,11 @@ import {
   ProjectEventCardPayload,
   ProjectList,
   projectEventFallbackText,
+  FillFromPlanResult,
+  PlanDetail,
 } from '@tatva/contracts';
 import request from 'supertest';
+import { applyPlanCommands, createBlankPlan } from '@tatva/design';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
@@ -1153,5 +1156,123 @@ describe('POST /projects/{id}/nudge', () => {
     expect(
       err(await call('post', `/projects/${project.id}/nudge`, pro.token).expect(429)).code,
     ).toBe('RATE_LIMITED');
+  });
+});
+
+describe('fill the draft from the plan (Scenario 2 W3.06)', () => {
+  const fillPlan = (id: string, body: object = {}, token = pro.token) =>
+    call('post', `/projects/${id}/estimates/draft/fill-from-plan`, token, body);
+
+  /** A measured 4 by 3 m living room plan in a home project linked to a new job. */
+  async function linked(): Promise<{ id: string; planId: string }> {
+    await setting('features.plan_studio', { enabled: true });
+    await setting('features.estimate_fill_from_plan', { enabled: true });
+    const p = await newProject();
+    const scene = applyPlanCommands(createBlankPlan('Fill flat'), [
+      {
+        type: 'add_rect_room',
+        x_mm: 0,
+        y_mm: 0,
+        w_mm: 4_000,
+        h_mm: 3_000,
+        name: 'Living',
+        room_type: 'living',
+      },
+    ]);
+    const plan = PlanDetail.parse((await call('post', '/plans', ho.token, { scene })).body);
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Fill home') RETURNING id`;
+    await h.db.sql`UPDATE home_plans SET project_id = ${home!.id} WHERE id = ${plan.id}`;
+    await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${p.id}`;
+    return { id: p.id, planId: plan.id };
+  }
+
+  it('AC-08: a job without a plan answers NOT_FOUND with reason no_plan', async () => {
+    await setting('features.estimate_fill_from_plan', { enabled: true });
+    const p = await newProject();
+    const res = await fillPlan(p.id).expect(404);
+    expect(JSON.stringify(res.body)).toMatch(/no_plan/);
+  });
+
+  it('AC-01, AC-06: the floor line carries the BOQ quantity and line id; a second fill adds nothing', async () => {
+    const { id, planId } = await linked();
+    const res = await fillPlan(id).expect(200);
+    const out = FillFromPlanResult.parse(res.body);
+    expect(out.plan_id).toBe(planId);
+    const floor = out.estimate.lines.find(
+      (l) => l.source?.kind === 'plan' && l.source.boq_line_id.endsWith(':flooring'),
+    )!;
+    expect(floor.unit).toBe('sq_m');
+    expect(floor.room).toBe('Living');
+    const boq = (await call('get', `/plans/${planId}/boq`, ho.token).expect(200)).body as {
+      rooms: { lines: { id: string; quantity: number }[] }[];
+    };
+    const boqFloor = boq.rooms.flatMap((r) => r.lines).find((l) => l.id.endsWith(':flooring'))!;
+    expect(floor.quantity).toBe(boqFloor.quantity);
+    expect(floor.source?.kind === 'plan' && floor.source.boq_line_id).toBe(boqFloor.id);
+    expect(floor.rate_paise).toBe(0);
+    const [row] = await h.db.sql<{ source_ref: string; source_plan_version: number }[]>`
+      SELECT source_ref, source_plan_version FROM project_estimate_lines
+       WHERE project_id = ${id} AND source_ref = ${boqFloor.id}`;
+    expect(row!.source_plan_version).toBe(1);
+    const again = FillFromPlanResult.parse((await fillPlan(id).expect(200)).body);
+    expect(again.added).toBe(0);
+    expect(again.estimate.lines).toHaveLength(out.estimate.lines.length);
+    expect(again.skipped.filter((s) => s.reason === 'already_filled')).toHaveLength(out.added);
+    const [event] = await h.db.sql<{ payload: { change: string } }[]>`
+      SELECT payload FROM project_events WHERE project_id = ${id} AND payload->>'change' = 'estimate_filled_from_plan' LIMIT 1`;
+    expect(event?.payload.change).toBe('estimate_filled_from_plan');
+  });
+
+  it('AC-03: a fill that would pass 300 lines is refused and the draft is unchanged', async () => {
+    const { id } = await linked();
+    await putDraft(
+      id,
+      draftBody(Array.from({ length: 298 }, (_, i) => line({ label: `Line ${i + 1}` }))),
+    ).expect(200);
+    const res = await fillPlan(id);
+    expect(res.status).toBe(422);
+    expect(err(res).code).toBe('ESTIMATE_INCOMPLETE');
+    expect(JSON.stringify(res.body)).toMatch(/too_many_lines/);
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM project_estimate_lines WHERE project_id = ${id}`;
+    expect(n!.n).toBe(298);
+  });
+
+  it('AC-04: the homeowner cannot fill', async () => {
+    const { id } = await linked();
+    const res = await fillPlan(id, {}, ho.token);
+    expect([403]).toContain(res.status);
+  });
+
+  it('AC-05: a published card with band low prices matching lines at its low rate', async () => {
+    const { id } = await linked();
+    const [card] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO rate_cards (title, source_kind, source_name, source_url, edition, city_slug,
+                              effective_date, retrieved_on, review_by, band_method, licence_note,
+                              status, published_at)
+      VALUES ('W3.06 card', 'public_works_schedule', 'Fixture schedule', 'https://example.org/sor',
+              '2026', 'pune', '2026-04-01', '2026-04-02', '2027-04-01', 'Fixture low and high',
+              'Fixture only', 'draft', null)
+      RETURNING id`;
+    await h.db.sql`
+      INSERT INTO rate_card_items (card_id, item_code, category, description, unit, low_paise, high_paise)
+      VALUES (${card!.id}, 'FL-1', 'flooring', 'Vitrified tile flooring', 'sq_m', 90000, 140000)`;
+    await h.db
+      .sql`UPDATE rate_cards SET status = 'published', published_at = now() WHERE id = ${card!.id}`;
+    const out = FillFromPlanResult.parse(
+      (await fillPlan(id, { rate_card_id: card!.id, band: 'low' }).expect(200)).body,
+    );
+    const floor = out.estimate.lines.find(
+      (l) => l.source?.kind === 'plan' && l.source.boq_line_id.endsWith(':flooring'),
+    )!;
+    expect(floor.rate_paise).toBe(90_000);
+    expect(floor.source?.kind === 'plan' && floor.source.rate_card_id).toBe(card!.id);
+  });
+
+  it('answers NOT_FOUND while the switch is off', async () => {
+    const { id } = await linked();
+    await setting('features.estimate_fill_from_plan', { enabled: false });
+    expect(err(await fillPlan(id).expect(404)).code).toBe('NOT_FOUND');
   });
 });

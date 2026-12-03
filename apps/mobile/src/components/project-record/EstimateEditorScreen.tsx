@@ -117,6 +117,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     | null
     | { kind: 'line'; index: number | null }
     | { kind: 'design' }
+    | { kind: 'plan' }
     | { kind: 'quotation' }
     | { kind: 'send' }
   >(null);
@@ -305,7 +306,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     );
   }
 
-  const fill = async (run: () => Promise<Estimate>) => {
+  const fill = async (run: () => Promise<Estimate>, notFound: string = EDITOR.fillDesignGone) => {
     setBusy(true);
     try {
       if (draftRef.current && (!draftRef.current.saved || rev.current > savedRev.current)) {
@@ -322,7 +323,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       toast(EDITOR.fillAdded(Math.max(0, e.lines.length - before)));
     } catch (err) {
       const prob = recordProblemOf(err);
-      toast(prob.kind === 'not_found' ? EDITOR.fillDesignGone : EDITOR.fillFailed);
+      toast(prob.kind === 'not_found' ? notFound : EDITOR.fillFailed);
     } finally {
       setBusy(false);
     }
@@ -472,6 +473,17 @@ export function EstimateEditorScreen({ id }: { id: string }) {
               testID="fill-design"
             />
           </View>
+          <View style={styles.tool}>
+            <Button
+              label={EDITOR.fillPlan}
+              variant="secondary"
+              size="md"
+              icon="document"
+              disabled={offline || busy}
+              onPress={() => setSheet({ kind: 'plan' })}
+              testID="fill-plan"
+            />
+          </View>
           {quotes.length > 0 ? (
             <View style={styles.tool}>
               <Button
@@ -604,6 +616,27 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         }
       >
         <Text variant="body">{EDITOR.fillDesignBodyGeneric(first, p.design?.version ?? 1)}</Text>
+      </BottomSheet>
+      <BottomSheet
+        visible={sheet?.kind === 'plan'}
+        onClose={() => setSheet(null)}
+        title={EDITOR.fillPlan}
+        dismissible={!busy}
+        footer={
+          <Button
+            label={EDITOR.fillPlanGo}
+            loading={busy}
+            onPress={() =>
+              void fill(
+                () => projectRecordApi.fillFromPlan(id).then((r) => r.estimate),
+                EDITOR.fillPlanNone,
+              )
+            }
+            testID="fill-plan-go"
+          />
+        }
+      >
+        <Text variant="body">{EDITOR.fillPlanBody}</Text>
       </BottomSheet>
       <BottomSheet
         visible={sheet?.kind === 'quotation'}

@@ -16,6 +16,12 @@ Records every contract change with date and reason (08 §1.18).
 - `panels.ts`: `PanelPiece`, `PanelScheduleRow`, `PanelDesignView`, `PanelsView`, `PanelsQuery`,
   `SavePanels`. `BoqCategory` gains `panels`. Error `PANELS_INVALID`. Feature flag `plan_panels`.
 - Routes: `GET` and `PUT /plans/{id}/panels`, `GET /plans/{id}/panels/{panelId}/profile.dxf`.
+## Unreleased (3 December 2026, Scenario 2 W3.06, plan-derived estimates; version bump at merge)
+
+- Additive only. `project-record.ts`: `LineSource` gains kind `plan` (plan_id, plan_version,
+  boq_line_id, caution, rate_card_id, band); `FillFromPlan`, `FillFromPlanSkip`,
+  `FillFromPlanResult`. Feature flag `estimate_fill_from_plan`.
+- Route: `POST /projects/{id}/estimates/draft/fill-from-plan`.
 
 ## Unreleased (3 December 2026, Scenario 2 W3.03, modular kitchen cabinets; version bump at merge)
 

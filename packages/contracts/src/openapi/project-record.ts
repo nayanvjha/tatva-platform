@@ -1,5 +1,7 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  FillFromPlan,
+  FillFromPlanResult,
   AcceptEstimateBody,
   AdminProjectList,
   AdminProjectListQuery,
@@ -168,6 +170,22 @@ export function registerProjectRecord(
     security,
     request: { params: pid, body: json(FillFromDesignBody) },
     responses: { 200: ok('The draft', estimate), ...common, ...writes },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/estimates/draft/fill-from-plan',
+    operationId: 'fillEstimateFromPlan',
+    summary:
+      "Appends one line per BOQ line of the job's plan with its measured quantity and a traceable source",
+    tags,
+    security,
+    request: { params: pid, body: json(FillFromPlan) },
+    responses: {
+      200: ok('The draft with what was added and skipped', FillFromPlanResult),
+      403: error('FORBIDDEN (not the job professional)'),
+      ...common,
+      ...writes,
+    },
   });
   registry.registerPath({
     method: 'post',

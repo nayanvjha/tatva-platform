@@ -81,8 +81,8 @@ describe('feature flag registry (EC-003)', () => {
     // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
     // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, G-12's `features.studio_workspace_v2`, G-13's `features.canvas_web`, G-14's `features.canvas_interior_tools`, G-15's three `features.canvas_*`, G-16's `features.canvas_realtime`, G-17's `features.canvas_phone`, G-21's `features.plan_input`, G-22's three `features.plan_*`, G-23's two `features.plan_export_*`, G-24's `features.credits`, G-26's `features.admin_job_failures`, Scenario 2 W2.02's `features.board_brief`, AI3-06's `features.ai_project_chat`, AI3-08's `features.design_spec`, AI3-09's `features.furniture_spec`, AI3-10's `features.validation_records`, AI3-11's `features.spatial_plan`, AI3-12's `features.dataset_signals`, AI3-14's `features.studio_ux`, and the 12 AI capabilities
-    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(66);
+    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(67);
     // SI-008 adds `ai.capabilities.spatial_explain` (13). G-11's flags are backed by their feature
     // switch only; the gateway checks the capability switch on every request.
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(13);

@@ -148,6 +148,11 @@ export function LineSheet({
       }
     >
       <View style={styles.body} testID="line-sheet">
+        {initial?.source?.kind === 'plan' ? (
+          <Text variant="caption" tone="secondary" testID="line-from-plan">
+            {EDITOR.fromPlan(initial.source.plan_version)}
+          </Text>
+        ) : null}
         <TextField
           label={EDITOR.lineLabel}
           value={label}

@@ -2749,6 +2749,13 @@ export const projectEstimateLines = pgTable(
     amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
     spec: jsonb('spec'),
     source: jsonb('source'),
+    /** 0114 (Scenario 2 W3.06): generated from a plan source (the BOQ line id and plan version). */
+    sourceRef: text('source_ref').generatedAlwaysAs(
+      sql`CASE WHEN source->>'kind' = 'plan' THEN source->>'boq_line_id' END`,
+    ),
+    sourcePlanVersion: integer('source_plan_version').generatedAlwaysAs(
+      sql`CASE WHEN source->>'kind' = 'plan' THEN (source->>'plan_version')::integer END`,
+    ),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.version, t.lineNo] })],
 );

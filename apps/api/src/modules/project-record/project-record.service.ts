@@ -6,7 +6,12 @@ import {
   estimateLineAmount,
   projectEventFallbackText,
   ESTIMATE_LINES_MAX,
+  PlanSceneAny,
   QuotationBody,
+  QuotationUnit,
+  type FillFromPlan,
+  type FillFromPlanResult,
+  type FillFromPlanSkip,
   type CancelProjectBody,
   type CreateProjectBody,
   type Estimate,
@@ -27,7 +32,7 @@ import {
   type SendEstimateBody,
 } from '@tatva/contracts';
 import { ESTIMATE_APPROVAL_WORDING_VERSION, estimateSnapshot, screenText } from '@tatva/core';
-import { libraryMaterial } from '@tatva/design';
+import { libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -875,6 +880,210 @@ export class ProjectRecordService {
         gst_rate_percent: current.gst_rate_percent,
       });
       return this.estimateOut(tx, row.id, version);
+    });
+  }
+
+  /**
+   * Scenario 2 W3.06: fill from plan. Appends one line per BOQ line of the job's plan (a plan of the
+   * job's home project, the newest unless `plan_id` names one; its current version unless
+   * `plan_version`), with the BOQ quantity, unit, room and item, and a `plan` source naming the plan,
+   * the version and the BOQ line id. `planBoq` is the only quantity source. A zero quantity, a unit
+   * the estimate does not take, or a BOQ line already filled for that version is skipped and listed.
+   * A specification line on the surface adds its maker and code; a published rate card with a band
+   * prices the line (exact unit match only), else the rate stays 0. Over 300 lines is refused whole.
+   * Only the job's professional fills (the homeowner is refused); the fill is a `project_updated`
+   * history row. Behind `features.project_record` and `features.estimate_fill_from_plan`.
+   */
+  async fillFromPlan(
+    actor: UserActor,
+    id: string,
+    body: FillFromPlan,
+  ): Promise<FillFromPlanResult> {
+    await this.assertOn();
+    const flag = await this.settings.get(
+      SETTING.estimateFillFromPlanFeatures.key,
+      SETTING.estimateFillFromPlanFeatures.schema,
+    );
+    if (!flag.enabled) throw new ApiError('NOT_FOUND');
+    return this.db.db.transaction(async (tx) => {
+      const { row, side } = await this.project(tx, actor, id, { lock: true });
+      if (side !== 'professional') throw new ApiError('FORBIDDEN');
+      this.assertWritable(row);
+      const [job] = (await tx.execute(sql`
+        SELECT home_project_id FROM projects WHERE id = ${row.id}`)) as unknown as {
+        home_project_id: string | null;
+      }[];
+      const noPlan = () =>
+        new ApiError('NOT_FOUND', { reason: 'no_plan', message: 'Link a plan to this job first.' });
+      if (!job?.home_project_id) throw noPlan();
+      const [plan] = (await tx.execute(sql`
+        SELECT p.id, p.current_version FROM home_plans p
+         WHERE p.project_id = ${job.home_project_id} AND p.deleted_at IS NULL
+           ${body.plan_id ? sql`AND p.id = ${body.plan_id}` : sql``}
+         ORDER BY p.updated_at DESC LIMIT 1`)) as unknown as {
+        id: string;
+        current_version: number;
+      }[];
+      if (!plan) throw noPlan();
+      const planVersion = body.plan_version ?? Number(plan.current_version);
+      const [stored] = (await tx.execute(sql`
+        SELECT scene, created_at FROM home_plan_versions
+         WHERE plan_id = ${plan.id} AND version = ${planVersion}`)) as unknown as {
+        scene: unknown;
+        created_at: string | Date;
+      }[];
+      if (!stored) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
+      const parsed = PlanSceneAny.safeParse(stored.scene);
+      if (!parsed.success) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
+      const boq = planBoq(upgradePlan(parsed.data), {
+        generated_at: new Date(stored.created_at).toISOString(),
+        plan_id: plan.id,
+        version: planVersion,
+        units: 'metric',
+      });
+
+      // The specification code per surface (W3.01), as text.
+      const specs = (await tx.execute(sql`
+        SELECT s.subject_kind, s.subject_id, coalesce(m1.name, m2.name) AS maker, v.maker_sku,
+               c.code, f.label AS finish
+          FROM spec_items s
+          LEFT JOIN catalogue_variants v ON v.id = s.variant_id
+          LEFT JOIN catalogue_products cp ON cp.id = v.product_id
+          LEFT JOIN catalogue_makers m1 ON m1.id = cp.maker_id
+          LEFT JOIN spec_colours c ON c.id = s.colour_id
+          LEFT JOIN catalogue_makers m2 ON m2.id = c.maker_id
+          LEFT JOIN catalogue_finishes f ON f.id = s.finish_id
+         WHERE s.plan_id = ${plan.id}`)) as unknown as {
+        subject_kind: string;
+        subject_id: string;
+        maker: string | null;
+        maker_sku: string | null;
+        code: string | null;
+        finish: string | null;
+      }[];
+      const specOf = new Map<string, string>();
+      for (const sp of specs) {
+        const ref =
+          sp.subject_kind === 'room_floor'
+            ? `room:${sp.subject_id}:floor`
+            : sp.subject_kind === 'ceiling'
+              ? `room:${sp.subject_id}:ceiling`
+              : sp.subject_kind === 'wall_face'
+                ? `room:${sp.subject_id.split(':')[0]}:wall:${sp.subject_id.split(':').slice(1).join(':')}`
+                : null;
+        if (!ref) continue;
+        const text = [sp.maker, sp.code ?? sp.maker_sku ?? sp.finish].filter(Boolean).join(', ');
+        if (text) specOf.set(ref, text.slice(0, 120));
+      }
+
+      // Rates: a published card's item of the same category and unit, low or high.
+      let items: {
+        category: string;
+        unit: string;
+        low_paise: number;
+        high_paise: number;
+        item_code: string;
+      }[] = [];
+      if (body.rate_card_id && body.band) {
+        items = (await tx.execute(sql`
+          SELECT i.category, i.unit, i.low_paise::int AS low_paise, i.high_paise::int AS high_paise,
+                 i.item_code
+            FROM rate_card_items i JOIN rate_cards c ON c.id = i.card_id
+           WHERE c.id = ${body.rate_card_id} AND c.status = 'published' AND c.withdrawn_at IS NULL
+           ORDER BY i.item_code`)) as unknown as typeof items;
+        if (items.length === 0) throw new ApiError('NOT_FOUND', { reason: 'no_rate_card' });
+      }
+      const rateOf = (category: string, unit: string) => {
+        const it = items.find((i) => i.category === category && i.unit === unit);
+        if (!it) return 0;
+        return Number(body.band === 'high' ? it.high_paise : it.low_paise);
+      };
+
+      const version = await this.ensureDraft(tx, row.id);
+      const current = await this.estimateOut(tx, row.id, version);
+      const filled = new Set(
+        current.lines.flatMap((l) =>
+          l.source?.kind === 'plan' && l.source.plan_version === planVersion
+            ? [l.source.boq_line_id]
+            : [],
+        ),
+      );
+      const skipped: FillFromPlanSkip[] = [];
+      const added: LineIn[] = [];
+      const units = new Set<string>(QuotationUnit.options);
+      const all = [
+        ...boq.rooms.flatMap((r) => r.lines.map((l) => ({ l, room: r.room_name }))),
+        ...boq.home_lines.map((l) => ({ l, room: null as string | null })),
+      ];
+      for (const { l, room } of all) {
+        if (l.category === 'area' || l.category === 'schedule') continue;
+        if (filled.has(l.id)) {
+          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'already_filled' });
+          continue;
+        }
+        if (!(l.quantity > 0)) {
+          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'zero_quantity' });
+          continue;
+        }
+        if (!units.has(l.unit)) {
+          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'unit' });
+          continue;
+        }
+        const finish = l.surface_ref ? specOf.get(l.surface_ref) : undefined;
+        const spec: LineSpec | null =
+          finish || l.caution
+            ? {
+                ...(finish ? { finish } : {}),
+                ...(l.caution
+                  ? { note: 'Measured from an estimate: measure before ordering' }
+                  : {}),
+              }
+            : null;
+        added.push({
+          line_key: randomUUID(),
+          room: room ? room.trim().slice(0, 60) || null : null,
+          kind: 'item',
+          label: l.item.trim().slice(0, 120) || 'Item',
+          quantity: Math.min(1_000_000, Math.round(l.quantity * 100) / 100),
+          unit: l.unit,
+          rate_paise: rateOf(l.category, l.unit),
+          spec,
+          source: {
+            kind: 'plan',
+            plan_id: plan.id,
+            plan_version: planVersion,
+            boq_line_id: l.id,
+            caution: l.caution,
+            rate_card_id: body.rate_card_id && body.band ? body.rate_card_id : null,
+            band: body.rate_card_id && body.band ? body.band : null,
+          },
+        });
+      }
+      if (current.lines.length + added.length > ESTIMATE_LINES_MAX)
+        throw new ApiError('ESTIMATE_INCOMPLETE', {
+          reason: 'too_many_lines',
+          lines: current.lines.length + added.length,
+          max: ESTIMATE_LINES_MAX,
+        });
+      for (const l of added) screenLine(l);
+      await this.writeLines(tx, row.id, version, [...this.asInputs(current.lines), ...added], {
+        payment_terms: current.payment_terms,
+        gst_mode: current.gst_mode,
+        gst_rate_percent: current.gst_rate_percent,
+      });
+      await this.history(tx, row.id, 'project_updated', actor.userId, {
+        change: 'estimate_filled_from_plan',
+        plan_id: plan.id,
+        plan_version: planVersion,
+        lines: added.length,
+      });
+      return {
+        estimate: await this.estimateOut(tx, row.id, version),
+        plan_id: plan.id,
+        plan_version: planVersion,
+        added: added.length,
+        skipped,
+      };
     });
   }
 

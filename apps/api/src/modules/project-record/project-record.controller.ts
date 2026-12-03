@@ -18,6 +18,8 @@ import {
   DeclineEstimateBody,
   EstimateDraftBody,
   FillFromDesignBody,
+  FillFromPlan,
+  type FillFromPlanResult,
   FillFromQuotationBody,
   LinkProjectDesignBody,
   PatchProjectBody,
@@ -176,6 +178,18 @@ export class ProjectRecordController {
     @Body(new ZodPipe(FillFromDesignBody)) _body: FillFromDesignBody,
   ): Promise<Estimate> {
     return this.projects.fillFromDesign(actor, id);
+  }
+
+  /** Scenario 2 W3.06: lines from the linked plan's BOQ (the job's professional only). */
+  @Post('projects/:id/estimates/draft/fill-from-plan')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  fillFromPlan(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(FillFromPlan)) body: FillFromPlan,
+  ): Promise<FillFromPlanResult> {
+    return this.projects.fillFromPlan(actor, id, body);
   }
 
   @Post('projects/:id/estimates/draft/fill-from-quotation')
