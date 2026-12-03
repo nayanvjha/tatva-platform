@@ -385,7 +385,7 @@ export const NTF = {
     priority: 'high',
     title: 'Sample ready for your approval',
     body: `A photo of a physical sample for ${planTitle} is ready. Screen colour is not approval.`,
-    deepLink: `/studio/plan/projects?plan=${planId}`,
+    deepLink: `/plans/${planId}`,
   }),
   sampleDecided: (planTitle: string, planId: string, approved: boolean): InAppCopy => ({
     code: 'NTF-92',
@@ -393,6 +393,6 @@ export const NTF = {
     priority: 'normal',
     title: approved ? `Sample approved for ${planTitle}` : `Sample not approved for ${planTitle}`,
     body: approved ? 'The line is now locked.' : 'Open it to see the reason and record a new sample.',
-    deepLink: `/studio/plan/projects?plan=${planId}`,
+    deepLink: `/plans/${planId}`,
   }),
 };

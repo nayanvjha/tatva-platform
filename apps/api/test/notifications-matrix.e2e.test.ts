@@ -265,6 +265,9 @@ describe('matrix: staff and system codes through emit', () => {
     ['NTF-50', () => copyOf(ntf50ChangeNotApproved('bio', `Not allowed ${CANARY}`))],
     ['NTF-51', () => copyOf(ntf51Reinstated())],
     ['NTF-70', () => NTF.updateTatva()],
+    // Scenario 2 W3.02: a sample to approve and its decision.
+    ['NTF-91', () => NTF.sampleToApprove(`Our flat ${CANARY}`, randomUUID())],
+    ['NTF-92', () => NTF.sampleDecided(`Our flat ${CANARY}`, randomUUID(), false)],
   ];
 
   it.each(cases)(

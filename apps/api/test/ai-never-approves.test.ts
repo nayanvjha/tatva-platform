@@ -20,7 +20,9 @@ const AI_CODE = [
   ...files(join(SRC, 'modules', 'workspace')),
   ...files(join(SRC, 'modules', 'design')).filter((f) => /orchestrat/.test(f)),
 ];
-const REACHES = /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval/;
+// W3.02: nor the samples service (a sample photo never reaches Tatva AI, D-RW-01).
+const REACHES =
+  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample/;
 
 describe('Tatva AI never approves (AC-08)', () => {
   it('scans the Tatva AI modules and the design orchestrator', () => {

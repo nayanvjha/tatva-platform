@@ -435,6 +435,11 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // Scenario 2 W3.01 (0110): a specification line the person wrote on another member's plan stays
   // (it is that plan's record) with no author; lines on their own plans go with the plans.
   await tx`UPDATE spec_items SET created_by = NULL WHERE created_by = ${userId}`;
+  // Scenario 2 W3.02 (0111): a sample the person asked for or photographed on another member's plan
+  // stays with that plan (the decision is in approvals) and no longer names them; their photo file is
+  // marked deleted with their other files, and the purge clears the link (0111 allows only that).
+  await tx`UPDATE spec_samples SET requested_by = NULL WHERE requested_by = ${userId}`;
+  await tx`UPDATE spec_samples SET recorded_by = NULL WHERE recorded_by = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
   // person named (steps also cascade with the home projects just below).

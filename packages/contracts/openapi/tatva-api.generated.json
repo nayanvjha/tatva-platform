@@ -245,6 +245,15 @@
                   "SPEC_SUBJECT_NOT_FOUND",
                   "SPEC_LOCKED",
                   "SPEC_STALE",
+                  "FILE_NOT_ALLOWED",
+                  "SAMPLE_ALREADY_RECORDED",
+                  "SAMPLE_PHOTO_REQUIRED",
+                  "SAMPLE_STALE",
+                  "SAMPLE_NO_PROJECT",
+                  "SAMPLE_PENDING",
+                  "SAMPLE_DECIDED",
+                  "SPEC_SAMPLE_REQUIRED",
+                  "SPEC_HAS_SAMPLES",
                   "PLAN_REVIEW_NOT_ELIGIBLE",
                   "PLAN_REVIEW_DUPLICATE",
                   "PLAN_REVIEW_STATE",
@@ -59672,7 +59681,8 @@
                     "redesign",
                     "plan_version",
                     "design_version",
-                    "drawing_issue"
+                    "drawing_issue",
+                    "sample"
                   ]
                 },
                 "subject_id": {
@@ -59688,7 +59698,8 @@
                   "enum": [
                     "commercial",
                     "design",
-                    "execution"
+                    "execution",
+                    "material"
                   ]
                 },
                 "decision": {
@@ -59783,7 +59794,8 @@
               "redesign",
               "plan_version",
               "design_version",
-              "drawing_issue"
+              "drawing_issue",
+              "sample"
             ]
           },
           "subject_id": {
@@ -59799,7 +59811,8 @@
             "enum": [
               "commercial",
               "design",
-              "execution"
+              "execution",
+              "material"
             ]
           },
           "decision": {
@@ -67000,6 +67013,137 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "sample_state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "requested",
+              "recorded",
+              "approved",
+              "rejected"
+            ]
+          },
+          "sample": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "line_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "requested",
+                  "recorded",
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "requested_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "recorded_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "batch_ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "photo_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "photo_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "reject_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approval": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ]
+                  },
+                  "approver_name": {
+                    "type": "string"
+                  },
+                  "decided_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "content_hash": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "decision",
+                  "approver_name",
+                  "decided_at",
+                  "content_hash"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "line_id",
+              "state",
+              "requested_at",
+              "recorded_at",
+              "note",
+              "batch_ref",
+              "photo_url",
+              "photo_path",
+              "stale",
+              "reject_reason",
+              "approval"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -67018,7 +67162,9 @@
           "locked_at_version",
           "product",
           "availability",
-          "updated_at"
+          "updated_at",
+          "sample_state",
+          "sample"
         ],
         "additionalProperties": false
       },
@@ -67228,6 +67374,137 @@
                 "updated_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "sample_state": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "requested",
+                    "recorded",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "sample": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "line_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "requested",
+                        "recorded",
+                        "approved",
+                        "rejected"
+                      ]
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "recorded_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "batch_ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "photo_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "photo_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "reject_reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "approval": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "rejected"
+                          ]
+                        },
+                        "approver_name": {
+                          "type": "string"
+                        },
+                        "decided_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "content_hash": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "decision",
+                        "approver_name",
+                        "decided_at",
+                        "content_hash"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "line_id",
+                    "state",
+                    "requested_at",
+                    "recorded_at",
+                    "note",
+                    "batch_ref",
+                    "photo_url",
+                    "photo_path",
+                    "stale",
+                    "reject_reason",
+                    "approval"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -67246,7 +67523,9 @@
                 "locked_at_version",
                 "product",
                 "availability",
-                "updated_at"
+                "updated_at",
+                "sample_state",
+                "sample"
               ],
               "additionalProperties": false
             },
@@ -67437,6 +67716,124 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "SpecSample": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "recorded",
+              "approved",
+              "rejected"
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recorded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "batch_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "reject_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "approver_name": {
+                "type": "string"
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "content_hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "decision",
+              "approver_name",
+              "decided_at",
+              "content_hash"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "line_id",
+          "state",
+          "requested_at",
+          "recorded_at",
+          "note",
+          "batch_ref",
+          "photo_url",
+          "photo_path",
+          "stale",
+          "reject_reason",
+          "approval"
         ],
         "additionalProperties": false
       }
@@ -126150,7 +126547,8 @@
                     "enum": [
                       "plan_version",
                       "design_version",
-                      "drawing_issue"
+                      "drawing_issue",
+                      "sample"
                     ]
                   },
                   "subject_id": {
@@ -126164,7 +126562,8 @@
                   "scope": {
                     "type": "string",
                     "enum": [
-                      "design"
+                      "design",
+                      "material"
                     ]
                   },
                   "decision": {
@@ -126196,6 +126595,11 @@
                     },
                     "minItems": 1,
                     "maxItems": 50
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
                   }
                 },
                 "required": [
@@ -138657,7 +139061,496 @@
             }
           },
           "409": {
-            "description": "SPEC_LOCKED",
+            "description": "SPEC_LOCKED or SPEC_HAS_SAMPLES",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification/lines/{lineId}/samples": {
+      "post": {
+        "operationId": "requestPlanSpecSample",
+        "summary": "Ask for a physical sample of a line (answers the open one when one waits)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The sample",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecSample"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SPEC_LOCKED, SAMPLE_NO_PROJECT, SAMPLE_PENDING or SAMPLE_DECIDED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification/lines/{lineId}/samples/{sampleId}/record": {
+      "put": {
+        "operationId": "recordPlanSpecSample",
+        "summary": "Attach the sample photo, note and batch reference, once (a retry is answered)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "sampleId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "batch_ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                },
+                "required": [
+                  "file_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recorded sample",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecSample"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SAMPLE_ALREADY_RECORDED or SPEC_LOCKED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FILE_NOT_ALLOWED (not the caller own spec_sample upload)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/specification/lines/{lineId}/lock": {
+      "post": {
+        "operationId": "lockPlanSpecificationLine",
+        "summary": "Lock a line after the homeowner approved a sample of exactly what it names",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The locked line",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecificationLine"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SPEC_SAMPLE_REQUIRED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

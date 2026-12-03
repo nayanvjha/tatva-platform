@@ -306,8 +306,19 @@ async function seedEverything(): Promise<void> {
     INSERT INTO catalogue_finishes (slug, label, family, tone, swatch_hex, surfaces)
     VALUES ('deletion-diff-paint', 'Fixture paint', 'paint', 'light', '#F4F1EA', '{wall}')
     RETURNING id`;
-  await sql`INSERT INTO spec_items (plan_id, subject_kind, subject_id, finish_id, created_by)
-            VALUES (${quotePlan!.id}, 'wall_face', 'room1:w1:0', ${specFinish!.id}, ${erased})`;
+  const [specLine] = await sql<{ id: string }[]>`
+    INSERT INTO spec_items (plan_id, subject_kind, subject_id, finish_id, created_by)
+    VALUES (${quotePlan!.id}, 'wall_face', 'room1:w1:0', ${specFinish!.id}, ${erased})
+    RETURNING id`;
+  // Scenario 2 W3.02 (0111): a sample the person asked for and photographed on that plan.
+  const [samplePhoto] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+    VALUES (${erased}, 'spec_sample', 'spec-samples/deletion-diff.jpg', 'image/jpeg', 1000, 'clean')
+    RETURNING id`;
+  await sql`INSERT INTO spec_samples (line_id, plan_id, requested_by, file_id, recorded_by, recorded_at,
+                                      content_hash)
+            VALUES (${specLine!.id}, ${quotePlan!.id}, ${erased}, ${samplePhoto!.id}, ${erased}, now(),
+                    ${'b'.repeat(64)})`;
   // Scenario 2 W1.07 (0097): a lock the person added on another member's plan, and one they stopped.
   await sql`INSERT INTO plan_locks (plan_id, lock_id, lock, created_by, created_by_name_snapshot)
             VALUES (${quotePlan!.id}, 'lock-1',
@@ -574,7 +585,12 @@ describe('the deletion diff (D-TC-111)', () => {
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
       // the measured length stays in that owner's record.
       { purpose: 'site_photo', deleted: true },
+      // W3.02: a sample photo goes with their files; the sample stays on the owner's plan, unnamed.
+      { purpose: 'spec_sample', deleted: true },
     ]);
+    expect(
+      await sql`SELECT 1 FROM spec_samples WHERE requested_by = ${erased} OR recorded_by = ${erased}`,
+    ).toHaveLength(0);
     // BF-141: their review and visit on another member's plan stay, with no name and no link.
     expect(
       await sql`SELECT reviewer_user_id, reviewer_name_snapshot, registration_no_snapshot FROM plan_reviews

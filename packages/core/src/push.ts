@@ -49,6 +49,9 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-74': { group: 'messages', channel: 'messages' },
   'NTF-75': { group: 'messages', channel: 'messages' },
   'NTF-76': { group: 'messages', channel: 'messages' },
+  // Scenario 2 W3.02: a sample to approve, and the decision on it (messages group).
+  'NTF-91': { group: 'messages', channel: 'messages' },
+  'NTF-92': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -108,6 +111,9 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-74': { title: 'Changes asked on your estimate', body: 'Open Tatva to see the project.' },
   'NTF-75': { title: 'A project was cancelled', body: 'Open Tatva to see the project.' },
   'NTF-76': { title: 'An estimate is waiting for you', body: 'Open Tatva to review it.' },
+  // W3.02: fixed lines with no name, no product and no photo.
+  'NTF-91': { title: 'Sample ready for your approval', body: 'Screen colour is not approval. Open Tatva to see the photo.' },
+  'NTF-92': { title: 'A sample was decided', body: 'Open Tatva to see the line.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
