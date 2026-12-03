@@ -26,6 +26,15 @@ import {
   PatchProjectBody,
   ProjectListQuery,
   SendEstimateBody,
+  AddEvidenceBody,
+  ConfirmMilestoneBody,
+  MoveMilestoneBody,
+  NudgeProjectBody,
+  StartMilestoneBody,
+  SubmitMilestoneBody,
+  type MilestoneDetail,
+  type MilestoneList,
+  type ProjectEvidence,
   type Estimate,
   type EstimateDiff,
   type EstimateList,
@@ -38,6 +47,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectMilestonesService } from './project-milestones.service';
 import { ProjectRecordService } from './project-record.service';
 
 /** A malformed id or version answers 404, as another member's project (no 403 leak). */
@@ -84,7 +94,10 @@ const CREATE = {
  */
 @Controller()
 export class ProjectRecordController {
-  constructor(private readonly projects: ProjectRecordService) {}
+  constructor(
+    private readonly projects: ProjectRecordService,
+    private readonly milestones: ProjectMilestonesService,
+  ) {}
 
   @Post('conversations/:id/projects')
   @Access(PROFESSIONAL)
@@ -147,8 +160,93 @@ export class ProjectRecordController {
   @Post('projects/:id/nudge')
   @Access(PROFESSIONAL)
   @HttpCode(204)
-  async nudge(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<void> {
-    await this.projects.nudge(actor, id);
+  async nudge(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(NudgeProjectBody.optional())) body: NudgeProjectBody | undefined,
+  ): Promise<void> {
+    // W4.04: with a milestone, a reminder of that submitted milestone; else the estimate nudge.
+    if (body?.milestone_id) await this.milestones.nudge(actor, id, body.milestone_id);
+    else await this.projects.nudge(actor, id);
+  }
+
+  // Scenario 2 W4.04 agreed milestones (PR-2).
+
+  @Get('projects/:id/milestones')
+  @Access(READ)
+  listMilestones(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<MilestoneList> {
+    return this.milestones.list(actor, id);
+  }
+
+  @Get('projects/:id/milestones/:mid')
+  @Access(READ)
+  getMilestone(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.get(actor, id, mid);
+  }
+
+  @Post('projects/:id/milestones/:mid/start')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  startMilestone(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+    @Body(new ZodPipe(StartMilestoneBody.optional())) _body: StartMilestoneBody | undefined,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.start(actor, id, mid);
+  }
+
+  @Post('projects/:id/milestones/:mid/submit')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  submitMilestone(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+    @Body(new ZodPipe(SubmitMilestoneBody)) body: SubmitMilestoneBody,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.submit(actor, id, mid, body);
+  }
+
+  @Post('projects/:id/milestones/:mid/move')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  moveMilestone(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+    @Body(new ZodPipe(MoveMilestoneBody)) body: MoveMilestoneBody,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.move(actor, id, mid, body);
+  }
+
+  @Post('projects/:id/milestones/:mid/confirm')
+  @Access(HOMEOWNER)
+  @HttpCode(200)
+  confirmMilestone(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+    @Body(new ZodPipe(ConfirmMilestoneBody)) body: ConfirmMilestoneBody,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.confirm(actor, id, mid, body);
+  }
+
+  @Post('projects/:id/evidence')
+  @Access(WRITE)
+  addEvidence(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(AddEvidenceBody)) body: AddEvidenceBody,
+  ): Promise<ProjectEvidence> {
+    return this.milestones.addEvidence(actor, id, body);
   }
 
   @Get('projects/:id/estimates')

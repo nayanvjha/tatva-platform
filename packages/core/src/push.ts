@@ -52,6 +52,10 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   // Scenario 2 W3.02: a sample to approve, and the decision on it (messages group).
   'NTF-91': { group: 'messages', channel: 'messages' },
   'NTF-92': { group: 'messages', channel: 'messages' },
+  // Scenario 2 W4.04: a milestone submitted, confirmed, or its date moved (messages group).
+  'NTF-93': { group: 'messages', channel: 'messages' },
+  'NTF-94': { group: 'messages', channel: 'messages' },
+  'NTF-95': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -117,6 +121,10 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
     body: 'Screen colour is not approval. Open Tatva to see the photo.',
   },
   'NTF-92': { title: 'A sample was decided', body: 'Open Tatva to see the line.' },
+  // W4.04: fixed lines; never an amount, a title or a date.
+  'NTF-93': { title: 'A milestone is waiting for you', body: 'Open Tatva to confirm it.' },
+  'NTF-94': { title: 'A milestone was confirmed', body: 'Open Tatva to see the timeline.' },
+  'NTF-95': { title: 'A milestone date moved', body: 'Open Tatva to see the reason.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */

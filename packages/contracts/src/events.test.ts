@@ -171,6 +171,10 @@ const ADDITIONS = new Set([
   'estimate_sent',
   'estimate_accepted',
   'estimate_declined',
+  // Scenario 2 W4.04 agreed milestones.
+  'milestone_submitted',
+  'milestone_confirmed',
+  'milestone_date_moved',
   'estimate_change_sent',
   'project_cancelled',
   // Design Studio DS-063 drawing sheets (D-DS-256).

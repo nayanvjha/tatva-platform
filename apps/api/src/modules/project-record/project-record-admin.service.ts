@@ -13,10 +13,12 @@ import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { isoSql } from '../discovery/cards';
+import { loadDateChanges, loadMilestones } from './project-milestones.service';
 import { DB } from '../../infra/infra.module';
 import {
   homeownerNameOf,
   loadEstimates,
+  loadEstimateMilestones,
   loadLines,
   PROJECT_COLUMNS,
   PROJECT_JOINS,
@@ -99,7 +101,20 @@ export class ProjectRecordAdminService {
       const all = await loadEstimates(tx, row.id, 'professional');
       const shown = all.filter((e) => e.status !== 'draft');
       const estimates = await Promise.all(
-        shown.map(async (e) => toEstimate(e, await loadLines(tx, row.id, e.version))),
+        shown.map(async (e) =>
+          toEstimate(
+            e,
+            await loadLines(tx, row.id, e.version),
+            await loadEstimateMilestones(tx, row.id, e.version),
+          ),
+        ),
+      );
+      // W4.04: the agreed timeline and its date history, read only; staff see no photos.
+      const milestones = await Promise.all(
+        (await loadMilestones(tx, row.id)).map(async (m) => ({
+          ...m,
+          date_changes: await loadDateChanges(tx, m.id),
+        })),
       );
       const events = (await tx.execute(sql`
         SELECT id, kind::text AS kind, actor_user_id, payload,
@@ -140,6 +155,7 @@ export class ProjectRecordAdminService {
         frozen: row.blocked,
         has_draft: all.some((e) => e.status === 'draft'),
         estimates,
+        milestones,
         events: events.map((e) => eventOf(e, row)),
         created_at: row.created_at,
         updated_at: row.updated_at,

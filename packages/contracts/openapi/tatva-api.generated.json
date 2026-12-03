@@ -11647,7 +11647,12 @@
                       "change_sent",
                       "change_accepted",
                       "project_cancelled",
-                      "project_updated"
+                      "project_updated",
+                      "milestone_started",
+                      "milestone_submitted",
+                      "milestone_confirmed",
+                      "milestone_date_moved",
+                      "evidence_added"
                     ]
                   },
                   "title": {
@@ -11677,6 +11682,22 @@
                       "by_professional",
                       "account_closed"
                     ]
+                  },
+                  "milestone_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "milestone_title": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "from_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to_date": {
+                    "type": "string",
+                    "format": "date"
                   }
                 },
                 "required": [
@@ -12576,7 +12597,12 @@
                   "change_sent",
                   "change_accepted",
                   "project_cancelled",
-                  "project_updated"
+                  "project_updated",
+                  "milestone_started",
+                  "milestone_submitted",
+                  "milestone_confirmed",
+                  "milestone_date_moved",
+                  "evidence_added"
                 ]
               },
               "title": {
@@ -12606,6 +12632,22 @@
                   "by_professional",
                   "account_closed"
                 ]
+              },
+              "milestone_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "milestone_title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "from_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "to_date": {
+                "type": "string",
+                "format": "date"
               }
             },
             "required": [
@@ -13503,7 +13545,12 @@
                         "change_sent",
                         "change_accepted",
                         "project_cancelled",
-                        "project_updated"
+                        "project_updated",
+                        "milestone_started",
+                        "milestone_submitted",
+                        "milestone_confirmed",
+                        "milestone_date_moved",
+                        "evidence_added"
                       ]
                     },
                     "title": {
@@ -13533,6 +13580,22 @@
                         "by_professional",
                         "account_closed"
                       ]
+                    },
+                    "milestone_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "milestone_title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "from_date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "to_date": {
+                      "type": "string",
+                      "format": "date"
                     }
                   },
                   "required": [
@@ -49077,7 +49140,12 @@
                   "change_sent",
                   "change_accepted",
                   "project_cancelled",
-                  "project_updated"
+                  "project_updated",
+                  "milestone_started",
+                  "milestone_submitted",
+                  "milestone_confirmed",
+                  "milestone_date_moved",
+                  "evidence_added"
                 ]
               },
               "title": {
@@ -49107,6 +49175,22 @@
                   "by_professional",
                   "account_closed"
                 ]
+              },
+              "milestone_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "milestone_title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "from_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "to_date": {
+                "type": "string",
+                "format": "date"
               }
             },
             "required": [
@@ -49864,6 +49948,52 @@
             },
             "maxItems": 300
           },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "milestone_key": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "planned_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "agreed_condition": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "agreed_amount_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "seq",
+                "milestone_key",
+                "title",
+                "planned_date",
+                "agreed_condition",
+                "agreed_amount_paise"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          },
           "sent_at": {
             "type": [
               "string",
@@ -49898,6 +50028,7 @@
           "gst_paise",
           "total_paise",
           "lines",
+          "milestones",
           "sent_at",
           "decided_at",
           "created_at",
@@ -51083,6 +51214,409 @@
         ],
         "additionalProperties": false
       },
+      "MilestoneList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "milestone_key": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "agreed_condition": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "agreed_amount_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "planned_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "due_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "in_progress",
+                    "submitted",
+                    "confirmed",
+                    "issue_raised",
+                    "withdrawn"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "estimate_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "submitted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "confirmed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "slip": {
+                  "type": "object",
+                  "properties": {
+                    "moves": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "days": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "moves",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "milestone_key",
+                "seq",
+                "title",
+                "agreed_condition",
+                "agreed_amount_paise",
+                "planned_date",
+                "due_date",
+                "status",
+                "note",
+                "estimate_version",
+                "started_at",
+                "submitted_at",
+                "confirmed_at",
+                "slip",
+                "evidence_count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "MilestoneDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "milestone_key": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "agreed_condition": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "agreed_amount_paise": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "planned_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "in_progress",
+              "submitted",
+              "confirmed",
+              "issue_raised",
+              "withdrawn"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "estimate_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "slip": {
+            "type": "object",
+            "properties": {
+              "moves": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "days": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "moves",
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          "evidence_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "date_changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "to_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 280
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "from_date",
+                "to_date",
+                "reason",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "file_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "caption": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "added_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "homeowner",
+                    "professional",
+                    null
+                  ]
+                },
+                "thumb_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 400
+                },
+                "display_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 400
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "file_id",
+                "caption",
+                "added_by",
+                "thumb_path",
+                "display_path",
+                "created_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "id",
+          "milestone_key",
+          "seq",
+          "title",
+          "agreed_condition",
+          "agreed_amount_paise",
+          "planned_date",
+          "due_date",
+          "status",
+          "note",
+          "estimate_version",
+          "started_at",
+          "submitted_at",
+          "confirmed_at",
+          "slip",
+          "evidence_count",
+          "date_changes",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectEvidence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "milestone_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "line_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "file_id",
+          "milestone_id",
+          "line_key",
+          "caption",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
       "AdminProjectRecord": {
         "type": "object",
         "properties": {
@@ -51575,6 +52109,52 @@
                   },
                   "maxItems": 300
                 },
+                "milestones": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "milestone_key": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "planned_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "agreed_condition": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "agreed_amount_paise": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "seq",
+                      "milestone_key",
+                      "title",
+                      "planned_date",
+                      "agreed_condition",
+                      "agreed_amount_paise"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                },
                 "sent_at": {
                   "type": [
                     "string",
@@ -51609,6 +52189,7 @@
                 "gst_paise",
                 "total_paise",
                 "lines",
+                "milestones",
                 "sent_at",
                 "decided_at",
                 "created_at",
@@ -51617,6 +52198,166 @@
               "additionalProperties": false
             },
             "maxItems": 999
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "milestone_key": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "agreed_condition": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "agreed_amount_paise": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "planned_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "due_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "in_progress",
+                    "submitted",
+                    "confirmed",
+                    "issue_raised",
+                    "withdrawn"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "estimate_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "submitted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "confirmed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "slip": {
+                  "type": "object",
+                  "properties": {
+                    "moves": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "days": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "moves",
+                    "days"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "date_changes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "to_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 280
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "from_date",
+                      "to_date",
+                      "reason",
+                      "created_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 500
+                }
+              },
+              "required": [
+                "id",
+                "milestone_key",
+                "seq",
+                "title",
+                "agreed_condition",
+                "agreed_amount_paise",
+                "planned_date",
+                "due_date",
+                "status",
+                "note",
+                "estimate_version",
+                "started_at",
+                "submitted_at",
+                "confirmed_at",
+                "slip",
+                "evidence_count",
+                "date_changes"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
           },
           "events": {
             "type": "array",
@@ -51637,7 +52378,12 @@
                     "change_sent",
                     "change_accepted",
                     "project_cancelled",
-                    "project_updated"
+                    "project_updated",
+                    "milestone_started",
+                    "milestone_submitted",
+                    "milestone_confirmed",
+                    "milestone_date_moved",
+                    "evidence_added"
                   ]
                 },
                 "actor": {
@@ -51741,6 +52487,7 @@
           "frozen",
           "has_draft",
           "estimates",
+          "milestones",
           "events",
           "created_at",
           "updated_at"
@@ -60111,7 +60858,8 @@
                     "plan_version",
                     "design_version",
                     "drawing_issue",
-                    "sample"
+                    "sample",
+                    "milestone"
                   ]
                 },
                 "subject_id": {
@@ -60224,7 +60972,8 @@
               "plan_version",
               "design_version",
               "drawing_issue",
-              "sample"
+              "sample",
+              "milestone"
             ]
           },
           "subject_id": {
@@ -119249,6 +119998,45 @@
                     ],
                     "minimum": 0,
                     "maximum": 28
+                  },
+                  "milestones": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "milestone_key": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "planned_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "agreed_condition": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "agreed_amount_paise": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 10000000000
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "planned_date"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 50
                   }
                 },
                 "required": [
@@ -119935,6 +120723,52 @@
                           },
                           "maxItems": 300
                         },
+                        "milestones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "seq": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 50
+                              },
+                              "milestone_key": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 80
+                              },
+                              "planned_date": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "agreed_condition": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "agreed_amount_paise": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "seq",
+                              "milestone_key",
+                              "title",
+                              "planned_date",
+                              "agreed_condition",
+                              "agreed_amount_paise"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 50
+                        },
                         "sent_at": {
                           "type": [
                             "string",
@@ -119969,6 +120803,7 @@
                         "gst_paise",
                         "total_paise",
                         "lines",
+                        "milestones",
                         "sent_at",
                         "decided_at",
                         "created_at",
@@ -121388,6 +122223,22 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "milestone_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Reminder written",
@@ -121438,6 +122289,1119 @@
           },
           "409": {
             "description": "PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones": {
+      "get": {
+        "operationId": "listMilestones",
+        "summary": "Either side reads the agreed timeline with slip summaries and photo counts",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The milestones in order",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones/{mid}": {
+      "get": {
+        "operationId": "getMilestone",
+        "summary": "Either side reads one milestone with its date history and photos",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mid",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The milestone",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones/{mid}/start": {
+      "post": {
+        "operationId": "startMilestone",
+        "summary": "The professional starts a planned milestone (professional only; the other side reads NOT_FOUND)",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The milestone",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (not allowed in this state, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones/{mid}/submit": {
+      "post": {
+        "operationId": "submitMilestone",
+        "summary": "The professional submits a milestone for the homeowner to confirm (professional only; the other side reads NOT_FOUND)",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The milestone",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (not allowed in this state, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones/{mid}/confirm": {
+      "post": {
+        "operationId": "confirmMilestone",
+        "summary": "The homeowner confirms a submitted milestone (an approvals row; a repeat answers the confirmed milestone) (homeowner only; the other side reads NOT_FOUND)",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wording_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "wording_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The milestone",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (not allowed in this state, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/milestones/{mid}/move": {
+      "post": {
+        "operationId": "moveMilestone",
+        "summary": "The professional moves the current date with a reason (date history, append-only) (professional only; the other side reads NOT_FOUND)",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "mid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "to_date",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The milestone",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (not allowed in this state, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/evidence": {
+      "post": {
+        "operationId": "addProjectEvidence",
+        "summary": "Either side links its own project_evidence photo to a milestone or an estimate line of the job",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "milestone_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "line_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "caption": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "file_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The evidence row",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectEvidence"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (wrong purpose, not the caller own file, unknown target)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (not allowed in this state, or the pair is blocked)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

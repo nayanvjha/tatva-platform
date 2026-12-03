@@ -44,6 +44,12 @@ export const ProjectEventKind = z.enum([
   'change_accepted',
   'project_cancelled',
   'project_updated',
+  // Scenario 2 W4.04 (0115): agreed milestones. An older build shows these as "updated".
+  'milestone_started',
+  'milestone_submitted',
+  'milestone_confirmed',
+  'milestone_date_moved',
+  'evidence_added',
 ]);
 export type ProjectEventKind = z.infer<typeof ProjectEventKind>;
 
@@ -314,6 +320,218 @@ export function diffEstimates(from: DiffableEstimate, to: DiffableEstimate): Est
 }
 
 // ---------------------------------------------------------------------------------------------
+// Agreed milestones (Scenario 2 W4.04, PR-2; migrations 0115, 0116)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A milestone is a stage both people agreed: a title, a planned date, the agreed condition and an
+ * optional agreed amount. An agreed amount is a figure written down, never a payment: Tatva never
+ * holds, collects or moves money (D-PR-01). Copy reads "Agreed amount", never pay now, amount due,
+ * paid, release or escrow.
+ */
+export const MILESTONES_MAX = 50;
+export const MILESTONE_TITLE_MAX = 80;
+export const MILESTONE_CONDITION_MAX = 500;
+export const MILESTONE_NOTE_MAX = 500;
+export const EVIDENCE_CAPTION_MAX = 200;
+
+const isoDate = z.iso.date();
+
+export const MilestoneStatus = z.enum([
+  'planned',
+  'in_progress',
+  'submitted',
+  'confirmed',
+  // Set by W4.01 (snag list) when the homeowner raises an issue on a submitted milestone.
+  'issue_raised',
+  // A later accepted estimate version removed it; the row and its history stay.
+  'withdrawn',
+]);
+export type MilestoneStatus = z.infer<typeof MilestoneStatus>;
+
+/** One proposed milestone in `PUT /projects/{id}/estimates/draft`. */
+export const EstimateMilestoneInput = z
+  .object({
+    /** Stable across versions; absent for a new milestone (the server picks one). */
+    milestone_key: id.optional(),
+    title: z.string().trim().min(1).max(MILESTONE_TITLE_MAX),
+    planned_date: isoDate,
+    agreed_condition: z.string().trim().max(MILESTONE_CONDITION_MAX).optional(),
+    agreed_amount_paise: z.number().int().min(0).max(LINE_RATE_MAX_PAISE).nullable().optional(),
+  })
+  .strict();
+export type EstimateMilestoneInput = z.infer<typeof EstimateMilestoneInput>;
+
+export const EstimateMilestone = z
+  .object({
+    seq: z.number().int().min(1).max(MILESTONES_MAX),
+    milestone_key: id,
+    title: z.string().max(MILESTONE_TITLE_MAX),
+    planned_date: isoDate,
+    agreed_condition: z.string().max(MILESTONE_CONDITION_MAX),
+    agreed_amount_paise: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type EstimateMilestone = z.infer<typeof EstimateMilestone>;
+
+export interface MilestoneIssue {
+  path: string;
+  rule: 'amounts_over_total' | 'dates_out_of_order' | 'date_before_send' | 'milestone_key_repeated';
+}
+
+/**
+ * The rules a version's milestones keep (W4.04 section D): the agreed amounts sum to at most the
+ * version's total, the planned dates never go backwards in order, and none is before `notBefore`
+ * (the send date, `YYYY-MM-DD`), and a key appears once.
+ */
+export function milestoneIssues(
+  milestones: readonly {
+    milestone_key?: string;
+    planned_date: string;
+    agreed_amount_paise?: number | null;
+  }[],
+  totalPaise: number,
+  notBefore?: string,
+): MilestoneIssue[] {
+  const issues: MilestoneIssue[] = [];
+  const sum = milestones.reduce((a, m) => a + (m.agreed_amount_paise ?? 0), 0);
+  if (sum > totalPaise) issues.push({ path: '$.milestones', rule: 'amounts_over_total' });
+  for (let i = 1; i < milestones.length; i += 1) {
+    if (milestones[i]!.planned_date < milestones[i - 1]!.planned_date) {
+      issues.push({ path: `$.milestones[${i}].planned_date`, rule: 'dates_out_of_order' });
+      break;
+    }
+  }
+  if (notBefore) {
+    const i = milestones.findIndex((m) => m.planned_date < notBefore);
+    if (i >= 0) issues.push({ path: `$.milestones[${i}].planned_date`, rule: 'date_before_send' });
+  }
+  const keys = milestones.map((m) => m.milestone_key).filter((k): k is string => !!k);
+  if (new Set(keys).size !== keys.length) {
+    issues.push({ path: '$.milestones', rule: 'milestone_key_repeated' });
+  }
+  return issues;
+}
+
+/** Whole days from `from` to `to` (both `YYYY-MM-DD`), negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** The slip summary, computed and never typed: how many moves, and days from planned to current. */
+export const MilestoneSlip = z
+  .object({ moves: z.number().int().min(0), days: z.number().int() })
+  .strict();
+export type MilestoneSlip = z.infer<typeof MilestoneSlip>;
+
+export const MilestoneDateChange = z
+  .object({
+    from_date: isoDate,
+    to_date: isoDate,
+    reason: z.string().max(REASON_MAX),
+    created_at: isoInstant,
+  })
+  .strict();
+export type MilestoneDateChange = z.infer<typeof MilestoneDateChange>;
+
+/** A photo on a milestone. `path` is a short-lived signed path on the API, null when not servable. */
+export const MilestoneEvidence = z
+  .object({
+    id,
+    file_id: id,
+    caption: z.string().max(EVIDENCE_CAPTION_MAX).nullable(),
+    /** Who added it; null once that person left Tatva. */
+    added_by: ProjectSide.nullable(),
+    thumb_path: z.string().max(400).nullable(),
+    display_path: z.string().max(400).nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type MilestoneEvidence = z.infer<typeof MilestoneEvidence>;
+
+export const Milestone = z
+  .object({
+    id,
+    milestone_key: id,
+    seq: z.number().int().min(1),
+    title: z.string().max(MILESTONE_TITLE_MAX),
+    agreed_condition: z.string().max(MILESTONE_CONDITION_MAX),
+    agreed_amount_paise: z.number().int().min(0).nullable(),
+    /** Fixed at the first accepted estimate. */
+    planned_date: isoDate,
+    /** The current date. */
+    due_date: isoDate,
+    status: MilestoneStatus,
+    note: z.string().max(MILESTONE_NOTE_MAX).nullable(),
+    estimate_version: z.number().int().min(1),
+    started_at: isoInstant.nullable(),
+    submitted_at: isoInstant.nullable(),
+    confirmed_at: isoInstant.nullable(),
+    slip: MilestoneSlip,
+    evidence_count: z.number().int().min(0),
+  })
+  .strict();
+export type Milestone = z.infer<typeof Milestone>;
+
+export const MilestoneList = z.object({ data: z.array(Milestone).max(2000) }).strict();
+export type MilestoneList = z.infer<typeof MilestoneList>;
+
+/** `GET /projects/{id}/milestones/{mid}`: one milestone with its date history and photos. */
+export const MilestoneDetail = Milestone.extend({
+  date_changes: z.array(MilestoneDateChange).max(500),
+  evidence: z.array(MilestoneEvidence).max(200),
+}).strict();
+export type MilestoneDetail = z.infer<typeof MilestoneDetail>;
+
+export const SubmitMilestoneBody = z
+  .object({ note: z.string().trim().min(1).max(MILESTONE_NOTE_MAX).optional() })
+  .strict();
+export type SubmitMilestoneBody = z.infer<typeof SubmitMilestoneBody>;
+
+export const StartMilestoneBody = z.object({}).strict();
+export type StartMilestoneBody = z.infer<typeof StartMilestoneBody>;
+
+/** The wording version of the confirm sheet the homeowner read (core `milestoneConfirmWording`). */
+export const ConfirmMilestoneBody = z
+  .object({ wording_version: z.string().min(1).max(40) })
+  .strict();
+export type ConfirmMilestoneBody = z.infer<typeof ConfirmMilestoneBody>;
+
+export const MoveMilestoneBody = z.object({ to_date: isoDate, reason }).strict();
+export type MoveMilestoneBody = z.infer<typeof MoveMilestoneBody>;
+
+/** `POST /projects/{id}/evidence`: a `project_evidence` photo on one milestone or one estimate line. */
+export const AddEvidenceBody = z
+  .object({
+    file_id: id,
+    milestone_id: id.optional(),
+    line_key: id.optional(),
+    caption: z.string().trim().min(1).max(EVIDENCE_CAPTION_MAX).optional(),
+  })
+  .strict()
+  .refine((b) => (b.milestone_id === undefined) !== (b.line_key === undefined), {
+    message: 'one_target',
+    path: ['milestone_id'],
+  });
+export type AddEvidenceBody = z.infer<typeof AddEvidenceBody>;
+
+export const ProjectEvidence = z
+  .object({
+    id,
+    file_id: id,
+    milestone_id: id.nullable(),
+    line_key: id.nullable(),
+    caption: z.string().max(EVIDENCE_CAPTION_MAX).nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type ProjectEvidence = z.infer<typeof ProjectEvidence>;
+
+/** `POST /projects/{id}/nudge`: with a milestone, a reminder of that submitted milestone (W4.04). */
+export const NudgeProjectBody = z.object({ milestone_id: id.optional() }).strict();
+export type NudgeProjectBody = z.infer<typeof NudgeProjectBody>;
+
+// ---------------------------------------------------------------------------------------------
 // Estimates
 // ---------------------------------------------------------------------------------------------
 
@@ -325,6 +543,11 @@ export const EstimateDraftBody = z
     payment_terms: z.string().max(ESTIMATE_TERMS_MAX),
     gst_mode: GstMode.nullable(),
     gst_rate_percent: GstRatePercent.nullable(),
+    /**
+     * W4.04: the milestones proposed with this version. Absent leaves the draft's milestones as they
+     * are (installed apps send none); an empty list clears them.
+     */
+    milestones: z.array(EstimateMilestoneInput).max(MILESTONES_MAX).optional(),
   })
   .strict()
   .refine((b) => b.gst_rate_percent === null || b.gst_mode !== null, {
@@ -347,6 +570,8 @@ export const Estimate = z
     gst_rate_percent: z.number().min(0).max(28).nullable(),
     ...EstimateTotals.shape,
     lines: z.array(EstimateLine).max(ESTIMATE_LINES_MAX),
+    /** W4.04: the milestones proposed with this version, in order. */
+    milestones: z.array(EstimateMilestone).max(MILESTONES_MAX),
     sent_at: isoInstant.nullable(),
     decided_at: isoInstant.nullable(),
     created_at: isoInstant,
@@ -512,6 +737,11 @@ export const ProjectEventCardPayload = z
     reason: z.string().max(REASON_MAX).optional(),
     /** Who cancelled (project_cancelled); a card written by the deletion job has none (D-PR1-27). */
     cancel_code: ProjectCancelCode.optional(),
+    /** W4.04: the milestone a milestone card is about, its title and, for a date move, the dates. */
+    milestone_id: id.optional(),
+    milestone_title: z.string().max(MILESTONE_TITLE_MAX).optional(),
+    from_date: isoDate.optional(),
+    to_date: isoDate.optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
@@ -547,6 +777,16 @@ export function projectEventFallbackText(
         return `${title} was cancelled.`;
       case 'project_updated':
         return `${actor} updated ${title}.`;
+      case 'milestone_started':
+        return `${actor} started a milestone of ${title}.`;
+      case 'milestone_submitted':
+        return `${actor} submitted a milestone of ${title} for confirmation.`;
+      case 'milestone_confirmed':
+        return `${actor} confirmed a milestone of ${title}.`;
+      case 'milestone_date_moved':
+        return `${actor} moved a milestone date of ${title}.`;
+      case 'evidence_added':
+        return `${actor} added photos to ${title}.`;
     }
   })();
   return `${line} ${tail}`.slice(0, 4_000);
@@ -620,6 +860,10 @@ export const AdminProjectRecord = z
     frozen: z.boolean(),
     has_draft: z.boolean(),
     estimates: z.array(Estimate).max(999),
+    /** W4.04: the agreed timeline with its date history, read only (no photos for staff). */
+    milestones: z
+      .array(Milestone.extend({ date_changes: z.array(MilestoneDateChange).max(500) }).strict())
+      .max(2000),
     events: z.array(AdminProjectEvent).max(ADMIN_PROJECT_EVENTS_MAX),
     created_at: isoInstant,
     updated_at: isoInstant,

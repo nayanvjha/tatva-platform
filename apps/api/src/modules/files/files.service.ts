@@ -52,6 +52,8 @@ const NOT_MODERATED = new Set([
   'plan_input',
   // Scenario 2 W3.02: a sample photo is private to the plan's members, as a site photo.
   'spec_sample',
+  // Scenario 2 W4.04: a job's site photo is private to the job's two people (D-S2-4003).
+  'project_evidence',
 ]);
 
 /** ARD 09: an uploaded region mask is at most 2 MiB (an estimate; a 2048 px grey PNG is far less). */
@@ -527,6 +529,12 @@ export class FilesService {
       .from(schema.specSamples)
       .where(eq(schema.specSamples.fileId, id));
     if (sample) throw new ApiError('FILE_IN_USE', { used_as: 'spec_sample' });
+    // Scenario 2 W4.04: a photo linked to a job stays with the job's record.
+    const [evidence] = await this.db.db
+      .select({ id: schema.projectEvidence.id })
+      .from(schema.projectEvidence)
+      .where(eq(schema.projectEvidence.fileId, id));
+    if (evidence) throw new ApiError('FILE_IN_USE', { used_as: 'project_evidence' });
     await this.db.db
       .update(schema.files)
       .set({ deletedAt: sql`now()` })

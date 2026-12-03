@@ -1006,6 +1006,10 @@ export const SERVER_EVENT_PROPS = {
     .strict(),
   estimate_accepted: z.object({ project_id: id, version: z.number().int().min(1) }).strict(),
   estimate_declined: z.object({ project_id: id, version: z.number().int().min(1) }).strict(),
+  // Scenario 2 W4.04 agreed milestones: ids only; never an amount, a title, a date or a reason.
+  milestone_submitted: z.object({ project_id: id, milestone_id: id }).strict(),
+  milestone_confirmed: z.object({ project_id: id, milestone_id: id }).strict(),
+  milestone_date_moved: z.object({ project_id: id, milestone_id: id }).strict(),
   estimate_change_sent: z
     .object({
       project_id: id,
@@ -1189,6 +1193,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   estimate_sent: 'project_id',
   estimate_accepted: 'project_id',
   estimate_declined: 'project_id',
+  milestone_submitted: 'project_id',
+  milestone_confirmed: 'project_id',
+  milestone_date_moved: 'project_id',
   estimate_change_sent: 'project_id',
   project_cancelled: 'project_id',
   plan_sheets_requested: 'plan_id',
@@ -1279,6 +1286,9 @@ export const SERVER_EVENT_ACTOR: Record<
   estimate_sent: 'user',
   estimate_accepted: 'user',
   estimate_declined: 'user',
+  milestone_submitted: 'user',
+  milestone_confirmed: 'user',
+  milestone_date_moved: 'user',
   estimate_change_sent: 'user',
   project_cancelled: 'user',
   plan_sheets_requested: 'user',

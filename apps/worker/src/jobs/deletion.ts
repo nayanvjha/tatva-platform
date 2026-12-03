@@ -440,6 +440,13 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // marked deleted with their other files, and the purge clears the link (0111 allows only that).
   await tx`UPDATE spec_samples SET requested_by = NULL WHERE requested_by = ${userId}`;
   await tx`UPDATE spec_samples SET recorded_by = NULL WHERE recorded_by = ${userId}`;
+  // Scenario 2 W4.04 (0116): the person's evidence photos on a job go (their files are marked deleted
+  // with their other files); milestones and their date history stay for the other person of the job
+  // (D-PR-19), with the mover no longer named.
+  await tx`DELETE FROM project_evidence WHERE uploaded_by_user_id = ${userId}`;
+  await tx`
+    UPDATE project_milestone_date_changes SET changed_by_user_id = NULL
+     WHERE changed_by_user_id = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
   // person named (steps also cascade with the home projects just below).

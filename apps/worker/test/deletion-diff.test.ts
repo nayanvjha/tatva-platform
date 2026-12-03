@@ -194,6 +194,21 @@ async function seedEverything(): Promise<void> {
             VALUES (${hoProject!.id}, 1, 'accepted', now(), now(), ${erased})`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${hoProject!.id}, 'estimate_accepted', ${erased})`;
+  // Scenario 2 W4.04 (0116): a milestone on that job with the person's photo and a date move by them.
+  const [hoMilestone] = await sql<{ id: string }[]>`
+    INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
+                                    estimate_version)
+    VALUES (${hoProject!.id}, ${randomUUID()}, 1, 'Carcass installed', '2026-12-12', '2026-12-20', 1)
+    RETURNING id`;
+  const [evidencePhoto] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+    VALUES (${erased}, 'project_evidence', 'project-evidence/deletion-diff.jpg', 'image/jpeg', 1000, 'clean')
+    RETURNING id`;
+  await sql`INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
+            VALUES (${hoProject!.id}, ${hoMilestone!.id}, ${evidencePhoto!.id}, ${erased})`;
+  await sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason,
+                                                        changed_by_user_id)
+            VALUES (${hoMilestone!.id}, '2026-12-12', '2026-12-20', 'Site closed for a festival', ${erased})`;
   const [proProject] = await sql<{ id: string }[]>`
     INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
     VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Living room', ${erased}) RETURNING id`;
@@ -580,6 +595,8 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'cover', deleted: true },
       { purpose: 'message', deleted: false },
       { purpose: 'plan_export', deleted: true },
+      // W4.04 (AC-10): an evidence photo on a job goes with their files; the milestone stays.
+      { purpose: 'project_evidence', deleted: true },
       // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
       { purpose: 'redesign_export', deleted: true },
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
@@ -588,6 +605,16 @@ describe('the deletion diff (D-TC-111)', () => {
       // W3.02: a sample photo goes with their files; the sample stays on the owner's plan, unnamed.
       { purpose: 'spec_sample', deleted: true },
     ]);
+    expect(
+      await sql`SELECT 1 FROM project_evidence WHERE uploaded_by_user_id = ${erased}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM project_milestone_date_changes WHERE changed_by_user_id = ${erased}`,
+    ).toHaveLength(0);
+    expect(
+      await sql`SELECT 1 FROM project_milestones m JOIN projects p ON p.id = m.project_id
+                 WHERE p.homeowner_user_id = ${erased}`,
+    ).toHaveLength(1);
     expect(
       await sql`SELECT 1 FROM spec_samples WHERE requested_by = ${erased} OR recorded_by = ${erased}`,
     ).toHaveLength(0);
