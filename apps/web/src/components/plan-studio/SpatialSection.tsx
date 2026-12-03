@@ -44,6 +44,8 @@ export interface SpatialFlags {
   input?: boolean;
   /** G-22 (`features.plan_ceilings`): ceilings, door leaves and the sun by time of day in 3D. */
   ceilings?: boolean;
+  /** Scenario 2 W3.03 (`features.plan_modules`): the kitchen cabinet configurator. */
+  modules?: boolean;
   /** G-22 (`features.plan_saved_cameras`): "Save this view" and the saved views list in 3D. */
   cameras?: boolean;
   /** G-22 (`features.plan_tape_measure`): running dimensions along every wall in 2D. */

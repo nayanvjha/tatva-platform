@@ -224,6 +224,12 @@ export const A3_SET_JOB = 'j39-plan-a3-set';
 export interface A3SetData {
   export_id: string;
 }
+/** Scenario 2 W3.03: the cabinet schedule PDF of one `plan_exports` row (kind `cabinet_schedule`),
+ * on the `exports` queue; job id `j40c-<export id>`. The J-39 sweep removes its files. */
+export const CABINET_SCHEDULE_JOB = 'j40-plan-cabinet-schedule';
+export interface CabinetScheduleData {
+  export_id: string;
+}
 /**
  * J-41 (EC-011a, D-EC-11A01): one redesign version as a PNG with the "Made with AI" mark, on the same
  * `exports` queue. The API produces it with jobId `j41-{export_id}`; the worker routes by name.

@@ -36,6 +36,8 @@ import { BUILT_UP_DEFINITION, RERA_CARPET_CITATION, VENTILATOR } from './india';
 import { levelsByElevation } from './levels';
 import { levelView, levelWallHeight, stateOfSource } from './model';
 import { ceilingFeatureGeoms } from './ceiling';
+import { MODULE_LIBRARY } from '../modules/library';
+import { runParts, sheetCounts } from '../modules/parts';
 import {
   finishLabel,
   measureRoomSurfaces,
@@ -542,6 +544,56 @@ function furnitureLines(
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The BOQ of a plan: rooms by floor (lowest first), then name, then id; home lines after. */
+/**
+ * Scenario 2 W3.03: cabinet modules counted by kind and width, and carcass and shutter board sheets
+ * (an estimate, D-RM-07). Stable ids `home:cabinets:<kind>:<width>` and `home:cabinets:sheet:<n>`.
+ * W3.06 prices them through the `cabinets` rate card category. Open spaces are not counted.
+ */
+function cabinetLines(scene: PlanScene, units: BoqUnitPreference): BoqLine[] {
+  const runs = scene.cabinet_runs ?? [];
+  if (runs.length === 0) return [];
+  const counts = new Map<string, { kind: keyof typeof MODULE_LIBRARY; width: number; n: number }>();
+  for (const r of runs)
+    for (const m of r.modules) {
+      if (m.kind === 'open') continue;
+      const key = `${m.kind}:${m.width_mm}`;
+      const row = counts.get(key) ?? { kind: m.kind, width: m.width_mm, n: 0 };
+      row.n += 1;
+      counts.set(key, row);
+    }
+  const out: BoqLine[] = [];
+  for (const key of [...counts.keys()].sort()) {
+    const c = counts.get(key)!;
+    out.push(
+      makeLine(
+        `home:cabinets:${key}`,
+        'cabinets',
+        `${MODULE_LIBRARY[c.kind].label}, ${c.width} mm wide`,
+        'count',
+        c.n,
+        'Count of cabinet modules of this kind and width on the plan',
+        Array.from({ length: c.n }, () => 'user' as const),
+        units,
+      ),
+    );
+  }
+  sheetCounts(runs.flatMap(runParts)).forEach((s, i) =>
+    out.push(
+      makeLine(
+        `home:cabinets:sheet:${i + 1}`,
+        'cabinets',
+        `${s.material} sheets (estimate)`,
+        'count',
+        s.sheets,
+        s.basis,
+        ['user'],
+        units,
+      ),
+    ),
+  );
+  return out;
+}
+
 export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
   const units = opts.units ?? (scene.display_units === 'imperial' ? 'imperial' : 'metric');
   const levels = levelsByElevation(scene);
@@ -777,6 +829,7 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
     if (l) home.push(l);
   if (looseFurniture.length)
     home.push(...furnitureLines('home:furniture', looseFurniture, units).map(notInRoom));
+  home.push(...cabinetLines(scene, units));
 
   if (carpetFloors > 0) notes.push(`Carpet area method: ${RERA_CARPET_CITATION}.`);
   notes.push(BOQ_NOTE_CEILING, BOQ_NOTE_DOORS, BOQ_NOTE_VENTILATORS, BOQ_NOTE_NO_ELECTRICAL);

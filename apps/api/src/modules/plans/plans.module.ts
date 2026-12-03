@@ -3,6 +3,8 @@ import {
   SpecColoursAdminController,
 } from './plan-specification.controller';
 import { PlanSpecificationService } from './plan-specification.service';
+import { PlanCabinetsController } from './plan-cabinets.controller';
+import { PlanCabinetsService } from './plan-cabinets.service';
 import { PlanSamplesService } from './plan-samples.service';
 import { FilesModule } from '../files/files.module';
 import { Module } from '@nestjs/common';
@@ -66,6 +68,7 @@ import { RoomLinksService } from './room-links.service';
     PlanLocksController,
     DrawingIssuesController,
     PlanSpecificationController,
+    PlanCabinetsController,
     SpecColoursAdminController,
     PlanSharesController,
     PlanInvitesController,
@@ -80,6 +83,7 @@ import { RoomLinksService } from './room-links.service';
     PlanLocksService,
     DrawingIssuesService,
     PlanSpecificationService,
+    PlanCabinetsService,
     PlanSamplesService,
     PlanVersionsService,
     PlanGlbService,

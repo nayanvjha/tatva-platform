@@ -29,6 +29,8 @@ export const WEB_FLAG_VARS = {
   // G-22: Plan Studio tools.
   plan_tape_measure: 'PLAN_TAPE_MEASURE',
   plan_ceilings: 'PLAN_CEILINGS',
+  // Scenario 2 W3.03: modular kitchen cabinets.
+  plan_modules: 'PLAN_MODULES',
   plan_saved_cameras: 'PLAN_SAVED_CAMERAS',
   // G-23: professional exports.
   plan_export_ifc: 'PLAN_EXPORT_IFC',

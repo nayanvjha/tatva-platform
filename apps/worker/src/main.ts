@@ -36,6 +36,7 @@ import {
   runCanvasExportSweep,
 } from './jobs/canvas-export';
 import { runA3Set } from './jobs/a3-set';
+import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
@@ -134,6 +135,8 @@ import {
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
   A3_SET_JOB,
+  CABINET_SCHEDULE_JOB,
+  type CabinetScheduleData,
   type A3SetData,
   DRAWING_ISSUE_JOB,
   type DrawingIssueData,
@@ -873,6 +876,12 @@ async function main(): Promise<void> {
         const { export_id } = job.data as A3SetData;
         const outcome = await runA3Set({ sql: db.sql, storage, log }, export_id);
         log.info({ job: job.name, exportId: export_id, outcome }, 'plan a3 set');
+        return { outcome };
+      }
+      if (job.name === CABINET_SCHEDULE_JOB) {
+        const { export_id } = job.data as CabinetScheduleData;
+        const outcome = await runCabinetSchedule({ sql: db.sql, storage, log }, export_id);
+        log.info({ job: job.name, exportId: export_id, outcome }, 'plan cabinet schedule');
         return { outcome };
       }
       if (job.name === SPATIAL_SNAPSHOT_JOB) {

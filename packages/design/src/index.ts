@@ -60,3 +60,4 @@ export * from './furniture-spec';
 export * from './beam';
 export * from './engineering-checks';
 export * from './spatial-plan';
+export * from './modules';

@@ -279,6 +279,8 @@ export const ERROR_STATUS = {
   SPEC_SUBJECT_NOT_FOUND: 422,
   SPEC_LOCKED: 409,
   SPEC_STALE: 409,
+  // W3.03: modular cabinets (a module kind not allowed on its tier, or a run on a missing level).
+  MODULES_INVALID: 422,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
   SAMPLE_ALREADY_RECORDED: 409,
@@ -426,6 +428,7 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   SPEC_SUBJECT_NOT_FOUND: 'That surface or element is not in the current plan.',
   SPEC_LOCKED: 'This line is locked after an approved sample and cannot change.',
   SPEC_STALE: 'Someone changed this line since you opened it. Reload and try again.',
+  MODULES_INVALID: 'These cabinets cannot be saved. Check the module types on each run.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

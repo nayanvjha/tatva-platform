@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SaveCabinets,
   CreatePlan,
   HOME_KIND_MESSAGE,
   PLAN_DUPLEX_KITCHEN_MESSAGE,
@@ -1343,5 +1344,53 @@ describe('Scenario 2 W2.07 ceiling features', () => {
     const s = v2();
     const dup = { ...withFeatures([{ ...cove, id: s.rooms[0]!.id }]) };
     expect(PlanScene.safeParse(dup).success).toBe(false);
+  });
+});
+
+describe('PlanScene.cabinet_runs (Scenario 2 W3.03)', () => {
+  const run = (over: Record<string, unknown> = {}) => ({
+    id: 'cab1',
+    level_id: v2().levels[0]!.id,
+    wall_id: 'gone',
+    side: 'left',
+    tier: 'base',
+    start_mm: 0,
+    length_mm: 600,
+    modules: [{ id: 'cab1-m1', kind: 'base', width_mm: 600 }],
+    carcass: 'bwp_ply',
+    board_mm: 18,
+    shutter_finish: null,
+    hardware: 'standard',
+    ...over,
+  });
+
+  it('is optional, and a run whose wall is missing is kept (an orphan is a finding)', () => {
+    expect(PlanScene.safeParse(v2()).success).toBe(true);
+    const res = PlanScene.safeParse({ ...v2(), cabinet_runs: [run()] });
+    expect(res.success, JSON.stringify(res.error?.issues?.slice(0, 2))).toBe(true);
+  });
+
+  it('refuses a run on a missing level and an id used twice', () => {
+    fails(
+      (p) => ({ ...p, cabinet_runs: [run({ level_id: 'nope' })] }),
+      /Cabinet run cab1 is on a missing level/,
+    );
+    fails(
+      (p) => ({
+        ...p,
+        cabinet_runs: [
+          run(),
+          run({ id: 'cab2', modules: [{ id: 'cab1', kind: 'base', width_mm: 600 }] }),
+        ],
+      }),
+      /Duplicate id cab1/,
+    );
+  });
+
+  it('caps the runs a save may send at PlanLimits.cabinet_runs', () => {
+    const runs = Array.from({ length: PlanLimits.cabinet_runs + 1 }, (_, i) =>
+      run({ id: `c${i}`, modules: [] }),
+    );
+    expect(SaveCabinets.safeParse({ base_version: 1, runs }).success).toBe(false);
   });
 });

@@ -59,7 +59,7 @@ export const CreatePlanSheets = z
 export type CreatePlanSheets = z.infer<typeof CreatePlanSheets>;
 
 /** SI-006 (0.130.0): `spatial_snapshot`, the one-page Spatial Snapshot PDF made on the server. */
-export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot', 'a3_set']);
+export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot', 'a3_set', 'cabinet_schedule']);
 export type PlanExportKind = z.infer<typeof PlanExportKind>;
 
 /**

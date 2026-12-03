@@ -2,6 +2,21 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (3 December 2026, Scenario 2 W3.03, modular kitchen cabinets; version bump at merge)
+
+- Additive only. `plan.ts`: `CabinetModuleKind`, `PlanCabinetModule`, `CabinetCarcass`,
+  `PlanCabinetRun`; optional `PlanScene.cabinet_runs` (ids unique with the rest of the plan, level
+  checked; a missing wall is allowed and read as an orphan finding); `PlanLimits.cabinet_runs` (24)
+  and `cabinet_modules` (40).
+- `cabinets.ts`: `CabinetRunState`, `CabinetRunView`, `CabinetScheduleRow`, `CabinetEdges`,
+  `CabinetPart`, `CabinetHardwareLine`, `CabinetSheetCount`, `CabinetsView`, `CabinetsQuery`,
+  `SaveCabinets`, `FillCabinetRun`, `FillCabinetResult`, `CreateCabinetScheduleExport`,
+  `CUT_LIST_COLUMNS`, `HARDWARE_CSV_COLUMNS`.
+- `PlanExportKind` gains `cabinet_schedule`; `BoqCategory` gains `cabinets`. Error `MODULES_INVALID`.
+- Routes: `GET` and `PUT /plans/{id}/cabinets`, `POST /plans/{id}/cabinets/fill`,
+  `GET /plans/{id}/cabinets/cut-list.csv`, `GET /plans/{id}/cabinets/hardware.csv`,
+  `POST /plans/{id}/exports/cabinet-schedule`. Feature flag `plan_modules`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.02, physical sample approval; version bump at merge)
 
 - `specification.ts`: `SpecSampleState`, `SpecSample`, `SpecSampleRecordIn`; `SpecificationLine`

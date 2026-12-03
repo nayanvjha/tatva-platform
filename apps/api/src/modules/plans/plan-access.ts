@@ -248,6 +248,14 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/specification/lines/:lineId/samples': 'write',
   'PUT /plans/:id/specification/lines/:lineId/samples/:sampleId/record': 'write',
   'POST /plans/:id/specification/lines/:lineId/lock': 'write',
+  // W3.03: modular cabinets. Reads with read (an older version needs history); PUT and the schedule
+  // load with read and refuse a viewer (403); fill proposes only, so any reader may try it.
+  'GET /plans/:id/cabinets': 'read',
+  'PUT /plans/:id/cabinets': 'write',
+  'POST /plans/:id/cabinets/fill': 'read',
+  'GET /plans/:id/cabinets/cut-list.csv': 'read',
+  'GET /plans/:id/cabinets/hardware.csv': 'read',
+  'POST /plans/:id/exports/cabinet-schedule': 'write',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.

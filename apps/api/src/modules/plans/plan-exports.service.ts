@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   PlanSceneAny,
   type CreateA3Set,
+  type CreateCabinetScheduleExport,
   type CreatePlanSheets,
   type CreateSpatialSnapshot,
   type PlanExport,
@@ -10,6 +11,8 @@ import { upgradePlan } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import {
   A3_SET_JOB,
+  CABINET_SCHEDULE_JOB,
+  type CabinetScheduleData,
   type A3SetData,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
@@ -58,6 +61,14 @@ export function planSheetsFileName(title: string, version: number, paper: string
     .replace(/\s+/g, ' ')
     .trim();
   return `${safe || 'Plan'}, drawing sheets v${version}${paper ? ` ${paper}` : ''}.pdf`;
+}
+
+/** W3.03: "Our house, cabinet schedule v3.pdf". */
+export function cabinetScheduleFileName(title: string, version: number): string {
+  return planSheetsFileName(title, version, 'A4').replace(
+    /, drawing sheets v(\d+) A4\.pdf$/,
+    ', cabinet schedule v$1.pdf',
+  );
 }
 
 /** W2.10: "Our house, drawing set v3 rev B A3.pdf". */
@@ -134,7 +145,7 @@ export class PlanExportsService {
        WHERE e.id = ${exportId} AND e.plan_id = ${planId}`)) as unknown as ExportRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
-    if (row.kind !== 'a3_set') {
+    if (row.kind !== 'a3_set' && row.kind !== 'cabinet_schedule') {
       if (!roleCan(role, 'owner')) throw new ApiError('NOT_FOUND');
     } else if (use === 'remove' && !roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
     return row;
@@ -168,7 +179,9 @@ export class PlanExportsService {
           ? spatialSnapshotFileName(row.title, row.version)
           : row.kind === 'a3_set'
             ? a3SetFileName(row.title, row.version, row.revision)
-            : planSheetsFileName(row.title, row.version, row.paper),
+            : row.kind === 'cabinet_schedule'
+              ? cabinetScheduleFileName(row.title, row.version)
+              : planSheetsFileName(row.title, row.version, row.paper),
       url,
       url_expires_at: expires,
       failure_reason: row.failure_reason,
@@ -329,6 +342,49 @@ export class PlanExportsService {
     if (created.fresh) {
       const data: A3SetData = { export_id: created.id };
       await this.jobs.add(A3_SET_JOB, data, { jobId: `j39a-${created.id}` });
+    }
+    return {
+      status: created.fresh ? 201 : 200,
+      body: await this.view(await this.row(me, planId, created.id), s.url_ttl_seconds),
+    };
+  }
+
+  /**
+   * Scenario 2 W3.03: the cabinet schedule PDF, made by the worker (`j40-plan-cabinet-schedule`)
+   * from the stored version and kept like the A3 set (same table, link life, sweep and access: an
+   * owner or editor asks for one, a viewer is refused with 403 and reads it, a stranger gets 404).
+   * 404 while `features.plan_modules` is off. 201 for a new export, 200 for the active one.
+   */
+  async createCabinetSchedule(
+    actor: UserActor,
+    planId: string,
+    body: CreateCabinetScheduleExport,
+  ): Promise<{ status: number; body: PlanExport }> {
+    const s = await this.setting();
+    await this.flags.assertOn('plan_modules', () => new ApiError('NOT_FOUND'));
+    const me = actor.userId;
+    const created = await this.db.transaction(async (tx) => {
+      const { plan, role } = await planAccess(tx, me, planId, 'read', true);
+      if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
+      const [active] = (await tx.execute(sql`
+        SELECT id FROM plan_exports
+         WHERE plan_id = ${planId} AND kind = 'cabinet_schedule'
+           AND status IN ('queued', 'preparing')`)) as unknown as { id: string }[];
+      if (active) return { id: active.id, fresh: false };
+      const version = body.version ?? plan.current_version;
+      const [stored] = (await tx.execute(sql`
+        SELECT 1 AS ok FROM home_plan_versions
+         WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as { ok: number }[];
+      if (!stored) throw new ApiError('PLAN_VERSION_NOT_FOUND');
+      const [row] = (await tx.execute(sql`
+        INSERT INTO plan_exports (plan_id, version, kind, requested_by_user_id, options)
+        VALUES (${planId}, ${version}, 'cabinet_schedule', ${me}, ${JSON.stringify({ paper: 'A4' })}::jsonb)
+        RETURNING id`)) as unknown as { id: string }[];
+      return { id: row!.id, fresh: true };
+    });
+    if (created.fresh) {
+      const data: CabinetScheduleData = { export_id: created.id };
+      await this.jobs.add(CABINET_SCHEDULE_JOB, data, { jobId: `j40c-${created.id}` });
     }
     return {
       status: created.fresh ? 201 : 200,
