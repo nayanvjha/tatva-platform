@@ -16,6 +16,10 @@ const APPROVED_ALLOWED = new Set([
   'format.ts',
   join('review', 'ApprovalScreen.tsx'),
   join('account', 'DrawingIssues.tsx'),
+  // W3.02: the sample states name the homeowner's own recorded decision on a physical sample
+  // ("Sample approved"), never Tatva's claim about the product; the panel also says on every
+  // unapproved line that screen colour is not approval.
+  join('account', 'SpecificationPanel.tsx'),
 ]);
 
 function sources(dir: string): string[] {
