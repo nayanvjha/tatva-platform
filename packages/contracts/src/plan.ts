@@ -468,6 +468,8 @@ export const PlanLimits = {
    * kitchen and utility have under ten runs; 40 modules is a 12 m run of 300 mm units). */
   cabinet_runs: 24,
   cabinet_modules: 40,
+  /** Scenario 2 W3.05: wall panel designs per plan (a Tatva assumption: a few feature walls a floor). */
+  panel_designs: 48,
 } as const;
 
 /** BF-043 (0.77.0): which layout generator made a plan and its version (`v2-mf` is generator
@@ -1076,11 +1078,25 @@ export const CabinetModuleKind = z.enum([
   'wall',
   'open',
   'filler',
+  /** Scenario 2 W3.04: one wardrobe section (its inside fitting on the module). */
+  'wardrobe',
 ]);
 export type CabinetModuleKind = z.infer<typeof CabinetModuleKind>;
 
+/** Scenario 2 W3.04: what a wardrobe section holds inside. */
+export const WardrobeInside = z.enum(['long_hanging', 'double_hanging', 'shelves', 'drawers']);
+export type WardrobeInside = z.infer<typeof WardrobeInside>;
+
 export const PlanCabinetModule = z
-  .object({ id: PlanId, kind: CabinetModuleKind, width_mm: mm.min(1).max(3_000) })
+  .object({
+    id: PlanId,
+    kind: CabinetModuleKind,
+    width_mm: mm.min(1).max(3_000),
+    /** W3.04: a wardrobe section's inside fitting (wardrobe sections only). */
+    inside: WardrobeInside.optional(),
+    /** W3.04: a loft box above the section (mm, 0 or absent for none). */
+    loft_mm: mm.min(0).max(1_200).optional(),
+  })
   .strict();
 export type PlanCabinetModule = z.infer<typeof PlanCabinetModule>;
 
@@ -1103,9 +1119,57 @@ export const PlanCabinetRun = z
     /** The shutter laminate or paint as its exact code text (W3.01), or null while unchosen. */
     shutter_finish: z.string().trim().min(1).max(80).nullable(),
     hardware: z.enum(['standard', 'soft_close']),
+    /** W3.04: a kitchen run (default when absent) or a wardrobe run. */
+    family: z.enum(['kitchen', 'wardrobe']).optional(),
+    /** W3.04: wardrobe shutters swing on hinges or slide on a track. */
+    shutter: z.enum(['hinged', 'sliding']).optional(),
+    /** W3.04: the wardrobe carcass height and depth (the library default when absent). */
+    height_mm: mm.min(1_200).max(3_000).optional(),
+    depth_mm: mm.min(300).max(800).optional(),
   })
   .strict();
 export type PlanCabinetRun = z.infer<typeof PlanCabinetRun>;
+
+/**
+ * Scenario 2 W3.05: a wall panel design on one face of one wall: a region (from `start_mm` along
+ * the wall from its node a, `length_mm` long, from `bottom_mm` above the floor, `height_mm` high),
+ * cut into pieces of `module_mm` with `spacing_mm` joints; openings on the wall are cut out with
+ * `margin_mm` round them, never covered. Optional in the scene, so older plans read unchanged. A
+ * design whose wall is gone is kept and shown as an orphan finding.
+ */
+export const PanelFamily = z.enum([
+  'fluted',
+  'slatted',
+  'shaker',
+  'wainscot',
+  'stone_look',
+  'pu_wpc',
+  'acoustic',
+  'metal_glass',
+]);
+export type PanelFamily = z.infer<typeof PanelFamily>;
+
+export const PlanPanelDesign = z
+  .object({
+    id: PlanId,
+    level_id: PlanId,
+    wall_id: PlanId,
+    side: z.enum(['left', 'right']),
+    family: PanelFamily,
+    start_mm: mm.min(0).max(200_000),
+    length_mm: mm.min(50).max(20_000),
+    bottom_mm: mm.min(0).max(5_000),
+    height_mm: mm.min(50).max(6_000),
+    module_mm: mm.min(20).max(1_220),
+    depth_mm: mm.min(3).max(150),
+    spacing_mm: mm.min(0).max(200),
+    margin_mm: mm.min(0).max(300),
+    fixing: z.enum(['adhesive', 'batten', 'clip', 'screw']),
+    /** The finish as its exact code text (W3.01), or null while unchosen. */
+    finish: z.string().trim().min(1).max(80).nullable(),
+  })
+  .strict();
+export type PlanPanelDesign = z.infer<typeof PlanPanelDesign>;
 
 export const PlanCamera = z
   .object({
@@ -1166,6 +1230,8 @@ export const PlanScene = z
     section_lines: z.array(PlanSectionLine).max(PlanLimits.section_lines).optional(),
     /** Scenario 2 W3.03: modular cabinet runs; optional, so older plans read unchanged. */
     cabinet_runs: z.array(PlanCabinetRun).max(PlanLimits.cabinet_runs).optional(),
+    /** Scenario 2 W3.05: wall panel designs; optional, so older plans read unchanged. */
+    panel_designs: z.array(PlanPanelDesign).max(PlanLimits.panel_designs).optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {
@@ -1190,6 +1256,7 @@ export const PlanScene = z
       ...plan.rooms.flatMap((r) => r.ceiling_features ?? []),
       ...(plan.cabinet_runs ?? []),
       ...(plan.cabinet_runs ?? []).flatMap((r) => r.modules),
+      ...(plan.panel_designs ?? []),
     ]) {
       if (ids.has(item.id)) ctx.addIssue({ code: 'custom', message: `Duplicate id ${item.id}` });
       ids.add(item.id);
@@ -1221,6 +1288,9 @@ export const PlanScene = z
     });
     (plan.cabinet_runs ?? []).forEach((r, i) =>
       onLevel(r.level_id, ['cabinet_runs', i, 'level_id'], `Cabinet run ${r.id}`),
+    );
+    (plan.panel_designs ?? []).forEach((d, i) =>
+      onLevel(d.level_id, ['panel_designs', i, 'level_id'], `Panel design ${d.id}`),
     );
     const wallLevel = new Map<string, string>();
     plan.walls.forEach((w, i) => {

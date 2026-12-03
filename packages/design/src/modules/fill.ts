@@ -1,4 +1,5 @@
 import type { CabinetModuleKind, PlanCabinetModule, PlanCabinetRun } from '@tatva/contracts';
+import { splitSections } from './wardrobe';
 import { CABINET_FIGURES, MODULE_LIBRARY, tierWidths, type CabinetTier } from './library';
 
 /**
@@ -192,6 +193,7 @@ export function fixedOf(run: PlanCabinetRun): FixedModule[] {
 
 /** "Fill with modules" on a stored run: keeps its fixed modules, refills everything else. */
 export function fillRun(run: PlanCabinetRun): FillOutcome & { run: PlanCabinetRun } {
+  if (run.family === 'wardrobe') return splitSections(run);
   const fixed = fixedOf(run).filter((f) => f.start_mm + f.width_mm <= run.length_mm);
   const outcome = fillModules(run.id, run.tier, run.length_mm, fixed);
   return { ...outcome, run: { ...run, modules: outcome.modules } };

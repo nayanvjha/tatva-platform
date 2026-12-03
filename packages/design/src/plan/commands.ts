@@ -27,6 +27,7 @@ import { applyStairCommand, type StairCommand } from './stairs';
 import { applyVoidCommand, type VoidCommand } from './voids';
 import { applySectionLineCommand, type SectionLineCommand } from './section-lines';
 import { applyCabinetRunsCommand, type CabinetRunsCommand } from './cabinet-runs';
+import { applyPanelDesignsCommand, type PanelDesignsCommand } from './panel-designs';
 import { applyCeilingFeatureCommand, type CeilingFeatureCommand } from './ceiling';
 import {
   duplicateElements,
@@ -186,6 +187,7 @@ export type PlanCommand =
   | VoidCommand
   | SectionLineCommand
   | CabinetRunsCommand
+  | PanelDesignsCommand
   /** Scenario 2 W2.07: coves and drops in a room's ceiling (`ceiling.ts`). */
   | CeilingFeatureCommand
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
@@ -964,6 +966,8 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       return applySectionLineCommand(plan, c);
     case 'set_cabinet_runs':
       return applyCabinetRunsCommand(plan, c);
+    case 'set_panel_designs':
+      return applyPanelDesignsCommand(plan, c);
     case 'add_ceiling_feature':
     case 'update_ceiling_feature':
     case 'remove_ceiling_feature':

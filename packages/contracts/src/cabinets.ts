@@ -44,6 +44,8 @@ export const CabinetScheduleRow = z
     depth_mm: z.number().int(),
     /** Above the floor (mm): 0 for floor units, the wall-unit bottom for wall units. */
     bottom_mm: z.number().int(),
+    /** W3.04: a wardrobe section's usable inside, as text ("hanging 1,452 mm high, 548 mm deep"). */
+    inner: z.string().nullable().optional(),
     material: z.string(),
     finish: z.string().nullable(),
   })
@@ -75,7 +77,15 @@ export type CabinetPart = z.infer<typeof CabinetPart>;
 
 export const CabinetHardwareLine = z
   .object({
-    item: z.enum(['hinge', 'drawer_channel', 'handle', 'leg', 'wall_hanger']),
+    item: z.enum([
+      'hinge',
+      'drawer_channel',
+      'handle',
+      'leg',
+      'wall_hanger',
+      'sliding_track',
+      'hanging_rail',
+    ]),
     description: z.string(),
     quantity: z.number().int().min(1),
     /** A catalogue maker SKU when one is linked; null today (no hardware rows in the catalogue). */
@@ -110,7 +120,13 @@ export const CabinetsView = z
   .strict();
 export type CabinetsView = z.infer<typeof CabinetsView>;
 
-export const CabinetsQuery = z.object({ version: version.optional() }).strict();
+export const CabinetsQuery = z
+  .object({
+    version: version.optional(),
+    /** W3.04: only the runs of one family (the cut list for the wardrobe alone). */
+    family: z.enum(['kitchen', 'wardrobe']).optional(),
+  })
+  .strict();
 export type CabinetsQuery = z.infer<typeof CabinetsQuery>;
 
 /** PUT: replaces every run; saved as a new plan version (409 when `base_version` is not current). */

@@ -389,6 +389,8 @@ export const SETTING = {
   planSpecificationFeatures: { key: 'features.plan_specification', schema: FeatureSwitchSetting },
   // Scenario 2 W3.03: modular kitchen cabinets.
   planModulesFeatures: { key: 'features.plan_modules', schema: FeatureSwitchSetting },
+  // Scenario 2 W3.05: wall panels.
+  planPanelsFeatures: { key: 'features.plan_panels', schema: FeatureSwitchSetting },
   // Scenario 2 W3.06: estimate fill from plan.
   estimateFillFromPlanFeatures: {
     key: 'features.estimate_fill_from_plan',

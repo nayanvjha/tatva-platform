@@ -31,6 +31,8 @@ export const WEB_FLAG_VARS = {
   plan_ceilings: 'PLAN_CEILINGS',
   // Scenario 2 W3.03: modular kitchen cabinets.
   plan_modules: 'PLAN_MODULES',
+  // Scenario 2 W3.05: wall panels.
+  plan_panels: 'PLAN_PANELS',
   plan_saved_cameras: 'PLAN_SAVED_CAMERAS',
   // G-23: professional exports.
   plan_export_ifc: 'PLAN_EXPORT_IFC',

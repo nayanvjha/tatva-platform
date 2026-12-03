@@ -76,6 +76,7 @@ export function LeftPanel({
   planId,
   run,
   readOnly = false,
+  panels = false,
   onSelect,
   onRestore,
   status,
@@ -102,6 +103,8 @@ export function LeftPanel({
   run: (c: PlanCommand | PlanCommand[]) => void;
   /** W2.06: a view-only member sees sections but cannot add or remove lines. */
   readOnly?: boolean;
+  /** Scenario 2 W3.05 (PLAN_PANELS): the wall panel tool on the Elevations tab. */
+  panels?: boolean;
   onSelect: (s: SelectionSet) => void;
   onRestore: (scene: PlanScene) => void;
   /** DS-030: for the plan list. */
@@ -225,7 +228,9 @@ export function LeftPanel({
           <Versions planId={planId} plan={whole} onRestore={onRestore} />
         ) : null}
         {tab === 'layers' ? <LayersPanel plan={plan} run={run} /> : null}
-        {tab === 'elevations' ? <ElevationsPanel plan={plan} /> : null}
+        {tab === 'elevations' ? (
+          <ElevationsPanel plan={plan} panels={panels ? { run, readOnly } : null} />
+        ) : null}
         {tab === 'sections' ? <SectionsPanel plan={plan} run={run} readOnly={readOnly} /> : null}
         {tab === 'ceiling' && ceilings ? (
           <CeilingPanel plan={plan} run={run} readOnly={readOnly} activeLevel={activeLevel} />

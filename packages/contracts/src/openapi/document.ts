@@ -28,6 +28,7 @@ import { registerDesignAssets } from './design-assets';
 import { registerPlanExports } from './plan-exports';
 import { registerSpecification } from './specification';
 import { registerCabinets } from './cabinets';
+import { registerPanels } from './panels';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
@@ -215,6 +216,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerPlanExports(registry, { error, requestIdHeader });
   registerSpecification(registry, { error, requestIdHeader });
   registerCabinets(registry, { error, requestIdHeader });
+  registerPanels(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

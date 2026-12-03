@@ -383,10 +383,12 @@ export function applyLevelCommand(plan: PlanScene, c: LevelCommand): PlanScene {
         list.filter((x) => x.level_id !== c.id);
       // W3.03: a floor's cabinet runs go with it (as its furniture does).
       const cabinets = plan.cabinet_runs ? keep(plan.cabinet_runs) : undefined;
-      const { cabinet_runs: _cabinets, ...rest } = plan;
+      const panels = plan.panel_designs ? keep(plan.panel_designs) : undefined;
+      const { cabinet_runs: _cabinets, panel_designs: _panels, ...rest } = plan;
       return {
         ...rest,
         ...(cabinets?.length ? { cabinet_runs: cabinets } : {}),
+        ...(panels?.length ? { panel_designs: panels } : {}),
         levels: plan.levels.filter((l) => l.id !== c.id),
         nodes: keep(plan.nodes),
         walls: plan.walls.filter((w) => !walls.has(w.id)),

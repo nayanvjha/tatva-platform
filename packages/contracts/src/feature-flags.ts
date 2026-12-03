@@ -140,6 +140,8 @@ export const FeatureFlagId = z.enum([
   'plan_specification',
   // Scenario 2 W3.03: modular kitchen cabinets on plan walls.
   'plan_modules',
+  // Scenario 2 W3.05: wall panel designs.
+  'plan_panels',
   // Scenario 2 W3.06: fill a project estimate from the plan BOQ.
   'estimate_fill_from_plan',
   'plan_saved_cameras',
@@ -1084,6 +1086,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('plan_modules')],
     requires: ['plan_generation'],
     note: 'Scenario 2 W3.03: cabinet runs on kitchen walls filled with library modules and fillers, checked against windows, doors, furniture and the work aisle, with a cabinet schedule (PDF), parts, hardware and cut list (CSV). No machine code. Off in production.',
+  },
+  {
+    id: 'plan_panels',
+    title: 'Plan wall panels',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('plan_panels')],
+    requires: ['plan_generation'],
+    note: 'Scenario 2 W3.05: feature and TV wall panels (fluted, slatted, shaker, wainscot, stone-look, PU or WPC, acoustic, metal or glass) on a wall face, cut round openings, with a panel schedule, BOQ lines that reduce the wall paint area, and a DXF profile (geometry only). Off in production.',
   },
   {
     id: 'estimate_fill_from_plan',

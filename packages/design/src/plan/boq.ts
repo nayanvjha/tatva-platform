@@ -38,6 +38,8 @@ import { levelView, levelWallHeight, stateOfSource } from './model';
 import { ceilingFeatureGeoms } from './ceiling';
 import { MODULE_LIBRARY } from '../modules/library';
 import { runParts, sheetCounts } from '../modules/parts';
+import { PANEL_FAMILY_LABEL, panelsView } from '../panels';
+import type { PanelDesignView } from '@tatva/contracts';
 import {
   finishLabel,
   measureRoomSurfaces,
@@ -81,6 +83,7 @@ export const BOQ_CATEGORY_ORDER: readonly BoqCategory[] = [
   'electrical',
   'furniture',
   'cabinets',
+  'panels',
   'area',
   'walls',
   'schedule',
@@ -257,6 +260,8 @@ interface LevelCtx {
   /** Openings by the rooms on their sides, and their owner room. */
   openingsOfRoom: Map<string, OpeningGeom[]>;
   ownerOf: Map<string, string | null>;
+  /** Scenario 2 W3.05: the panel designs of this level with their pieces and room. */
+  panels: PanelDesignView[];
 }
 
 function roomWalls(ctx: LevelCtx, r: RoomGeom): PlanSource[] {
@@ -414,6 +419,34 @@ function roomLines(ctx: LevelCtx, r: RoomGeom, furniture: PlanFurniture[]): BoqL
               : `room:${id}:walls:${key}`,
         ),
       );
+    }
+  }
+  // Scenario 2 W3.05: wall panels on this room's faces: one line per design (area and pieces);
+  // the room's wall paint line drops by the panelled area (the panels replace the paint there).
+  const panelled = ctx.panels.filter((v) => v.room_id === r.room.id);
+  let panelArea = 0;
+  for (const v of panelled) {
+    const a = v.pieces.reduce((s2, p) => s2 + p.width_mm * p.height_mm, 0);
+    panelArea += a;
+    lines.push(
+      makeLine(
+        `${id}:panels:${v.design.id}`,
+        'panels',
+        `${PANEL_FAMILY_LABEL[v.design.family]} wall panels, ${v.pieces.length} pieces${v.design.finish ? `, ${v.design.finish}` : ''}`,
+        'area',
+        a,
+        `${v.pieces.length} pieces of ${v.design.module_mm} mm module, ${v.design.depth_mm} mm deep, openings cut out`,
+        ['user'],
+        units,
+      ),
+    );
+  }
+  if (panelArea > 0) {
+    const paint = lines.find((l) => l.id === `${id}:wall_finish`);
+    if (paint) {
+      const less = boqQuantity('area', panelArea, units).quantity;
+      paint.quantity = Math.max(0, round2(paint.quantity - less));
+      paint.formula = `${paint.formula} − wall panels ${mmText(panelArea)} mm²`;
     }
   }
   lines.push(
@@ -636,6 +669,7 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
     ['passages', []],
   ]);
 
+  const allPanels = scene.panel_designs?.length ? panelsView('', 1, scene).designs : [];
   levels.forEach((level, order) => {
     const plan = levelView(scene, level.id);
     const an = opts.analyses?.get(level.id) ?? analysePlan(scene, level.id);
@@ -661,6 +695,7 @@ export function planBoq(scene: PlanScene, opts: PlanBoqOptions): PlanBoq {
       faceOfRoom,
       openingsOfRoom,
       ownerOf,
+      panels: allPanels.filter((v) => v.design.level_id === level.id && !v.orphan),
     };
     const levelFurniture = scene.furniture.filter((f) => f.level_id === level.id);
     const placed = new Set<string>();

@@ -1,6 +1,7 @@
 import type { CabinetHardwareLine, PlanCabinetRun } from '@tatva/contracts';
 import { CABINET_FIGURES as F, MODULE_LIBRARY, moduleSize } from './library';
 import { moduleFronts } from './parts';
+import { wardrobeHardware } from './wardrobe';
 
 /**
  * Scenario 2 W3.03: the hardware list. Counts are Tatva assumptions a professional reviews:
@@ -24,11 +25,15 @@ export function cabinetHardware(runs: readonly PlanCabinetRun[]): CabinetHardwar
     else lines.set(key, { item, description, quantity, maker_sku: null });
   };
   for (const run of runs) {
+    if (run.family === 'wardrobe') {
+      wardrobeHardware(run, add, hingesFor);
+      continue;
+    }
     const soft = run.hardware === 'soft_close';
     for (const m of run.modules) {
       const spec = MODULE_LIBRARY[m.kind];
       if (!spec.carcass) continue;
-      const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier);
+      const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier, run);
       for (const f of moduleFronts(m.kind, m.width_mm, H)) {
         add('handle', 'Handle', f.n);
         if (f.name === 'Drawer front') {

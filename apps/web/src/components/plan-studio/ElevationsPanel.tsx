@@ -3,6 +3,8 @@
 import type { PlanScene } from '@tatva/contracts';
 import { elevationOf, elevationSvg, elevationWallIds } from '@tatva/design';
 import { useMemo, useState } from 'react';
+import type { PlanCommand } from '@tatva/design';
+import { PanelTool } from './PanelTool';
 import styles from './studio.module.css';
 
 /**
@@ -10,7 +12,14 @@ import styles from './studio.module.css';
  * drawing is computed from the current scene on every render, so it follows each edit at once, saved
  * or not. Nothing is stored. The same projector serves saved versions through the API.
  */
-export function ElevationsPanel({ plan }: { plan: PlanScene }) {
+export function ElevationsPanel({
+  plan,
+  panels = null,
+}: {
+  plan: PlanScene;
+  /** Scenario 2 W3.05 (PLAN_PANELS): the panel tool under the drawing. */
+  panels?: { run: (c: PlanCommand | PlanCommand[]) => void; readOnly: boolean } | null;
+}) {
   const rooms = plan.rooms;
   const [roomId, setRoomId] = useState<string>(rooms[0]?.id ?? '');
   const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
@@ -66,6 +75,15 @@ export function ElevationsPanel({ plan }: { plan: PlanScene }) {
             {drawing.notes.length ? ` ${drawing.notes.join('. ')}.` : ''}
           </figcaption>
         </figure>
+      ) : null}
+      {panels && room && wall ? (
+        <PanelTool
+          plan={plan}
+          roomId={room.id}
+          wallId={wall}
+          run={panels.run}
+          readOnly={panels.readOnly}
+        />
       ) : null}
     </div>
   );
