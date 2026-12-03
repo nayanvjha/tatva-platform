@@ -30,10 +30,12 @@ export const APPROVAL_SUBJECT_KINDS = [
   'design_version',
   // Scenario 2 W1.09: a formal drawing issue.
   'drawing_issue',
+  // Scenario 2 W3.02: a physical sample of a specification line (scope `material`).
+  'sample',
 ] as const;
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
 
-export const APPROVAL_SCOPES = ['commercial', 'design', 'execution'] as const;
+export const APPROVAL_SCOPES = ['commercial', 'design', 'execution', 'material'] as const;
 export type ApprovalScope = (typeof APPROVAL_SCOPES)[number];
 
 export const APPROVAL_DECISIONS = ['approved', 'rejected', 'withdrawn', 'superseded'] as const;
@@ -46,7 +48,12 @@ export type ApproverRole = (typeof APPROVER_ROLES)[number];
 export const APPROVAL_FORMER_MEMBER = 'Former Tatva member';
 
 /** The kinds the generic `POST /home-projects/:id/approvals` takes; the four flows own the rest. */
-export const GENERIC_APPROVAL_KINDS = ['plan_version', 'design_version', 'drawing_issue'] as const;
+export const GENERIC_APPROVAL_KINDS = [
+  'plan_version',
+  'design_version',
+  'drawing_issue',
+  'sample',
+] as const;
 export type GenericApprovalKind = (typeof GENERIC_APPROVAL_KINDS)[number];
 
 /** The wording a person reads before the generic design approval (versioned; never changed in place). */
@@ -158,4 +165,56 @@ export function versionSnapshot(s: {
   version: number | string;
 }) {
   return { kind: s.kind, subject_id: id(s.subject_id), version: int(s.version) };
+}
+
+/**
+ * Scenario 2 W3.02: the wording a homeowner reads before deciding on a physical sample. The words
+ * say that a screen colour is not approval and that the decision covers the real sample only.
+ */
+export const SAMPLE_APPROVAL_WORDING_VERSION = 'sample-approve-v1';
+export const sampleApprovalWording = (product: string, approve: boolean) =>
+  approve
+    ? `I have seen the physical sample of ${product} and approve it for this line. Screen colour is not approval; this approval is for the real sample.`
+    : `I have seen the physical sample of ${product} and do not approve it for this line.`;
+
+/**
+ * W3.02: what a specification line names, for the sample hash: the maker, the code, the variant,
+ * the finish and the colour, with the sheen. A change to any of these after a sample was recorded
+ * makes that sample stale (SAMPLE_STALE). Notes, coats and state are not part of it.
+ */
+export function specLineSnapshot(s: {
+  line_id: string;
+  variant_id: string | null;
+  finish_id: string | null;
+  colour_id: string | null;
+  maker: string | null;
+  code: string | null;
+  sheen: string | null;
+}) {
+  return {
+    kind: 'spec_line' as const,
+    line_id: id(s.line_id),
+    variant_id: id(s.variant_id),
+    finish_id: id(s.finish_id),
+    colour_id: id(s.colour_id),
+    maker: s.maker ?? null,
+    code: s.code ?? null,
+    sheen: s.sheen ?? null,
+  };
+}
+
+/** W3.02: a recorded sample as approved: the sample, its photo and the line hash at recording. */
+export function sampleSnapshot(s: {
+  sample_id: string;
+  line_id: string;
+  file_id: string | null;
+  line_hash: string;
+}) {
+  return {
+    kind: 'sample' as const,
+    sample_id: id(s.sample_id),
+    line_id: id(s.line_id),
+    file_id: id(s.file_id),
+    line_hash: s.line_hash.toLowerCase(),
+  };
 }

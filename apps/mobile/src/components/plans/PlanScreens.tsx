@@ -1,4 +1,5 @@
 import type { PlanDetail, PlanRoomLink } from '@tatva/contracts';
+import { SAMPLE_COPY } from '@/lib/spec-samples';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -197,6 +198,13 @@ function PlanViewer({
         {STEP_WORDS[detail.status]}. {PLAN_APP.viewOnly}.
       </Text>
       {stale ? <Banner tone="warning" title={PLAN_APP.offline} /> : null}
+      {/* W3.02: the specification lines and their physical samples (hidden screen answers 404). */}
+      <Button
+        label={SAMPLE_COPY.open}
+        variant="secondary"
+        onPress={() => router.push(`/plans/samples/${detail.id}`)}
+        testID="open-samples"
+      />
       <Tabs
         tabs={[
           { key: 'plan', label: PLAN_APP.tabs.plan },

@@ -3,6 +3,8 @@ import {
   SpecColoursAdminController,
 } from './plan-specification.controller';
 import { PlanSpecificationService } from './plan-specification.service';
+import { PlanSamplesService } from './plan-samples.service';
+import { FilesModule } from '../files/files.module';
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
 import { AuthModule } from '../auth/auth.module';
@@ -54,6 +56,7 @@ import { RoomLinksService } from './room-links.service';
     AuthModule,
     ConversationsModule,
     NotificationsModule,
+    FilesModule,
   ],
   // DS-011: versions first, so `GET /plans/compare` is matched before `GET /plans/:id`. BF-140: the
   // sharing, send and comment controllers before `PlansController`, so `shared-with-me`,
@@ -77,6 +80,7 @@ import { RoomLinksService } from './room-links.service';
     PlanLocksService,
     DrawingIssuesService,
     PlanSpecificationService,
+    PlanSamplesService,
     PlanVersionsService,
     PlanGlbService,
     PlanAiService,

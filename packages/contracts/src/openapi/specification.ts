@@ -9,6 +9,8 @@ import {
   SpecificationList,
   SpecOptions,
   SpecOptionsQuery,
+  SpecSample,
+  SpecSampleRecordIn,
 } from '../specification';
 import { z } from '../zod';
 
@@ -109,7 +111,59 @@ export function registerSpecification(
     responses: {
       204: { description: 'Removed', headers: requestIdHeader },
       403: error('FORBIDDEN (a viewer or commenter of the plan)'),
-      409: error('SPEC_LOCKED'),
+      409: error('SPEC_LOCKED or SPEC_HAS_SAMPLES'),
+      ...common,
+    },
+  });
+
+  // W3.02: physical samples and the lock rule. The decision is POST /home-projects/{id}/approvals.
+  const sample = registry.register('SpecSample', SpecSample);
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/specification/lines/{lineId}/samples',
+    operationId: 'requestPlanSpecSample',
+    summary: 'Ask for a physical sample of a line (answers the open one when one waits)',
+    tags,
+    security: session,
+    request: { params: lineParams },
+    responses: {
+      201: ok('The sample', sample),
+      403: error('FORBIDDEN (a viewer or commenter of the plan)'),
+      409: error('SPEC_LOCKED, SAMPLE_NO_PROJECT, SAMPLE_PENDING or SAMPLE_DECIDED'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/plans/{id}/specification/lines/{lineId}/samples/{sampleId}/record',
+    operationId: 'recordPlanSpecSample',
+    summary: 'Attach the sample photo, note and batch reference, once (a retry is answered)',
+    tags,
+    security: session,
+    request: {
+      params: z.object({ id: z.uuid(), lineId: z.uuid(), sampleId: z.uuid() }),
+      body: { required: true, ...json(SpecSampleRecordIn) },
+    },
+    responses: {
+      200: ok('The recorded sample', sample),
+      403: error('FORBIDDEN (a viewer or commenter of the plan)'),
+      409: error('SAMPLE_ALREADY_RECORDED or SPEC_LOCKED'),
+      422: error('FILE_NOT_ALLOWED (not the caller own spec_sample upload)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/specification/lines/{lineId}/lock',
+    operationId: 'lockPlanSpecificationLine',
+    summary: 'Lock a line after the homeowner approved a sample of exactly what it names',
+    tags,
+    security: session,
+    request: { params: lineParams },
+    responses: {
+      200: ok('The locked line', line),
+      403: error('FORBIDDEN (a viewer or commenter of the plan)'),
+      409: error('SPEC_SAMPLE_REQUIRED'),
       ...common,
     },
   });

@@ -279,6 +279,16 @@ export const ERROR_STATUS = {
   SPEC_SUBJECT_NOT_FOUND: 422,
   SPEC_LOCKED: 409,
   SPEC_STALE: 409,
+  // W3.02: physical sample approval.
+  FILE_NOT_ALLOWED: 422,
+  SAMPLE_ALREADY_RECORDED: 409,
+  SAMPLE_PHOTO_REQUIRED: 409,
+  SAMPLE_STALE: 409,
+  SAMPLE_NO_PROJECT: 409,
+  SAMPLE_PENDING: 409,
+  SAMPLE_DECIDED: 409,
+  SPEC_SAMPLE_REQUIRED: 409,
+  SPEC_HAS_SAMPLES: 409,
   // BF-141 running DS-054 and DS-055: a reviewer or visitor the policy does not allow, a second
   // open request, a move the current state does not allow (`details.status`), an expired request,
   // a request limit, a comment anchor that is not on the version, a stale visit version, a bad
@@ -416,6 +426,20 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   SPEC_SUBJECT_NOT_FOUND: 'That surface or element is not in the current plan.',
   SPEC_LOCKED: 'This line is locked after an approved sample and cannot change.',
   SPEC_STALE: 'Someone changed this line since you opened it. Reload and try again.',
+  FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
+  SAMPLE_ALREADY_RECORDED:
+    'This sample already has its photo. Request a new sample to record another.',
+  SAMPLE_PHOTO_REQUIRED:
+    'This sample has no photo yet. It can be approved once its photo is recorded.',
+  SAMPLE_STALE:
+    'The line changed after this sample was recorded. Ask for a new sample of the product now named.',
+  SAMPLE_NO_PROJECT:
+    'Samples are approved inside a home project. Add this plan to a project first.',
+  SAMPLE_PENDING: 'A sample of this line is waiting for a decision.',
+  SAMPLE_DECIDED: 'This sample has already been decided.',
+  SPEC_SAMPLE_REQUIRED: 'A line locks only after the homeowner approves a physical sample of it.',
+  SPEC_HAS_SAMPLES:
+    'This line has sample records and cannot be removed. Change its product instead.',
   PLAN_LOCK_NOT_ALLOWED: 'Only the plan owner or the person who added this can stop keeping it.',
   WORKSPACE_SCENE_INVALID: 'The approximate room could not be made from this input.',
   AI_OUTPUT_UNDER_REVIEW: 'This image is being checked. You can share it once the check is done.',

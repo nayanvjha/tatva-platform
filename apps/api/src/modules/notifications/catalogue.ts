@@ -374,4 +374,27 @@ export const NTF = {
     body: `This quote is for version ${quoteVersion}; the plan is now at version ${currentVersion}. Ask for a new quote.`,
     deepLink: `/studio/plan/projects?plan=${planId}`,
   }),
+  /**
+   * Scenario 2 W3.02: a physical sample photo waits for the homeowner (to the project owner), and
+   * the homeowner decided on it (to the person who recorded it). The plan title only; never the
+   * photo or the product.
+   */
+  sampleToApprove: (planTitle: string, planId: string): InAppCopy => ({
+    code: 'NTF-91',
+    group: 'messages',
+    priority: 'high',
+    title: 'Sample ready for your approval',
+    body: `A photo of a physical sample for ${planTitle} is ready. Screen colour is not approval.`,
+    deepLink: `/plans/${planId}`,
+  }),
+  sampleDecided: (planTitle: string, planId: string, approved: boolean): InAppCopy => ({
+    code: 'NTF-92',
+    group: 'messages',
+    priority: 'normal',
+    title: approved ? `Sample approved for ${planTitle}` : `Sample not approved for ${planTitle}`,
+    body: approved
+      ? 'The line is now locked.'
+      : 'Open it to see the reason and record a new sample.',
+    deepLink: `/plans/${planId}`,
+  }),
 };

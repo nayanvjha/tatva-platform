@@ -1,13 +1,17 @@
 'use client';
 
 import {
+  Approval,
   DEFAULT_ERROR_MESSAGE,
+  SpecSample,
   SpecificationLine,
   SpecificationList,
   SpecOptions,
   type ErrorCode,
   type SpecSubjectKind,
 } from '@tatva/contracts';
+import { SAMPLE_APPROVAL_WORDING_VERSION, sampleApprovalWording } from '@tatva/core';
+import { ApprovalSheet } from '@tatva/ui-web/kit/ApprovalSheet';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import styles from '../studio.module.css';
@@ -37,6 +41,26 @@ export const SPEC_COPY = {
   retired: 'Retired product',
   orphan: 'Not in the current plan',
   failed: 'The line was not saved.',
+  // W3.02: physical samples.
+  screenNote: 'Screen colour is not approval.',
+  sampleState: {
+    none: 'Sample needed',
+    requested: 'Sample requested, waiting for its photo',
+    recorded: 'Sample recorded, waiting for the homeowner',
+    approved: 'Sample approved',
+    rejected: 'Sample rejected',
+  },
+  stale: 'The line changed after this sample was recorded. Ask for a new sample.',
+  requestSample: 'Request sample',
+  lock: 'Lock line',
+  approve: 'Approve sample',
+  reject: 'Reject sample',
+  approveTitle: 'Approve this physical sample',
+  rejectTitle: 'Reject this physical sample',
+  reason: 'Why is it not right? (the professional sees this)',
+  you: 'You, as the project owner',
+  recordOnPhone: 'Record the sample photo at site with the Tatva phone app.',
+  noProject: 'Add this plan to a home project to ask for samples.',
 } as const;
 
 const KIND_LABEL = {
@@ -69,6 +93,13 @@ export function SpecificationPanel({ accountPlanId }: { accountPlanId: string })
   const [sheen, setSheen] = useState('');
   const [coats, setCoats] = useState('');
   const [message, setMessage] = useState('');
+  const [deciding, setDeciding] = useState<{
+    line: SpecificationLine;
+    sample: SpecSample;
+    approve: boolean;
+  } | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const r = await memberFetch(`/plans/${accountPlanId}/specification`, SpecificationList);
@@ -143,6 +174,122 @@ export function SpecificationPanel({ accountPlanId }: { accountPlanId: string })
     else setMessage(DEFAULT_ERROR_MESSAGE[r.code as ErrorCode] ?? SPEC_COPY.failed);
   };
 
+  const fail = (code: string | undefined) =>
+    setMessage(DEFAULT_ERROR_MESSAGE[code as ErrorCode] ?? SPEC_COPY.failed);
+
+  const requestSample = async (lineId: string) => {
+    const r = await memberFetch(
+      `/plans/${accountPlanId}/specification/lines/${lineId}/samples`,
+      SpecSample,
+      { method: 'POST', body: {} },
+    );
+    if (r.ok) await load();
+    else fail(r.code);
+  };
+
+  const lock = async (lineId: string) => {
+    const r = await memberFetch(
+      `/plans/${accountPlanId}/specification/lines/${lineId}/lock`,
+      SpecificationLine,
+      { method: 'POST', body: {} },
+    );
+    if (r.ok) await load();
+    else fail(r.code);
+  };
+
+  const decide = async () => {
+    if (!deciding || !list.project_id) return;
+    setBusy(true);
+    const r = await memberFetch(`/home-projects/${list.project_id}/approvals`, Approval, {
+      method: 'POST',
+      body: {
+        subject_kind: 'sample',
+        subject_id: deciding.sample.id,
+        version: 1,
+        scope: 'material',
+        decision: deciding.approve ? 'approved' : 'rejected',
+        wording_version: SAMPLE_APPROVAL_WORDING_VERSION,
+        ...(deciding.approve ? {} : { reason: reason.trim() }),
+      },
+    });
+    setBusy(false);
+    if (r.ok) {
+      setDeciding(null);
+      setReason('');
+      setMessage('');
+      await load();
+    } else fail(r.code);
+  };
+
+  const sampleBlock = (l: SpecificationLine) => {
+    const sm = l.sample;
+    const text = specLineText(l);
+    const canAsk =
+      list.can_write &&
+      l.state !== 'locked' &&
+      (l.sample_state === 'none' || l.sample_state === 'rejected' || !!sm?.stale);
+    return (
+      <div data-testid="spec-sample" data-state={l.sample_state}>
+        <span>{SPEC_COPY.sampleState[l.sample_state]}</span>
+        {sm?.reject_reason ? <span>{`: ${sm.reject_reason}`}</span> : null}
+        {'. '}
+        {l.sample_state !== 'approved' ? (
+          <span className={styles.muted}>{SPEC_COPY.screenNote}</span>
+        ) : sm?.approval ? (
+          <span className={styles.muted}>
+            {` ${sm.approval.approver_name}, ${new Date(sm.approval.decided_at).toLocaleString('en-IN')}.`}
+          </span>
+        ) : null}
+        {sm?.stale ? <p className={styles.muted}>{SPEC_COPY.stale}</p> : null}
+        {sm?.photo_url ? (
+          // A five-minute signed link to a private photo: not a static asset for next/image.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={sm.photo_url} alt={`Sample photo: ${text}`} width={240} />
+        ) : null}
+        {sm?.note || sm?.batch_ref ? (
+          <p className={styles.caption}>
+            {[sm.note, sm.batch_ref ? `Batch ${sm.batch_ref}` : null].filter(Boolean).join('. ')}
+          </p>
+        ) : null}
+        {l.sample_state === 'requested' && list.can_write ? (
+          <p className={styles.caption}>{SPEC_COPY.recordOnPhone}</p>
+        ) : null}
+        {canAsk ? (
+          list.project_id ? (
+            <button type="button" className={styles.btn} onClick={() => void requestSample(l.id)}>
+              {SPEC_COPY.requestSample}
+            </button>
+          ) : (
+            <p className={styles.caption}>{SPEC_COPY.noProject}</p>
+          )
+        ) : null}
+        {list.can_write && l.state !== 'locked' && l.sample_state === 'approved' && !sm?.stale ? (
+          <button type="button" className={styles.btn} onClick={() => void lock(l.id)}>
+            {SPEC_COPY.lock}
+          </button>
+        ) : null}
+        {list.can_decide_samples && sm && l.sample_state === 'recorded' && !sm.stale ? (
+          <>
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              onClick={() => setDeciding({ line: l, sample: sm, approve: true })}
+            >
+              {SPEC_COPY.approve}
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => setDeciding({ line: l, sample: sm, approve: false })}
+            >
+              {SPEC_COPY.reject}
+            </button>
+          </>
+        ) : null}
+      </div>
+    );
+  };
+
   const choices =
     kind === 'finish'
       ? (options?.finishes ?? []).map((f) => ({
@@ -178,11 +325,12 @@ export function SpecificationPanel({ accountPlanId }: { accountPlanId: string })
                 <span className={styles.muted}>{` ${SPEC_COPY.retired}.`}</span>
               ) : null}
               {l.orphan ? <span className={styles.muted}>{` ${SPEC_COPY.orphan}.`}</span> : null}
-              {l.state !== 'locked' ? (
+              {l.state !== 'locked' && list.can_write && l.sample_state === 'none' ? (
                 <button type="button" className={styles.btn} onClick={() => void remove(l.id)}>
                   {SPEC_COPY.remove}
                 </button>
               ) : null}
+              {sampleBlock(l)}
             </li>
           ))}
         </ul>
@@ -268,6 +416,44 @@ export function SpecificationPanel({ accountPlanId }: { accountPlanId: string })
       <p className={styles.muted} role="status" aria-live="polite">
         {message}
       </p>
+      {deciding ? (
+        <ApprovalSheet
+          open
+          title={deciding.approve ? SPEC_COPY.approveTitle : SPEC_COPY.rejectTitle}
+          subject={specLineText(deciding.line)}
+          version={1}
+          scope="material"
+          approverName={SPEC_COPY.you}
+          wording={sampleApprovalWording(
+            deciding.line.product.name || specLineText(deciding.line),
+            deciding.approve,
+          )}
+          confirmLabel={deciding.approve ? SPEC_COPY.approve : SPEC_COPY.reject}
+          submitting={busy}
+          error={message || null}
+          onConfirm={() => {
+            if (!deciding.approve && reason.trim().length < 3) return;
+            void decide();
+          }}
+          onClose={() => {
+            setDeciding(null);
+            setReason('');
+          }}
+        >
+          {deciding.approve ? null : (
+            <label className={styles.boqRadio}>
+              {SPEC_COPY.reason}
+              <textarea
+                value={reason}
+                minLength={3}
+                maxLength={300}
+                required
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          )}
+        </ApprovalSheet>
+      ) : null}
     </section>
   );
 }

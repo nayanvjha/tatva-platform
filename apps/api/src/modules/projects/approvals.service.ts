@@ -12,6 +12,9 @@ import {
   DESIGN_SCOPE_APPROVAL_WORDING_VERSION,
   designApprovalWording,
   designScopeApprovalWording,
+  SAMPLE_APPROVAL_WORDING_VERSION,
+  sampleApprovalWording,
+  sampleSnapshot,
   versionSnapshot,
   type ApprovalDecision,
   type ApprovalScope,
@@ -32,6 +35,9 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { SETTING } from '../settings/keys';
 import { projectAccess } from './project-access';
+import { NTF } from '../notifications/catalogue';
+import { NotificationService } from '../notifications/notification.service';
+import { lineFacts, lineHash } from '../plans/spec-line-hash';
 
 type Runner = Pick<Tx, 'execute'>;
 
@@ -125,6 +131,7 @@ export class ApprovalsService {
     private readonly features: FeatureFlagsService,
     @Inject(EXPORT_JOBS) private readonly exportJobs: Queue,
     private readonly settings: SettingsService,
+    private readonly notifications: NotificationService,
   ) {}
 
   /**
@@ -428,6 +435,7 @@ export class ApprovalsService {
   async create(actor: UserActor, projectId: string, body: ApprovalCreate): Promise<Approval> {
     await this.assertOn();
     const scoped = body.design_scope !== undefined || body.validation_record_ids !== undefined;
+    if (body.subject_kind === 'sample') return this.decideSample(actor, projectId, body);
     if (scoped) await this.assertScopedBody(body);
     else if (body.wording_version !== DESIGN_APPROVAL_WORDING_VERSION)
       throw new ApiError('VALIDATION_FAILED', {
@@ -499,5 +507,116 @@ export class ApprovalsService {
       });
     }
     return made;
+  }
+
+  /**
+   * Scenario 2 W3.02: the homeowner's decision on a physical sample of a specification line
+   * (subject `sample`, scope `material`, version 1). Only the home project's owner decides: the
+   * project's professional or another member is 403 FORBIDDEN, and nothing is written. The sample
+   * must carry its photo (SAMPLE_PHOTO_REQUIRED) and the line must still name exactly what was
+   * photographed (SAMPLE_STALE); the line row is locked while this is checked. Each sample is decided
+   * once (SAMPLE_DECIDED). Approval locks the line; a rejection keeps its reason on the sample (free
+   * text never goes into the frozen approvals row). Tells the recorder (NTF-92).
+   */
+  private async decideSample(
+    actor: UserActor,
+    projectId: string,
+    body: ApprovalCreate,
+  ): Promise<Approval> {
+    await this.features.assertOn('plan_specification', () => new ApiError('NOT_FOUND'));
+    const bad = (field: string, rule: string) =>
+      new ApiError('VALIDATION_FAILED', { fields: [{ field, rule }] });
+    if (body.wording_version !== SAMPLE_APPROVAL_WORDING_VERSION)
+      throw bad('wording_version', 'unknown');
+    if (body.version !== 1) throw bad('version', 'sample_version_is_1');
+    if (body.design_scope !== undefined || body.validation_record_ids !== undefined)
+      throw bad('design_scope', 'not_for_sample');
+    const me = actor.userId;
+    return this.handle.db.transaction(async (tx) => {
+      const head = await projectAccess(tx, me, projectId, 'view', { lock: true });
+      if (head.role !== 'owner') throw new ApiError('FORBIDDEN');
+      const [sample] = (await tx.execute(sql`
+        SELECT ss.id, ss.line_id, ss.file_id, ss.recorded_by, ss.recorded_at, ss.content_hash,
+               p.id AS plan_id, p.title AS plan_title
+          FROM spec_samples ss JOIN home_plans p ON p.id = ss.plan_id AND p.deleted_at IS NULL
+         WHERE ss.id = ${body.subject_id} AND p.project_id = ${projectId}
+           FOR UPDATE OF ss`)) as unknown as {
+        id: string;
+        line_id: string;
+        file_id: string | null;
+        recorded_by: string | null;
+        recorded_at: string | null;
+        content_hash: string | null;
+        plan_id: string;
+        plan_title: string;
+      }[];
+      if (!sample) throw new ApiError('NOT_FOUND');
+      const line = await lineFacts(tx, sample.line_id, true);
+      if (!line) throw new ApiError('NOT_FOUND');
+      if (!sample.recorded_at || !sample.file_id || !sample.content_hash)
+        throw new ApiError('SAMPLE_PHOTO_REQUIRED');
+      const [decided] = (await tx.execute(sql`
+        SELECT 1 AS ok FROM approvals
+         WHERE subject_kind = 'sample' AND subject_id = ${sample.id} AND scope = 'material'
+           AND decision IN ('approved', 'rejected') LIMIT 1`)) as unknown as { ok: number }[];
+      if (decided) throw new ApiError('SAMPLE_DECIDED');
+      if (line.state === 'locked') throw new ApiError('SPEC_LOCKED');
+      if (lineHash(line) !== sample.content_hash) throw new ApiError('SAMPLE_STALE');
+      const approve = body.decision === 'approved';
+      const id = await this.record(tx, {
+        homeProjectId: projectId,
+        subjectKind: 'sample',
+        subjectId: sample.id,
+        subjectVersion: 1,
+        subjectRefId: sample.line_id,
+        scope: 'material',
+        decision: body.decision,
+        snapshot: sampleSnapshot({
+          sample_id: sample.id,
+          line_id: sample.line_id,
+          file_id: sample.file_id,
+          line_hash: sample.content_hash,
+        }),
+        approverUserId: me,
+        approverRole: 'homeowner',
+        wordingVersion: SAMPLE_APPROVAL_WORDING_VERSION,
+        wording: sampleApprovalWording(line.product, approve),
+        pins: { plan_id: sample.plan_id, line_id: sample.line_id },
+        same: 'conflict',
+      });
+      if (approve) {
+        await tx.execute(sql`
+          UPDATE spec_items
+             SET state = 'locked',
+                 locked_at_version = (SELECT greatest(current_version, 1) FROM home_plans
+                                       WHERE id = ${sample.plan_id}),
+                 updated_at = clock_timestamp()
+           WHERE id = ${sample.line_id}`);
+      } else {
+        await tx.execute(sql`
+          UPDATE spec_samples SET reject_reason = ${body.reason ?? null} WHERE id = ${sample.id}`);
+      }
+      await this.audit.write(tx, {
+        actor: { actorType: 'user', actorId: me },
+        action: approve ? 'plan.sample_approve' : 'plan.sample_reject',
+        entityType: 'home_plan',
+        entityId: sample.plan_id,
+        after: { line_id: sample.line_id, sample_id: sample.id, approval_id: id },
+      });
+      if (sample.recorded_by && sample.recorded_by !== me)
+        await this.notifications.emit(tx, {
+          userId: sample.recorded_by,
+          copy: NTF.sampleDecided(sample.plan_title, sample.plan_id, approve),
+          entity: { type: 'home_plan', id: sample.plan_id },
+          dedupeKey: `sample:${sample.id}:decided`,
+          actorUserId: me,
+        });
+      const [row] = (await tx.execute(sql`
+        SELECT id, home_project_id, subject_kind, subject_id, subject_version, scope, decision,
+               approver_name_snapshot, approver_role, wording_version, content_hash, supersedes_id,
+               backfilled, decided_at
+          FROM approvals WHERE id = ${id}`)) as unknown as ApprovalRow[];
+      return this.toApproval(row!);
+    });
   }
 }

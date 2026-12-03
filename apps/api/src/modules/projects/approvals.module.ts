@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ApprovalsController } from './approvals.controller';
 import { ApprovalsService } from './approvals.service';
 
@@ -8,6 +9,7 @@ import { ApprovalsService } from './approvals.service';
  * (outside `modules/ai`, so no Tatva AI code can reach the approvals service).
  */
 @Module({
+  imports: [NotificationsModule],
   controllers: [ApprovalsController],
   providers: [ApprovalsService],
   exports: [ApprovalsService],

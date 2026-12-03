@@ -144,6 +144,60 @@ export const SpecProduct = z
   .strict();
 export type SpecProduct = z.infer<typeof SpecProduct>;
 
+/**
+ * Scenario 2 W3.02: the sample state of a line, from its newest sample. `none` (no sample asked),
+ * `requested` (waiting for its photo), `recorded` (waiting for the homeowner), `approved` (the
+ * homeowner approved this exact line; it can lock), `rejected` (a new sample is needed).
+ */
+export const SpecSampleState = z.enum(['none', 'requested', 'recorded', 'approved', 'rejected']);
+export type SpecSampleState = z.infer<typeof SpecSampleState>;
+
+export const SpecSample = z
+  .object({
+    id,
+    line_id: id,
+    state: SpecSampleState.exclude(['none']),
+    requested_at: isoInstant,
+    recorded_at: isoInstant.nullable(),
+    note: z.string().nullable(),
+    batch_ref: z.string().nullable(),
+    /** A five-minute signed link to the photo for the plan's members (web). */
+    photo_url: z.string().nullable(),
+    /** The same photo on this API (`/files/{id}/content?...`), signed, for the phone. */
+    photo_path: z.string().nullable(),
+    /** The line changed after this sample was recorded: it can no longer be approved. */
+    stale: z.boolean(),
+    reject_reason: z.string().nullable(),
+    /** The decision row in the shared approvals record, when there is one. */
+    approval: z
+      .object({
+        id,
+        decision: z.enum(['approved', 'rejected']),
+        approver_name: z.string(),
+        decided_at: isoInstant,
+        content_hash: z.string(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type SpecSample = z.infer<typeof SpecSample>;
+
+/**
+ * `PUT /plans/:id/specification/lines/:lineId/samples/:sampleId/record`: the photo (a `spec_sample`
+ * file the caller uploaded) and an optional note and batch reference. Sending the same file again
+ * answers the recorded sample (a retry after a weak network); a different file is
+ * `SAMPLE_ALREADY_RECORDED`.
+ */
+export const SpecSampleRecordIn = z
+  .object({
+    file_id: id,
+    note: z.string().trim().min(1).max(300).optional(),
+    batch_ref: z.string().trim().min(1).max(60).optional(),
+  })
+  .strict();
+export type SpecSampleRecordIn = z.infer<typeof SpecSampleRecordIn>;
+
 export const SpecificationLine = z
   .object({
     id,
@@ -168,6 +222,9 @@ export const SpecificationLine = z
       .strict()
       .nullable(),
     updated_at: isoInstant,
+    /** W3.02: the line's sample state and its newest sample. */
+    sample_state: SpecSampleState,
+    sample: SpecSample.nullable(),
   })
   .strict();
 export type SpecificationLine = z.infer<typeof SpecificationLine>;
@@ -186,6 +243,11 @@ export type SpecSubject = z.infer<typeof SpecSubject>;
 export const SpecificationList = z
   .object({
     current_version: z.number().int().min(1),
+    /** W3.02: the home project the plan is filed in (samples need one), and what the caller may do. */
+    project_id: id.nullable(),
+    can_write: z.boolean(),
+    /** The caller owns the home project: they alone decide on samples. */
+    can_decide_samples: z.boolean(),
     lines: z.array(SpecificationLine).max(1000),
     /** The subjects of the current version, for the picker and the room names. */
     subjects: z.array(SpecSubject).max(2000),

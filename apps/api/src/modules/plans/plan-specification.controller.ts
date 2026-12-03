@@ -17,6 +17,8 @@ import {
   SpecColourQuery,
   SpecificationLineIn,
   SpecOptionsQuery,
+  SpecSampleRecordIn,
+  type SpecSample,
   type SpecColour,
   type SpecColourList,
   type SpecificationLine,
@@ -35,6 +37,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { ActionReason } from '../../common/http/action-reason';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { PlanSamplesService } from './plan-samples.service';
 import { PlanSpecificationService } from './plan-specification.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -61,7 +64,10 @@ const L_PLAN = {
 @Controller('plans')
 @WebSession()
 export class PlanSpecificationController {
-  constructor(private readonly spec: PlanSpecificationService) {}
+  constructor(
+    private readonly spec: PlanSpecificationService,
+    private readonly samples: PlanSamplesService,
+  ) {}
 
   @Get(':id/specification')
   @Access(READ)
@@ -117,6 +123,46 @@ export class PlanSpecificationController {
     @Param('lineId', uuid) lineId: string,
   ): Promise<void> {
     return this.spec.remove(actor, id, lineId);
+  }
+
+  /** W3.02: ask for a physical sample of a line (a writer; answers the open one if one waits). */
+  @Post(':id/specification/lines/:lineId/samples')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(201)
+  requestSample(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('lineId', uuid) lineId: string,
+  ): Promise<SpecSample> {
+    return this.samples.request(actor, id, lineId);
+  }
+
+  /** W3.02: the sample's photo, note and batch reference, written once (a retry is answered). */
+  @Put(':id/specification/lines/:lineId/samples/:sampleId/record')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  recordSample(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('lineId', uuid) lineId: string,
+    @Param('sampleId', uuid) sampleId: string,
+    @Body(new ZodPipe(SpecSampleRecordIn)) body: SpecSampleRecordIn,
+  ): Promise<SpecSample> {
+    return this.samples.record(actor, id, lineId, sampleId, body);
+  }
+
+  /** W3.02: lock a line after its approved sample (`SPEC_SAMPLE_REQUIRED` otherwise). */
+  @Post(':id/specification/lines/:lineId/lock')
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  @HttpCode(200)
+  lock(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('lineId', uuid) lineId: string,
+  ): Promise<SpecificationLine> {
+    return this.spec.lock(actor, id, lineId);
   }
 }
 

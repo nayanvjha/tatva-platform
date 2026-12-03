@@ -36,9 +36,17 @@ const line = {
   },
   availability: null,
   updated_at: '2026-12-03T06:00:00.000000Z',
+  sample_state: 'none',
+  sample: null,
 };
+const PROJECT = '55555555-5555-4555-8555-555555555555';
+const SAMPLE = '66666666-6666-4666-8666-666666666666';
+let decider = false;
 const list = (lines: unknown[]) => ({
   current_version: 3,
+  project_id: PROJECT,
+  can_write: true,
+  can_decide_samples: decider,
   lines,
   subjects: [{ kind: 'wall_face', id: 'room1:w1:0', room_id: 'room1', label: 'Living wall 1' }],
 });
@@ -67,13 +75,26 @@ let host: HTMLDivElement;
 let root: Root;
 let answer: (url: string, init?: RequestInit) => Response;
 const puts: unknown[] = [];
+const posts: { url: string; body: unknown }[] = [];
 beforeEach(() => {
   puts.length = 0;
+  posts.length = 0;
+  decider = false;
+  // jsdom has no modal dialog; the shared sheet only needs it to open and close.
+  // eslint-disable-next-line @typescript-eslint/unbound-method
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  // eslint-disable-next-line @typescript-eslint/unbound-method
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
   answer = (url) => (url.includes('/options') ? json(200, options) : json(200, list([line])));
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'PUT') puts.push(JSON.parse(init.body as string));
+      if (init?.method === 'POST') posts.push({ url, body: JSON.parse(init.body as string) });
       return Promise.resolve(answer(url, init));
     }),
   );
@@ -157,5 +178,102 @@ describe('SpecificationPanel (W3.01)', () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe(
       'A colour code needs its source (the maker shade card or a licensed table).',
     );
+  });
+});
+
+const recorded = {
+  ...line,
+  sample_state: 'recorded',
+  sample: {
+    id: SAMPLE,
+    line_id: line.id,
+    state: 'recorded',
+    requested_at: '2026-12-03T06:00:00.000000Z',
+    recorded_at: '2026-12-03T07:00:00.000000Z',
+    note: 'North wall, morning light',
+    batch_ref: 'B-2611',
+    photo_url: 'https://storage.test/sample.jpg?sig=1',
+    photo_path: null,
+    stale: false,
+    reject_reason: null,
+    approval: null,
+  },
+};
+
+describe('SpecificationPanel samples (W3.02)', () => {
+  it('says a sample is needed, that screen colour is not approval, and asks for one', async () => {
+    act(() => root.render(<SpecificationPanel accountPlanId={PLAN} />));
+    await wait();
+    const block = host.querySelector('[data-testid="spec-sample"]')!;
+    expect(block.textContent).toContain(SPEC_COPY.sampleState.none);
+    expect(block.textContent).toContain(SPEC_COPY.screenNote);
+    const ask = [...block.querySelectorAll('button')].find(
+      (b) => b.textContent === SPEC_COPY.requestSample,
+    )!;
+    act(() => ask.click());
+    await wait();
+    expect(posts[0]!.url).toContain(`/specification/lines/${line.id}/samples`);
+  });
+
+  it('shows the photo with the line as alt text; only the homeowner sees Approve and Reject', async () => {
+    answer = (url) => (url.includes('/options') ? json(200, options) : json(200, list([recorded])));
+    act(() => root.render(<SpecificationPanel accountPlanId={PLAN} />));
+    await wait();
+    const img = host.querySelector('[data-testid="spec-sample"] img')!;
+    expect(img.getAttribute('alt')).toContain('Fixture Paints, FX 1001 Chalk');
+    expect(host.textContent).toContain('Batch B-2611');
+    expect(host.textContent).not.toContain(SPEC_COPY.approve);
+
+    decider = true;
+    act(() => root.render(<SpecificationPanel accountPlanId={`${PLAN.slice(0, -1)}3`} />));
+    await wait();
+    const approve = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === SPEC_COPY.approve,
+    )!;
+    act(() => approve.click());
+    await wait();
+    // The shared approval sheet: what, the material scope and the wording.
+    const sheet = host.querySelector('[data-testid="approval-sheet"]')!;
+    expect(sheet.textContent).toContain('The physical sample of this material');
+    expect(sheet.textContent).toContain('Screen colour is not approval');
+  });
+
+  it('a rejection sends its reason through the approvals route', async () => {
+    decider = true;
+    answer = (url, init) =>
+      init?.method === 'POST'
+        ? json(201, {})
+        : url.includes('/options')
+          ? json(200, options)
+          : json(200, list([recorded]));
+    act(() => root.render(<SpecificationPanel accountPlanId={PLAN} />));
+    await wait();
+    const reject = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === SPEC_COPY.reject,
+    )!;
+    act(() => reject.click());
+    await wait();
+    const area = host.querySelector('textarea')!;
+    act(() => {
+      // React tracks the value; set it through the native setter so the change event is seen.
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      set.call(area, 'Too yellow in daylight');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const confirm = [...host.querySelectorAll('dialog button')].find(
+      (b) => b.textContent === SPEC_COPY.reject,
+    )!;
+    act(() => (confirm as HTMLButtonElement).click());
+    await wait();
+    const sent = posts.find((p) => p.url.includes('/approvals'))!;
+    expect(sent.url).toContain(`/home-projects/${PROJECT}/approvals`);
+    expect(sent.body).toMatchObject({
+      subject_kind: 'sample',
+      subject_id: SAMPLE,
+      scope: 'material',
+      decision: 'rejected',
+      reason: 'Too yellow in daylight',
+    });
   });
 });
