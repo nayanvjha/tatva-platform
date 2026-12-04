@@ -870,3 +870,138 @@ describe('0120 and 0121 structured handover (Scenario 2 W4.02)', () => {
     expect(await held('tatva_ai', 'project_exports')).toBe('');
   });
 });
+
+describe('0122 and 0123 controlled job closure (Scenario 2 W4.03)', () => {
+  /** A job with an accepted version 1, a milestone with one date move, a photo and a snag, then closed. */
+  async function closed(): Promise<{
+    projectId: string;
+    p: Pair;
+    milestoneId: string;
+    changeId: string;
+    evidenceId: string;
+    issueId: string;
+  }> {
+    const p = await pair();
+    const projectId = await project(p);
+    await draft(projectId);
+    await addLine(projectId, 1, 1, '2', 50_000);
+    await send(projectId, 1);
+    await temp.sql`UPDATE project_estimates SET status = 'accepted', decided_at = now(),
+                     decided_by_user_id = ${p.homeownerId} WHERE project_id = ${projectId} AND version = 1`;
+    await temp.sql`UPDATE projects SET status = 'active', accepted_estimate_version = 1, accepted_at = now()
+                    WHERE id = ${projectId}`;
+    const [m] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date, estimate_version)
+      VALUES (${projectId}, ${randomUUID()}, 1, 'Carcass installed', '2026-12-12', '2026-12-12', 1) RETURNING id`;
+    const [c] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason, changed_by_user_id)
+      VALUES (${m!.id}, '2026-12-12', '2027-01-03', 'Material delayed by supplier', ${p.pro.userId})
+      RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+      VALUES (${p.pro.userId}, 'project_evidence', ${`project-evidence/${randomUUID()}.jpg`}, 'image/jpeg', 1000,
+              'clean') RETURNING id`;
+    const [e] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
+      VALUES (${projectId}, ${m!.id}, ${f!.id}, ${p.pro.userId}) RETURNING id`;
+    const [i] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date)
+      VALUES (${projectId}, 'snag', 'Shutter hinge loose', 'major', ${p.pro.userId}, ${p.homeownerId},
+              '2026-12-20') RETURNING id`;
+    await temp.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${projectId}`;
+    return {
+      projectId,
+      p,
+      milestoneId: m!.id,
+      changeId: c!.id,
+      evidenceId: e!.id,
+      issueId: i!.id,
+    };
+  }
+
+  it('adds project_closed to the event kinds and handover to the approval subjects', async () => {
+    const kinds = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::project_event_kind))::text AS v`;
+    expect(kinds.map((k) => k.v).at(-1)).toBe('project_closed');
+    expect(schema.projectEventKind.enumValues.at(-1)).toBe('project_closed');
+    const [ck] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'approvals_kind_ck'`;
+    expect(ck!.def).toContain("'handover'");
+  });
+
+  it('keeps projects_open_uq over proposed, active and handover: a closed job frees the conversation', async () => {
+    const { p } = await closed();
+    const [def] = await temp.sql<{ def: string }[]>`
+      SELECT pg_get_indexdef('projects_open_uq'::regclass) AS def`;
+    expect(def!.def).toMatch(/proposed.*active.*handover/);
+    await project(p, 'Bedroom');
+  });
+
+  it('a closed job stays closed: no reopen, closed_at fixed', async () => {
+    const { projectId } = await closed();
+    await expect(
+      temp.sql`UPDATE projects SET status = 'active', closed_at = NULL WHERE id = ${projectId}`,
+    ).rejects.toThrow(/a closed job stays closed/);
+    await expect(
+      temp.sql`UPDATE projects SET closed_at = now() - interval '1 day' WHERE id = ${projectId}`,
+    ).rejects.toThrow(/a closed job stays closed/);
+    await temp.sql`UPDATE projects SET updated_at = now() WHERE id = ${projectId}`;
+  });
+
+  it('refuses inserts and updates to the milestones, date history, evidence and snags of a closed job', async () => {
+    const j = await closed();
+    await expect(
+      temp.sql`UPDATE project_milestones SET status = 'in_progress', started_at = now() WHERE id = ${j.milestoneId}`,
+    ).rejects.toThrow(/project_milestones: the job is closed/);
+    await expect(
+      temp.sql`INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
+                                               estimate_version)
+               VALUES (${j.projectId}, ${randomUUID()}, 2, 'Paint', '2026-12-20', '2026-12-20', 1)`,
+    ).rejects.toThrow(/project_milestones: the job is closed/);
+    await expect(
+      temp.sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason, changed_by_user_id)
+               VALUES (${j.milestoneId}, '2027-01-03', '2027-01-10', 'Another delay on site', ${j.p.pro.userId})`,
+    ).rejects.toThrow(/project_milestone_date_changes: the job is closed/);
+    await expect(
+      temp.sql`UPDATE project_evidence SET caption = 'Left wall' WHERE id = ${j.evidenceId}`,
+    ).rejects.toThrow(/project_evidence: the job is closed/);
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+      VALUES (${j.p.homeownerId}, 'project_evidence', ${`project-evidence/${randomUUID()}.jpg`}, 'image/jpeg',
+              1000, 'clean') RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
+               VALUES (${j.projectId}, ${j.milestoneId}, ${f!.id}, ${j.p.homeownerId})`,
+    ).rejects.toThrow(/project_evidence: the job is closed/);
+    await expect(
+      temp.sql`UPDATE project_issues SET status = 'in_progress', started_at = now() WHERE id = ${j.issueId}`,
+    ).rejects.toThrow(/project_issues: the job is closed/);
+    await expect(
+      temp.sql`INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date)
+               VALUES (${j.projectId}, 'snag', 'Paint chipped', 'minor', ${j.p.pro.userId}, ${j.p.homeownerId},
+                       '2026-12-20')`,
+    ).rejects.toThrow(/project_issues: the job is closed/);
+    // A person link cannot be moved to someone else either.
+    await expect(
+      temp.sql`UPDATE project_evidence SET uploaded_by_user_id = ${j.p.homeownerId} WHERE id = ${j.evidenceId}`,
+    ).rejects.toThrow(/project_evidence: the job is closed/);
+  });
+
+  it('still lets erasure clear person links and remove the erased person photos on a closed job', async () => {
+    const j = await closed();
+    await temp.sql`UPDATE project_milestone_date_changes SET changed_by_user_id = NULL WHERE id = ${j.changeId}`;
+    await temp.sql`UPDATE project_evidence SET uploaded_by_user_id = NULL WHERE id = ${j.evidenceId}`;
+    await temp.sql`DELETE FROM project_evidence WHERE id = ${j.evidenceId}`;
+    expect(
+      await temp.sql`SELECT 1 FROM project_evidence WHERE project_id = ${j.projectId}`,
+    ).toHaveLength(0);
+    // A job that is not closed is untouched by the freeze.
+    const other = await pair();
+    const open = await project(other);
+    await temp.sql`INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id,
+                                               due_date)
+                   VALUES (${open}, 'snag', 'Paint chipped', 'minor', ${other.pro.userId}, ${other.homeownerId},
+                           '2026-12-20')`;
+    await temp.sql`DELETE FROM projects WHERE id = ${j.projectId}`;
+  });
+});
