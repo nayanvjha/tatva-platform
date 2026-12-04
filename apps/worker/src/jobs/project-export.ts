@@ -34,6 +34,8 @@ export interface ProjectExportDeps {
   onRendered?: (result: HandoverPdfResult) => void;
   /** W4.05: EMAIL_PROVIDER is not disabled, so NTF-40 may also queue an email row. */
   emailNotices?: boolean;
+  /** W4.06: the SMS template map while SMS notices are on (NTF-40 is not an SMS code today). */
+  smsTemplates?: Readonly<Record<string, string>> | null;
 }
 
 class ProjectGone extends Error {
@@ -112,7 +114,7 @@ export async function runProjectExport(
           entity: { type: 'project', id: record.project_id },
           dedupeKey: ntf40DedupeKey(row.id),
         },
-        { email: deps.emailNotices ?? false },
+        { email: deps.emailNotices ?? false, sms: deps.smsTemplates ?? null },
       );
       return true;
     });

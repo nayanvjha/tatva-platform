@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { channelFacts, linkId, noticeStillTrue, rateLimitValue } from './notice-channels';
+import {
+  channelFacts,
+  channelSentForEntity,
+  linkId,
+  noticeStillTrue,
+  queueSmsDelivery,
+  rateLimitValue,
+  smsActorName,
+} from './notice-channels';
 import type { SqlRunner } from './portfolio-hold';
 import { seed } from './migrator';
 import { createTempDatabase } from './testing/temp-database';
@@ -98,13 +106,17 @@ describe('channel facts', () => {
     expect((await channelFacts(run, 'sms', verified, null, 'messages'))?.addressReady).toBe(true);
   });
 
-  it('seed 115: the channel setting and two estimate limits, once', async () => {
+  it('seeds 115 and 116: the channel setting and the estimate limits, once', async () => {
     await seed(temp.sql);
     const [s] = await temp.sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'notifications.channels'`;
     expect(s?.value).toEqual({
       email: { codes: null, send_delay_min: 60, verify_token_hours: 24 },
+      sms: { codes: null, send_delay_min: 15 },
     });
+    expect(await rateLimitValue(run, 'sms_notice_per_day', 99)).toBe(3);
+    expect(await rateLimitValue(run, 'sms_notice_per_job_day', 99)).toBe(4);
+    expect(await rateLimitValue(run, 'sms_status_webhook_per_ip_min', 99)).toBe(600);
     expect(await rateLimitValue(run, 'email_notice_per_day', 99)).toBe(10);
     expect(await rateLimitValue(run, 'email_verify_per_hour', 99)).toBe(10);
     expect(await rateLimitValue(run, 'no_such_key', 7)).toBe(7);
@@ -132,5 +144,99 @@ describe('channel facts', () => {
         deepLink: null,
       }),
     ).toBe(true);
+  });
+});
+
+/** Migration 0125 and seed 116 (Scenario 2 W4.06): SMS rows on the same outbox. */
+describe('W4.06 SMS rows', () => {
+  const templates = { 'NTF-99': 'tmpl-handover' };
+
+  async function consent(userId: string) {
+    await temp.sql`INSERT INTO consents (user_id, notice_id, action, purposes)
+                   SELECT ${userId}, id, 'given', ARRAY['notifications'] FROM legal_notices LIMIT 1`;
+  }
+
+  async function ntf(userId: string, code: string): Promise<string> {
+    const [row] = await temp.sql<{ id: string }[]>`
+      INSERT INTO notifications (user_id, event_code, event_group, title)
+      VALUES (${userId}, ${code}, 'messages', 'Ankit requested handover for Kitchen') RETURNING id`;
+    return row!.id;
+  }
+
+  it('an SMS row is valid with no device and no push copy; the ref index exists (0125)', async () => {
+    const id = await ntf(await member(), 'NTF-99');
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at)
+      VALUES (${id}, 'sms', 1, 'queued', now()) RETURNING id`;
+    expect(d?.id).toBeDefined();
+    const [ix] = await temp.sql<{ def: string }[]>`
+      SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'deliveries_sms_ref_idx'`;
+    expect(ix?.def).toMatch(/provider_ref/);
+    expect(ix?.def).toMatch(/channel = 'sms'/);
+  });
+
+  it('queues one SMS row only for a templated code, with consent and the preference on (AC-01, AC-02, AC-07)', async () => {
+    const u = await member();
+    await consent(u);
+    const id = await ntf(u, 'NTF-99');
+    const input = { notificationId: id, userId: u, actorUserId: null, code: 'NTF-99' };
+    expect(await queueSmsDelivery(run, input, templates)).toBe(true);
+    // A repeat is a no-op (deliveries_channel_uq).
+    expect(await queueSmsDelivery(run, input, templates)).toBe(false);
+    const rows = await temp.sql`
+      SELECT 1 FROM notification_deliveries WHERE notification_id = ${id} AND channel = 'sms'`;
+    expect(rows).toHaveLength(1);
+    // No template id for the code: nothing.
+    const other = await ntf(u, 'NTF-93');
+    expect(
+      await queueSmsDelivery(
+        run,
+        { notificationId: other, userId: u, actorUserId: null, code: 'NTF-93' },
+        templates,
+      ),
+    ).toBe(false);
+    // Not an SMS code at all, even with a template entry.
+    const chat = await ntf(u, 'NTF-17');
+    expect(
+      await queueSmsDelivery(
+        run,
+        { notificationId: chat, userId: u, actorUserId: null, code: 'NTF-17' },
+        { 'NTF-17': 'tmpl-chat' },
+      ),
+    ).toBe(false);
+    // SMS off for messages.
+    await temp.sql`INSERT INTO notification_preferences (user_id, event_group, channel, enabled)
+                   VALUES (${u}, 'messages', 'sms', false)`;
+    const off = await ntf(u, 'NTF-99');
+    expect(
+      await queueSmsDelivery(
+        run,
+        { notificationId: off, userId: u, actorUserId: null, code: 'NTF-99' },
+        templates,
+      ),
+    ).toBe(false);
+  });
+
+  it('counts SMS per job, and reads the name by side', async () => {
+    const pro = await member();
+    await temp.sql`INSERT INTO professionals (user_id, slug, display_name, business_name, primary_category_id)
+                   SELECT ${pro}, ${`rao-${pro.slice(0, 8)}`}, 'Ankit Rao', 'Rao Interiors', id
+                     FROM categories LIMIT 1`;
+    expect(await smsActorName(run, 'NTF-99', pro)).toBe('Rao Interiors');
+    await temp.sql`UPDATE professionals SET business_name = NULL WHERE user_id = ${pro}`;
+    expect(await smsActorName(run, 'NTF-99', pro)).toBe('Ankit Rao');
+    const owner = await member();
+    expect(await smsActorName(run, 'NTF-41', owner)).toBe('Neha');
+    expect(await smsActorName(run, 'NTF-41', null)).toBeNull();
+    expect(await smsActorName(run, 'NTF-17', owner)).toBeNull();
+    const project = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4e';
+    expect(await channelSentForEntity(run, 'sms', 'project', project)).toBe(0);
+    const [n] = await temp.sql<{ id: string }[]>`
+      INSERT INTO notifications (user_id, event_code, event_group, title, entity_type, entity_id)
+      VALUES (${owner}, 'NTF-99', 'messages', 'x', 'project', ${project}) RETURNING id`;
+    await temp.sql`INSERT INTO notification_deliveries (notification_id, channel, status, sent_at)
+                   VALUES (${n!.id}, 'sms', 'sent', now())`;
+    expect(await channelSentForEntity(run, 'sms', 'project', project)).toBe(1);
+    expect(await channelSentForEntity(run, 'email', 'project', project)).toBe(0);
   });
 });

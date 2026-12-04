@@ -9,6 +9,10 @@ import {
   EMAIL_CODES,
   EMAIL_TEMPLATE_VERSION,
   emailChannelSettings,
+  SMS_CODES,
+  SMS_TEMPLATE_VERSION,
+  smsChannelSettings,
+  smsCodesNow,
 } from '@tatva/core';
 import { blockedBetweenSql } from './blocks';
 import type { SqlRunner } from './portfolio-hold';
@@ -108,6 +112,7 @@ export function linkId(deepLink: string | null, segment: string): string | null 
  * - NTF-97 (a snag to check): that snag is still `fixed`.
  * - NTF-99 (handover to review): the project is still in `handover`.
  * - NTF-91 (a sample to approve): the plan exists (the notice does not name the sample).
+ * - NTF-82 (a site visit to make, W4.06): that visit is still `requested`.
  */
 export async function noticeStillTrue(
   run: SqlRunner,
@@ -159,6 +164,15 @@ export async function noticeStillTrue(
     }
   }
   if (entityType === 'home_plan') {
+    if (code === 'NTF-82') {
+      const v = linkId(notice.deepLink, 'visit');
+      return v
+        ? one(
+            `SELECT 1 FROM site_visits WHERE id = $1::uuid AND plan_id = $2::uuid AND status = 'requested'`,
+            [v, entityId],
+          )
+        : false;
+    }
     return one(`SELECT 1 FROM home_plans WHERE id = $1::uuid AND deleted_at IS NULL`, [entityId]);
   }
   return true;
@@ -178,6 +192,100 @@ export async function channelSentToday(
     [userId, channel],
   );
   return Number(row?.n ?? 0);
+}
+
+/**
+ * Notice SMS sent in the last 24 hours about one job (W4.06 per-job cap): every SMS of any person
+ * whose notice names the same entity. A job is the project for project-record codes and the plan for
+ * a site visit (NTF-82), whose notice names the plan.
+ */
+export async function channelSentForEntity(
+  run: SqlRunner,
+  channel: NoticeChannel,
+  entityType: string,
+  entityId: string,
+): Promise<number> {
+  const [row] = await run(
+    `SELECT count(*)::int AS n FROM notification_deliveries d
+       JOIN notifications n ON n.id = d.notification_id
+      WHERE n.entity_type = $1 AND n.entity_id = $2::uuid
+        AND d.channel = $3::notification_channel AND d.status = 'sent'
+        AND d.sent_at > now() - interval '24 hours'`,
+    [entityType, entityId, channel],
+  );
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * The name a notice SMS carries (W4.06), read at send time from the actor: the professional's
+ * business name (else display name) for codes the professional causes, the first word of the
+ * member's name for codes the homeowner causes. Null when there is no actor or the account is gone;
+ * `smsSafeName` in `@tatva/core` then checks it and falls back.
+ */
+export async function smsActorName(
+  run: SqlRunner,
+  code: string,
+  actorUserId: string | null,
+): Promise<string | null> {
+  const entry = SMS_CODES[code];
+  if (!entry || !actorUserId) return null;
+  if (entry.side === 'professional') {
+    const [row] = await run(
+      `SELECT coalesce(nullif(btrim(p.business_name), ''), p.display_name) AS name
+         FROM professionals p JOIN users u ON u.id = p.user_id
+        WHERE p.user_id = $1::uuid AND p.deleted_at IS NULL AND u.status <> 'deleted'
+        ORDER BY p.created_at LIMIT 1`,
+      [actorUserId],
+    );
+    return (row?.name as string | null | undefined) ?? null;
+  }
+  const [row] = await run(
+    `SELECT split_part(btrim(name), ' ', 1) AS name FROM users
+      WHERE id = $1::uuid AND status <> 'deleted'`,
+    [actorUserId],
+  );
+  return (row?.name as string | null | undefined) || null;
+}
+
+/**
+ * The SMS half of the outbox (W4.06), beside `queueEmailDelivery` and shared the same way: in the
+ * notice's transaction, one queued SMS row when the code is in SMS_CODES, kept by the staff setting,
+ * has a DLT template id (`templates`, from MSG91_NOTICE_TEMPLATES), and the person is active, has the
+ * account phone, and the group's SMS preference, consent and no block allow it. The row waits
+ * `send_delay_min` (estimate) so a person in the app reads the notice there first. The caller checks
+ * first that SMS is on for the service (SMS_NOTICE_PROVIDER not disabled). Returns whether a row was
+ * written.
+ */
+export async function queueSmsDelivery(
+  run: SqlRunner,
+  input: { notificationId: string; userId: string; actorUserId: string | null; code: string },
+  templates: Readonly<Record<string, string>>,
+): Promise<boolean> {
+  const entry = SMS_CODES[input.code];
+  if (!entry) return false;
+  const settings = smsChannelSettings(await noticeChannelsSetting(run));
+  if (!smsCodesNow(settings, templates).has(input.code)) return false;
+  const facts = await channelFacts(run, 'sms', input.userId, input.actorUserId, entry.group);
+  if (!facts) return false;
+  const decision = channelDecision({
+    channel: 'sms',
+    code: input.code,
+    codeAllowed: true,
+    recipientState: facts.state,
+    blocked: facts.blocked,
+    groupEnabled: facts.groupEnabled,
+    consented: facts.consented,
+    addressReady: facts.addressReady,
+  });
+  if (decision !== 'send') return false;
+  const rows = await run(
+    `INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at)
+     VALUES ($1::uuid, 'sms', $2::int, 'queued', now() + make_interval(mins => $3::int))
+     ON CONFLICT (notification_id, channel) WHERE channel <> 'push' DO NOTHING
+     RETURNING id`,
+    [input.notificationId, SMS_TEMPLATE_VERSION, settings.sendDelayMin],
+  );
+  return rows.length > 0;
 }
 
 /**

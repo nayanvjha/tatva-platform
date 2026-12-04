@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
+import { parseSmsTemplates, smsAppLink } from '@tatva/core';
 import { createDb, runSpineIntegrityReport } from '@tatva/db';
 import {
   CATALOGUE_INGEST_JOB,
@@ -66,6 +67,13 @@ import {
   PUSH_SWEEP_JOB,
 } from './jobs/push';
 import { EMAIL_SWEEP_JOB } from './jobs/email';
+import { SMS_SWEEP_JOB } from './jobs/sms';
+import {
+  DisabledNoticeSmsSender,
+  FakeNoticeSmsSender,
+  Msg91NoticeSender,
+  type NoticeSmsSender,
+} from './notify/sms/sms-sender';
 import { notificationProcessor, onNotificationJobFailed } from './jobs/notifications-worker';
 import {
   DisabledEmailSender,
@@ -779,7 +787,7 @@ async function main(): Promise<void> {
 
   // P11 push (P11-PLAN §6). The API writes delivery rows in the notice's transaction and NOTIFYs
   // on commit; this process enqueues them. The sweeper catches a wake-up missed while it was down.
-  // W4.05 email rows wait their delay, so only the email sweeper picks them up.
+  // W4.05 email rows and W4.06 SMS rows wait their delay, so only their sweepers pick them up.
   const providers: Record<WorkerEnv['PUSH_PROVIDER'], () => PushProvider> = {
     expo: () => new ExpoPushProvider(env.EXPO_ACCESS_TOKEN),
     fake: () => new FakePushProvider(),
@@ -791,11 +799,25 @@ async function main(): Promise<void> {
     disabled: () => new DisabledEmailSender(),
   };
   const emailSender = emailSenders[env.EMAIL_PROVIDER]();
+  // W4.06: env validation already refused msg91 without its key and templates, and fake outside
+  // local and test. The key never leaves the sender.
+  const smsSenders: Record<WorkerEnv['SMS_NOTICE_PROVIDER'], () => NoticeSmsSender> = {
+    msg91: () => new Msg91NoticeSender(env.MSG91_AUTH_KEY!),
+    fake: () => new FakeNoticeSmsSender(),
+    disabled: () => new DisabledNoticeSmsSender(),
+  };
+  const smsTemplates = parseSmsTemplates(env.MSG91_NOTICE_TEMPLATES);
+  const sms = {
+    sender: smsSenders[env.SMS_NOTICE_PROVIDER](),
+    templates: smsTemplates.ok ? smsTemplates.templates : {},
+    appLink: smsAppLink(env.PUBLIC_WEB_URL) ?? '',
+  };
   const notifications = new Queue(QUEUE.notifications, { connection });
   for (const [name, pattern] of [
     [PUSH_SWEEP_JOB, SCHEDULE.everyMinute],
     [PUSH_RECEIPTS_JOB, SCHEDULE.every15min],
     [EMAIL_SWEEP_JOB, SCHEDULE.everyMinute],
+    [SMS_SWEEP_JOB, SCHEDULE.everyMinute],
   ] as const) {
     await notifications.upsertJobScheduler(
       name,
@@ -819,7 +841,14 @@ async function main(): Promise<void> {
   await wake();
   const push = new Worker(
     QUEUE.notifications,
-    notificationProcessor({ sql: db.sql, queue: notifications, pushProvider, emailSender, log }),
+    notificationProcessor({
+      sql: db.sql,
+      queue: notifications,
+      pushProvider,
+      emailSender,
+      sms,
+      log,
+    }),
     { connection, concurrency: 5 },
   );
   push.on('failed', (job, err) => {
@@ -845,7 +874,13 @@ async function main(): Promise<void> {
         const { export_id } = job.data as ProjectExportData;
         const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
         const outcome = await runProjectExport(
-          { sql: db.sql, storage, log, emailNotices: env.EMAIL_PROVIDER !== 'disabled' },
+          {
+            sql: db.sql,
+            storage,
+            log,
+            emailNotices: env.EMAIL_PROVIDER !== 'disabled',
+            smsTemplates: env.SMS_NOTICE_PROVIDER !== 'disabled' ? sms.templates : null,
+          },
           export_id,
           { final },
         );
@@ -935,6 +970,7 @@ async function main(): Promise<void> {
       queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE, CANVAS_EXPORT_QUEUE],
       push: pushProvider.name,
       email: emailSender.name,
+      sms: sms.sender.name,
     },
     'worker started',
   );

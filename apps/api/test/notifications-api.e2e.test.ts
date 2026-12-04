@@ -319,3 +319,47 @@ describe('email notices while EMAIL_PROVIDER is disabled (W4.05, the default)', 
     expect(rows).toHaveLength(0);
   });
 });
+
+describe('SMS notices while SMS_NOTICE_PROVIDER is disabled (W4.06, the default)', () => {
+  it('hides SMS, refuses an SMS change and every delivery report, and writes no SMS row', async () => {
+    const ho = await k.homeowner('Kiran Rao', 'homeowner');
+    const p = await prefs(ho.token, '?channels=email,sms');
+    expect(p.groups.every((g) => g.channel === 'push')).toBe(true);
+    expect(p).toMatchObject({ sms_available: false, sms: null });
+    const plain = (await request(server()).get(PREFS).set(bearer(ho.token)).expect(200)).body;
+    expect(plain).not.toHaveProperty('sms');
+    expect(
+      errorCode(
+        (await put(ho.token, [{ group: 'messages', channel: 'sms', enabled: false }]).expect(400))
+          .body,
+      ),
+    ).toBe('VALIDATION_FAILED');
+    // No secret is configured and SMS is off: every report is 401.
+    await request(server())
+      .post('/api/v1/webhooks/msg91/sms-status')
+      .set('x-tatva-webhook-secret', 'w'.repeat(40))
+      .send({ data: [{ requestId: 'req-000001', report: [{ status: '1', desc: 'DELIVERED' }] }] })
+      .expect(401);
+
+    const notifications = h.app.get(NotificationService);
+    const projectId = randomUUID();
+    const id = await h.db.db.transaction((tx) =>
+      notifications.emit(tx as never, {
+        userId: ho.userId,
+        copy: {
+          code: 'NTF-99',
+          group: 'messages',
+          priority: 'high',
+          title: 'Ankit requested handover for Kitchen',
+          body: null,
+          deepLink: `/record/${projectId}/handover`,
+        },
+        entity: { type: 'project', id: projectId },
+        dedupeKey: randomUUID(),
+      }),
+    );
+    const rows = await h.db.sql`
+      SELECT 1 FROM notification_deliveries WHERE notification_id = ${id} AND channel = 'sms'`;
+    expect(rows).toHaveLength(0);
+  });
+});

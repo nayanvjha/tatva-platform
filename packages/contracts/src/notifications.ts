@@ -103,10 +103,10 @@ export const DeviceList = z.object({ data: z.array(Device) }).strict();
 export type DeviceList = z.infer<typeof DeviceList>;
 
 /**
- * The channels a member chooses per group (W4.05): push, and email once an email provider is on.
- * W4.06 adds `sms`.
+ * The channels a member chooses per group: push, email once an email provider is on (W4.05), and
+ * SMS for the few critical codes once SMS notices are on (W4.06).
  */
-export const PreferenceChannel = z.enum(['push', 'email']);
+export const PreferenceChannel = z.enum(['push', 'email', 'sms']);
 export type PreferenceChannel = z.infer<typeof PreferenceChannel>;
 
 /** One group row of A-19 (C-5, D-P11-06): only `messages` can be turned off. */
@@ -135,6 +135,10 @@ export const NoticeEmail = z
   .strict();
 export type NoticeEmail = z.infer<typeof NoticeEmail>;
 
+/** W4.06: the account phone SMS notices go to, never more than its last four digits. */
+export const SmsTarget = z.object({ phone_last4: z.string().regex(/^\d{4}$/) }).strict();
+export type SmsTarget = z.infer<typeof SmsTarget>;
+
 /**
  * `GET /me/notification-preferences` (08 line 845). The email fields come only when the caller asks
  * with `channels=email` (W4.05), so an installed build that parses this strictly still gets exactly
@@ -155,6 +159,16 @@ export const NotificationPreferences = z
     email_available: z.boolean().optional(),
     /** W4.05: the address and its state; null while email notices are off (only with `channels=email`). */
     email: NoticeEmail.nullable().optional(),
+    /**
+     * W4.06: SMS notices can reach this person (SMS notices on and an account phone; only when
+     * `channels` names `sms`).
+     */
+    sms_available: z.boolean().optional(),
+    /**
+     * W4.06: where SMS goes, as the last four digits of the account phone only; null while SMS
+     * notices are off for the whole service (no provider, D-RM-10), and the app then draws no SMS rows.
+     */
+    sms: SmsTarget.nullable().optional(),
   })
   .strict();
 export type NotificationPreferences = z.infer<typeof NotificationPreferences>;
@@ -165,8 +179,11 @@ export const PreferencesQuery = z
       .string()
       .regex(/^[A-Za-z0-9_-]{8,64}$/)
       .optional(),
-    /** W4.05: also answer the email rows and state. W4.06 adds `sms`. */
-    channels: z.enum(['email']).optional(),
+    /**
+     * Also answer the rows and state of these channels: `email` (W4.05), `sms` (W4.06) or both. An
+     * installed build that sends `email` keeps getting exactly the answer it knows (no SMS field).
+     */
+    channels: z.enum(['email', 'sms', 'email,sms']).optional(),
   })
   .strict();
 export type PreferencesQuery = z.infer<typeof PreferencesQuery>;
@@ -202,7 +219,7 @@ export type SetNoticeEmail = z.infer<typeof SetNoticeEmail>;
 /**
  * `notifications.channels` (seed 115, W4.05): per channel, the staff narrowing of the code list
  * (null = the whole list in `@tatva/core`; a list only narrows), the send delay and the code life.
- * The times are estimates (D-S2-4505). W4.06 adds `sms`.
+ * The times are estimates (D-S2-4505, D-S2-4605). W4.06 adds `sms` (seed 116).
  */
 export const NoticeChannelsSetting = z
   .object({
@@ -216,6 +233,16 @@ export const NoticeChannelsSetting = z
         verify_token_hours: z.number().int().min(1).max(168),
       })
       .strict(),
+    sms: z
+      .object({
+        codes: z
+          .array(z.string().regex(/^NTF-\d{2}$/))
+          .max(100)
+          .nullable(),
+        send_delay_min: z.number().int().min(0).max(1440),
+      })
+      .strict()
+      .optional(),
   })
   .passthrough();
 export type NoticeChannelsSetting = z.infer<typeof NoticeChannelsSetting>;
@@ -268,3 +295,11 @@ export function readPushData(input: unknown): {
     link: link && /^\/[A-Za-z0-9/_\-[\]]*$/.test(link) && !link.startsWith('//') ? link : null,
   };
 }
+
+/**
+ * `POST /webhooks/msg91/sms-status` (W4.06): the answer to a delivery report with the right secret.
+ * Always 200 once the secret matches, whether or not any row matched (unknown refs are ignored), so
+ * the provider never retries a report Tatva has already taken.
+ */
+export const SmsStatusAck = z.object({ ok: z.literal(true) }).strict();
+export type SmsStatusAck = z.infer<typeof SmsStatusAck>;

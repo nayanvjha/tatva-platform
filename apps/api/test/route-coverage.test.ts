@@ -783,6 +783,7 @@ describe('route coverage', () => {
       'POST /api/v1/supplier/imports/preview session',
       'POST /api/v1/supplier/products/:id/variants/:v/assets session',
       'POST /api/v1/supplier/products/:id/variants/:v/assets/:slot/complete session',
+      'POST /api/v1/webhooks/msg91/sms-status none',
       'POST /api/v1/workspace/projects session',
       'POST /api/v1/workspace/projects/:id/concepts/:outputId/moodboard session',
       'POST /api/v1/workspace/projects/:id/edits session',

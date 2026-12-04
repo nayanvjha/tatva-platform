@@ -1,4 +1,4 @@
-import { normalisePhone } from '@tatva/core';
+import { normalisePhone, parseSmsTemplates } from '@tatva/core';
 import { checkStorageEnv, storageEnvShape } from '@tatva/storage';
 import { z } from 'zod';
 
@@ -92,6 +92,21 @@ export const EnvSchema = z
      * the API never sends mail itself (the worker does, through its adapter).
      */
     EMAIL_PROVIDER: z.enum(['disabled', 'fake']).default('disabled'),
+    /**
+     * W4.06 SMS notices (D-S2-4601): the same variable and values as the worker's. `disabled` (the
+     * default) writes no SMS row, hides the SMS rows on A-19 and refuses every delivery report.
+     * `fake` is local and test only. `msg91` needs MSG91_NOTICE_TEMPLATES and the webhook secret;
+     * the API never sends an SMS notice itself (the worker does) and so needs no auth key for it.
+     * Separate from SMS_PROVIDER, which is the sign-in code path and is not changed.
+     */
+    SMS_NOTICE_PROVIDER: z.enum(['disabled', 'fake', 'msg91']).default('disabled'),
+    /**
+     * W4.06: JSON object of NTF code to DLT template id (D-RM-10). Only codes in SMS_CODES with an id
+     * here can queue an SMS, for every provider including `fake`. Never stored in settings or logs.
+     */
+    MSG91_NOTICE_TEMPLATES: z.string().max(4000).optional(),
+    /** W4.06: shared secret the MSG91 delivery report sends in `x-tatva-webhook-secret`. */
+    MSG91_SMS_WEBHOOK_SECRET: z.string().min(32).max(200).optional(),
     /** AES-256 key (base64, 32 bytes) for TOTP seeds at rest. From Secrets Manager when deployed. */
     STAFF_SECRET_KEY: z
       .string()
@@ -219,6 +234,31 @@ export const EnvSchema = z
         code: 'custom',
         path: ['EMAIL_PROVIDER'],
         message: 'fake is allowed only in local and test',
+      });
+    }
+    if (env.SMS_NOTICE_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_NOTICE_PROVIDER'],
+        message: 'fake is allowed only in local and test',
+      });
+    }
+    const smsTemplates = parseSmsTemplates(env.MSG91_NOTICE_TEMPLATES);
+    if (!smsTemplates.ok) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MSG91_NOTICE_TEMPLATES'],
+        message: smsTemplates.reason,
+      });
+    }
+    if (
+      env.SMS_NOTICE_PROVIDER === 'msg91' &&
+      (!env.MSG91_NOTICE_TEMPLATES || !env.MSG91_SMS_WEBHOOK_SECRET)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_NOTICE_PROVIDER'],
+        message: 'msg91 needs MSG91_NOTICE_TEMPLATES and MSG91_SMS_WEBHOOK_SECRET',
       });
     }
     if (env.OTP_TEST_NUMBERS.length > 0 || env.OTP_TEST_CODE) {

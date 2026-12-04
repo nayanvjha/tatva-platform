@@ -5,7 +5,9 @@ import {
   NotificationPreferences,
   readPushData,
   RegisterDevice,
+  PreferencesQuery,
   SetNoticeEmail,
+  SmsStatusAck,
   UpdatePreferences,
   VerifyNoticeEmail,
 } from './notifications';
@@ -98,7 +100,7 @@ describe('W4.05 email channel', () => {
     expect(u.groups[0]!.channel).toBeUndefined();
     expect(
       UpdatePreferences.safeParse({
-        groups: [{ group: 'messages', channel: 'sms', enabled: true }],
+        groups: [{ group: 'messages', channel: 'fax', enabled: true }],
       }).success,
     ).toBe(false);
     expect(SetNoticeEmail.parse({ email: '  Asha@Example.TEST ' }).email).toBe('asha@example.test');
@@ -114,5 +116,69 @@ describe('W4.05 email channel', () => {
         email: { codes: ['NTF-72'], send_delay_min: -1, verify_token_hours: 24 },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('W4.06 SMS channel', () => {
+  it('SMS rows, availability and the last four digits are optional; never the whole number', () => {
+    const base = {
+      groups: [
+        { group: 'messages', channel: 'push', enabled: true, locked: false },
+        { group: 'messages', channel: 'sms', enabled: false, locked: false },
+      ],
+      push_available: true,
+      device: null,
+    };
+    expect(
+      NotificationPreferences.safeParse({
+        ...base,
+        sms_available: true,
+        sms: { phone_last4: '3210' },
+      }).success,
+    ).toBe(true);
+    expect(NotificationPreferences.safeParse({ ...base, sms: null }).success).toBe(true);
+    expect(
+      NotificationPreferences.safeParse({ ...base, sms: { phone_last4: '+919876543210' } }).success,
+    ).toBe(false);
+    expect(
+      UpdatePreferences.safeParse({
+        groups: [{ group: 'messages', channel: 'sms', enabled: false }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('channels takes email, sms or both; the SMS setting part is optional and strict', () => {
+    for (const c of ['email', 'sms', 'email,sms']) {
+      expect(PreferencesQuery.safeParse({ channels: c }).success, c).toBe(true);
+    }
+    expect(PreferencesQuery.safeParse({ channels: 'sms,email' }).success).toBe(false);
+    const email = { codes: null, send_delay_min: 60, verify_token_hours: 24 };
+    expect(
+      NoticeChannelsSetting.safeParse({ email, sms: { codes: null, send_delay_min: 15 } }).success,
+    ).toBe(true);
+    expect(
+      NoticeChannelsSetting.safeParse({ email, sms: { codes: null, send_delay_min: 15, x: 1 } })
+        .success,
+    ).toBe(false);
+    expect(SmsStatusAck.parse({ ok: true })).toEqual({ ok: true });
+  });
+
+  it('notification events take the sms channel', () => {
+    expect(
+      SERVER_EVENT_PROPS.notification_sent.safeParse({
+        notification_id: uuid(),
+        notification_key: 'NTF-99',
+        channel: 'sms',
+        outcome: 'sent',
+        attempt_number: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      SERVER_EVENT_PROPS.notification_pref_changed.safeParse({
+        notification_key: 'messages',
+        channel: 'sms',
+        enabled: false,
+      }).success,
+    ).toBe(true);
   });
 });
