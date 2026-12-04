@@ -7,9 +7,11 @@ Records every contract change with date and reason (08 §1.18).
 - Additive for the shapes. `project-record.ts`: `CloseProjectBody`, `ClosureItemKind`,
   `ClosureItem`, `CloseBlockedItem`, `ProjectClosure` and the pure helper `projectClosureItems`.
   `AdminProjectRecord.closure` (null until handover is first requested). `ProjectEventKind` gains
-  `project_closed` (an older build shows it as "updated"; its fallback line says the job closed and
-  nothing about money). `approvals.ts`: `ApprovalSubjectKind` gains `handover` (not a generic
-  kind). Event `project_closed` (`project_id`, `approval_id`; ids only). `@tatva/core`:
+  `project_closed` (its fallback line says the job closed and nothing about money).
+  `approvals.ts`: `ApprovalSubjectKind` gains `handover` (not a generic kind). Not additive for
+  installed builds, as with the earlier W4 event kinds: a build without this release parses
+  `MessageList` and the home project approvals list strictly, so a page holding a `project_closed`
+  card or a `handover` approval fails to load there until the app is updated. Event `project_closed` (`project_id`, `approval_id`; ids only). `@tatva/core`:
   `HANDOVER_ACCEPT_WORDING_VERSION` (`handover-accept-v1`), `handoverAcceptWording`,
   `handoverSnapshot`.
 - Routes: `POST /projects/{id}/close` (homeowner; 409 PROJECT_STATE `close_blocked` with

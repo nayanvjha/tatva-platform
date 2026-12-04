@@ -873,7 +873,7 @@ describe('0120 and 0121 structured handover (Scenario 2 W4.02)', () => {
 
 describe('0122 and 0123 controlled job closure (Scenario 2 W4.03)', () => {
   /** A job with an accepted version 1, a milestone with one date move, a photo and a snag, then closed. */
-  async function closed(): Promise<{
+  async function closed(snagOnMilestone = false): Promise<{
     projectId: string;
     p: Pair;
     milestoneId: string;
@@ -905,9 +905,10 @@ describe('0122 and 0123 controlled job closure (Scenario 2 W4.03)', () => {
       INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
       VALUES (${projectId}, ${m!.id}, ${f!.id}, ${p.pro.userId}) RETURNING id`;
     const [i] = await temp.sql<{ id: string }[]>`
-      INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date)
-      VALUES (${projectId}, 'snag', 'Shutter hinge loose', 'major', ${p.pro.userId}, ${p.homeownerId},
-              '2026-12-20') RETURNING id`;
+      INSERT INTO project_issues (project_id, milestone_id, kind, title, severity, owner_user_id, raised_by_user_id,
+                                  due_date)
+      VALUES (${projectId}, ${snagOnMilestone ? m!.id : null}, 'snag', 'Shutter hinge loose', 'major',
+              ${p.pro.userId}, ${p.homeownerId}, '2026-12-20') RETURNING id`;
     await temp.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${projectId}`;
     return {
       projectId,
@@ -1003,5 +1004,12 @@ describe('0122 and 0123 controlled job closure (Scenario 2 W4.03)', () => {
                    VALUES (${open}, 'snag', 'Paint chipped', 'minor', ${other.pro.userId}, ${other.homeownerId},
                            '2026-12-20')`;
     await temp.sql`DELETE FROM projects WHERE id = ${j.projectId}`;
+  });
+
+  it('lets a closed job be deleted whole even when a snag points at a milestone (ON DELETE SET NULL)', async () => {
+    const j = await closed(true);
+    // The worker's conversation erasure deletes projects; the cascade must not trip the freeze.
+    await temp.sql`DELETE FROM projects WHERE id = ${j.projectId}`;
+    expect(await temp.sql`SELECT 1 FROM project_issues WHERE id = ${j.issueId}`).toHaveLength(0);
   });
 });
