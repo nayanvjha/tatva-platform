@@ -119,6 +119,13 @@ describe('the delivery report webhook (W4.06)', () => {
       provider_status: 'SUBMITTED_TO_CARRIER',
       delivered: false,
     });
+    // Code 8 with "delivery" in its text is not a delivery: still in between.
+    await post(report(pending.ref, '8', 'Submitted for delivery')).expect(200);
+    expect(await state(pending.id)).toMatchObject({
+      status: 'sent',
+      provider_status: 'SUBMITTED_FOR_DELIVERY',
+      delivered: false,
+    });
     const failed = await sentSms();
     await post(report(failed.ref, '16', 'Rejected by DLT')).expect(200);
     expect(await state(failed.id)).toMatchObject({

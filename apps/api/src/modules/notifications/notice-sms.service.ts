@@ -52,13 +52,32 @@ function safeWord(raw: string | null): string | null {
   return w;
 }
 
+const DELIVERED_WORDS = new Set(['DELIVERED', 'DELIVRD']);
+const FAILED_WORDS = new Set([
+  'FAILED',
+  'UNDELIVERED',
+  'UNDELIV',
+  'REJECTED',
+  'REJECTD',
+  'NDNC',
+  'BLOCKED',
+  'EXPIRED',
+  'INVALID_NUMBER',
+]);
+
+/**
+ * A recognised numeric code decides alone; otherwise only an exact status word counts. Anything
+ * else (for example "Submitted for delivery") is `other`, since delivered and failed are final.
+ */
 function outcomeOf(status: string | null, desc: string | null): SmsReportOutcome {
   if (status && DELIVERED_CODES.has(status)) return 'delivered';
   if (status && FAILED_CODES.has(status)) return 'failed';
-  const word = `${status ?? ''} ${desc ?? ''}`;
-  if (/undeliver|not\s*deliver/i.test(word)) return 'failed';
-  if (/deliver/i.test(word)) return 'delivered';
-  if (/fail|reject|ndnc|block|invalid|expired|dnd/i.test(word)) return 'failed';
+  if (status && /^\d+$/.test(status)) return 'other';
+  for (const raw of [status, desc]) {
+    const w = safeWord(raw);
+    if (w && DELIVERED_WORDS.has(w)) return 'delivered';
+    if (w && FAILED_WORDS.has(w)) return 'failed';
+  }
   return 'other';
 }
 
