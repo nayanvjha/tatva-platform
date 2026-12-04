@@ -2710,6 +2710,8 @@ export const projectEventKind = pgEnum('project_event_kind', [
   'handover_line_checked',
   'handover_withdrawn',
   'handover_returned',
+  // 0122 (Scenario 2 W4.03): the homeowner accepted handover and the job closed.
+  'project_closed',
 ]);
 
 /**

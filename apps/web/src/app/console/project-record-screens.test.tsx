@@ -245,6 +245,7 @@ const record = AdminProjectRecord.parse({
     },
   ],
   handover: null,
+  closure: null,
   events: [
     {
       id: id(11),
@@ -519,6 +520,68 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     expect(none.slice(noneAt)).toContain('Handover has not been asked for on this project.');
     expect(model.outstandingText(0)).toBe('Nothing outstanding');
     expect(model.EXPORT_STATUS_LABEL.failed).toBe('Could not be made');
+  });
+
+  it('draws the closure list read only with the closed date and when handover was accepted (W4.03)', () => {
+    const closed = AdminProjectRecord.parse({
+      ...record,
+      status: 'closed',
+      closed_at: '2026-11-28T05:00:00.000Z',
+      closure: {
+        ready: false,
+        missing_count: 0,
+        not_done_count: 1,
+        approved_at: '2026-11-28T05:00:00.000Z',
+        items: [
+          {
+            kind: 'handover_requested',
+            id: null,
+            label: 'Handover requested',
+            done: true,
+            status: 'closed',
+          },
+          {
+            kind: 'line_checked',
+            id: id(101),
+            label: 'Base cabinets 1',
+            done: true,
+            status: 'not_done',
+          },
+        ],
+      },
+    });
+    const out = html(
+      <ProjectRecordView
+        record={closed}
+        version={null}
+        onVersion={() => undefined}
+        reason={null}
+      />,
+    );
+    const at = out.indexOf('data-section="closure"');
+    expect(at).toBeGreaterThan(0);
+    const part = out.slice(at, out.indexOf('</section>', at));
+    expect(part).toContain('Only the homeowner closes a job');
+    expect(part).toContain('Handover accepted');
+    expect(part).toContain('Lines marked not done');
+    expect(part).toContain('1 line');
+    expect(part).toContain('Base cabinets 1');
+    expect(part).toContain('not done');
+    expect(part).not.toMatch(/<(form|input|textarea|select|button)\b/);
+    expect(out).toContain('Closed');
+    const none = view(null);
+    expect(none.slice(none.indexOf('data-section="closure"'))).toContain(
+      'The closure list starts once handover is asked for.',
+    );
+    expect(model.closureStateText('handover', { ready: false, missing_count: 2 })).toBe(
+      '2 items missing',
+    );
+    expect(model.closureStateText('handover', { ready: true, missing_count: 0 })).toBe(
+      'Ready to close',
+    );
+    expect(
+      model.eventLine({ ...record.events[0]!, kind: 'project_closed', fields: [] }).line,
+    ).toContain('Accepted handover and closed the job');
   });
 
   it('writes a history line for each snag event kind', () => {

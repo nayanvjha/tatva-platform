@@ -6,6 +6,7 @@ import {
   type Estimate,
   type EstimateLine,
   type EstimateStatus,
+  type ClosureItemKind,
   type HandoverResult,
   type IssueKind,
   type IssueSeverity,
@@ -214,6 +215,9 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
         return 'Withdrew the handover request';
       case 'handover_returned':
         return 'Added a snag, so the job is back in progress';
+      // W4.03 controlled job closure.
+      case 'project_closed':
+        return 'Accepted handover and closed the job';
     }
   })().replace(/,$/, '');
   return { line: `${who}: ${what}`, detail: dateTime(e.created_at) };
@@ -317,3 +321,28 @@ export const linesCheckedText = (lines: readonly { result: HandoverResult | null
 /** "Nothing outstanding" or "2 items outstanding". */
 export const outstandingText = (n: number) =>
   n === 0 ? 'Nothing outstanding' : `${n} ${n === 1 ? 'item' : 'items'} outstanding`;
+
+// ---------------------------------------------------------------------------------------------
+// W4.03 controlled job closure (ADM-PR-01 Closure section), read only. Staff never close or reopen.
+
+export const CLOSURE_ITEM_LABEL: Readonly<Record<ClosureItemKind, string>> = {
+  handover_requested: 'Handover asked for',
+  estimate_accepted: 'An estimate agreed',
+  line_checked: 'Line checked',
+  issue_accepted: 'Snag or issue accepted',
+  milestone_confirmed: 'Milestone confirmed',
+};
+
+/** "Ready to close", "Closed" or "2 items missing". */
+export const closureStateText = (
+  status: string,
+  closure: { ready: boolean; missing_count: number },
+) =>
+  status === 'closed'
+    ? 'Closed'
+    : closure.ready
+      ? 'Ready to close'
+      : `${closure.missing_count} ${closure.missing_count === 1 ? 'item' : 'items'} missing`;
+
+/** "None" or "2 lines". */
+export const notDoneText = (n: number) => (n === 0 ? 'None' : `${n} ${n === 1 ? 'line' : 'lines'}`);

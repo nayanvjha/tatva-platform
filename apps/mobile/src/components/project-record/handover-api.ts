@@ -1,4 +1,8 @@
 import {
+  CloseBlockedItem,
+  ProjectClosure,
+  type CloseProjectBody,
+  type ClosureItem,
   HandoverBlockingItem,
   HandoverLine,
   HandoverSummary,
@@ -62,7 +66,47 @@ export const handoverApi = {
   /** Read one export; a ready one carries a fresh five-minute signed link. */
   getExport: (id: string, exportId: string) =>
     api.request(`/projects/${enc(id)}/exports/${enc(exportId)}`, { schema: ProjectExport }),
+  /** W4.03: the closure list (either side). */
+  closure: (id: string) =>
+    api.request(`/projects/${enc(id)}/closure`, {
+      schema: ProjectClosure,
+      screenId: HANDOVER_SCREEN,
+    }),
+  /** W4.03: the homeowner accepts handover, which closes the job. */
+  close: (id: string, body: CloseProjectBody) =>
+    api.request(`/projects/${enc(id)}/close`, {
+      method: 'POST',
+      body,
+      schema: ProjectClosure,
+      screenId: HANDOVER_SCREEN,
+    }),
 };
+
+/**
+ * W4.03: the missing items of a 409 PROJECT_STATE `close_blocked` (kinds, ids and states only), or
+ * null for any other error.
+ */
+export function closeBlockedOf(err: unknown): CloseBlockedItem[] | null {
+  if (!(err instanceof ApiError) || err.code !== 'PROJECT_STATE') return null;
+  if (err.details.reason !== 'close_blocked') return null;
+  const parsed = z.array(CloseBlockedItem).safeParse(err.details.items);
+  return parsed.success ? parsed.data : [];
+}
+
+/** W4.03: where a missing closure item is fixed; lines are the professional's, so they have none. */
+export function closureHref(
+  projectId: string,
+  item: Pick<ClosureItem, 'kind' | 'id'>,
+): string | null {
+  if (item.kind === 'issue_accepted')
+    return item.id ? `/record/${projectId}/issues/${item.id}` : `/record/${projectId}/issues`;
+  if (item.kind === 'milestone_confirmed')
+    return item.id
+      ? `/record/${projectId}/milestones/${item.id}`
+      : `/record/${projectId}/milestones`;
+  if (item.kind === 'estimate_accepted') return `/record/${projectId}`;
+  return null;
+}
 
 /** The `blocking` list of a 409 PROJECT_STATE `not_ready`, or null for any other failure. */
 export function blockingOf(err: unknown): HandoverBlockingItem[] | null {

@@ -59,6 +59,7 @@ export function headMeta(p: Project): string | null {
       ? HEAD.cancelledByYou(dayOf(p.cancelled_at))
       : HEAD.cancelledOn(dayOf(p.cancelled_at));
   }
+  if (p.status === 'closed' && p.closed_at) return HEAD.closedOn(dayOf(p.closed_at));
   if (p.accepted_at) return HEAD.agreed(dayOf(p.accepted_at));
   return HEAD.proposed(dayOf(p.created_at));
 }
@@ -395,6 +396,27 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         {p.frozen ? (
           <View style={styles.block}>
             <Banner tone="neutral" title={HOME_SCREEN.frozen} message={HOME_SCREEN.frozenBody} />
+          </View>
+        ) : null}
+        {p.status === 'closed' ? (
+          <View style={styles.block} testID="closed-state">
+            <Banner
+              tone="neutral"
+              icon="door"
+              title={HOME_SCREEN.closedTitle(dayOf(p.closed_at))}
+              message={HOME_SCREEN.closedBody}
+              action={
+                <Button
+                  label={HOME_SCREEN.closedPack}
+                  icon="download"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => go(`/record/${p.id}/handover`)}
+                  testID="closed-download"
+                />
+              }
+            />
           </View>
         ) : null}
         {p.status === 'cancelled' ? (

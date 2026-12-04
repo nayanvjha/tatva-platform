@@ -96,6 +96,23 @@ export const sideOfProject = (row: ProjectRow, me: string): ProjectSide =>
 
 export const isOpen = (status: Project['status']) => status === 'proposed' || status === 'active';
 
+/**
+ * W4.03: the job states each kind of write accepts, in place of one "open" test for every write.
+ * `record` is the estimate, milestone, evidence, snag and cancel writes (D-S2-4201: refused in
+ * handover); a closed job is in none but `export`, so every write on it answers 409 PROJECT_STATE.
+ */
+export const WRITE_STATUSES = {
+  record: ['proposed', 'active'],
+  request_handover: ['active'],
+  handover: ['handover'],
+  close: ['handover'],
+  export: ['handover', 'closed'],
+} as const satisfies Record<string, readonly Project['status'][]>;
+export type WriteAction = keyof typeof WRITE_STATUSES;
+
+export const writableFor = (action: WriteAction, status: Project['status']) =>
+  (WRITE_STATUSES[action] as readonly Project['status'][]).includes(status);
+
 /** The business name a card and the homeowner see: the snapshot, else the live profile name. */
 export function proNameOf(row: ProjectRow): string {
   if (row.professional_name) return row.professional_name;

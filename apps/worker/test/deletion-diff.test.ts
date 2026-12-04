@@ -256,6 +256,34 @@ async function seedEverything(): Promise<void> {
     RETURNING id`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${proProject!.id}, 'project_proposed', ${erased})`;
+  // Scenario 2 W4.03 (0123): a closed job the person ran as the professional in the same conversation,
+  // with their photo and a date move by them (written while not yet closed: the conversation already
+  // holds the open job above, so the row starts cancelled). It stays closed (never cancelled after close); the photo
+  // goes and the mover is no longer named, which the closed-job freeze allows.
+  const [closedJob] = await sql<{ id: string }[]>`
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id,
+                          status, cancelled_at, accepted_estimate_version, accepted_at,
+                          handover_requested_at)
+    VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Bathroom', ${erased}, 'cancelled', now(), 1, now(),
+            now())
+    RETURNING id`;
+  const [closedMilestone] = await sql<{ id: string }[]>`
+    INSERT INTO project_milestones (project_id, milestone_key, seq, title, planned_date, due_date,
+                                    estimate_version)
+    VALUES (${closedJob!.id}, ${randomUUID()}, 1, 'Tiles laid', '2026-11-12', '2026-11-20', 1)
+    RETURNING id`;
+  const [closedPhoto] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+    VALUES (${erased}, 'project_evidence', 'project-evidence/deletion-diff-closed.jpg', 'image/jpeg', 1000,
+            'clean')
+    RETURNING id`;
+  await sql`INSERT INTO project_evidence (project_id, milestone_id, file_id, uploaded_by_user_id)
+            VALUES (${closedJob!.id}, ${closedMilestone!.id}, ${closedPhoto!.id}, ${erased})`;
+  await sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason,
+                                                        changed_by_user_id)
+            VALUES (${closedMilestone!.id}, '2026-11-12', '2026-11-20', 'Tiles arrived late', ${erased})`;
+  await sql`UPDATE projects SET status = 'closed', closed_at = now(), cancelled_at = NULL
+             WHERE id = ${closedJob!.id}`;
 
   await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${erased}, ${other}), (${other}, ${erased})`;
   await sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason, note)
@@ -641,6 +669,8 @@ describe('the deletion diff (D-TC-111)', () => {
       // W4.01 (AC-09): their snag photo too; the snag stays.
       { purpose: 'project_evidence', deleted: true },
       { purpose: 'project_evidence', deleted: true },
+      // W4.03: their photo on a closed job too; the closed job stays.
+      { purpose: 'project_evidence', deleted: true },
       // W4.02: the handover pack they asked for goes with their files; the job stays.
       { purpose: 'project_export', deleted: true },
       // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
@@ -665,6 +695,20 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(await sql`SELECT status, cancel_code FROM projects WHERE title = 'Living room'`).toEqual(
       [{ status: 'cancelled', cancel_code: 'account_closed' }],
     );
+    // W4.03: the closed job they ran as the professional is kept closed, its milestone and date move
+    // stay with no mover named, and their photo row is gone.
+    expect(await sql`SELECT status, cancel_code FROM projects WHERE title = 'Bathroom'`).toEqual([
+      { status: 'closed', cancel_code: null },
+    ]);
+    expect(
+      await sql`SELECT c.changed_by_user_id FROM project_milestone_date_changes c
+                  JOIN project_milestones m ON m.id = c.milestone_id
+                  JOIN projects p ON p.id = m.project_id WHERE p.title = 'Bathroom'`,
+    ).toEqual([{ changed_by_user_id: null }]);
+    expect(
+      await sql`SELECT 1 FROM project_evidence e JOIN projects p ON p.id = e.project_id
+                 WHERE p.title = 'Bathroom'`,
+    ).toHaveLength(0);
     // W4.02: the pack row they asked for is gone.
     expect(
       await sql`SELECT 1 FROM project_exports WHERE requested_by_user_id = ${erased}`,

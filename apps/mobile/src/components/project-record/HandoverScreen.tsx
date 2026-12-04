@@ -1,5 +1,7 @@
 import {
   HANDOVER_NOTE_MAX,
+  type CloseBlockedItem,
+  type ProjectClosure,
   type HandoverBlockingItem,
   type HandoverLine,
   type HandoverResult,
@@ -31,6 +33,8 @@ import { AddSnagSheet } from './AddSnagSheet';
 import {
   blockingHref,
   blockingOf,
+  closeBlockedOf,
+  closureHref,
   dayInWords,
   handoverApi,
   handoverProblem,
@@ -44,18 +48,25 @@ import { ISSUE } from './issue-copy';
 import { IssueStatusPill } from './IssueParts';
 import { MILESTONE } from './milestone-copy';
 import { counterpartOf, headMeta } from './ProjectHomeScreen';
-import { ProjectHead, projectPill } from './parts';
+import { AcceptSheet, ProjectHead, projectPill } from './parts';
 
 type Load =
   | { kind: 'loading' }
   | { kind: 'problem'; problem: RecordProblem }
-  | { kind: 'ready'; project: Project; summary: HandoverSummary };
+  | {
+      kind: 'ready';
+      project: Project;
+      summary: HandoverSummary;
+      /** W4.03: the closure list; null when it could not be read (the accept stays hidden). */
+      closure: ProjectClosure | null;
+    };
 
 type Sheet =
   | { kind: 'request' }
   | { kind: 'withdraw' }
   | { kind: 'check'; line: HandoverLine }
-  | { kind: 'snag'; rooms: IssueRoom[] };
+  | { kind: 'snag'; rooms: IssueRoom[] }
+  | { kind: 'accept' };
 
 /** How often the pack is read again while it is being made. */
 export const PACK_POLL_MS = 2_000;
@@ -78,12 +89,18 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<HandoverBlockingItem[] | null>(null);
+  const [closeBlocked, setCloseBlocked] = useState<CloseBlockedItem[] | null>(null);
   const [note, setNote] = useState('');
 
   useEffect(() => {
     let live = true;
-    Promise.all([projectRecordApi.get(id), handoverApi.get(id)]).then(
-      ([project, summary]) => live && setLoad({ kind: 'ready', project, summary }),
+    Promise.all([
+      projectRecordApi.get(id),
+      handoverApi.get(id),
+      handoverApi.closure(id).catch(() => null),
+    ]).then(
+      ([project, summary, closure]) =>
+        live && setLoad({ kind: 'ready', project, summary, closure }),
       (err: unknown) => live && setLoad({ kind: 'problem', problem: recordProblemOf(err) }),
     );
     return () => {
@@ -223,6 +240,54 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
 
   const issueTitle = (refId: string | null) => s.issues.find((i) => i.id === refId)?.title ?? null;
 
+  // W4.03: the homeowner accepts handover against the version and pack on her screen.
+  const c = load.closure;
+  const missing: CloseBlockedItem[] = c ? c.items.filter((i) => !i.done) : [];
+  const closingLabel = (kind: CloseBlockedItem['kind'], refId: string | null) => {
+    const label = c?.items.find((i) => i.kind === kind && i.id === refId)?.label;
+    return label && refId ? `${HANDOVER.closing[kind]}: ${label}` : HANDOVER.closing[kind];
+  };
+  const accept = async () => {
+    if (!c || c.accepted_estimate_version === null) return;
+    setBusy(true);
+    setSheetError(null);
+    try {
+      const closed = await handoverApi.close(p.id, {
+        accepted_estimate_version: c.accepted_estimate_version,
+        wording_version: c.wording_version,
+        ...(c.latest_pack_hash ? { pack_content_hash: c.latest_pack_hash } : {}),
+      });
+      setLoad({ ...load, closure: closed });
+      setSheet(null);
+      setCloseBlocked(null);
+      toast(HANDOVER.acceptedToast);
+      reload();
+    } catch (err) {
+      const list = closeBlockedOf(err);
+      if (list !== null) {
+        setSheet(null);
+        setCloseBlocked(list);
+        reload();
+        return;
+      }
+      const prob = recordProblemOf(err);
+      if (prob.kind === 'stale') {
+        setSheet(null);
+        toast(HANDOVER.staleAccept);
+        reload();
+        return;
+      }
+      const h = handoverProblem(err);
+      if (h.reload) {
+        setSheet(null);
+        toast(h.message);
+        reload();
+      } else setSheetError(h.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <AppBar variant="back" title={HANDOVER.title} onBack={back} />
@@ -243,7 +308,13 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
 
         <View style={styles.block} testID="handover-state">
           {s.status === 'closed' ? (
-            <Banner tone="neutral" title={HANDOVER.state.closed} />
+            <Banner
+              tone="neutral"
+              title={
+                c?.closed_at ? HANDOVER.closedOn(dayInWords(c.closed_at)) : HANDOVER.state.closed
+              }
+              message={HANDOVER.closedBody}
+            />
           ) : s.requested_at && inHandover ? (
             <Text variant="small" tone="secondary">
               {HANDOVER.state.requested(dayInWords(s.requested_at))}
@@ -327,6 +398,59 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
               }
             />
           </View>
+        ) : null}
+
+        {!pro && inHandover && c ? (
+          <Section
+            title={HANDOVER.acceptTitle}
+            sub={HANDOVER.acceptIntro(first)}
+            testID="handover-accept"
+          >
+            {closeBlocked ? (
+              <View style={styles.list} testID="close-blocked">
+                <Banner
+                  tone="warning"
+                  title={HANDOVER.closeBlockedTitle}
+                  message={HANDOVER.closeBlockedBody}
+                />
+              </View>
+            ) : null}
+            {c.ready ? (
+              <Text variant="small" tone="secondary">
+                {HANDOVER.acceptReady}
+              </Text>
+            ) : (
+              <View style={styles.list} testID="accept-missing">
+                <Text variant="small" tone="secondary">
+                  {HANDOVER.acceptNotReady}
+                </Text>
+                {(closeBlocked ?? missing).map((m, n) => {
+                  const href = closureHref(p.id, m);
+                  return (
+                    <LinkRow
+                      key={`${m.kind}:${m.id ?? n}`}
+                      text={closingLabel(m.kind, m.id)}
+                      action={href ? HANDOVER.closingOpen : undefined}
+                      onPress={href ? () => go(href) : undefined}
+                      testID={`missing-${m.kind}-${n}`}
+                    />
+                  );
+                })}
+              </View>
+            )}
+            <View style={styles.gapTop}>
+              <Button
+                label={HANDOVER.accept}
+                accessibilityLabel={HANDOVER.acceptA11y}
+                disabled={!c.ready || !writable || offline}
+                onPress={() => {
+                  setSheetError(null);
+                  setSheet({ kind: 'accept' });
+                }}
+                testID="handover-accept-open"
+              />
+            </View>
+          </Section>
         ) : null}
 
         {s.status !== 'active' || s.outstanding_count > 0 ? (
@@ -526,6 +650,40 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
           </Text>
         </View>
       </ScrollView>
+
+      {c && c.accepted_estimate_version !== null ? (
+        <AcceptSheet
+          visible={sheet?.kind === 'accept'}
+          title={HANDOVER.acceptSheetTitle}
+          body={HANDOVER.acceptSheetBody(first)}
+          professional={name}
+          confirm={HANDOVER.accept}
+          confirmA11y={HANDOVER.acceptA11y}
+          busyLabel={HANDOVER.accepting}
+          busy={busy}
+          error={sheetError}
+          fixedLine={c.no_money_line}
+          onConfirm={() => void accept()}
+          onClose={() => !busy && setSheet(null)}
+          approval={{
+            subject: HANDOVER.acceptSubject(p.title),
+            version: c.accepted_estimate_version,
+            scope: 'execution',
+            pins: c.latest_pack_hash ? [HANDOVER.acceptPack] : [],
+          }}
+        >
+          <Text variant="label" testID="accept-not-done">
+            {HANDOVER.acceptNotDone(c.not_done_count)}
+          </Text>
+          {lines
+            .filter((l) => l.result === 'not_done')
+            .map((l) => (
+              <Text key={l.line_key} variant="small" tone="secondary">
+                {l.label}
+              </Text>
+            ))}
+        </AcceptSheet>
+      ) : null}
 
       <BottomSheet
         visible={sheet?.kind === 'request'}

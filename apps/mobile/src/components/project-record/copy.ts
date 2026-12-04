@@ -32,6 +32,8 @@ export const HEAD = {
   agreed: (day: string) => `Agreed ${day}`,
   cancelledByYou: (day: string) => `Cancelled by you on ${day}`,
   cancelledOn: (day: string) => `Cancelled ${day}`,
+  /** W4.03: a closed job. */
+  closedOn: (day: string) => `Closed ${day}`,
   version: (v: number, sentDay: string | null) =>
     sentDay ? `Version ${v}, sent ${sentDay}` : `Version ${v}, not sent`,
   versionAccepted: (v: number, day: string) => `Version ${v}. Accepted by you on ${day}`,
@@ -106,6 +108,10 @@ export const HOME_SCREEN = {
   cancelConfirm: 'Cancel project',
   cancelKeep: 'Keep project',
   cancelMenu: 'Cancel project',
+  // W4.03: a closed job is final and read only; the handover pack stays available.
+  closedTitle: (day: string) => `This job closed on ${day}`,
+  closedBody: 'Handover was accepted. Everything stays readable and nothing more can be changed.',
+  closedPack: 'Download record',
   cancelledTitle: 'This project was cancelled',
   cancelledReason: (reason: string) => `Reason: ${reason}`,
   cancelledAccountClosed: 'Account closed',
@@ -366,7 +372,8 @@ export const LIST = {
     needs: 'Needs you',
     waiting: 'Waiting for client',
     active: 'Active',
-    closed: 'Closed or cancelled',
+    closed: 'Closed',
+    cancelled: 'Cancelled',
   },
   sub: {
     total: (name: string, total: string) => `${name}. Estimate total ${total}`,
@@ -433,6 +440,10 @@ export const CARD = {
   handoverWithdrawnMine: 'You withdrew the handover request',
   handoverReturned: (who: string) => `${who} added a snag, so the job is back in progress`,
   handoverReturnedMine: 'You added a snag, so the job is back in progress',
+  // W4.03: the homeowner accepted handover and the job closed.
+  projectClosed: (who: string) => `${who} accepted handover`,
+  projectClosedMine: 'You accepted handover',
+  projectClosedLine: (title: string) => `${title} is closed.`,
   handoverLineChecked: (who: string) => `${who} checked a line for handover`,
   handoverLineCheckedMine: 'You checked a line for handover',
   handoverReview: 'Review handover',

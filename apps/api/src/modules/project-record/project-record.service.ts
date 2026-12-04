@@ -59,7 +59,8 @@ import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
   homeownerNameOf,
-  isOpen,
+  writableFor,
+  type WriteAction,
   loadEstimate,
   loadEstimates,
   loadEstimateMilestones,
@@ -213,8 +214,13 @@ export class ProjectRecordService {
    */
   assertWritable(row: ProjectRow) {
     if (row.blocked) throw state('frozen');
-    if (!isOpen(row.status)) throw state(row.status);
+    this.assertStatus(row, 'record');
     this.assertLive(row);
+  }
+
+  /** W4.03: 409 PROJECT_STATE (the state as the reason) unless the action accepts the job's state. */
+  assertStatus(row: ProjectRow, action: WriteAction) {
+    if (!writableFor(action, row.status)) throw state(row.status);
   }
 
   /**

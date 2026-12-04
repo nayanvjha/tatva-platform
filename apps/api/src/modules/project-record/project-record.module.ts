@@ -2,6 +2,7 @@ import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ProjectCloseService } from './project-close.service';
 import { ProjectHandoverService } from './project-handover.service';
 import { ProjectIssuesService } from './project-issues.service';
 import { ProjectMilestonesService } from './project-milestones.service';
@@ -21,6 +22,7 @@ import { ProjectRecordService } from './project-record.service';
     ProjectMilestonesService,
     ProjectIssuesService,
     ProjectHandoverService,
+    ProjectCloseService,
     ProjectRecordAdminService,
     ProjectHomeLinksAdminService,
   ],

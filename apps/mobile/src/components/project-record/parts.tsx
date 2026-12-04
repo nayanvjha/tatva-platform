@@ -374,12 +374,12 @@ export function TermsBox({ terms, by, old }: { terms: string; by?: string; old?:
 }
 
 /** x-fixed: the fixed accept line with the info icon. */
-export function FixedLine({ professional }: { professional: string }) {
+export function FixedLine({ professional, text }: { professional: string; text?: string }) {
   return (
     <View style={styles.fixed} testID="fixed-line">
       <Icon name="status-info" size={size.iconSm} color={color.textTertiary} />
       <Text variant="small" tone="secondary" style={styles.flex}>
-        {FIXED_LINE(professional)}
+        {text ?? FIXED_LINE(professional)}
       </Text>
     </View>
   );
@@ -505,6 +505,9 @@ export function AcceptSheet({
   error,
   children,
   approval,
+  confirmA11y,
+  busyLabel,
+  fixedLine,
   onConfirm,
   onClose,
 }: {
@@ -514,10 +517,20 @@ export function AcceptSheet({
   professional: string;
   confirm: string;
   busy: boolean;
+  /** W4.03: the confirm button's spoken name when it must say more than its label. */
+  confirmA11y?: string;
+  busyLabel?: string;
+  /** W4.03: the server's fixed no-money line, shown verbatim in place of the local copy. */
+  fixedLine?: string;
   error?: string | null;
   children?: ReactNode;
   /** W0.04: what the approvals record will hold, shown before the person confirms. */
-  approval?: { subject: string; version: number; pins?: string[] };
+  approval?: {
+    subject: string;
+    version: number;
+    pins?: string[];
+    scope?: 'commercial' | 'execution';
+  };
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -531,8 +544,9 @@ export function AcceptSheet({
         <View style={styles.sheetFoot}>
           <Button
             label={confirm}
+            accessibilityLabel={confirmA11y}
             loading={busy}
-            loadingLabel={ESTIMATE.accepting}
+            loadingLabel={busyLabel ?? ESTIMATE.accepting}
             onPress={onConfirm}
             testID="accept-confirm"
           />
@@ -547,11 +561,11 @@ export function AcceptSheet({
           <ApprovalFacts
             subject={approval.subject}
             version={approval.version}
-            scope="commercial"
+            scope={approval.scope ?? 'commercial'}
             pins={approval.pins}
           />
         ) : null}
-        <FixedLine professional={professional} />
+        <FixedLine professional={professional} text={fixedLine} />
         {error ? (
           <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
             {error}

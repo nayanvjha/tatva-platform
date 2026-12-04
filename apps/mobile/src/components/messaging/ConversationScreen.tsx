@@ -1,4 +1,9 @@
-import type { ConversationDetail, Message, ProTool } from '@tatva/contracts';
+import {
+  OPEN_PROJECT_STATUSES,
+  type ConversationDetail,
+  type Message,
+  type ProTool,
+} from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -303,7 +308,8 @@ function Loaded({
         .then((res) => {
           if (!active) return;
           const open = (res?.data ?? []).find(
-            (p) => p.conversation_id === id && (p.status === 'proposed' || p.status === 'active'),
+            // W4.02/W4.03: a job waiting for handover is still open; a closed one frees the chat.
+            (p) => p.conversation_id === id && OPEN_PROJECT_STATUSES.includes(p.status),
           );
           setProject({ openTitle: open ? open.title : null });
         })

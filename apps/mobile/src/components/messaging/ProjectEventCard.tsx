@@ -219,6 +219,16 @@ export function projectCardView(
         action: CARD.handoverOpen,
         target: { kind: 'handover', projectId: card.project_id },
       };
+    case 'project_closed':
+      return {
+        title: mine ? CARD.projectClosedMine : CARD.projectClosed(who),
+        line: CARD.projectClosedLine(card.title),
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: CARD.handoverOpen,
+        target: { kind: 'handover', projectId: card.project_id },
+      };
     default:
       return {
         title: CARD.updated,

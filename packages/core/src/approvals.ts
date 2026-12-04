@@ -34,6 +34,8 @@ export const APPROVAL_SUBJECT_KINDS = [
   'sample',
   // Scenario 2 W4.04: the homeowner's confirm of an agreed milestone (scope `execution`).
   'milestone',
+  // Scenario 2 W4.03: the homeowner's acceptance of handover, which closes the job (scope `execution`).
+  'handover',
 ] as const;
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
 
@@ -250,5 +252,61 @@ export function milestoneSnapshot(s: {
     agreed_amount_paise: s.agreed_amount_paise,
     due_date: s.due_date,
     evidence_file_ids: s.evidence_file_ids.map((f) => id(f)).sort(),
+  };
+}
+
+/**
+ * Scenario 2 W4.03: the words a homeowner reads before accepting handover, which closes the job. The
+ * not-done count is stated when there is one (D-PR-13: such lines close only because she saw them),
+ * and the fixed no-money line ends it (D-PR-01, F-PR-3 counsel review).
+ */
+export const HANDOVER_ACCEPT_WORDING_VERSION = 'handover-accept-v1';
+export const handoverAcceptWording = (title: string, proName: string, notDone: number) =>
+  [
+    `I accept handover of ${title} and close the job.`,
+    notDone > 0
+      ? `I have seen the ${notDone === 1 ? 'line' : `${notDone} lines`} marked not done.`
+      : null,
+    `Tatva records what you and ${proName} agreed. Tatva does not collect, hold or release money.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+/**
+ * W4.03: the handover as accepted: the job, the accepted version, each line's result (not-done lines
+ * listed again on their own), every snag and issue and every milestone with its state, and the hash
+ * of the handover pack the homeowner saw, if any. Sorted, no timestamps, no names.
+ */
+export function handoverSnapshot(s: {
+  job_id: string;
+  estimate_version: number;
+  lines: readonly { line_key: string; result: string | null }[];
+  issues: readonly { id: string; status: string }[];
+  milestones: readonly { id: string; status: string }[];
+  pack_content_hash: string | null;
+}) {
+  const byKey = <T extends Record<string, unknown>>(rows: T[], key: keyof T) =>
+    rows.sort((a, b) =>
+      String(a[key]) < String(b[key]) ? -1 : String(a[key]) > String(b[key]) ? 1 : 0,
+    );
+  const lines = byKey(
+    s.lines.map((l) => ({ line_key: id(l.line_key), result: l.result })),
+    'line_key',
+  );
+  return {
+    kind: 'handover' as const,
+    job_id: id(s.job_id),
+    estimate_version: s.estimate_version,
+    lines,
+    not_done: lines.filter((l) => l.result === 'not_done').map((l) => l.line_key),
+    issues: byKey(
+      s.issues.map((i) => ({ id: id(i.id), status: i.status })),
+      'id',
+    ),
+    milestones: byKey(
+      s.milestones.map((m) => ({ id: id(m.id), status: m.status })),
+      'id',
+    ),
+    pack_content_hash: s.pack_content_hash ? s.pack_content_hash.toLowerCase() : null,
   };
 }

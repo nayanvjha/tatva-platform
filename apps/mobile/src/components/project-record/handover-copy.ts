@@ -1,4 +1,5 @@
 import type {
+  ClosureItemKind,
   HandoverBlockingReason,
   HandoverOutstandingKind,
   HandoverResult,
@@ -13,6 +14,11 @@ import type {
  */
 
 const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** A small count in words ("two"), larger ones as digits. */
+export const countInWords = (n: number) => WORDS[n] ?? String(n);
+const linesInWords = (n: number) => `${countInWords(n)} ${n === 1 ? 'line' : 'lines'}`;
 
 export const HANDOVER = {
   title: 'Handover',
@@ -177,6 +183,39 @@ export const HANDOVER = {
   packRetry: 'Try again',
   packLimited: 'You have made the most packs allowed today. Try again tomorrow.',
   packOpenFailed: 'The pack could not be opened. Try again.',
+  // W4.03 the homeowner accepts handover, which closes the job
+  acceptTitle: 'Accept handover',
+  acceptIntro: (first: string) =>
+    `When everything is checked, accept handover. The job closes and stays readable for you and ${first}.`,
+  accept: 'Accept handover',
+  acceptA11y: 'Accept handover and close the job',
+  acceptReady:
+    'Ready to accept: every line is checked, every snag accepted and every milestone confirmed.',
+  acceptNotReady: 'Not ready to accept yet. These are still open:',
+  acceptSheetTitle: 'Accept handover and close the job?',
+  acceptSheetBody: (first: string) =>
+    `The job closes. Nothing more can be changed, and ${first} can start a new job with you in this chat. The record and the handover pack stay available.`,
+  acceptNotDone: (n: number) =>
+    n === 0
+      ? 'Every line is marked done.'
+      : `${linesInWords(n).replace(/^./, (c) => c.toUpperCase())} ${n === 1 ? 'is' : 'are'} marked not done. By accepting, you agree to close with ${n === 1 ? 'it' : 'them'} as they are.`,
+  acceptSubject: (title: string) => `Handover of ${title}`,
+  acceptPack: 'The handover pack you saw',
+  accepting: 'Closing',
+  acceptedToast: 'Handover accepted. The job is closed.',
+  closeBlockedTitle: 'Not ready to close yet',
+  closeBlockedBody: 'Something changed meanwhile. Sort these out first, then accept again.',
+  closing: {
+    handover_requested: 'Handover not asked for yet',
+    estimate_accepted: 'No estimate accepted yet',
+    line_checked: 'Line not checked yet',
+    issue_accepted: 'Snag not accepted yet',
+    milestone_confirmed: 'Milestone not confirmed yet',
+  } as Record<ClosureItemKind, string>,
+  closingOpen: 'Open',
+  staleAccept: 'The handover changed meanwhile. Check it again before you accept.',
+  closedOn: (day: string) => `Closed on ${day}`,
+  closedBody: 'Everything stays readable. Download the handover pack for your records.',
   // Errors
   stateChanged: 'The handover changed meanwhile. It now shows what is current.',
   blocked: 'Remove phone numbers and links. Share them in the chat instead.',

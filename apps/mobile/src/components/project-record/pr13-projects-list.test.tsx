@@ -53,6 +53,16 @@ const ROWS = [
     needs_me: [],
     updated_at: '2026-10-02T06:00:00.000Z',
   }),
+  // W4.03: a job closed by the homeowner's acceptance sits in its own Closed group.
+  summary({
+    ...pro,
+    id: id(5),
+    title: 'Kitchen and living room',
+    counterpart_name: 'Priya Kapoor',
+    status: 'closed',
+    needs_me: [],
+    updated_at: '2026-11-28T06:00:00.000Z',
+  }),
 ];
 
 beforeEach(() => jest.clearAllMocks());
@@ -78,8 +88,12 @@ describe('PR-13 projects list', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(screen.getByTestId('group-closed')).getByText('Meera Pillai. Cancelled 2 Oct'),
+      within(screen.getByTestId('group-cancelled')).getByText('Meera Pillai. Cancelled 2 Oct'),
     ).toBeTruthy();
+    const closed = screen.getByTestId('group-closed');
+    expect(within(closed).getAllByText('Closed').length).toBeGreaterThan(0);
+    expect(within(closed).getByText('Priya Kapoor. Closed 28 Nov')).toBeTruthy();
+    expect(within(closed).queryByText('Pooja room')).toBeNull();
     fireEvent.press(within(needs).getByTestId('project-row'));
     expect(router.push).toHaveBeenCalledWith(`/record/${id(1)}`);
   });

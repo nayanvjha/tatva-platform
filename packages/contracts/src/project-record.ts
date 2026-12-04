@@ -65,6 +65,9 @@ export const ProjectEventKind = z.enum([
   'handover_line_checked',
   'handover_withdrawn',
   'handover_returned',
+  // Scenario 2 W4.03 (0122): the homeowner accepted handover and the job closed. An older build shows
+  // this as "updated".
+  'project_closed',
 ]);
 export type ProjectEventKind = z.infer<typeof ProjectEventKind>;
 
@@ -1102,6 +1105,153 @@ export function handoverPackFileName(title: string): string {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Controlled job closure (Scenario 2 W4.03, PR-3; migrations 0122, 0123)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The homeowner accepts handover, which closes the job: only from handover, only when the closure list
+ * is complete, and only against the accepted version on her screen. Closed is final (no reopen); every
+ * record stays, read only, and the handover pack stays available to both sides. Tatva AI never closes.
+ */
+export const CloseProjectBody = z
+  .object({
+    /** The accepted estimate version on the homeowner's screen; another gives ESTIMATE_STALE. */
+    accepted_estimate_version: z.number().int().min(1),
+    /** The handover pack she saw, if any: it must be the latest ready one (else ESTIMATE_STALE). */
+    pack_content_hash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+    /** The wording version she read (`handover-accept-v1`); another is VALIDATION_FAILED. */
+    wording_version: z.string().min(1).max(40),
+  })
+  .strict();
+export type CloseProjectBody = z.infer<typeof CloseProjectBody>;
+
+/** What a job needs before it can close, one row each, in this order. */
+export const ClosureItemKind = z.enum([
+  'handover_requested',
+  'estimate_accepted',
+  'line_checked',
+  'issue_accepted',
+  'milestone_confirmed',
+]);
+export type ClosureItemKind = z.infer<typeof ClosureItemKind>;
+
+/**
+ * One closure check. `id` is the line key, issue or milestone (null for the job-level rows); `status`
+ * is the line result or the issue or milestone state. A line marked not done counts as checked: it can
+ * close only because the homeowner sees it on the confirm sheet and in the hashed approval.
+ */
+export const ClosureItem = z
+  .object({
+    kind: ClosureItemKind,
+    id: id.nullable(),
+    label: z.string().max(200),
+    done: z.boolean(),
+    status: z.string().max(20).nullable(),
+  })
+  .strict();
+export type ClosureItem = z.infer<typeof ClosureItem>;
+
+/** A missing item in a 409 PROJECT_STATE `close_blocked` (ids and states only, never member text). */
+export const CloseBlockedItem = ClosureItem.pick({ kind: true, id: true, status: true }).strict();
+export type CloseBlockedItem = z.infer<typeof CloseBlockedItem>;
+
+/**
+ * `GET /projects/{id}/closure` (either side) and the answer to `POST /projects/{id}/close`. `ready` is
+ * true only in handover with every item done. `wording` is what the homeowner reads and accepts.
+ */
+export const ProjectClosure = z
+  .object({
+    project_id: id,
+    status: ProjectStatus,
+    ready: z.boolean(),
+    items: z.array(ClosureItem).max(5_000),
+    missing_count: z.number().int().min(0),
+    /** Lines marked not done; stated on the confirm sheet. */
+    not_done_count: z.number().int().min(0),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    /** The SHA-256 of the latest ready handover pack, to send back as `pack_content_hash`. */
+    latest_pack_hash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable(),
+    closed_at: isoInstant.nullable(),
+    /** The homeowner's acceptance once closed. */
+    approval: z
+      .object({
+        id,
+        approver_name: z.string().max(PROJECT_NAME_MAX),
+        decided_at: isoInstant,
+        wording_version: z.string().max(40),
+      })
+      .strict()
+      .nullable(),
+    wording_version: z.string().max(40),
+    wording: z.string().max(600),
+    /** "Tatva records what you and {professional} agreed. Tatva does not collect, hold or release money." */
+    no_money_line: z.string().max(300),
+  })
+  .strict();
+export type ProjectClosure = z.infer<typeof ProjectClosure>;
+
+/**
+ * The closure list from the handover record: the job asked for handover, an estimate agreed, every
+ * line checked (not done allowed), every snag and issue accepted, every milestone confirmed or
+ * withdrawn. Shared by the API, the console and the phone so they cannot drift.
+ */
+export function projectClosureItems(input: {
+  status: ProjectStatus;
+  accepted_estimate_version: number | null;
+  lines: readonly Pick<HandoverLine, 'line_key' | 'label' | 'result'>[];
+  issues: readonly Pick<HandoverIssue, 'id' | 'title' | 'status'>[];
+  milestones: readonly Pick<HandoverMilestone, 'id' | 'title' | 'status'>[];
+}): ClosureItem[] {
+  const out: ClosureItem[] = [
+    {
+      kind: 'handover_requested',
+      id: null,
+      label: 'Handover requested',
+      done: input.status === 'handover' || input.status === 'closed',
+      status: input.status,
+    },
+    {
+      kind: 'estimate_accepted',
+      id: null,
+      label: 'An estimate agreed',
+      done: input.accepted_estimate_version !== null,
+      status: null,
+    },
+  ];
+  for (const l of input.lines)
+    out.push({
+      kind: 'line_checked',
+      id: l.line_key,
+      label: l.label,
+      done: l.result !== null,
+      status: l.result,
+    });
+  for (const i of input.issues)
+    out.push({
+      kind: 'issue_accepted',
+      id: i.id,
+      label: i.title,
+      done: i.status === 'accepted',
+      status: i.status,
+    });
+  for (const m of input.milestones)
+    out.push({
+      kind: 'milestone_confirmed',
+      id: m.id,
+      label: m.title,
+      done: m.status === 'confirmed' || m.status === 'withdrawn',
+      status: m.status,
+    });
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Estimates
 // ---------------------------------------------------------------------------------------------
 
@@ -1380,6 +1530,8 @@ export function projectEventFallbackText(
         return `${actor} withdrew the handover request for ${title}.`;
       case 'handover_returned':
         return `${actor} added a snag, so ${title} is back in progress.`;
+      case 'project_closed':
+        return `${actor} accepted handover. ${title} is closed.`;
     }
   })();
   return `${line} ${tail}`.slice(0, 4_000);
@@ -1471,6 +1623,20 @@ export const AdminProjectRecord = z
         lines: z.array(HandoverLine).max(ESTIMATE_LINES_MAX),
         outstanding_count: z.number().int().min(0),
         latest_export_status: ProjectExportStatus.nullable(),
+      })
+      .strict()
+      .nullable(),
+    /**
+     * W4.03: the closure list, read only (staff never close or reopen, D-PR-18); null when handover was
+     * never requested. `approved_at` is the homeowner's acceptance once closed.
+     */
+    closure: z
+      .object({
+        ready: z.boolean(),
+        missing_count: z.number().int().min(0),
+        not_done_count: z.number().int().min(0),
+        items: z.array(ClosureItem).max(5_000),
+        approved_at: isoInstant.nullable(),
       })
       .strict()
       .nullable(),
