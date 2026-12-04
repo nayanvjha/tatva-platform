@@ -32,6 +32,15 @@ Railway's per-service `railway.json` files are deprecated and cannot be used by 
 
 Every service runs one replica in `asia-southeast1-eqsg3a`.
 
+## Custom console host in production (D-RW-15)
+
+The production console answers at `https://admin.tatvaenvironment.com` as well as at `edge-admin-production.up.railway.app`. It is a custom domain on the production `edge-admin` service (target port 8080), not on `web`: `edge-admin` keeps `/api/*` on the same host, so the staff cookie stays host-only and `SameSite=Strict`, and `TRUST_PROXY_HOPS=3` stays true. No code changed for it; the host lists are variables:
+
+- `web` `ADMIN_HOST`: `${{edge-admin.RAILWAY_PUBLIC_DOMAIN}},admin.tatvaenvironment.com`
+- `api` `ADMIN_ORIGINS`: `https://${{edge-admin.RAILWAY_PUBLIC_DOMAIN}},https://admin.tatvaenvironment.com`
+
+Add the domain only with its name: `railway domain admin.tatvaenvironment.com --service edge-admin --environment production --port 8080`. A bare `railway domain` generates a random `*.up.railway.app` domain. DNS for `tatvaenvironment.com` is on Vercel; the `admin` CNAME and the `_railway-verify.admin` TXT record are the ones Railway shows for the domain. The public production host (`edge`) and the staging host `app.tatvaenvironment.com` are unchanged.
+
 ## Flow
 
 1. A push to `main` runs `ci` and `images` in GitHub Actions.

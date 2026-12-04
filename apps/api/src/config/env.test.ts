@@ -33,6 +33,18 @@ describe('loadEnv', () => {
     expect(env.SETTINGS_CACHE_MS).toBe(60_000);
   });
 
+  it('reads ADMIN_ORIGINS as a list, so a custom console host can sit beside the generated one', () => {
+    const env = loadEnv({
+      ...base,
+      ADMIN_ORIGINS:
+        'https://edge-admin-production.up.railway.app, https://admin.tatvaenvironment.com',
+    });
+    expect(env.ADMIN_ORIGINS).toEqual([
+      'https://edge-admin-production.up.railway.app',
+      'https://admin.tatvaenvironment.com',
+    ]);
+  });
+
   it('fails with variable names only, never values', () => {
     try {
       loadEnv({ ...base, DATABASE_URL: 'mysql://user:hunter2@db/x', VALKEY_URL: undefined });
