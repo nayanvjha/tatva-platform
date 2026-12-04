@@ -6,6 +6,7 @@ import {
   EXPORT_QUEUE,
   MAINTENANCE_QUEUE,
   MEDIA_QUEUE,
+  NOTIFICATIONS_QUEUE,
   Storage,
 } from '@tatva/storage';
 import { Queue } from 'bullmq';
@@ -21,6 +22,8 @@ export const MAINTENANCE_JOBS = Symbol('MAINTENANCE_JOBS');
 export const AI_JOBS = Symbol('AI_JOBS');
 export const EXPORT_JOBS = Symbol('EXPORT_JOBS');
 export const CANVAS_EXPORT_JOBS = Symbol('CANVAS_EXPORT_JOBS');
+/** W4.05: the worker's notifications queue; the API produces only the email verification mail. */
+export const NOTIFICATION_JOBS = Symbol('NOTIFICATION_JOBS');
 
 @Injectable()
 class InfraShutdown implements OnApplicationShutdown {
@@ -32,6 +35,7 @@ class InfraShutdown implements OnApplicationShutdown {
     @Inject(AI_JOBS) private readonly ai: Queue,
     @Inject(EXPORT_JOBS) private readonly exports: Queue,
     @Inject(CANVAS_EXPORT_JOBS) private readonly canvasExports: Queue,
+    @Inject(NOTIFICATION_JOBS) private readonly notifications: Queue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -45,6 +49,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.ai.waitUntilReady(),
       this.exports.waitUntilReady(),
       this.canvasExports.waitUntilReady(),
+      this.notifications.waitUntilReady(),
     ]);
     await Promise.allSettled([
       this.db.close(),
@@ -54,6 +59,7 @@ class InfraShutdown implements OnApplicationShutdown {
       this.ai.close(),
       this.exports.close(),
       this.canvasExports.close(),
+      this.notifications.close(),
     ]);
   }
 }
@@ -159,6 +165,22 @@ class InfraShutdown implements OnApplicationShutdown {
         }),
     },
     {
+      // W4.05 producer: the email verification mail (one job per person, id only; the worker
+      // mints the code). Four attempts, as a notice email.
+      provide: NOTIFICATION_JOBS,
+      inject: [ENV],
+      useFactory: (env: Env): Queue =>
+        new Queue(NOTIFICATIONS_QUEUE, {
+          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+          defaultJobOptions: {
+            attempts: 4,
+            backoff: { type: 'exponential', delay: 30_000 },
+            removeOnComplete: { age: 3_600 },
+            removeOnFail: { age: 14 * 86_400 },
+          },
+        }),
+    },
+    {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.
       provide: FIELD_CRYPTO,
       inject: [ENV],
@@ -176,6 +198,7 @@ class InfraShutdown implements OnApplicationShutdown {
     AI_JOBS,
     EXPORT_JOBS,
     CANVAS_EXPORT_JOBS,
+    NOTIFICATION_JOBS,
     FIELD_CRYPTO,
   ],
 })

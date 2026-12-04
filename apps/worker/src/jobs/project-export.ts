@@ -32,6 +32,8 @@ export interface ProjectExportDeps {
   /** Tests swap the renderer to fail on purpose. */
   render?: typeof renderHandoverPdf;
   onRendered?: (result: HandoverPdfResult) => void;
+  /** W4.05: EMAIL_PROVIDER is not disabled, so NTF-40 may also queue an email row. */
+  emailNotices?: boolean;
 }
 
 class ProjectGone extends Error {
@@ -102,12 +104,16 @@ export async function runProjectExport(
         await tx`UPDATE files SET deleted_at = now() WHERE id = ${file!.id}`;
         return false;
       }
-      await emitMemberNotice(tx, {
-        userId: requester,
-        copy: ntf40HandoverPackReady(record.title, record.project_id),
-        entity: { type: 'project', id: record.project_id },
-        dedupeKey: ntf40DedupeKey(row.id),
-      });
+      await emitMemberNotice(
+        tx,
+        {
+          userId: requester,
+          copy: ntf40HandoverPackReady(record.title, record.project_id),
+          entity: { type: 'project', id: record.project_id },
+          dedupeKey: ntf40DedupeKey(row.id),
+        },
+        { email: deps.emailNotices ?? false },
+      );
       return true;
     });
     if (!ok) {

@@ -1,5 +1,6 @@
 import {
   JobFailuresSetting,
+  NoticeChannelsSetting,
   ProjectJobBackfillSetting,
   AiFxSetting,
   CreditsSetting,
@@ -427,6 +428,8 @@ export const SETTING = {
     schema: ProductionApproversSetting,
   },
   jobFailures: { key: 'ops.job_failures', schema: JobFailuresSetting },
+  /** W4.05 (seed 115): email notice codes (only narrows EMAIL_CODES), send delay, code life. */
+  noticeChannels: { key: 'notifications.channels', schema: NoticeChannelsSetting },
   // W0.03 (seed 096): new jobs must name the homeowner's home project (on after the job backfill).
   jobHomeProject: { key: 'projects.job_home_project', schema: FeatureSwitchSetting },
   projectJobBackfill: { key: 'ops.project_job_backfill', schema: ProjectJobBackfillSetting },

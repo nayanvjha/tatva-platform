@@ -137,6 +137,16 @@ async function seedEverything(): Promise<void> {
             VALUES (${erased}, 'updates', 'push', false)`;
   await sql`INSERT INTO notifications (user_id, event_code, event_group, title)
             VALUES (${erased}, 'NTF-37', 'security', 'Your account will be deleted')`;
+  // W4.05: a verified notice address and a queued email row; erasure clears the address and the
+  // row goes with its notice, so nothing can be mailed to the person afterwards.
+  await sql`UPDATE users SET email = 'erased-member@example.test', email_verified_at = now()
+             WHERE id = ${erased}`;
+  await sql`
+    WITH n AS (
+      INSERT INTO notifications (user_id, event_code, event_group, title)
+      VALUES (${erased}, 'NTF-72', 'messages', 'An estimate was updated') RETURNING id)
+    INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at)
+    SELECT id, 'email', 1, 'queued', now() + interval '1 hour' FROM n`;
   await sql`INSERT INTO notifications (user_id, actor_user_id, event_code, event_group, title)
             VALUES (${other}, ${erased}, 'NTF-10', 'messages', 'A new message')`;
   await sql`INSERT INTO analytics_events (event_id, name, schema_version, source, actor_type, user_id, occurred_at)
@@ -655,6 +665,11 @@ describe('the deletion diff (D-TC-111)', () => {
     const sql = temp.sql;
     const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
     expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
+    // W4.05: no email row of the erased person is left to send (queued ones went with the notices).
+    const emails = await sql`
+      SELECT 1 FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id
+       WHERE n.user_id = ${erased} AND d.channel = 'email'`;
+    expect(emails).toHaveLength(0);
     const [p] =
       await sql`SELECT display_name, business_name, bio FROM professionals WHERE user_id = ${erased}`;
     expect(p).toEqual({ display_name: 'Former member', business_name: null, bio: null });

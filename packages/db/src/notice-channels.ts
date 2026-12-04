@@ -4,6 +4,12 @@
  * worker's channel job). The rule itself is `channelDecision` in `@tatva/core`; this file only reads.
  * Push keeps its own reader (`pushFacts`), unchanged.
  */
+import {
+  channelDecision,
+  EMAIL_CODES,
+  EMAIL_TEMPLATE_VERSION,
+  emailChannelSettings,
+} from '@tatva/core';
 import { blockedBetweenSql } from './blocks';
 import type { SqlRunner } from './portfolio-hold';
 
@@ -172,4 +178,43 @@ export async function channelSentToday(
     [userId, channel],
   );
   return Number(row?.n ?? 0);
+}
+
+/**
+ * The email half of the outbox (W4.05), shared by the API's `NotificationService.emit` and the
+ * worker's `emitMemberNotice`: in the notice's own transaction, one queued email row when the code
+ * may go by email now, the person has a verified address and the group's email preference, consent
+ * and no block allow it. The row waits `send_delay_min` (estimate) so a person active in the app
+ * reads the notice there first; the worker's sweeper picks it up when due. The caller checks first
+ * that email is on for the service (EMAIL_PROVIDER, D-S2-4502). Returns whether a row was written.
+ */
+export async function queueEmailDelivery(
+  run: SqlRunner,
+  input: { notificationId: string; userId: string; actorUserId: string | null; code: string },
+): Promise<boolean> {
+  const entry = EMAIL_CODES[input.code];
+  if (!entry) return false;
+  const settings = emailChannelSettings(await noticeChannelsSetting(run));
+  if (!settings.codes.has(input.code)) return false;
+  const facts = await channelFacts(run, 'email', input.userId, input.actorUserId, entry.group);
+  if (!facts) return false;
+  const decision = channelDecision({
+    channel: 'email',
+    code: input.code,
+    codeAllowed: true,
+    recipientState: facts.state,
+    blocked: facts.blocked,
+    groupEnabled: facts.groupEnabled,
+    consented: facts.consented,
+    addressReady: facts.addressReady,
+  });
+  if (decision !== 'send') return false;
+  const rows = await run(
+    `INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at)
+     VALUES ($1::uuid, 'email', $2::int, 'queued', now() + make_interval(mins => $3::int))
+     ON CONFLICT (notification_id, channel) WHERE channel <> 'push' DO NOTHING
+     RETURNING id`,
+    [input.notificationId, EMAIL_TEMPLATE_VERSION, settings.sendDelayMin],
+  );
+  return rows.length > 0;
 }

@@ -61,14 +61,17 @@ import { PURGE_JOB, runPurge } from './jobs/purge';
 import {
   duePushIds,
   enqueuePush,
-  isDeadLetter,
   PUSH_CHANNEL,
-  PUSH_JOB,
   PUSH_RECEIPTS_JOB,
   PUSH_SWEEP_JOB,
-  runPushDelivery,
-  runPushReceipts,
 } from './jobs/push';
+import { EMAIL_SWEEP_JOB } from './jobs/email';
+import { notificationProcessor, onNotificationJobFailed } from './jobs/notifications-worker';
+import {
+  DisabledEmailSender,
+  type EmailSender,
+  FakeEmailSender,
+} from './notify/email/email-sender';
 import { runSitemapRefresh, SITEMAP_REFRESH_JOB } from './jobs/sitemap';
 import { runSlaCheck, runSlaSweep, VERIFICATION_SLA_SWEEP_JOB } from './jobs/verification-sla';
 import { renderCrop } from './media/crop-render';
@@ -776,16 +779,23 @@ async function main(): Promise<void> {
 
   // P11 push (P11-PLAN §6). The API writes delivery rows in the notice's transaction and NOTIFYs
   // on commit; this process enqueues them. The sweeper catches a wake-up missed while it was down.
+  // W4.05 email rows wait their delay, so only the email sweeper picks them up.
   const providers: Record<WorkerEnv['PUSH_PROVIDER'], () => PushProvider> = {
     expo: () => new ExpoPushProvider(env.EXPO_ACCESS_TOKEN),
     fake: () => new FakePushProvider(),
     disabled: () => new DisabledPushProvider(),
   };
   const pushProvider = providers[env.PUSH_PROVIDER]();
+  const emailSenders: Record<WorkerEnv['EMAIL_PROVIDER'], () => EmailSender> = {
+    fake: () => new FakeEmailSender(),
+    disabled: () => new DisabledEmailSender(),
+  };
+  const emailSender = emailSenders[env.EMAIL_PROVIDER]();
   const notifications = new Queue(QUEUE.notifications, { connection });
   for (const [name, pattern] of [
     [PUSH_SWEEP_JOB, SCHEDULE.everyMinute],
     [PUSH_RECEIPTS_JOB, SCHEDULE.every15min],
+    [EMAIL_SWEEP_JOB, SCHEDULE.everyMinute],
   ] as const) {
     await notifications.upsertJobScheduler(
       name,
@@ -809,38 +819,11 @@ async function main(): Promise<void> {
   await wake();
   const push = new Worker(
     QUEUE.notifications,
-    async (job) => {
-      if (job.name === PUSH_JOB) {
-        const { deliveryId } = job.data as { deliveryId: string };
-        const r = await runPushDelivery(db.sql, pushProvider, deliveryId);
-        log.info({ job: job.name, deliveryId, ...r }, 'push delivery');
-        return r;
-      }
-      if (job.name === PUSH_SWEEP_JOB) {
-        const added = await enqueuePush(notifications, await duePushIds(db.sql, 120));
-        if (added > 0) log.info({ job: job.name, added }, 'push sweep re-enqueued');
-        return { added };
-      }
-      if (job.name === PUSH_RECEIPTS_JOB) {
-        const result = await runPushReceipts(db.sql, pushProvider);
-        log.info({ job: job.name, ...result }, 'push receipts read');
-        return result;
-      }
-      throw new Error(`unknown job ${job.name}`);
-    },
+    notificationProcessor({ sql: db.sql, queue: notifications, pushProvider, emailSender, log }),
     { connection, concurrency: 5 },
   );
   push.on('failed', (job, err) => {
-    const final = job ? isDeadLetter(job.attemptsMade, err.name) : false;
-    if (!final) {
-      log.warn({ job: job?.name, deliveryId: job?.id, attempt: job?.attemptsMade }, 'push retry');
-      return;
-    }
-    void onFinalFailure(failDeps, QUEUE.notifications, job, err);
-    // P11.9-3 alarm: a dead letter, with how many the failed set now holds.
-    void notifications
-      .getFailedCount()
-      .then((dead) => log.error({ job: job?.name, deliveryId: job?.id, dead }, 'push dead letter'));
+    void onNotificationJobFailed({ ...failDeps, queue: notifications }, job, err);
   });
 
   // J-25 board PDF exports (A4, D-A4-30), J-39 plan drawing sheets (DS-063) and J-41 redesign PNGs
@@ -861,7 +844,11 @@ async function main(): Promise<void> {
       if (job.name === PROJECT_EXPORT_JOB) {
         const { export_id } = job.data as ProjectExportData;
         const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-        const outcome = await runProjectExport({ sql: db.sql, storage, log }, export_id, { final });
+        const outcome = await runProjectExport(
+          { sql: db.sql, storage, log, emailNotices: env.EMAIL_PROVIDER !== 'disabled' },
+          export_id,
+          { final },
+        );
         log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
         return { outcome };
       }
@@ -947,6 +934,7 @@ async function main(): Promise<void> {
     {
       queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE, CANVAS_EXPORT_QUEUE],
       push: pushProvider.name,
+      email: emailSender.name,
     },
     'worker started',
   );

@@ -783,7 +783,8 @@ export const SERVER_EVENT_PROPS = {
   notification_pref_changed: z
     .object({
       notification_key: z.enum(['messages', 'security', 'account', 'verification', 'safety']),
-      channel: z.literal('push'),
+      /** W4.05 adds email. */
+      channel: z.enum(['push', 'email']),
       enabled: z.boolean(),
     })
     .strict(),
@@ -792,8 +793,9 @@ export const SERVER_EVENT_PROPS = {
     .object({
       notification_id: id,
       notification_key: z.string().regex(/^NTF-\d{2}$/),
-      channel: z.literal('push'),
-      platform: z.enum(['android', 'ios']),
+      /** W4.05 adds email, which has no platform. */
+      channel: z.enum(['push', 'email']),
+      platform: z.enum(['android', 'ios']).optional(),
       outcome: z.enum(['sent', 'failed', 'suppressed', 'retry']),
       attempt_number: z.number().int().min(1).max(4),
     })

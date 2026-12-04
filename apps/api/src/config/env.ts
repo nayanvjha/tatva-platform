@@ -85,6 +85,13 @@ export const EnvSchema = z
      * `disabled` sends nothing (every OTP send fails closed); staging only, until DLT (D-RW-08).
      */
     SMS_PROVIDER: z.enum(['msg91', 'dev_log', 'disabled']).default('dev_log'),
+    /**
+     * W4.05 email notices (D-S2-4502): the same variable and values as the worker's. `disabled`
+     * (the default) writes no email row at all, hides the email rows on A-19 and answers 404 on the
+     * email routes. `fake` is local and test only. A real provider is added only after D-RM-10;
+     * the API never sends mail itself (the worker does, through its adapter).
+     */
+    EMAIL_PROVIDER: z.enum(['disabled', 'fake']).default('disabled'),
     /** AES-256 key (base64, 32 bytes) for TOTP seeds at rest. From Secrets Manager when deployed. */
     STAFF_SECRET_KEY: z
       .string()
@@ -205,6 +212,13 @@ export const EnvSchema = z
         code: 'custom',
         path: ['SMS_PROVIDER'],
         message: 'dev_log is allowed only in local and test',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: 'fake is allowed only in local and test',
       });
     }
     if (env.OTP_TEST_NUMBERS.length > 0 || env.OTP_TEST_CODE) {

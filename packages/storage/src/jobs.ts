@@ -281,3 +281,20 @@ export interface CatalogueIngestData {
 /** One BullMQ job per attempt and continuation (`j40-{id}-{attempt}[-c{n}]`). */
 export const catalogueIngestJobId = (jobId: string, attempt: number, continuation = 0) =>
   `j40-${jobId}-${attempt}${continuation ? `-c${continuation}` : ''}`;
+
+/**
+ * The worker's notifications queue (P11 push, W4.05 email). The API produces one job on it: the
+ * email verification mail (W4.05). Its data is the person's id and the placeholder hash the API
+ * wrote when the address was set, never the address or a code: the worker mints the code, stores
+ * only its hash and mails it, and a job whose placeholder was replaced since (a newer address or
+ * code) does nothing. One job per placeholder (jobId).
+ */
+export const NOTIFICATIONS_QUEUE = 'notifications';
+export const EMAIL_VERIFY_JOB = 'ntf-email-verify';
+export interface EmailVerifyData {
+  userId: string;
+  /** SHA-256 of a random value nobody holds (`users.email_verification_token_hash` at set time). */
+  marker: string;
+}
+export const emailVerifyJobId = (userId: string, marker: string) =>
+  `email-verify-${userId}-${marker.slice(0, 16)}`;
