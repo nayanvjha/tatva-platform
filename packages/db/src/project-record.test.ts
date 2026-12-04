@@ -713,3 +713,160 @@ describe('0117 to 0119 snag list (Scenario 2 W4.01)', () => {
     expect(await held('tatva_ai')).toBe('');
   });
 });
+
+describe('0120 and 0121 structured handover (Scenario 2 W4.02)', () => {
+  /** An active job with an accepted version 1 holding one line; returns the line key. */
+  async function accepted(): Promise<{ projectId: string; p: Pair; lineKey: string }> {
+    const p = await pair();
+    const projectId = await project(p);
+    await draft(projectId);
+    await addLine(projectId, 1, 1, '2', 50_000);
+    await send(projectId, 1);
+    await temp.sql`UPDATE project_estimates SET status = 'accepted', decided_at = now(),
+                     decided_by_user_id = ${p.homeownerId} WHERE project_id = ${projectId} AND version = 1`;
+    await temp.sql`UPDATE projects SET status = 'active', accepted_estimate_version = 1, accepted_at = now()
+                    WHERE id = ${projectId}`;
+    const [l] = await temp.sql<{ line_key: string }[]>`
+      SELECT line_key FROM project_estimate_lines WHERE project_id = ${projectId} AND version = 1`;
+    return { projectId, p, lineKey: l!.line_key };
+  }
+
+  it('adds the two tables to the Drizzle mirror, the enum values and the project columns', async () => {
+    expect(schema.W4_02_HANDOVER_TABLES).toEqual(['project_handover_lines', 'project_exports']);
+    expect(schema.ALL_TABLES).toEqual(
+      expect.arrayContaining(['project_handover_lines', 'project_exports']),
+    );
+    const kinds = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::project_event_kind))::text AS v`;
+    expect(kinds.map((k) => k.v)).toEqual(
+      expect.arrayContaining([
+        'handover_requested',
+        'handover_line_checked',
+        'handover_withdrawn',
+        'handover_returned',
+      ]),
+    );
+    const purposes = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::file_purpose))::text AS v`;
+    expect(purposes.map((r) => r.v)).toContain('project_export');
+    const cols = await temp.sql<{ column_name: string }[]>`
+      SELECT column_name FROM information_schema.columns
+       WHERE table_name = 'projects' AND column_name LIKE 'handover%' ORDER BY column_name`;
+    expect(cols.map((c) => c.column_name)).toEqual(['handover_note', 'handover_requested_at']);
+  });
+
+  it('counts a job in handover as open: a second job in the conversation is refused', async () => {
+    const { projectId, p } = await accepted();
+    await expect(
+      temp.sql`UPDATE projects SET status = 'handover' WHERE id = ${projectId}`,
+    ).rejects.toThrow(/projects_handover_ck/);
+    await temp.sql`UPDATE projects SET status = 'handover', handover_requested_at = now()
+                    WHERE id = ${projectId}`;
+    await expect(project(p, 'Bedroom')).rejects.toThrow(/projects_open_uq/);
+    await expect(
+      temp.sql`UPDATE projects SET handover_note = '' WHERE id = ${projectId}`,
+    ).rejects.toThrow(/projects_handover_note_ck/);
+    await temp.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${projectId}`;
+    await project(p, 'Bedroom');
+  });
+
+  it('checks the line result, the note and checked_at, and the line must exist in that version', async () => {
+    const { projectId, lineKey } = await accepted();
+    await expect(
+      temp.sql`INSERT INTO project_handover_lines (project_id, line_key, estimate_version)
+               VALUES (${projectId}, ${randomUUID()}, 1)`,
+    ).rejects.toThrow(/project_handover_lines_line_fkey/);
+    await expect(
+      temp.sql`INSERT INTO project_handover_lines (project_id, line_key, estimate_version)
+               VALUES (${projectId}, ${lineKey}, 2)`,
+    ).rejects.toThrow(/project_handover_lines_line_fkey/);
+    await temp.sql`INSERT INTO project_handover_lines (project_id, line_key, estimate_version)
+                   VALUES (${projectId}, ${lineKey}, 1)`;
+    await expect(
+      temp.sql`UPDATE project_handover_lines SET result = 'done', checked_at = now()
+                WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_handover_lines_result_ck/);
+    await expect(
+      temp.sql`UPDATE project_handover_lines SET result = 'as_agreed' WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_handover_lines_checked_ck/);
+    await expect(
+      temp.sql`UPDATE project_handover_lines SET note = 'Fitted' WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_handover_lines_note_ck/);
+    await expect(
+      temp.sql`UPDATE project_handover_lines SET result = 'not_done', checked_at = now(),
+                 note = ${'a'.repeat(281)} WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/project_handover_lines_note_ck/);
+    await temp.sql`UPDATE project_handover_lines SET result = 'not_done', checked_at = now(),
+                     note = 'Handle missing' WHERE project_id = ${projectId}`;
+  });
+
+  it('refuses every write to the lines of a closed job, and still lets the job itself be deleted', async () => {
+    const { projectId, lineKey } = await accepted();
+    await temp.sql`INSERT INTO project_handover_lines (project_id, line_key, estimate_version, result, checked_at)
+                   VALUES (${projectId}, ${lineKey}, 1, 'as_agreed', now())`;
+    await temp.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${projectId}`;
+    await expect(
+      temp.sql`UPDATE project_handover_lines SET result = 'changed' WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/the job is closed/);
+    await expect(
+      temp.sql`DELETE FROM project_handover_lines WHERE project_id = ${projectId}`,
+    ).rejects.toThrow(/the job is closed/);
+    const other = await accepted();
+    await temp.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${other.projectId}`;
+    await expect(
+      temp.sql`INSERT INTO project_handover_lines (project_id, line_key, estimate_version)
+               VALUES (${other.projectId}, ${other.lineKey}, 1)`,
+    ).rejects.toThrow(/the job is closed/);
+    await temp.sql`DELETE FROM projects WHERE id = ${projectId}`;
+    expect(
+      await temp.sql`SELECT 1 FROM project_handover_lines WHERE project_id = ${projectId}`,
+    ).toHaveLength(0);
+  });
+
+  it('keeps one active export per job, a hash when ready and an error code when failed', async () => {
+    const { projectId, p } = await accepted();
+    const [e] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_exports (project_id, requested_by_user_id) VALUES (${projectId}, ${p.homeownerId})
+      RETURNING id`;
+    await expect(
+      temp.sql`INSERT INTO project_exports (project_id, requested_by_user_id)
+               VALUES (${projectId}, ${p.pro.userId})`,
+    ).rejects.toThrow(/project_exports_active_uq/);
+    await expect(
+      temp.sql`UPDATE project_exports SET status = 'ready', stage = 'ready' WHERE id = ${e!.id}`,
+    ).rejects.toThrow(/project_exports_ready_ck/);
+    await expect(
+      temp.sql`UPDATE project_exports SET status = 'ready', stage = 'ready', content_hash = 'abc'
+                WHERE id = ${e!.id}`,
+    ).rejects.toThrow(/project_exports_hash_ck/);
+    await expect(
+      temp.sql`UPDATE project_exports SET status = 'failed', stage = 'failed' WHERE id = ${e!.id}`,
+    ).rejects.toThrow(/project_exports_error_ck/);
+    await expect(
+      temp.sql`UPDATE project_exports SET stage = 'printing' WHERE id = ${e!.id}`,
+    ).rejects.toThrow(/project_exports_stage_ck/);
+    await temp.sql`UPDATE project_exports SET status = 'ready', stage = 'ready', content_hash = ${'a'.repeat(64)}
+                    WHERE id = ${e!.id}`;
+    await temp.sql`INSERT INTO project_exports (project_id, requested_by_user_id)
+                   VALUES (${projectId}, ${p.pro.userId})`;
+  });
+
+  it('gives the app what handover needs, staff read only', async () => {
+    const held = async (role: string, table: string) => {
+      const got: string[] = [];
+      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const [r] = await temp.sql<{ ok: boolean }[]>`
+          SELECT has_table_privilege(${role}, ${table}, ${priv}) AS ok`;
+        if (r!.ok) got.push(priv[0]!);
+      }
+      return got.join('');
+    };
+    expect(await held('tatva_app', 'project_handover_lines')).toBe('SIUD');
+    expect(await held('tatva_app', 'project_exports')).toBe('SIU');
+    expect(await held('tatva_admin', 'project_handover_lines')).toBe('S');
+    expect(await held('tatva_admin', 'project_exports')).toBe('S');
+    expect(await held('tatva_worker', 'project_handover_lines')).toBe('SIUD');
+    expect(await held('tatva_worker', 'project_exports')).toBe('SIUD');
+    expect(await held('tatva_ai', 'project_exports')).toBe('');
+  });
+});

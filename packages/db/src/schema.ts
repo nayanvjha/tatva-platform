@@ -646,6 +646,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'spec_sample',
   // 0115 (Scenario 2 W4.04): a site photo of a job, private to the job's two people.
   'project_evidence',
+  // 0120 (Scenario 2 W4.02): the handover pack PDF of a job, private to the job's two people.
+  'project_export',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1906,6 +1908,9 @@ export const W4_04_MILESTONE_TABLES = [
 /** Scenario 2 W4.01 (0119): the snag list. */
 export const W4_01_ISSUE_TABLES = ['project_issues'] as const;
 
+/** Scenario 2 W4.02 (0121): the handover line checks and the handover pack exports. */
+export const W4_02_HANDOVER_TABLES = ['project_handover_lines', 'project_exports'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1980,6 +1985,7 @@ export const ALL_TABLES = [
   ...W3_02_SAMPLE_TABLES,
   ...W4_04_MILESTONE_TABLES,
   ...W4_01_ISSUE_TABLES,
+  ...W4_02_HANDOVER_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2699,6 +2705,11 @@ export const projectEventKind = pgEnum('project_event_kind', [
   'issue_accepted',
   'issue_reopened',
   'milestone_issue_raised',
+  // 0120 (Scenario 2 W4.02): structured handover.
+  'handover_requested',
+  'handover_line_checked',
+  'handover_withdrawn',
+  'handover_returned',
 ]);
 
 /**
@@ -2737,6 +2748,9 @@ export const projects = pgTable('projects', {
     .references(() => users.id),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
+  /** W4.02 (0121): when the professional asked for handover, and their care and warranty note. */
+  handoverRequestedAt: tstz('handover_requested_at'),
+  handoverNote: text('handover_note'),
 });
 
 /** Each version of a project's estimate (0041); frozen once it leaves draft. */
@@ -4929,6 +4943,49 @@ export const projectIssues = pgTable('project_issues', {
   startedAt: tstz('started_at'),
   fixedAt: tstz('fixed_at'),
   acceptedAt: tstz('accepted_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/**
+ * W4.02 (0121): one line of the accepted estimate checked at handover by the professional. Keyed by
+ * `line_key`; `estimate_version` is the accepted version it was taken from. Frozen once the job closes.
+ */
+export const projectHandoverLines = pgTable(
+  'project_handover_lines',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    lineKey: uuid('line_key').notNull(),
+    estimateVersion: integer('estimate_version').notNull(),
+    result: text('result'),
+    note: text('note'),
+    checkedAt: tstz('checked_at'),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.lineKey] })],
+);
+
+/** W4.02 (0121): one handover pack PDF request; one active per job; kept while the job exists. */
+export const projectExports = pgTable('project_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  stage: text('stage').notNull().default('queued'),
+  progressDone: integer('progress_done').notNull().default(0),
+  progressTotal: integer('progress_total').notNull().default(0),
+  pageCount: integer('page_count'),
+  byteSize: integer('byte_size'),
+  fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
+  contentHash: text('content_hash'),
+  errorCode: text('error_code'),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });
