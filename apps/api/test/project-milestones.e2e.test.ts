@@ -468,3 +468,65 @@ describe('the agreed timeline', () => {
     }
   });
 });
+
+describe('change versions after a date move', () => {
+  it('a new draft carries the moved date; a past agreed date does not block a change', async () => {
+    const { project, ms } = await agreed();
+    await act(project.id, ms[1]!.id, 'move', pro.token, {
+      to_date: await day(25),
+      reason: 'Material delayed by supplier',
+    }).expect(200);
+    // The first stage's date has passed by the time of the change.
+    await h.db.sql`UPDATE project_milestones SET due_date = ${await day(-3)}
+                    WHERE id = ${ms[0]!.id}`;
+    const d = Estimate.parse(
+      (
+        await call(
+          'put',
+          `/projects/${project.id}/estimates/draft`,
+          pro.token,
+          draft(undefined, 60_000),
+        ).expect(200)
+      ).body,
+    );
+    expect(d.milestones.map((m) => m.planned_date)).toEqual([
+      await day(-3),
+      await day(25),
+      await day(30),
+    ]);
+    // A phone that sends the dates of the accepted version does not undo the move.
+    const e1 = Estimate.parse(
+      (await call('get', `/projects/${project.id}/estimates/1`, pro.token).expect(200)).body,
+    );
+    await call(
+      'put',
+      `/projects/${project.id}/estimates/draft`,
+      pro.token,
+      draft(
+        e1.milestones.map((m) => ({
+          milestone_key: m.milestone_key,
+          title: m.title,
+          planned_date: m.planned_date,
+          agreed_amount_paise: m.agreed_amount_paise,
+        })),
+        60_000,
+      ),
+    ).expect(200);
+    const sent = Estimate.parse(
+      (
+        await call('post', `/projects/${project.id}/estimates/draft/send`, pro.token, {
+          change_reason: 'Higher grade cabinets',
+        }).expect(200)
+      ).body,
+    );
+    await call('post', `/projects/${project.id}/estimates/2/accept`, ho.token, {
+      version: 2,
+      total_paise: sent.total_paise,
+    }).expect(200);
+    const after = MilestoneList.parse(
+      (await call('get', `/projects/${project.id}/milestones`, pro.token).expect(200)).body,
+    ).data;
+    expect(after[1]!.due_date).toBe(await day(25));
+    expect(after[1]!.slip.moves).toBe(1);
+  });
+});

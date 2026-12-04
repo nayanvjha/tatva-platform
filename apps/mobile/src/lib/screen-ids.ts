@@ -144,6 +144,10 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'record/[id]/changes/[v]': 'PR-03',
   'record/new/[conversationId]': 'PR-10',
   'record/[id]/edit': 'PR-11',
+  // Scenario 2 W4.04: agreed milestones. PR-04 is the timeline; the milestone page is PR-04a for the
+  // homeowner and PR-12 for the professional, so it is not one fixed id.
+  'record/[id]/milestones': 'PR-04',
+  'record/[id]/milestones/[mid]': null,
   'pro/records': 'PR-13',
   record: 'PR-14',
 };

@@ -174,6 +174,17 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
         return e.cancel_code ? cancelLabel(e.cancel_code) : 'Cancelled the project';
       case 'project_updated':
         return e.fields.includes('created') ? 'Started the project' : changedText(e.fields);
+      // W4.04 agreed milestones.
+      case 'milestone_started':
+        return 'Started a milestone';
+      case 'milestone_submitted':
+        return 'Submitted a milestone for confirmation';
+      case 'milestone_confirmed':
+        return 'Confirmed a milestone';
+      case 'milestone_date_moved':
+        return 'Moved the date of a milestone';
+      case 'evidence_added':
+        return 'Added a photo';
     }
   })().replace(/,$/, '');
   return { line: `${who}: ${what}`, detail: dateTime(e.created_at) };

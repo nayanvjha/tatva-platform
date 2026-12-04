@@ -2,6 +2,8 @@ import type {
   Estimate,
   EstimateLine,
   EstimateSummary,
+  Milestone,
+  MilestoneDetail,
   Project,
   ProjectSummary,
 } from '@tatva/contracts';
@@ -85,6 +87,7 @@ export function estimate(over: Partial<Estimate> = {}): Estimate {
     updated_at: AT,
     ...over,
     lines,
+    milestones: over.milestones ?? [],
   };
 }
 
@@ -139,4 +142,36 @@ export function summary(over: Partial<ProjectSummary> = {}): ProjectSummary {
     updated_at: AT,
     ...over,
   };
+}
+
+// W4.04 agreed milestones.
+export const M1 = '00000000-0000-4000-8000-00000000b001';
+export const M2 = '00000000-0000-4000-8000-00000000b002';
+export const K1 = '00000000-0000-4000-8000-00000000c001';
+export const K2 = '00000000-0000-4000-8000-00000000c002';
+
+export function milestone(over: Partial<Milestone> = {}): Milestone {
+  return {
+    id: M1,
+    milestone_key: K1,
+    seq: 1,
+    title: 'Kitchen cabinets installed',
+    agreed_condition: 'All shutters aligned and handles fitted',
+    agreed_amount_paise: 4_000_000,
+    planned_date: '2026-12-12',
+    due_date: '2026-12-12',
+    status: 'planned',
+    note: null,
+    estimate_version: 1,
+    started_at: null,
+    submitted_at: null,
+    confirmed_at: null,
+    slip: { moves: 0, days: 0 },
+    evidence_count: 0,
+    ...over,
+  };
+}
+
+export function milestoneDetail(over: Partial<MilestoneDetail> = {}): MilestoneDetail {
+  return { ...milestone(over), date_changes: [], evidence: [], ...over };
 }

@@ -11,7 +11,8 @@ import { color, radius, size, space } from '@/theme';
 export type ProjectCardTarget =
   | { kind: 'project'; projectId: string }
   | { kind: 'changes'; projectId: string; version: number }
-  | { kind: 'editor'; projectId: string };
+  | { kind: 'editor'; projectId: string }
+  | { kind: 'milestone'; projectId: string; milestoneId: string };
 
 export interface ProjectCardView {
   title: string;
@@ -112,6 +113,42 @@ export function projectCardView(
         target: project,
       };
     }
+    // Scenario 2 W4.04: milestone cards open the milestone; never an amount on them.
+    case 'milestone_submitted':
+    case 'milestone_confirmed':
+    case 'milestone_date_moved': {
+      const name = card.milestone_title ?? card.title;
+      const target: ProjectCardTarget = card.milestone_id
+        ? { kind: 'milestone', projectId: card.project_id, milestoneId: card.milestone_id }
+        : project;
+      const title =
+        card.kind === 'milestone_submitted'
+          ? mine
+            ? CARD.milestoneSubmittedMine
+            : CARD.milestoneSubmitted(who)
+          : card.kind === 'milestone_confirmed'
+            ? mine
+              ? CARD.milestoneConfirmedMine
+              : CARD.milestoneConfirmed(who)
+            : mine
+              ? CARD.milestoneMovedMine
+              : CARD.milestoneMoved(who);
+      return {
+        title,
+        line:
+          card.kind === 'milestone_date_moved' && card.reason
+            ? `${name}. ${card.reason.slice(0, 60)}`
+            : name,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action:
+          card.kind === 'milestone_submitted' && home
+            ? CARD.milestoneConfirmAction
+            : CARD.milestoneOpen,
+        target,
+      };
+    }
     default:
       return {
         title: CARD.updated,
@@ -132,6 +169,8 @@ export function projectCardHref(target: ProjectCardTarget): string {
       return `/record/${target.projectId}/changes/${target.version}`;
     case 'editor':
       return `/record/${target.projectId}/edit`;
+    case 'milestone':
+      return `/record/${target.projectId}/milestones/${target.milestoneId}`;
     default:
       return `/record/${target.projectId}`;
   }

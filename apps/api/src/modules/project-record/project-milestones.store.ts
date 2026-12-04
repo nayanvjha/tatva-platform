@@ -63,13 +63,43 @@ export async function writeDraftMilestones(
              agreed_amount_paise bigint)`);
 }
 
-/** A new draft starts from the base version's milestones, as it does from its lines. */
+/**
+ * A new draft starts from the base version's milestones, as it does from its lines, but an agreed
+ * milestone carries its current date (a moved date stays moved when the change is accepted).
+ */
 export async function copyMilestones(tx: Tx, projectId: string, from: number, to: number) {
   await tx.execute(sql`
     INSERT INTO project_estimate_milestones (project_id, version, seq, milestone_key, title, planned_date,
                                              agreed_condition, agreed_amount_paise)
-    SELECT project_id, ${to}, seq, milestone_key, title, planned_date, agreed_condition, agreed_amount_paise
-      FROM project_estimate_milestones WHERE project_id = ${projectId} AND version = ${from}`);
+    SELECT e.project_id, ${to}, e.seq, e.milestone_key, e.title, coalesce(m.due_date, e.planned_date),
+           e.agreed_condition, e.agreed_amount_paise
+      FROM project_estimate_milestones e
+      LEFT JOIN project_milestones m
+        ON m.project_id = e.project_id AND m.milestone_key = e.milestone_key AND m.status <> 'withdrawn'
+     WHERE e.project_id = ${projectId} AND e.version = ${from}`);
+}
+
+/** The dates an agreed milestone already has: its current date and its date in the accepted version. */
+async function agreedDates(tx: Tx, projectId: string): Promise<Map<string, Set<string>>> {
+  const rows = (await tx.execute(sql`
+    SELECT m.milestone_key, to_char(m.due_date, 'YYYY-MM-DD') AS due_date,
+           to_char(e.planned_date, 'YYYY-MM-DD') AS accepted_date
+      FROM project_milestones m
+      JOIN projects p ON p.id = m.project_id
+      LEFT JOIN project_estimate_milestones e
+        ON e.project_id = m.project_id AND e.version = p.accepted_estimate_version
+       AND e.milestone_key = m.milestone_key
+     WHERE m.project_id = ${projectId} AND m.status <> 'withdrawn'`)) as unknown as {
+    milestone_key: string;
+    due_date: string;
+    accepted_date: string | null;
+  }[];
+  return new Map(
+    rows.map((r) => [
+      r.milestone_key,
+      new Set([r.due_date, ...(r.accepted_date ? [r.accepted_date] : [])]),
+    ]),
+  );
 }
 
 /** At send: the sum and order rules against the final total, and no date before today (India). */
@@ -84,7 +114,15 @@ export async function assertSendable(
   const [t] = (await tx.execute(sql`SELECT ${TODAY_IST} AS today`)) as unknown as {
     today: string;
   }[];
-  const issues = milestoneIssues(ms, totalPaise, t!.today);
+  // A change version that leaves an agreed milestone's date as it was (its current date, or the
+  // date in the accepted version) does not re-date it, so only a new milestone, or one whose date
+  // this version changes, must be today or later (D-S2-4005).
+  const kept = await agreedDates(tx, projectId);
+  const issues = milestoneIssues(ms, totalPaise);
+  const i = ms.findIndex(
+    (m) => m.planned_date < t!.today && !kept.get(m.milestone_key)?.has(m.planned_date),
+  );
+  if (i >= 0) issues.push({ path: `$.milestones[${i}].planned_date`, rule: 'date_before_send' });
   if (issues.length > 0) throw invalid(issues);
 }
 
@@ -109,8 +147,17 @@ export async function applyAcceptedMilestones(
   version: number,
   actorUserId: string,
   changeReason: string | null,
+  previousVersion: number | null,
 ): Promise<void> {
   const proposed = await loadEstimateMilestones(tx, projectId, version);
+  const before = new Map(
+    previousVersion === null
+      ? []
+      : (await loadEstimateMilestones(tx, projectId, previousVersion)).map((m) => [
+          m.milestone_key,
+          m.planned_date,
+        ]),
+  );
   const live = (await tx.execute(sql`
     SELECT id, milestone_key, status, to_char(due_date, 'YYYY-MM-DD') AS due_date
       FROM project_milestones WHERE project_id = ${projectId} AND status <> 'withdrawn'
@@ -165,7 +212,11 @@ export async function applyAcceptedMilestones(
          SET seq = ${seq}, title = ${p.title}, agreed_condition = ${p.agreed_condition},
              agreed_amount_paise = ${p.agreed_amount_paise}, estimate_version = ${version}
        WHERE id = ${was.id}`);
-    await moveTo(tx, was.id, p.planned_date, actorUserId, changeReason);
+    // The date moves only when this version changed it; a version that carries the date it was
+    // accepted with keeps any move made since (D-S2-4005).
+    if (before.get(p.milestone_key) !== p.planned_date) {
+      await moveTo(tx, was.id, p.planned_date, actorUserId, changeReason);
+    }
   }
 }
 

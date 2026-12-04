@@ -1,4 +1,4 @@
-import type { AdminProjectRecord, Estimate, EstimateLine } from '@tatva/contracts';
+import type { AdminProjectRecord, Estimate, EstimateLine, MilestoneStatus } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -72,6 +72,124 @@ const LINE_COLUMNS = [
   { key: 'rate', label: 'Rate', end: true, render: (l: EstimateLine) => inr(l.rate_paise) },
   { key: 'amount', label: 'Amount', end: true, render: (l: EstimateLine) => inr(l.amount_paise) },
 ];
+
+// ---------------------------------------------------------------------------------------------
+// W4.04 agreed milestones, read only (no photos for staff)
+
+type AdminMilestone = AdminProjectRecord['milestones'][number];
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** "12 December 2026" from "2026-12-12". */
+export function dateInWords(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
+}
+
+export const MILESTONE_STATUS_LABEL: Record<MilestoneStatus, string> = {
+  planned: 'Planned',
+  in_progress: 'In progress',
+  submitted: 'Submitted, waiting for the homeowner',
+  confirmed: 'Confirmed by the homeowner',
+  issue_raised: 'Issue raised',
+  withdrawn: 'Withdrawn by a later version',
+};
+
+/** "Moved 2 times, 22 days later in all", or "Not moved". */
+export function slipText(slip: AdminMilestone['slip']): string {
+  if (slip.moves === 0 && slip.days === 0) return 'Not moved';
+  const times = `${slip.moves} ${slip.moves === 1 ? 'time' : 'times'}`;
+  if (slip.days === 0) return `Moved ${times}, same date in all`;
+  const d = Math.abs(slip.days);
+  return `Moved ${times}, ${d} ${d === 1 ? 'day' : 'days'} ${slip.days > 0 ? 'later' : 'earlier'} in all`;
+}
+
+const MILESTONE_COLUMNS = [
+  { key: 'seq', label: 'Stage', render: (m: AdminMilestone) => m.seq },
+  {
+    key: 'title',
+    label: 'Milestone',
+    render: (m: AdminMilestone) => (
+      <span style={{ display: 'grid' }}>
+        <span>{m.title}</span>
+        {m.agreed_condition.trim() ? (
+          <span className={styles.caption}>{m.agreed_condition}</span>
+        ) : null}
+      </span>
+    ),
+  },
+  { key: 'planned', label: 'Planned', render: (m: AdminMilestone) => dateInWords(m.planned_date) },
+  { key: 'current', label: 'Current date', render: (m: AdminMilestone) => dateInWords(m.due_date) },
+  {
+    key: 'status',
+    label: 'Status',
+    render: (m: AdminMilestone) => MILESTONE_STATUS_LABEL[m.status],
+  },
+  { key: 'slip', label: 'Moves', render: (m: AdminMilestone) => slipText(m.slip) },
+  {
+    key: 'amount',
+    label: 'Agreed amount',
+    end: true,
+    render: (m: AdminMilestone) =>
+      m.agreed_amount_paise === null ? 'None' : inr(m.agreed_amount_paise),
+  },
+];
+
+/** The agreed timeline with each date history, read only. Photos stay with the two people. */
+export function MilestonesSection({ milestones }: { milestones: AdminMilestone[] }) {
+  const list = [...milestones].sort((a, b) => a.seq - b.seq);
+  const moved = list.filter((m) => m.date_changes.length > 0);
+  return (
+    <section className={styles.region} aria-label="Milestones" data-section="milestones">
+      <div className={styles.regionHead}>
+        <h2>Milestones</h2>
+        <span className={styles.small}>Read only. Photos are not shown to staff.</span>
+      </div>
+      <div className={styles.regionBody}>
+        {list.length === 0 ? (
+          <p className={styles.small}>No milestones on this project.</p>
+        ) : (
+          <div className={styles.stack}>
+            <Panel title={`Timeline (${list.length})`} table>
+              <MiniTable
+                caption="Agreed milestones"
+                columns={MILESTONE_COLUMNS}
+                rows={list}
+                rowKey={(m) => m.id}
+              />
+            </Panel>
+            {moved.map((m) => (
+              <Panel key={m.id} title={`Date history: ${m.title}`}>
+                <ul className={styles.small}>
+                  {m.date_changes.map((c) => (
+                    <li key={c.created_at}>
+                      Moved from {dateInWords(c.from_date)} to {dateInWords(c.to_date)}: {c.reason}{' '}
+                      ({dateTime(c.created_at)})
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
@@ -217,6 +335,8 @@ export function ProjectRecordView({
             )}
           </div>
         </section>
+
+        <MilestonesSection milestones={r.milestones} />
 
         <HistoryPanel
           title={COPY.history}

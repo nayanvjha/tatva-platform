@@ -1,10 +1,12 @@
 import {
   computeTotals,
   ESTIMATE_TERMS_MAX,
+  milestoneIssues,
   REASON_MAX,
   REASON_MIN,
   type Estimate,
   type EstimateLineInput,
+  type EstimateMilestoneInput,
   type GstMode,
   type ProDocument,
   type Project,
@@ -25,6 +27,7 @@ import { Select } from '@/components/Select';
 import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
+import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { formatTime } from '@/lib/dates';
 import { proToolsApi } from '@/lib/pro-tools';
@@ -40,6 +43,9 @@ import {
 import { color, radius, size, space } from '@/theme';
 import { EDITOR, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { LineSheet } from './LineSheet';
+import { asMilestoneInput, byDate, todayIst } from './milestone-api';
+import { MILESTONE } from './milestone-copy';
+import { MilestoneSheet, MilestoneTermRow } from './MilestoneParts';
 import { dayOf, ProjectHead, RoomGroups, TotalsBand } from './parts';
 
 /** The draft as the editor holds it. `saved` is whether the server already has this draft version. */
@@ -50,6 +56,8 @@ export interface WorkingDraft {
   payment_terms: string;
   gst_mode: GstMode | null;
   gst_rate_percent: number | null;
+  /** W4.04: the proposed milestones, in planned-date order, keeping each one's `milestone_key`. */
+  milestones: EstimateMilestoneInput[];
 }
 
 /** The working draft from the newest version the professional can see (D-PR1-33). */
@@ -62,7 +70,16 @@ export function workingDraftFrom(e: Estimate): WorkingDraft {
     payment_terms: e.payment_terms,
     gst_mode: e.gst_mode,
     gst_rate_percent: e.gst_rate_percent,
+    milestones: e.milestones.map(asMilestoneInput),
   };
+}
+
+/** The first milestone rule the draft breaks, as a line for the professional, or null. */
+export function milestoneProblemOf(d: WorkingDraft): string | null {
+  const issues = milestoneIssues(d.milestones, computeTotals(d.lines, d).total_paise);
+  if (issues.some((i) => i.rule === 'amounts_over_total')) return MILESTONE.overTotal;
+  if (issues.some((i) => i.rule === 'dates_out_of_order')) return MILESTONE.outOfOrder;
+  return issues.length > 0 ? MILESTONE.fixMilestones : null;
 }
 
 const GST_RATES = [5, 12, 18, 28];
@@ -120,6 +137,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
     | { kind: 'plan' }
     | { kind: 'quotation' }
     | { kind: 'send' }
+    | { kind: 'milestone'; index: number | null }
   >(null);
   const [menu, setMenu] = useState(false);
   const [flagged, setFlagged] = useState<Set<number>>(new Set());
@@ -159,6 +177,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
             payment_terms: '',
             gst_mode: null,
             gst_rate_percent: null,
+            milestones: [],
           };
       return { project, working };
     })().then(
@@ -224,6 +243,9 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       timer.current = null;
     }
     const at = rev.current;
+    // A milestone list that breaks a rule stays on the phone (absent leaves the server's as it
+    // was), so the lines still save; Send waits until it is fixed.
+    const keepMilestones = milestoneProblemOf(d) !== null;
     setSave({ kind: 'saving' });
     try {
       const e = await projectRecordApi.putDraft(id, {
@@ -231,10 +253,16 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         payment_terms: d.payment_terms,
         gst_mode: d.gst_mode,
         gst_rate_percent: d.gst_mode ? d.gst_rate_percent : null,
+        ...(keepMilestones ? {} : { milestones: d.milestones.map(asMilestoneInput) }),
       });
       savedRev.current = Math.max(savedRev.current, at);
       // Take the server's keys only if nothing changed meanwhile.
-      if (rev.current === at) setDraft(workingDraftFrom(e));
+      if (rev.current === at)
+        setDraft(
+          keepMilestones
+            ? { ...workingDraftFrom(e), milestones: d.milestones }
+            : workingDraftFrom(e),
+        );
       else if (draftRef.current) setDraft({ ...draftRef.current, saved: true, version: e.version });
       setTermsError(null);
       setBlockedLine(null);
@@ -294,6 +322,7 @@ export function EstimateEditorScreen({ id }: { id: string }) {
   const unpriced = draft.lines.map((l, i) => (l.rate_paise === 0 ? i : -1)).filter((i) => i >= 0);
   const agreed = p.accepted_estimate_version;
   const change = draft.version >= 2;
+  const milestoneIssue = milestoneProblemOf(draft);
 
   if (!open) {
     return (
@@ -331,6 +360,19 @@ export function EstimateEditorScreen({ id }: { id: string }) {
 
   const trySend = () => {
     if (draft.lines.length === 0) return;
+    if (milestoneIssue) {
+      setNote(milestoneIssue);
+      return;
+    }
+    // The server refuses a planned date before the send date (W4.04 section D); say so first.
+    if (
+      milestoneIssues(draft.milestones, totals.total_paise, todayIst()).some(
+        (i) => i.rule === 'date_before_send',
+      )
+    ) {
+      setNote(MILESTONE.datePastSend);
+      return;
+    }
     if (unpriced.length > 0) {
       setFlagged(new Set(unpriced));
       setNote(
@@ -382,6 +424,8 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         }
       } else if (prob.kind === 'rate_limited') {
         setSendError(EDITOR.rateLimited);
+      } else if (err instanceof ApiError && err.code === 'VALIDATION_FAILED') {
+        setSendError(MILESTONE.fixMilestones);
       } else {
         setSendError(EDITOR.sendFailed);
       }
@@ -399,19 +443,21 @@ export function EstimateEditorScreen({ id }: { id: string }) {
 
   const barNote = termsError
     ? EDITOR.fixTerms
-    : note
-      ? note
-      : draft.lines.length === 0
-        ? EDITOR.sendNeedsLine
-        : save.kind === 'saving'
-          ? EDITOR.saving
-          : save.kind === 'failed'
-            ? EDITOR.saveFailed
-            : unpriced.length > 0
-              ? EDITOR.unpricedCount(unpriced.length)
-              : save.kind === 'saved'
-                ? EDITOR.saved(formatTime(save.at))
-                : null;
+    : milestoneIssue
+      ? MILESTONE.fixMilestones
+      : note
+        ? note
+        : draft.lines.length === 0
+          ? EDITOR.sendNeedsLine
+          : save.kind === 'saving'
+            ? EDITOR.saving
+            : save.kind === 'failed'
+              ? EDITOR.saveFailed
+              : unpriced.length > 0
+                ? EDITOR.unpricedCount(unpriced.length)
+                : save.kind === 'saved'
+                  ? EDITOR.saved(formatTime(save.at))
+                  : null;
 
   const editing = sheet?.kind === 'line' && sheet.index !== null ? draft.lines[sheet.index]! : null;
 
@@ -550,13 +596,62 @@ export function EstimateEditorScreen({ id }: { id: string }) {
             testID="terms-field"
           />
         </View>
+        <View style={styles.milestones} testID="milestones-section">
+          <Text variant="label" accessibilityRole="header">
+            {MILESTONE.section}
+          </Text>
+          <Text variant="caption" tone="secondary">
+            {MILESTONE.sectionHelp(first)}
+          </Text>
+          {draft.milestones.length > 0 ? (
+            <View style={styles.milestoneCard}>
+              {draft.milestones.map((m, i) => (
+                <Pressable
+                  key={m.milestone_key ?? `new-${i}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${MILESTONE.edit}: ${m.title}`}
+                  onPress={() => setSheet({ kind: 'milestone', index: i })}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <MilestoneTermRow m={m} index={i} first={i === 0} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {milestoneIssue ? (
+            <Text
+              variant="caption"
+              tone="danger"
+              accessibilityLiveRegion="polite"
+              testID="milestone-issue"
+            >
+              {milestoneIssue}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={MILESTONE.add}
+            onPress={() => setSheet({ kind: 'milestone', index: null })}
+            style={({ pressed }) => [styles.addLine, pressed && styles.pressed]}
+            testID="add-milestone"
+          >
+            <Icon name="add" size={size.iconMd} color={color.textLink} />
+            <Text variant="label" style={styles.link}>
+              {MILESTONE.add}
+            </Text>
+          </Pressable>
+        </View>
         <TotalsBand totals={totals} gst={draft} by={ESTIMATE.byYou} />
       </ScrollView>
       <View style={styles.footer} testID="send-bar">
         {barNote ? (
           <Text
             variant="caption"
-            tone={save.kind === 'failed' || note || termsError ? 'danger' : 'secondary'}
+            tone={
+              save.kind === 'failed' || note || termsError || milestoneIssue
+                ? 'danger'
+                : 'secondary'
+            }
             accessibilityLiveRegion="polite"
             testID="send-note"
           >
@@ -613,6 +708,32 @@ export function EstimateEditorScreen({ id }: { id: string }) {
                   edit({ ...draft, lines: draft.lines.filter((_, i) => i !== index) });
                 }
               : undefined
+          }
+        />
+      ) : null}
+      {sheet?.kind === 'milestone' ? (
+        <MilestoneSheet
+          key={sheet.index ?? 'new'}
+          visible
+          initial={sheet.index === null ? null : (draft.milestones[sheet.index] ?? null)}
+          onClose={() => setSheet(null)}
+          onSave={(m) => {
+            const index = sheet.index;
+            const list =
+              index === null
+                ? [...draft.milestones, m]
+                : draft.milestones.map((x, i) => (i === index ? m : x));
+            setSheet(null);
+            edit({ ...draft, milestones: byDate(list) });
+          }}
+          onRemove={
+            sheet.index === null
+              ? undefined
+              : () => {
+                  const index = sheet.index;
+                  setSheet(null);
+                  edit({ ...draft, milestones: draft.milestones.filter((_, i) => i !== index) });
+                }
           }
         />
       ) : null}
@@ -783,6 +904,14 @@ const styles = StyleSheet.create({
   tool: { flexGrow: 1, flexBasis: 0, minWidth: space[80] + space[64] },
   gap8: { marginTop: space[8] },
   form: { gap: space[16], marginTop: space[20] },
+  milestones: { gap: space[8], marginTop: space[20] },
+  milestoneCard: {
+    backgroundColor: color.surfaceCard,
+    borderWidth: size.hairline,
+    borderColor: color.borderSubtle,
+    borderRadius: radius.card,
+    overflow: 'hidden',
+  },
   footer: {
     gap: space[8],
     paddingHorizontal: size.gutter,

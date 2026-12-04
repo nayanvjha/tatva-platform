@@ -828,17 +828,9 @@ export class ProjectRecordService {
         if (row.status !== 'proposed') throw state(row.status);
         await tx.execute(sql`UPDATE projects SET title = ${body.title} WHERE id = ${row.id}`);
       }
-      const draft = await this.draftOf(tx, row.id);
-      const version =
-        draft?.version ??
-        Number(
-          (
-            (await tx.execute(sql`
-              INSERT INTO project_estimates (project_id, version)
-              SELECT ${row.id}, coalesce(max(version), 0) + 1 FROM project_estimates WHERE project_id = ${row.id}
-              RETURNING version`)) as unknown as { version: number }[]
-          )[0]!.version,
-        );
+      // W4.04: a new draft starts from the newest sent version (lines and milestones), as the fills
+      // do, so a draft saved without milestones keeps the agreed ones.
+      const version = await this.ensureDraft(tx, row.id);
       const lines = body.lines.map((l) => ({ ...l, line_key: l.line_key ?? randomUUID() }));
       await this.writeLines(tx, row.id, version, lines, {
         payment_terms: body.payment_terms,
@@ -1491,7 +1483,14 @@ export class ProjectRecordService {
          WHERE id = ${row.id}`);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
       // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
-      await applyAcceptedMilestones(tx, row.id, version, me, e.change_reason);
+      await applyAcceptedMilestones(
+        tx,
+        row.id,
+        version,
+        me,
+        e.change_reason,
+        row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
+      );
       const eventId = await this.card(
         tx,
         row,

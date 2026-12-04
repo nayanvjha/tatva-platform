@@ -20,6 +20,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { MilestoneTerms } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import {
   AcceptSheet,
@@ -323,6 +324,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         <RoomGroups lines={e.lines} />
         <TotalsBand totals={totalsOf(e)} gst={e} by={homeowner ? first : ESTIMATE.byYou} />
         <TermsBox terms={e.payment_terms} by={homeowner ? name : undefined} />
+        <MilestoneTerms milestones={e.milestones} />
       </ScrollView>
       {showBar ? (
         <View style={styles.footer} testID="accept-bar">
