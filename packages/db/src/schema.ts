@@ -644,6 +644,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'drawing_issue',
   // 0111 (Scenario 2 W3.02): a photo of a physical sample, private, never sent to Tatva AI.
   'spec_sample',
+  // 0115 (Scenario 2 W4.04): a site photo of a job, private to the job's two people.
+  'project_evidence',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1889,6 +1891,14 @@ export const W3_01_SPECIFICATION_TABLES = ['spec_colours', 'spec_items'] as cons
 /** Scenario 2 W3.02 (0111): physical sample requests and recordings (decisions live in approvals). */
 export const W3_02_SAMPLE_TABLES = ['spec_samples'] as const;
 
+/** Scenario 2 W4.04 (0116): agreed milestones, their date history and photo evidence. */
+export const W4_04_MILESTONE_TABLES = [
+  'project_estimate_milestones',
+  'project_milestones',
+  'project_milestone_date_changes',
+  'project_evidence',
+] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1961,6 +1971,7 @@ export const ALL_TABLES = [
   ...AI3_12_DATASET_TABLES,
   ...W3_01_SPECIFICATION_TABLES,
   ...W3_02_SAMPLE_TABLES,
+  ...W4_04_MILESTONE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2667,6 +2678,12 @@ export const projectEventKind = pgEnum('project_event_kind', [
   'change_accepted',
   'project_cancelled',
   'project_updated',
+  // 0115 (Scenario 2 W4.04): agreed milestones.
+  'milestone_started',
+  'milestone_submitted',
+  'milestone_confirmed',
+  'milestone_date_moved',
+  'evidence_added',
 ]);
 
 /**
@@ -4806,5 +4823,76 @@ export const specSamples = pgTable('spec_samples', {
   batchRef: text('batch_ref'),
   contentHash: text('content_hash'),
   rejectReason: text('reject_reason'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Scenario 2 W4.04 (0116): milestones proposed in one estimate version, frozen with it. */
+export const projectEstimateMilestones = pgTable(
+  'project_estimate_milestones',
+  {
+    projectId: uuid('project_id').notNull(),
+    version: integer('version').notNull(),
+    seq: integer('seq').notNull(),
+    milestoneKey: uuid('milestone_key').notNull().defaultRandom(),
+    title: text('title').notNull(),
+    plannedDate: date('planned_date', { mode: 'string' }).notNull(),
+    agreedCondition: text('agreed_condition').notNull().default(''),
+    agreedAmountPaise: bigint('agreed_amount_paise', { mode: 'number' }),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version, t.seq] })],
+);
+
+/** W4.04 (0116): the agreed timeline of a job; planned_date fixed at the first accept. */
+export const projectMilestones = pgTable('project_milestones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  milestoneKey: uuid('milestone_key').notNull(),
+  seq: integer('seq').notNull(),
+  title: text('title').notNull(),
+  agreedCondition: text('agreed_condition').notNull().default(''),
+  agreedAmountPaise: bigint('agreed_amount_paise', { mode: 'number' }),
+  plannedDate: date('planned_date', { mode: 'string' }).notNull(),
+  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  status: text('status').notNull().default('planned'),
+  estimateVersion: integer('estimate_version').notNull(),
+  note: text('note'),
+  startedAt: tstz('started_at'),
+  submittedAt: tstz('submitted_at'),
+  confirmedAt: tstz('confirmed_at'),
+  withdrawnAt: tstz('withdrawn_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** W4.04 (0116): every date move of a milestone with its reason, append-only. */
+export const projectMilestoneDateChanges = pgTable('project_milestone_date_changes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  milestoneId: uuid('milestone_id')
+    .notNull()
+    .references(() => projectMilestones.id, { onDelete: 'cascade' }),
+  fromDate: date('from_date', { mode: 'string' }).notNull(),
+  toDate: date('to_date', { mode: 'string' }).notNull(),
+  reason: text('reason').notNull(),
+  changedByUserId: uuid('changed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** W4.04 (0116): a photo on exactly one milestone or estimate line of a job. */
+export const projectEvidence = pgTable('project_evidence', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  milestoneId: uuid('milestone_id').references(() => projectMilestones.id, { onDelete: 'cascade' }),
+  lineKey: uuid('line_key'),
+  fileId: uuid('file_id')
+    .notNull()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  uploadedByUserId: uuid('uploaded_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  caption: text('caption'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });

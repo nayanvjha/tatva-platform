@@ -62,6 +62,7 @@ import {
   isOpen,
   loadEstimate,
   loadEstimates,
+  loadEstimateMilestones,
   loadLines,
   loadProject,
   PROJECT_JOINS,
@@ -76,14 +77,22 @@ import {
   type ProjectRow,
   type SummaryRow,
 } from './project-record.views';
+import {
+  applyAcceptedMilestones,
+  assertSendable,
+  copyMilestones,
+  writeDraftMilestones,
+} from './project-milestones.store';
 
 const HOUR_S = 3_600;
-const DAY_S = 86_400;
+export const DAY_S = 86_400;
 /** Fallbacks when `limits.rate` does not hold the key (seed 032 adds them; estimates, D-PR1-20). */
 const DEFAULT_LIMITS = {
   project_create_per_day: 10,
   estimate_send_per_hour: 6,
   project_nudge_per_day: 1,
+  // W4.04: a reminder of one submitted milestone, per milestone (no seed; staff may add the key).
+  milestone_nudge_per_day: 1,
 } as const;
 
 /** The parts of a stored design scene a fill reads; the rest of the scene is not this module's. */
@@ -151,7 +160,8 @@ export class ProjectRecordService {
   // -------------------------------------------------------------------------------------------
   // Switch, seats and state
 
-  private async assertOn(): Promise<void> {
+  /** Also used by ProjectMilestonesService (W4.04). */
+  async assertOn(): Promise<void> {
     const flag = await this.settings.get(
       SETTING.projectRecordFeatures.key,
       SETTING.projectRecordFeatures.schema,
@@ -159,7 +169,8 @@ export class ProjectRecordService {
     if (!flag.enabled) throw new ApiError('NOT_FOUND');
   }
 
-  private async limit(key: keyof typeof DEFAULT_LIMITS): Promise<number> {
+  /** Also used by ProjectMilestonesService (W4.04). */
+  async limit(key: keyof typeof DEFAULT_LIMITS): Promise<number> {
     const limits = (await this.settings.get(
       SETTING.rateLimits.key,
       SETTING.rateLimits.schema,
@@ -172,8 +183,9 @@ export class ProjectRecordService {
    * The project for one of its two people. `seat` limits a route to one side: the other side reads
    * NOT_FOUND, as a stranger does. On routes either side may use, the active role must be the seat
    * (ROLE_REQUIRED), as conversations do.
+   * Also used by ProjectMilestonesService (W4.04).
    */
-  private async project(
+  async project(
     runner: Runner,
     actor: UserActor,
     id: string,
@@ -189,8 +201,11 @@ export class ProjectRecordService {
     return { row, side };
   }
 
-  /** Writes need an open project, no block between the pair and both people still members. */
-  private assertWritable(row: ProjectRow) {
+  /**
+   * Writes need an open project, no block between the pair and both people still members. Also used
+   * by ProjectMilestonesService (W4.04).
+   */
+  assertWritable(row: ProjectRow) {
     if (row.blocked) throw state('frozen');
     if (!isOpen(row.status)) throw state(row.status);
     if (row.ho_status === 'deleted' || row.pro_deleted || row.pro_user_status === 'deleted') {
@@ -215,7 +230,11 @@ export class ProjectRecordService {
   private async estimateOut(runner: Runner, projectId: string, version: number): Promise<Estimate> {
     const e = await loadEstimate(runner, projectId, version);
     if (!e) throw new ApiError('NOT_FOUND');
-    return toEstimate(e, await loadLines(runner, projectId, version));
+    return toEstimate(
+      e,
+      await loadLines(runner, projectId, version),
+      await loadEstimateMilestones(runner, projectId, version),
+    );
   }
 
   // -------------------------------------------------------------------------------------------
@@ -314,7 +333,8 @@ export class ProjectRecordService {
   }
 
   /** A history row with no card (project_updated). */
-  private async history(
+  /** Also used by ProjectMilestonesService (W4.04). */
+  async history(
     tx: Tx,
     projectId: string,
     kind: ProjectEventKind,
@@ -330,14 +350,25 @@ export class ProjectRecordService {
    * The history row and its `project_event` card (D-PR1-05). The event id is chosen first so the card can
    * name it and the row can name its message in one insert each (the API may not update history). The card
    * moves the inbox order and the actor's read marker, as every other card.
+   * Also used by ProjectMilestonesService (W4.04).
    */
-  private async card(
+  async card(
     tx: Tx,
     row: ProjectRow,
     side: ProjectSide,
     actorUserId: string,
     kind: ProjectEventKind,
-    extra: Pick<ProjectEventCardPayload, 'version' | 'total_paise' | 'reason' | 'cancel_code'>,
+    extra: Pick<
+      ProjectEventCardPayload,
+      | 'version'
+      | 'total_paise'
+      | 'reason'
+      | 'cancel_code'
+      | 'milestone_id'
+      | 'milestone_title'
+      | 'from_date'
+      | 'to_date'
+    >,
     payload: Record<string, unknown>,
   ): Promise<string> {
     const eventId = randomUUID();
@@ -371,7 +402,8 @@ export class ProjectRecordService {
     return eventId;
   }
 
-  private async notify(
+  /** Also used by ProjectMilestonesService (W4.04). */
+  async notify(
     tx: Tx,
     row: ProjectRow,
     to: ProjectSide,
@@ -388,11 +420,13 @@ export class ProjectRecordService {
     });
   }
 
-  private async touch(tx: Tx, projectId: string) {
+  /** Also used by ProjectMilestonesService (W4.04). */
+  async touch(tx: Tx, projectId: string) {
     await tx.execute(sql`UPDATE projects SET updated_at = now() WHERE id = ${projectId}`);
   }
 
-  private rateLimited(oldest: string | null, windowS: number): ApiError {
+  /** Also used by ProjectMilestonesService (W4.04). */
+  rateLimited(oldest: string | null, windowS: number): ApiError {
     const until = oldest ? new Date(oldest).getTime() + windowS * 1000 : Date.now();
     const retry = Math.max(1, Math.ceil((until - Date.now()) / 1000));
     return new ApiError('RATE_LIMITED', { retry_after_s: retry }, undefined, {
@@ -636,7 +670,11 @@ export class ProjectRecordService {
     await this.assertOn();
     const { row, side } = await this.project(this.db.db, actor, id);
     const e = await this.visibleEstimate(this.db.db, row, side, version);
-    return toEstimate(e, await loadLines(this.db.db, row.id, version));
+    return toEstimate(
+      e,
+      await loadLines(this.db.db, row.id, version),
+      await loadEstimateMilestones(this.db.db, row.id, version),
+    );
   }
 
   /**
@@ -712,6 +750,7 @@ export class ProjectRecordService {
         SELECT project_id, ${version}, line_no, line_key, room, kind, label, quantity, unit, rate_paise,
                amount_paise, spec, source
           FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${base.version}`);
+      await copyMilestones(tx, projectId, base.version, version);
     } else {
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`);
@@ -789,23 +828,23 @@ export class ProjectRecordService {
         if (row.status !== 'proposed') throw state(row.status);
         await tx.execute(sql`UPDATE projects SET title = ${body.title} WHERE id = ${row.id}`);
       }
-      const draft = await this.draftOf(tx, row.id);
-      const version =
-        draft?.version ??
-        Number(
-          (
-            (await tx.execute(sql`
-              INSERT INTO project_estimates (project_id, version)
-              SELECT ${row.id}, coalesce(max(version), 0) + 1 FROM project_estimates WHERE project_id = ${row.id}
-              RETURNING version`)) as unknown as { version: number }[]
-          )[0]!.version,
-        );
+      // W4.04: a new draft starts from the newest sent version (lines and milestones), as the fills
+      // do, so a draft saved without milestones keeps the agreed ones.
+      const version = await this.ensureDraft(tx, row.id);
       const lines = body.lines.map((l) => ({ ...l, line_key: l.line_key ?? randomUUID() }));
       await this.writeLines(tx, row.id, version, lines, {
         payment_terms: body.payment_terms,
         gst_mode: body.gst_mode,
         gst_rate_percent: body.gst_rate_percent,
       });
+      // W4.04: absent leaves the draft's milestones as they are (installed apps send none).
+      if (body.milestones !== undefined) {
+        const totals = computeTotals(lines, {
+          gst_mode: body.gst_mode,
+          gst_rate_percent: body.gst_rate_percent,
+        });
+        await writeDraftMilestones(tx, row.id, version, body.milestones, totals.total_paise);
+      }
       return this.estimateOut(tx, row.id, version);
     });
   }
@@ -1302,6 +1341,8 @@ export class ProjectRecordService {
         throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'change_reason' });
       }
       screen(reason);
+      // W4.04: the milestones keep their rules against the final total and the send date.
+      await assertSendable(tx, row.id, draft.version, Number(draft.total_paise));
       const limit = await this.limit('estimate_send_per_hour');
       const [sent] = (await tx.execute(sql`
         SELECT count(*)::int AS n, ${sql.raw('to_char(min(sent_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
@@ -1441,6 +1482,15 @@ export class ProjectRecordService {
         UPDATE projects SET status = 'active', accepted_estimate_version = ${version}, accepted_at = now()
          WHERE id = ${row.id}`);
       await this.recordEstimate(tx, row, me, version, Number(e.total_paise), 'approved');
+      // W4.04: the accepted version's milestones become the agreed timeline, in this transaction.
+      await applyAcceptedMilestones(
+        tx,
+        row.id,
+        version,
+        me,
+        e.change_reason,
+        row.accepted_estimate_version === null ? null : Number(row.accepted_estimate_version),
+      );
       const eventId = await this.card(
         tx,
         row,

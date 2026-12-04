@@ -21,6 +21,8 @@ export const ApprovalSubjectKind = z.enum([
   'drawing_issue',
   /** Scenario 2 W3.02: a physical sample of a specification line (scope `material`, version 1). */
   'sample',
+  /** Scenario 2 W4.04: the homeowner's confirm of an agreed milestone (scope `execution`). */
+  'milestone',
 ]);
 export type ApprovalSubjectKind = z.infer<typeof ApprovalSubjectKind>;
 export const ApprovalScope = z.enum(['commercial', 'design', 'execution', 'material']);

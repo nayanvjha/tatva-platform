@@ -22,6 +22,15 @@ import {
   ProjectList,
   ProjectListQuery,
   SendEstimateBody,
+  AddEvidenceBody,
+  ConfirmMilestoneBody,
+  MilestoneDetail,
+  MilestoneList,
+  MoveMilestoneBody,
+  NudgeProjectBody,
+  ProjectEvidence,
+  StartMilestoneBody,
+  SubmitMilestoneBody,
 } from '../project-record';
 import { z } from '../zod';
 
@@ -292,11 +301,88 @@ export function registerProjectRecord(
       'The professional reminds the homeowner of an estimate waiting for them (a notice, no card; once a day)',
     tags,
     security,
-    request: { params: pid },
+    request: { params: pid, body: json(NudgeProjectBody) },
     responses: {
       204: { description: 'Reminder written', headers: requestIdHeader },
       ...common,
       409: error('PROJECT_STATE (nothing waits on the homeowner, or the pair is blocked)'),
+    },
+  });
+  // Scenario 2 W4.04 agreed milestones (PR-2). An agreed amount is written down, never a payment.
+  const milestoneList = registry.register('MilestoneList', MilestoneList);
+  const milestoneDetail = registry.register('MilestoneDetail', MilestoneDetail);
+  const pm = z.object({ id: z.uuid(), mid: z.uuid() });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/milestones',
+    operationId: 'listMilestones',
+    summary: 'Either side reads the agreed timeline with slip summaries and photo counts',
+    tags,
+    security,
+    request: { params: pid },
+    responses: { 200: ok('The milestones in order', milestoneList), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/milestones/{mid}',
+    operationId: 'getMilestone',
+    summary: 'Either side reads one milestone with its date history and photos',
+    tags,
+    security,
+    request: { params: pm },
+    responses: { 200: ok('The milestone', milestoneDetail), ...common },
+  });
+  for (const [action, body, summary, who] of [
+    ['start', StartMilestoneBody, 'The professional starts a planned milestone', 'professional'],
+    [
+      'submit',
+      SubmitMilestoneBody,
+      'The professional submits a milestone for the homeowner to confirm',
+      'professional',
+    ],
+    [
+      'confirm',
+      ConfirmMilestoneBody,
+      'The homeowner confirms a submitted milestone (an approvals row; a repeat answers the confirmed milestone)',
+      'homeowner',
+    ],
+    [
+      'move',
+      MoveMilestoneBody,
+      'The professional moves the current date with a reason (date history, append-only)',
+      'professional',
+    ],
+  ] as const) {
+    registry.registerPath({
+      method: 'post',
+      path: `/projects/{id}/milestones/{mid}/${action}`,
+      operationId: `${action}Milestone`,
+      summary: `${summary} (${who} only; the other side reads NOT_FOUND)`,
+      tags,
+      security,
+      request: { params: pm, body: json(body) },
+      responses: {
+        200: ok('The milestone', milestoneDetail),
+        ...common,
+        ...writes,
+        400: error('VALIDATION_FAILED'),
+      },
+    });
+  }
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/evidence',
+    operationId: 'addProjectEvidence',
+    summary:
+      'Either side links its own project_evidence photo to a milestone or an estimate line of the job',
+    tags,
+    security,
+    request: { params: pid, body: json(AddEvidenceBody) },
+    responses: {
+      201: ok('The evidence row', registry.register('ProjectEvidence', ProjectEvidence)),
+      ...common,
+      ...writes,
+      400: error('VALIDATION_FAILED (wrong purpose, not the caller own file, unknown target)'),
     },
   });
   // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.

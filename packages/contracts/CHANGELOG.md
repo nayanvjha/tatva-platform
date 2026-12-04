@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.04, agreed milestones; version bump at merge)
+
+- Additive only. `project-record.ts`: `MilestoneStatus`, `EstimateMilestoneInput`,
+  `EstimateMilestone`, `milestoneIssues`, `daysBetween`, `MilestoneSlip`, `MilestoneDateChange`,
+  `MilestoneEvidence`, `Milestone`, `MilestoneList`, `MilestoneDetail`, `StartMilestoneBody`,
+  `SubmitMilestoneBody`, `ConfirmMilestoneBody`, `MoveMilestoneBody`, `AddEvidenceBody`,
+  `ProjectEvidence`, `NudgeProjectBody`. `EstimateDraftBody.milestones` (optional),
+  `Estimate.milestones`, `AdminProjectRecord.milestones`. `ProjectEventKind` gains
+  `milestone_started`, `milestone_submitted`, `milestone_confirmed`, `milestone_date_moved`,
+  `evidence_added`; `ProjectEventCardPayload` gains optional `milestone_id`, `milestone_title`,
+  `from_date`, `to_date`. `approvals.ts`: subject kind `milestone`. `files.ts`: purpose
+  `project_evidence`. Events `milestone_submitted`, `milestone_confirmed`, `milestone_date_moved`.
+- Routes: `GET /projects/{id}/milestones`, `GET /projects/{id}/milestones/{mid}`,
+  `POST /projects/{id}/milestones/{mid}/start|submit|move|confirm`, `POST /projects/{id}/evidence`;
+  `POST /projects/{id}/nudge` takes an optional body `{ milestone_id }`.
+
 ## Unreleased (3 December 2026, Scenario 2 W3.07, estimate staleness; version bump at merge)
 
 - Additive only. `project-record.ts`: `StaleLine`, `StaleSpec`, `EstimateStaleness`.

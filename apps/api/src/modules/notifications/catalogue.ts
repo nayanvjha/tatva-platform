@@ -397,4 +397,51 @@ export const NTF = {
       : 'Open it to see the reason and record a new sample.',
     deepLink: `/plans/${planId}`,
   }),
+  /**
+   * Scenario 2 W4.04: agreed milestones. Names, the job title and the milestone title only; never an
+   * amount, and never anything that says money moves (D-PR-01). Each opens the milestone.
+   * `milestoneSubmitted` is also the once-a-day nudge of a submitted milestone.
+   */
+  milestoneSubmitted: (
+    proName: string,
+    milestoneTitle: string,
+    projectId: string,
+    milestoneId: string,
+    nudge = false,
+  ): InAppCopy => ({
+    code: 'NTF-93',
+    group: 'messages',
+    priority: 'high',
+    title: nudge
+      ? `${proName} is waiting for you to confirm ${milestoneTitle}`
+      : `${proName} submitted ${milestoneTitle} for confirmation`,
+    body: 'Open it to see the photos and confirm.',
+    deepLink: `/record/${projectId}/milestones/${milestoneId}`,
+  }),
+  milestoneConfirmed: (
+    homeownerName: string,
+    milestoneTitle: string,
+    projectId: string,
+    milestoneId: string,
+  ): InAppCopy => ({
+    code: 'NTF-94',
+    group: 'messages',
+    priority: 'normal',
+    title: `${homeownerName} confirmed ${milestoneTitle}`,
+    body: null,
+    deepLink: `/record/${projectId}/milestones/${milestoneId}`,
+  }),
+  milestoneDateMoved: (
+    proName: string,
+    milestoneTitle: string,
+    projectId: string,
+    milestoneId: string,
+  ): InAppCopy => ({
+    code: 'NTF-95',
+    group: 'messages',
+    priority: 'normal',
+    title: `${proName} moved the date of ${milestoneTitle}`,
+    body: 'Open it to see the new date and the reason.',
+    deepLink: `/record/${projectId}/milestones/${milestoneId}`,
+  }),
 };

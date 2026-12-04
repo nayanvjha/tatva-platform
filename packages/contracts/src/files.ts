@@ -62,6 +62,9 @@ export const FilePurpose = z.enum([
   // Scenario 2 W3.02 (0111): a photo of a physical sample taken at site by a plan writer; private,
   // read by the plan's members through a short signed link, never moderated, never sent to Tatva AI.
   'spec_sample',
+  // Scenario 2 W4.04 (0115): a site photo of a job, added by either person of the job; private,
+  // read by the job's two people through a short signed link, never moderated, never sent to Tatva AI.
+  'project_evidence',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 

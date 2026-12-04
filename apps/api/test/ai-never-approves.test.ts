@@ -20,9 +20,10 @@ const AI_CODE = [
   ...files(join(SRC, 'modules', 'workspace')),
   ...files(join(SRC, 'modules', 'design')).filter((f) => /orchestrat/.test(f)),
 ];
-// W3.02: nor the samples service (a sample photo never reaches Tatva AI, D-RW-01).
+// W3.02: nor the samples service (a sample photo never reaches Tatva AI, D-RW-01); W4.04: nor the
+// milestone service or a job's evidence photos.
 const REACHES =
-  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample/;
+  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample|project-milestones\.service|ProjectMilestonesService|project_evidence/;
 
 describe('Tatva AI never approves (AC-08)', () => {
   it('scans the Tatva AI modules and the design orchestrator', () => {
@@ -42,6 +43,8 @@ describe('Tatva AI never approves (AC-08)', () => {
       .sort();
     expect(writers).toEqual([
       'modules/plan-estimates/plan-quotes.service.ts',
+      // W4.04: the homeowner's milestone confirm.
+      'modules/project-record/project-milestones.service.ts',
       'modules/project-record/project-record.service.ts',
       'modules/projects/redesign-approval.service.ts',
       'modules/site-visits/site-visits.service.ts',

@@ -123,6 +123,42 @@ describe('project cards', () => {
     });
   });
 
+  it('W4.04 milestone cards open the milestone and carry no amount', () => {
+    const mid = '22222222-2222-4222-8222-222222222222';
+    const sub = projectCardView(
+      card('milestone_submitted', { milestone_id: mid, milestone_title: 'Carcass installed' }),
+      'homeowner',
+      false,
+      'Ankit',
+    );
+    expect(sub).toMatchObject({
+      title: 'Ankit submitted a milestone for confirmation',
+      line: 'Carcass installed',
+      amount: null,
+      action: 'See and confirm',
+    });
+    expect(projectCardHref(sub.target)).toMatch(new RegExp(`/milestones/${mid}$`));
+    const moved = projectCardView(
+      card('milestone_date_moved', {
+        milestone_id: mid,
+        milestone_title: 'Carcass installed',
+        reason: 'Material delayed by supplier',
+      }),
+      'homeowner',
+      false,
+      'Ankit',
+    );
+    expect(moved.line).toBe('Carcass installed. Material delayed by supplier');
+    expect(
+      projectCardView(
+        card('milestone_confirmed', { milestone_id: mid }),
+        'professional',
+        false,
+        'Priya',
+      ).title,
+    ).toBe('Priya confirmed a milestone');
+  });
+
   it('estimate sent after a decline reads as a new estimate', () => {
     expect(
       projectCardView(card('estimate_sent', { version: 2 }), 'homeowner', false, 'Ankit'),

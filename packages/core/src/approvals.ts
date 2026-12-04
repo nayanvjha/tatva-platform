@@ -32,6 +32,8 @@ export const APPROVAL_SUBJECT_KINDS = [
   'drawing_issue',
   // Scenario 2 W3.02: a physical sample of a specification line (scope `material`).
   'sample',
+  // Scenario 2 W4.04: the homeowner's confirm of an agreed milestone (scope `execution`).
+  'milestone',
 ] as const;
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number];
 
@@ -216,5 +218,37 @@ export function sampleSnapshot(s: {
     line_id: id(s.line_id),
     file_id: id(s.file_id),
     line_hash: s.line_hash.toLowerCase(),
+  };
+}
+
+/**
+ * Scenario 2 W4.04: the words a homeowner reads before confirming a milestone, with the fixed
+ * no-money line (D-PR-01): Tatva records the confirmation and moves no money.
+ */
+export const MILESTONE_CONFIRM_WORDING_VERSION = 'milestone-confirm-v1';
+export const milestoneConfirmWording = (title: string) =>
+  `I confirm that ${title} is done as agreed. Tatva records this confirmation; no money moves through Tatva.`;
+
+/** W4.04: a milestone as confirmed: its agreed terms, its current date and its photos (sorted). */
+export function milestoneSnapshot(s: {
+  milestone_id: string;
+  job_id: string;
+  estimate_version: number;
+  title: string;
+  agreed_condition: string;
+  agreed_amount_paise: number | null;
+  due_date: string;
+  evidence_file_ids: readonly string[];
+}) {
+  return {
+    kind: 'milestone' as const,
+    milestone_id: id(s.milestone_id),
+    job_id: id(s.job_id),
+    estimate_version: s.estimate_version,
+    title: s.title,
+    agreed_condition: s.agreed_condition,
+    agreed_amount_paise: s.agreed_amount_paise,
+    due_date: s.due_date,
+    evidence_file_ids: s.evidence_file_ids.map((f) => id(f)).sort(),
   };
 }

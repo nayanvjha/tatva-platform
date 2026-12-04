@@ -68,6 +68,7 @@ function estimate(
     ...gst,
     ...computeTotals(lines, gst),
     lines,
+    milestones: [],
     sent_at: '2026-11-06T05:00:00.000Z',
     decided_at:
       status === 'accepted' || status === 'superseded' ? '2026-11-06T09:00:00.000Z' : null,
@@ -113,6 +114,53 @@ const record = AdminProjectRecord.parse({
   frozen: false,
   has_draft: true,
   estimates: [v1, v2],
+  milestones: [
+    {
+      id: id(31),
+      milestone_key: id(32),
+      seq: 1,
+      title: 'Kitchen cabinets installed',
+      agreed_condition: 'All shutters aligned',
+      agreed_amount_paise: 4_000_000,
+      planned_date: '2026-12-12',
+      due_date: '2027-01-03',
+      status: 'submitted',
+      note: null,
+      estimate_version: 1,
+      started_at: '2026-12-01T05:00:00.000Z',
+      submitted_at: '2026-12-20T05:00:00.000Z',
+      confirmed_at: null,
+      slip: { moves: 1, days: 22 },
+      evidence_count: 4,
+      date_changes: [
+        {
+          from_date: '2026-12-12',
+          to_date: '2027-01-03',
+          reason: 'Laminate delivery late',
+          created_at: '2026-12-10T05:00:00.000Z',
+        },
+      ],
+    },
+    {
+      id: id(33),
+      milestone_key: id(34),
+      seq: 2,
+      title: 'Handover',
+      agreed_condition: '',
+      agreed_amount_paise: null,
+      planned_date: '2027-01-20',
+      due_date: '2027-01-20',
+      status: 'planned',
+      note: null,
+      estimate_version: 1,
+      started_at: null,
+      submitted_at: null,
+      confirmed_at: null,
+      slip: { moves: 0, days: 0 },
+      evidence_count: 0,
+      date_changes: [],
+    },
+  ],
   events: [
     {
       id: id(11),
@@ -257,6 +305,32 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     }
   });
 
+  it('draws the agreed milestones read only: dates in words, status, slip, date history, no photos', () => {
+    const out = view(null);
+    const at = out.indexOf('data-section="milestones"');
+    expect(at).toBeGreaterThan(0);
+    const part = out.slice(at);
+    expect(part).toContain('Kitchen cabinets installed');
+    expect(part).toContain('12 December 2026');
+    expect(part).toContain('3 January 2027');
+    expect(part).toContain('Submitted, waiting for the homeowner');
+    expect(part).toContain('Moved 1 time, 22 days later in all');
+    expect(part).toContain('Not moved');
+    expect(part).toContain(model.inr(4_000_000));
+    expect(part).toContain('Moved from 12 December 2026 to 3 January 2027: Laminate delivery late');
+    expect(part).not.toMatch(/<img\b/);
+    expect(part).not.toMatch(/pay now|amount due|\brelease\b|escrow|\bpaid\b/i);
+    const empty = html(
+      <ProjectRecordView
+        record={{ ...record, milestones: [] }}
+        version={null}
+        onVersion={() => undefined}
+        reason={null}
+      />,
+    );
+    expect(empty).toContain('No milestones on this project.');
+  });
+
   it('shows a mismatch between stored totals and the lines as a fact', () => {
     const out = html(<EstimateVersion estimate={{ ...v2, total_paise: v2.total_paise + 1 }} />);
     expect(out).toContain('The stored totals differ from the sum of the lines. Shown as stored.');
@@ -338,6 +412,8 @@ describe('ADM-PR-01 copy (33-PROJECT-RECORD/02 section 3)', () => {
     const rendered = [view(1), view(2)].join('\n');
     for (const text of [...files, rendered]) {
       expect(text).not.toMatch(/escrow|protected|guaranteed|secure payment|\bpaid\b|due to tatva/i);
+      // W4.04: an agreed amount is never asked for or let go.
+      expect(text).not.toMatch(/pay now|amount due/i);
       expect(text).not.toContain('—');
     }
   });

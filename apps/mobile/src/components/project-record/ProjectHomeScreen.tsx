@@ -31,6 +31,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
 
 type Load =
@@ -62,9 +63,9 @@ export function headMeta(p: Project): string | null {
 /**
  * PR-01 Project home (sheet "PR-01", both seats; the professional's face is the same layout, D-PR1-40):
  * the header, the "Needs you" strip with only what waits on the viewer, tabs Estimate and Files (Files is
- * an empty state in PR-1; no Milestones or Issues tab, D-PR1-19), the design and board rows, and the
- * overflow with Cancel project. Strangers and a switched-off feature both see "This project is not
- * available" (D-PR-17). Offline, what is loaded stays readable.
+ * an empty state in PR-1; no Milestones or Issues tab, D-PR1-19), the design and board rows (W4.04 adds
+ * a Milestones row once an estimate is accepted), and the overflow with Cancel project. Strangers and
+ * a switched-off feature both see "This project is not available" (D-PR-17). Offline, what is loaded stays readable.
  */
 export function ProjectHomeScreen({ id }: { id: string }) {
   const offline = useIsOffline();
@@ -273,6 +274,15 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         </View>
       ) : null}
       <View style={styles.links}>
+        {p.accepted_estimate_version !== null ? (
+          <ListRow
+            icon="checklist"
+            title={MILESTONE.title}
+            supporting={MILESTONE.openSub}
+            onPress={() => go(`/record/${p.id}/milestones`)}
+            testID="milestones-row"
+          />
+        ) : null}
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow

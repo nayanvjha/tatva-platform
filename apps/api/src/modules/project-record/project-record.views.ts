@@ -2,6 +2,7 @@ import {
   FORMER_PROFESSIONAL_NAME,
   type Estimate,
   type EstimateLine,
+  type EstimateMilestone,
   type EstimateSummary,
   type LineSource,
   type LineSpec,
@@ -220,7 +221,30 @@ export function toSummary(e: EstimateRow): EstimateSummary {
   };
 }
 
-export function toEstimate(e: EstimateRow, lines: EstimateLine[]): Estimate {
+/** W4.04: the milestones proposed with one estimate version, in order. */
+export async function loadEstimateMilestones(
+  runner: Runner,
+  projectId: string,
+  version: number,
+): Promise<EstimateMilestone[]> {
+  const rows = (await runner.execute(sql`
+    SELECT seq, milestone_key, title, to_char(planned_date, 'YYYY-MM-DD') AS planned_date,
+           agreed_condition, agreed_amount_paise
+      FROM project_estimate_milestones WHERE project_id = ${projectId} AND version = ${version}
+     ORDER BY seq`)) as unknown as (Omit<EstimateMilestone, 'agreed_amount_paise'> & {
+    agreed_amount_paise: string | number | null;
+  })[];
+  return rows.map((r) => ({
+    ...r,
+    agreed_amount_paise: r.agreed_amount_paise === null ? null : Number(r.agreed_amount_paise),
+  }));
+}
+
+export function toEstimate(
+  e: EstimateRow,
+  lines: EstimateLine[],
+  milestones: EstimateMilestone[],
+): Estimate {
   return {
     version: e.version,
     status: e.status,
@@ -232,6 +256,7 @@ export function toEstimate(e: EstimateRow, lines: EstimateLine[]): Estimate {
     gst_paise: e.gst_paise === null ? null : Number(e.gst_paise),
     total_paise: Number(e.total_paise),
     lines,
+    milestones,
     sent_at: isoOrNull(e.sent_at),
     decided_at: isoOrNull(e.decided_at),
     created_at: e.created_at,
