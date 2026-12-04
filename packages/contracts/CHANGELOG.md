@@ -2,6 +2,26 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.03, controlled job closure; version bump at merge)
+
+- Additive for the shapes. `project-record.ts`: `CloseProjectBody`, `ClosureItemKind`,
+  `ClosureItem`, `CloseBlockedItem`, `ProjectClosure` and the pure helper `projectClosureItems`.
+  `AdminProjectRecord.closure` (null until handover is first requested). `ProjectEventKind` gains
+  `project_closed` (an older build shows it as "updated"; its fallback line says the job closed and
+  nothing about money). `approvals.ts`: `ApprovalSubjectKind` gains `handover` (not a generic
+  kind). Event `project_closed` (`project_id`, `approval_id`; ids only). `@tatva/core`:
+  `HANDOVER_ACCEPT_WORDING_VERSION` (`handover-accept-v1`), `handoverAcceptWording`,
+  `handoverSnapshot`.
+- Routes: `POST /projects/{id}/close` (homeowner; 409 PROJECT_STATE `close_blocked` with
+  `details.items` of kind, id and status; ESTIMATE_STALE for another accepted version or pack
+  hash, which is 409 as for estimate accept, D-S2-4303) and `GET /projects/{id}/closure` (either
+  side).
+- Behaviour: a closed job refuses every write route with 409 PROJECT_STATE (reason `closed`); the
+  pack export and download keep working. A closed job no longer counts as open, so the
+  conversation can start a new job.
+- Notice: NTF-41 job closed (to the professional), messages group. Codes stay two digits
+  (D-S2-4209).
+
 ## Unreleased (4 December 2026, Scenario 2 W4.02, handover; version bump at merge)
 
 - Additive for the shapes; one behaviour change. `project-record.ts`: `HANDOVER_NOTE_MAX`,
