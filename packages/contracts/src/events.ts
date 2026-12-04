@@ -1025,6 +1025,8 @@ export const SERVER_EVENT_PROPS = {
   handover_requested: z.object({ project_id: id }).strict(),
   handover_withdrawn: z.object({ project_id: id }).strict(),
   project_export_requested: z.object({ project_id: id, export_id: id }).strict(),
+  // Scenario 2 W4.03: the homeowner accepted handover and the job closed (ids only).
+  project_closed: z.object({ project_id: id, approval_id: id }).strict(),
   estimate_change_sent: z
     .object({
       project_id: id,
@@ -1218,6 +1220,7 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   handover_requested: 'project_id',
   handover_withdrawn: 'project_id',
   project_export_requested: 'project_id',
+  project_closed: 'project_id',
   estimate_change_sent: 'project_id',
   project_cancelled: 'project_id',
   plan_sheets_requested: 'plan_id',
@@ -1318,6 +1321,7 @@ export const SERVER_EVENT_ACTOR: Record<
   handover_requested: 'user',
   handover_withdrawn: 'user',
   project_export_requested: 'user',
+  project_closed: 'user',
   estimate_change_sent: 'user',
   project_cancelled: 'user',
   plan_sheets_requested: 'user',

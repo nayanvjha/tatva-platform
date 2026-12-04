@@ -4,6 +4,8 @@ import {
   canonicalJson,
   estimateSnapshot,
   GENERIC_APPROVAL_KINDS,
+  handoverAcceptWording,
+  handoverSnapshot,
   redesignSnapshot,
 } from './approvals';
 
@@ -57,5 +59,57 @@ describe('snapshot builders', () => {
 
   it('the generic kinds are a subset of the subject kinds', () => {
     for (const k of GENERIC_APPROVAL_KINDS) expect(APPROVAL_SUBJECT_KINDS).toContain(k);
+  });
+});
+
+describe('W4.03 handover acceptance', () => {
+  const A = 'AAAAAAAA-0000-4000-8000-000000000001';
+  const B = 'bbbbbbbb-0000-4000-8000-000000000002';
+  it('takes handover as a subject kind the generic route does not', () => {
+    expect(APPROVAL_SUBJECT_KINDS).toContain('handover');
+    expect(GENERIC_APPROVAL_KINDS as readonly string[]).not.toContain('handover');
+  });
+
+  it('builds one snapshot whatever the order, listing not-done lines again', () => {
+    const one = handoverSnapshot({
+      job_id: A,
+      estimate_version: 2,
+      lines: [
+        { line_key: B, result: 'not_done' },
+        { line_key: A, result: 'as_agreed' },
+      ],
+      issues: [{ id: B, status: 'accepted' }],
+      milestones: [{ id: A, status: 'confirmed' }],
+      pack_content_hash: 'A'.repeat(64),
+    });
+    const two = handoverSnapshot({
+      job_id: A.toLowerCase(),
+      estimate_version: 2,
+      lines: [
+        { line_key: A.toLowerCase(), result: 'as_agreed' },
+        { line_key: B, result: 'not_done' },
+      ],
+      issues: [{ id: B, status: 'accepted' }],
+      milestones: [{ id: A, status: 'confirmed' }],
+      pack_content_hash: 'a'.repeat(64),
+    });
+    expect(canonicalJson(one)).toBe(canonicalJson(two));
+    expect(one.not_done).toEqual([B]);
+    expect(one.lines.map((l) => l.line_key)).toEqual([A.toLowerCase(), B]);
+  });
+
+  it('states the not-done count and ends with the fixed no-money line, no dashes', () => {
+    const none = handoverAcceptWording('Kitchen', 'Ankit Sharma', 0);
+    expect(none).toBe(
+      'I accept handover of Kitchen and close the job. Tatva records what you and Ankit Sharma agreed. Tatva does not collect, hold or release money.',
+    );
+    expect(handoverAcceptWording('Kitchen', 'Ankit Sharma', 1)).toContain(
+      'I have seen the line marked not done.',
+    );
+    expect(handoverAcceptWording('Kitchen', 'Ankit Sharma', 3)).toContain(
+      'I have seen the 3 lines marked not done.',
+    );
+    expect(handoverAcceptWording('K'.repeat(80), 'A'.repeat(120), 300).length).toBeLessThan(600);
+    expect(none).not.toMatch(/[\u2013\u2014]/);
   });
 });

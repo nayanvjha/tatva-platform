@@ -183,6 +183,8 @@ const ADDITIONS = new Set([
   'handover_requested',
   'handover_withdrawn',
   'project_export_requested',
+  // Scenario 2 W4.03 controlled job closure.
+  'project_closed',
   'estimate_change_sent',
   'project_cancelled',
   // Design Studio DS-063 drawing sheets (D-DS-256).

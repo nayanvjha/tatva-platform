@@ -30,6 +30,9 @@ import {
   type HandoverLine,
   OPEN_PROJECT_STATUSES,
   RequestHandoverBody,
+  CloseProjectBody,
+  ProjectClosure,
+  projectClosureItems,
 } from './project-record';
 
 const KEY_A = '6f1b7a52-0f7b-4d1e-9a5e-1c2d3e4f5a61';
@@ -513,5 +516,93 @@ describe('W4.02 structured handover', () => {
     expect(ProjectEventKind.options).toEqual(
       expect.arrayContaining(['handover_returned', 'handover_withdrawn', 'handover_line_checked']),
     );
+  });
+});
+
+describe('W4.03 controlled job closure', () => {
+  const K = '00000000-0000-4000-8000-000000000001';
+  const I = '00000000-0000-4000-8000-000000000002';
+  const M = '00000000-0000-4000-8000-000000000003';
+
+  it('CloseProjectBody needs the accepted version and the wording version; the pack hash is optional', () => {
+    expect(CloseProjectBody.safeParse({ wording_version: 'handover-accept-v1' }).success).toBe(
+      false,
+    );
+    expect(CloseProjectBody.safeParse({ accepted_estimate_version: 2 }).success).toBe(false);
+    expect(
+      CloseProjectBody.safeParse({
+        accepted_estimate_version: 2,
+        wording_version: 'handover-accept-v1',
+      }).success,
+    ).toBe(true);
+    expect(
+      CloseProjectBody.safeParse({
+        accepted_estimate_version: 2,
+        wording_version: 'handover-accept-v1',
+        pack_content_hash: 'xyz',
+      }).success,
+    ).toBe(false);
+    expect(
+      CloseProjectBody.safeParse({
+        accepted_estimate_version: 2,
+        wording_version: 'handover-accept-v1',
+        closed: true,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('lists the closure items; a not-done line counts as checked; withdrawn milestones are done', () => {
+    const items = projectClosureItems({
+      status: 'handover',
+      accepted_estimate_version: 1,
+      lines: [{ line_key: K, label: 'Base cabinets', result: 'not_done' }],
+      issues: [{ id: I, title: 'Hinge loose', status: 'fixed' }],
+      milestones: [{ id: M, title: 'Shutters', status: 'withdrawn' }],
+    });
+    expect(items.map((i) => [i.kind, i.done])).toEqual([
+      ['handover_requested', true],
+      ['estimate_accepted', true],
+      ['line_checked', true],
+      ['issue_accepted', false],
+      ['milestone_confirmed', true],
+    ]);
+    const active = projectClosureItems({
+      status: 'active',
+      accepted_estimate_version: null,
+      lines: [],
+      issues: [],
+      milestones: [],
+    });
+    expect(active.filter((i) => !i.done).map((i) => i.kind)).toEqual([
+      'handover_requested',
+      'estimate_accepted',
+    ]);
+  });
+
+  it('adds project_closed with a fallback line that says nothing about money', () => {
+    expect(ProjectEventKind.options.at(-1)).toBe('project_closed');
+    const text = projectEventFallbackText('project_closed', { actor: 'Priya', title: 'Kitchen' });
+    expect(text).toBe('Priya accepted handover. Kitchen is closed. Update Tatva to open it.');
+    expect(text).not.toMatch(/paid|payment|money|due/i);
+  });
+
+  it('ProjectClosure is strict', () => {
+    const base = {
+      project_id: K,
+      status: 'closed',
+      ready: false,
+      items: [],
+      missing_count: 0,
+      not_done_count: 0,
+      accepted_estimate_version: 1,
+      latest_pack_hash: null,
+      closed_at: '2026-12-04T10:00:00.000Z',
+      approval: null,
+      wording_version: 'handover-accept-v1',
+      wording: 'I accept handover.',
+      no_money_line: handoverNoMoneyLine('Ankit'),
+    };
+    expect(ProjectClosure.safeParse(base).success).toBe(true);
+    expect(ProjectClosure.safeParse({ ...base, extra: 1 }).success).toBe(false);
   });
 });

@@ -46,6 +46,8 @@ import {
   CreateProjectExportBody,
   RequestHandoverBody,
   WithdrawHandoverBody,
+  CloseProjectBody,
+  type ProjectClosure,
   type HandoverLine,
   type HandoverSummary,
   type ProjectExport,
@@ -61,6 +63,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectCloseService } from './project-close.service';
 import { ProjectHandoverService } from './project-handover.service';
 import { ProjectIssuesService } from './project-issues.service';
 import { ProjectMilestonesService } from './project-milestones.service';
@@ -115,6 +118,7 @@ export class ProjectRecordController {
     private readonly milestones: ProjectMilestonesService,
     private readonly issues: ProjectIssuesService,
     private readonly handover: ProjectHandoverService,
+    private readonly closing: ProjectCloseService,
   ) {}
 
   @Post('conversations/:id/projects')
@@ -393,6 +397,28 @@ export class ProjectRecordController {
     @Body(new ZodPipe(CheckHandoverLineBody)) body: CheckHandoverLineBody,
   ): Promise<HandoverLine> {
     return this.handover.checkLine(actor, id, lineKey, body);
+  }
+
+  // Scenario 2 W4.03 controlled job closure (PR-3): the homeowner accepts handover and the job closes;
+  // either side reads the closure list. Staff have no route (D-PR-18); Tatva AI never reaches these.
+  @Post('projects/:id/close')
+  @Access(HOMEOWNER)
+  @HttpCode(200)
+  closeProject(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CloseProjectBody)) body: CloseProjectBody,
+  ): Promise<ProjectClosure> {
+    return this.closing.close(actor, id, body);
+  }
+
+  @Get('projects/:id/closure')
+  @Access(READ)
+  getProjectClosure(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<ProjectClosure> {
+    return this.closing.closure(actor, id);
   }
 
   @Get('projects/:id/handover')

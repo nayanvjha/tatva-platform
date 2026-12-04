@@ -5,6 +5,7 @@ import {
   type AdminProjectEvent,
   type AdminProjectList,
   type AdminProjectRecord,
+  projectClosureItems,
   type ProjectCancelCode,
   type ProjectEventKind,
 } from '@tatva/contracts';
@@ -137,6 +138,31 @@ export class ProjectRecordAdminService {
               latest_export_status: latest?.status ?? null,
             }
           : null;
+      // W4.03: the closure list, read only; null when handover was never requested.
+      let closure: AdminProjectRecord['closure'] = null;
+      if (record && (record.requested_at || record.status === 'closed')) {
+        const items = projectClosureItems({
+          status: record.status,
+          accepted_estimate_version: record.accepted_estimate_version,
+          lines: record.rooms.flatMap((r) => r.lines),
+          issues: record.issues,
+          milestones: record.milestones,
+        });
+        const [a] = (await tx.execute(sql`
+          SELECT ${sql.raw(isoSql('decided_at'))} AS decided_at FROM approvals
+           WHERE subject_kind = 'handover' AND subject_id = ${row.id} AND decision = 'approved'
+           ORDER BY decided_at DESC, id DESC LIMIT 1`)) as unknown as { decided_at: string }[];
+        const missing = items.filter((i) => !i.done).length;
+        closure = {
+          ready: record.status === 'handover' && missing === 0,
+          missing_count: missing,
+          not_done_count: record.rooms
+            .flatMap((r) => r.lines)
+            .filter((l) => l.result === 'not_done').length,
+          items,
+          approved_at: a?.decided_at ?? null,
+        };
+      }
       const events = (await tx.execute(sql`
         SELECT id, kind::text AS kind, actor_user_id, payload,
                ${sql.raw(isoSql('created_at'))} AS created_at
@@ -179,6 +205,7 @@ export class ProjectRecordAdminService {
         milestones,
         issues,
         handover,
+        closure,
         events: events.map((e) => eventOf(e, row)),
         created_at: row.created_at,
         updated_at: row.updated_at,

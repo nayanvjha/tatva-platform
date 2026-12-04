@@ -63,6 +63,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   // Scenario 2 W4.02: handover requested (to the homeowner) and the handover pack ready (to whoever asked).
   'NTF-99': { group: 'messages', channel: 'messages' },
   'NTF-40': { group: 'messages', channel: 'messages' },
+  // Scenario 2 W4.03: the homeowner accepted handover and the job closed (to the professional).
+  'NTF-41': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -138,6 +140,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   // W4.02: fixed lines; never a title, an amount or a note.
   'NTF-99': { title: 'Handover is ready for your review', body: 'Open Tatva to check each line.' },
   'NTF-40': { title: 'Your handover pack is ready', body: 'Open Tatva to download it.' },
+  // W4.03: fixed lines; never a title, a name or an amount.
+  'NTF-41': { title: 'Handover was accepted', body: 'Open Tatva to see the closed job.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */

@@ -346,6 +346,8 @@ describe('openapi', () => {
       '/projects',
       '/projects/{id}',
       '/projects/{id}/cancel',
+      '/projects/{id}/close',
+      '/projects/{id}/closure',
       '/projects/{id}/design',
       '/projects/{id}/estimates',
       '/projects/{id}/estimates/draft',

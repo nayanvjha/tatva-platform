@@ -11662,7 +11662,8 @@
                       "handover_requested",
                       "handover_line_checked",
                       "handover_withdrawn",
-                      "handover_returned"
+                      "handover_returned",
+                      "project_closed"
                     ]
                   },
                   "title": {
@@ -12630,7 +12631,8 @@
                   "handover_requested",
                   "handover_line_checked",
                   "handover_withdrawn",
-                  "handover_returned"
+                  "handover_returned",
+                  "project_closed"
                 ]
               },
               "title": {
@@ -13596,7 +13598,8 @@
                         "handover_requested",
                         "handover_line_checked",
                         "handover_withdrawn",
-                        "handover_returned"
+                        "handover_returned",
+                        "project_closed"
                       ]
                     },
                     "title": {
@@ -49238,7 +49241,8 @@
                   "handover_requested",
                   "handover_line_checked",
                   "handover_withdrawn",
-                  "handover_returned"
+                  "handover_returned",
+                  "project_closed"
                 ]
               },
               "title": {
@@ -52258,7 +52262,8 @@
                     "handover_requested",
                     "handover_line_checked",
                     "handover_withdrawn",
-                    "handover_returned"
+                    "handover_returned",
+                    "project_closed"
                   ]
                 },
                 "from": {
@@ -53216,6 +53221,164 @@
         ],
         "additionalProperties": false
       },
+      "ProjectClosure": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "active",
+              "handover",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "handover_requested",
+                    "estimate_accepted",
+                    "line_checked",
+                    "issue_accepted",
+                    "milestone_confirmed"
+                  ]
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "done": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "label",
+                "done",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5000
+          },
+          "missing_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "not_done_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "accepted_estimate_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "latest_pack_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "approval": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "approver_name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "decided_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "wording_version": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "id",
+              "approver_name",
+              "decided_at",
+              "wording_version"
+            ],
+            "additionalProperties": false
+          },
+          "wording_version": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "wording": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "no_money_line": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "project_id",
+          "status",
+          "ready",
+          "items",
+          "missing_count",
+          "not_done_count",
+          "accepted_estimate_version",
+          "latest_pack_hash",
+          "closed_at",
+          "approval",
+          "wording_version",
+          "wording",
+          "no_money_line"
+        ],
+        "additionalProperties": false
+      },
       "AdminProjectRecord": {
         "type": "object",
         "properties": {
@@ -54168,7 +54331,8 @@
                           "handover_requested",
                           "handover_line_checked",
                           "handover_withdrawn",
-                          "handover_returned"
+                          "handover_returned",
+                          "project_closed"
                         ]
                       },
                       "from": {
@@ -54403,6 +54567,88 @@
             ],
             "additionalProperties": false
           },
+          "closure": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "ready": {
+                "type": "boolean"
+              },
+              "missing_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "not_done_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "handover_requested",
+                        "estimate_accepted",
+                        "line_checked",
+                        "issue_accepted",
+                        "milestone_confirmed"
+                      ]
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "done": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 20
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "label",
+                    "done",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 5000
+              },
+              "approved_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "ready",
+              "missing_count",
+              "not_done_count",
+              "items",
+              "approved_at"
+            ],
+            "additionalProperties": false
+          },
           "events": {
             "type": "array",
             "items": {
@@ -54437,7 +54683,8 @@
                     "handover_requested",
                     "handover_line_checked",
                     "handover_withdrawn",
-                    "handover_returned"
+                    "handover_returned",
+                    "project_closed"
                   ]
                 },
                 "actor": {
@@ -54544,6 +54791,7 @@
           "milestones",
           "issues",
           "handover",
+          "closure",
           "events",
           "created_at",
           "updated_at"
@@ -63013,7 +63261,8 @@
                     "design_version",
                     "drawing_issue",
                     "sample",
-                    "milestone"
+                    "milestone",
+                    "handover"
                   ]
                 },
                 "subject_id": {
@@ -63127,7 +63376,8 @@
               "design_version",
               "drawing_issue",
               "sample",
-              "milestone"
+              "milestone",
+              "handover"
             ]
           },
           "subject_id": {
@@ -127784,6 +128034,287 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProjectExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/close": {
+      "post": {
+        "operationId": "closeProject",
+        "summary": "The homeowner accepts handover and closes the job: only from handover with every line checked, every snag and issue accepted and every milestone confirmed. Writes the handover approval (scope execution), a project_closed card and NTF-41 to the professional. A repeat on a closed job answers the closure and writes nothing",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accepted_estimate_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "pack_content_hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "wording_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "accepted_estimate_version",
+                  "wording_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The closure of the closed job",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectClosure"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details rule wording_changed for an old wording version)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (details.reason close_blocked with details.items listing each missing kind, id and status; or the job state); ESTIMATE_STALE (the accepted version or the latest pack differs from the screen)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/closure": {
+      "get": {
+        "operationId": "getProjectClosure",
+        "summary": "Either side reads the closure list: each item with done, ready, the not-done line count, the acceptance wording with the fixed no-money line, and the approval once closed",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The closure",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectClosure"
                 }
               }
             }

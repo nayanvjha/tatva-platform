@@ -70,7 +70,7 @@ const runOf = (runner: Runner) => runnerOf(runner as unknown as Tx);
  * each line of the accepted version becomes a handover line the professional checks. Either side reads
  * the summary (outstanding items worked out on read) and asks for the handover pack PDF, which the
  * worker renders on the exports queue. The homeowner adding a snag (ProjectIssuesService) or the
- * professional withdrawing returns the job to active. Closing is W4.03. Staff only read; Tatva AI never
+ * professional withdrawing returns the job to active. Closing is ProjectCloseService (W4.03). Staff only read; Tatva AI never
  * requests, checks or accepts. Every write locks the project row and writes its history row.
  */
 @Injectable()
@@ -191,7 +191,7 @@ export class ProjectHandoverService {
         lock: true,
       });
       this.records.assertLive(row);
-      if (row.status !== 'active') throw state(row.status);
+      this.records.assertStatus(row, 'request_handover');
       const blocking = await this.blocking(tx, row);
       if (blocking.length > 0) {
         throw new ApiError('PROJECT_STATE', { reason: 'not_ready', blocking });
@@ -255,7 +255,7 @@ export class ProjectHandoverService {
         lock: true,
       });
       this.records.assertLive(row);
-      if (row.status !== 'handover') throw state(row.status);
+      this.records.assertStatus(row, 'handover');
       await tx.execute(sql`UPDATE projects SET status = 'active' WHERE id = ${row.id}`);
       await this.records.card(
         tx,
@@ -287,7 +287,7 @@ export class ProjectHandoverService {
         lock: true,
       });
       this.records.assertLive(row);
-      if (row.status !== 'handover') throw state(row.status);
+      this.records.assertStatus(row, 'handover');
       const note = body.note?.trim() || null;
       screen(note);
       const [old] = (await tx.execute(sql`
@@ -324,7 +324,7 @@ export class ProjectHandoverService {
     const me = actor.userId;
     const made = await this.db.db.transaction(async (tx) => {
       const { row, side } = await this.records.project(tx, actor, id, { lock: true });
-      if (row.status !== 'handover' && row.status !== 'closed') throw state(row.status);
+      this.records.assertStatus(row, 'export');
       const active = await this.exportRow(tx, row.id);
       if (active && (active.status === 'queued' || active.status === 'rendering')) {
         return { row, id: active.id, fresh: false };

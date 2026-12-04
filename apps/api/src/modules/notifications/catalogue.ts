@@ -504,4 +504,16 @@ export const NTF = {
     body: 'Open it to check each line, the open items and the handover pack.',
     deepLink: `/record/${projectId}/handover`,
   }),
+  /**
+   * NTF-41 (W4.03): the homeowner accepted handover and the job closed; to the professional. States the
+   * fact only (no money moves through Tatva, D-PR-01).
+   */
+  projectClosed: (homeownerName: string, projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-41',
+    group: 'messages',
+    priority: 'normal',
+    title: `${homeownerName} accepted handover. ${projectTitle} is closed.`,
+    body: 'The record and the handover pack stay in Tatva for you both.',
+    deepLink: `/record/${projectId}`,
+  }),
 };

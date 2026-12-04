@@ -22,9 +22,9 @@ const AI_CODE = [
 ];
 // W3.02: nor the samples service (a sample photo never reaches Tatva AI, D-RW-01); W4.04: nor the
 // milestone service or a job's evidence photos; W4.01: nor the snag list; W4.02: nor the handover,
-// its line checks or the handover pack.
+// its line checks or the handover pack; W4.03: nor the job closure (Tatva AI never closes a job).
 const REACHES =
-  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample|project-milestones\.service|ProjectMilestonesService|project_evidence|project-issues\.service|ProjectIssuesService|project_issues|project-handover\.service|ProjectHandoverService|project_handover_lines|project_exports|project_export|loadHandoverRecord/;
+  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample|project-milestones\.service|ProjectMilestonesService|project_evidence|project-issues\.service|ProjectIssuesService|project_issues|project-handover\.service|ProjectHandoverService|project_handover_lines|project_exports|project_export|loadHandoverRecord|project-close\.service|ProjectCloseService|handoverSnapshot|HANDOVER_ACCEPT_WORDING_VERSION/;
 
 describe('Tatva AI never approves (AC-08)', () => {
   it('scans the Tatva AI modules and the design orchestrator', () => {
@@ -45,6 +45,8 @@ describe('Tatva AI never approves (AC-08)', () => {
     expect(writers).toEqual([
       'modules/plan-estimates/plan-quotes.service.ts',
       // W4.04: the homeowner's milestone confirm.
+      // W4.03: the homeowner's acceptance of handover, which closes the job.
+      'modules/project-record/project-close.service.ts',
       'modules/project-record/project-milestones.service.ts',
       'modules/project-record/project-record.service.ts',
       'modules/projects/redesign-approval.service.ts',

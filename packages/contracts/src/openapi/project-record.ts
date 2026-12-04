@@ -47,6 +47,8 @@ import {
   ProjectExport,
   RequestHandoverBody,
   WithdrawHandoverBody,
+  CloseProjectBody,
+  ProjectClosure,
 } from '../project-record';
 import { z } from '../zod';
 
@@ -553,6 +555,39 @@ export function registerProjectRecord(
     security,
     request: { params: z.object({ id: z.uuid(), exportId: z.uuid() }) },
     responses: { 200: ok('The export', projectExport), ...common },
+  });
+  // Scenario 2 W4.03 controlled job closure (PR-3). The homeowner accepts handover, which closes the job;
+  // either side reads the closure list. Closed is final; the pack stays available.
+  const projectClosure = registry.register('ProjectClosure', ProjectClosure);
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/close',
+    operationId: 'closeProject',
+    summary:
+      'The homeowner accepts handover and closes the job: only from handover with every line checked, every snag and issue accepted and every milestone confirmed. Writes the handover approval (scope execution), a project_closed card and NTF-41 to the professional. A repeat on a closed job answers the closure and writes nothing',
+    tags,
+    security,
+    request: { params: pid, body: json(CloseProjectBody) },
+    responses: {
+      200: ok('The closure of the closed job', projectClosure),
+      ...common,
+      ...writes,
+      400: error('VALIDATION_FAILED (details rule wording_changed for an old wording version)'),
+      409: error(
+        'PROJECT_STATE (details.reason close_blocked with details.items listing each missing kind, id and status; or the job state); ESTIMATE_STALE (the accepted version or the latest pack differs from the screen)',
+      ),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/closure',
+    operationId: 'getProjectClosure',
+    summary:
+      'Either side reads the closure list: each item with done, ready, the not-done line count, the acceptance wording with the fixed no-money line, and the approval once closed',
+    tags,
+    security,
+    request: { params: pid },
+    responses: { 200: ok('The closure', projectClosure), ...common },
   });
   // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.
   const adminRecord = registry.register('AdminProjectRecord', AdminProjectRecord);

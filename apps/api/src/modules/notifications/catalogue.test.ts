@@ -84,3 +84,19 @@ describe('NTF-77 and NTF-78 plan sharing and comments (BF-140, DS-059, DS-060)',
     );
   });
 });
+
+describe('NTF-41 job closed (Scenario 2 W4.03)', () => {
+  const job = '6f1c2f9e-6c5b-4e8a-9a51-3a1d1b2c4d5e';
+  it('tells the professional the job closed, opens the job, and says nothing about money moving', () => {
+    const copy = NTF.projectClosed('Priya', 'Kitchen and living room', job);
+    expect(copy).toEqual({
+      code: 'NTF-41',
+      group: 'messages',
+      priority: 'normal',
+      title: 'Priya accepted handover. Kitchen and living room is closed.',
+      body: 'The record and the handover pack stay in Tatva for you both.',
+      deepLink: `/record/${job}`,
+    });
+    expect(JSON.stringify(copy)).not.toMatch(/paid|payment|due|—|–/i);
+  });
+});
