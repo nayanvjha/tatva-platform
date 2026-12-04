@@ -2,14 +2,23 @@ import type {
   Estimate,
   EstimateLine,
   EstimateSummary,
+  HandoverLine,
+  HandoverSummary,
   IssueDetail,
   Milestone,
   MilestoneDetail,
   Project,
+  ProjectExport,
   ProjectIssue,
   ProjectSummary,
 } from '@tatva/contracts';
-import { computeTotals, estimateLineAmount } from '@tatva/contracts';
+import {
+  computeTotals,
+  estimateLineAmount,
+  handoverNoMoneyLine,
+  handoverOutstanding,
+  handoverRooms,
+} from '@tatva/contracts';
 
 /**
  * Sample data for the PR-1 screen tests, after the sheet's made-up values (Ankit Mehra, Priya Sharma,
@@ -221,4 +230,84 @@ export function issue(over: Partial<ProjectIssue> = {}): ProjectIssue {
 
 export function issueDetail(over: Partial<IssueDetail> = {}): IssueDetail {
   return { ...issue(over), photos: [], history: [], ...over };
+}
+
+// W4.02 structured handover.
+export const L1 = '00000000-0000-4000-8000-00000000b601';
+export const L2 = '00000000-0000-4000-8000-00000000b602';
+export const L3 = '00000000-0000-4000-8000-00000000b603';
+export const EXP = '00000000-0000-4000-8000-00000000b6e1';
+
+export function handoverLine(over: Partial<HandoverLine> = {}): HandoverLine {
+  return {
+    line_key: L1,
+    line_no: 1,
+    room: 'Kitchen',
+    label: 'Base cabinets',
+    quantity: 12,
+    unit: 'running_ft',
+    amount_paise: 1_000_000,
+    estimate_version: 3,
+    result: null,
+    note: null,
+    checked_at: null,
+    changed_in_version: null,
+    ...over,
+  };
+}
+
+export function projectExport(over: Partial<ProjectExport> = {}): ProjectExport {
+  return {
+    id: EXP,
+    project_id: PID,
+    status: 'queued',
+    stage: 'queued',
+    progress_done: 0,
+    progress_total: 0,
+    page_count: null,
+    byte_size: null,
+    file_id: null,
+    content_hash: null,
+    error_code: null,
+    file_name: 'Kitchen and living room, handover pack.pdf',
+    url: null,
+    url_expires_at: null,
+    mine: true,
+    created_at: LATER,
+    updated_at: LATER,
+    ...over,
+  };
+}
+
+/** A handover summary whose counts and outstanding items follow the lines, issues and milestones. */
+export function handoverSummary(
+  over: Partial<HandoverSummary> & { lines?: HandoverLine[] } = {},
+): HandoverSummary {
+  const { lines = [], ...rest } = over;
+  const issues = rest.issues ?? [];
+  const milestones = rest.milestones ?? [];
+  const outstanding = handoverOutstanding({ lines, issues, milestones });
+  return {
+    project_id: PID,
+    status: 'handover',
+    title: 'Kitchen and living room',
+    professional_name: 'Ankit Mehra',
+    homeowner_name: 'Priya Sharma',
+    requested_at: NINTH,
+    handover_note: null,
+    accepted_estimate_version: 3,
+    rooms: handoverRooms(lines),
+    line_count: lines.length,
+    checked_count: lines.filter((l) => l.result !== null).length,
+    outstanding,
+    outstanding_count: outstanding.length,
+    ready: outstanding.length === 0,
+    approvals: [],
+    documents: [],
+    issues,
+    milestones,
+    latest_export: null,
+    no_money_line: handoverNoMoneyLine('Ankit Mehra'),
+    ...rest,
+  };
 }
