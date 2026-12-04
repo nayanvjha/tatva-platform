@@ -21,6 +21,15 @@ import {
   PatchIssueBody,
   RaiseIssueBody,
   ReopenIssueBody,
+  CheckHandoverLineBody,
+  handoverChangedInVersion,
+  handoverNoMoneyLine,
+  handoverOutstanding,
+  handoverPackFileName,
+  handoverRooms,
+  type HandoverLine,
+  OPEN_PROJECT_STATUSES,
+  RequestHandoverBody,
 } from './project-record';
 
 const KEY_A = '6f1b7a52-0f7b-4d1e-9a5e-1c2d3e4f5a61';
@@ -381,5 +390,128 @@ describe('W4.01 snag list schemas', () => {
     for (const k of ['issue_raised', 'issue_fixed', 'milestone_issue_raised'] as const) {
       expect(projectEventFallbackText(k, { actor: 'Priya', title: 'Kitchen' })).toMatch(/Priya/);
     }
+  });
+});
+
+describe('W4.02 structured handover', () => {
+  it('counts a job in handover as open (D-S2-4201)', () => {
+    expect(OPEN_PROJECT_STATUSES).toEqual(['proposed', 'active', 'handover']);
+  });
+
+  it('takes an optional care note up to 1,000 characters and nothing else', () => {
+    expect(RequestHandoverBody.parse({})).toEqual({});
+    expect(RequestHandoverBody.parse({ handover_note: ' Oil the hinges yearly. ' })).toEqual({
+      handover_note: 'Oil the hinges yearly.',
+    });
+    expect(RequestHandoverBody.safeParse({ handover_note: 'a'.repeat(1_001) }).success).toBe(false);
+    expect(RequestHandoverBody.safeParse({ status: 'handover' }).success).toBe(false);
+  });
+
+  it('takes one of three results and a note up to 280; never changed_in_version from the client', () => {
+    expect(CheckHandoverLineBody.parse({ result: 'as_agreed' })).toEqual({ result: 'as_agreed' });
+    expect(CheckHandoverLineBody.parse({ result: 'not_done', note: 'Handle missing' }).note).toBe(
+      'Handle missing',
+    );
+    expect(CheckHandoverLineBody.safeParse({ result: 'done' }).success).toBe(false);
+    expect(
+      CheckHandoverLineBody.safeParse({ result: 'changed', note: 'a'.repeat(281) }).success,
+    ).toBe(false);
+    expect(
+      CheckHandoverLineBody.safeParse({ result: 'changed', changed_in_version: 3 }).success,
+    ).toBe(false);
+  });
+
+  it('finds the newest accepted version that changed a line, and null when it never changed', () => {
+    const l = (version: number, key: string, over: object = {}) => ({
+      version,
+      line_key: key,
+      label: 'Base cabinets',
+      quantity: 2,
+      unit: 'nos',
+      rate_paise: 50_000,
+      amount_paise: 100_000,
+      ...over,
+    });
+    const got = handoverChangedInVersion([
+      l(1, KEY_A),
+      l(1, KEY_B),
+      l(3, KEY_A, { quantity: 3, amount_paise: 150_000 }),
+      l(3, KEY_B),
+      l(3, KEY_C),
+      l(4, KEY_A, { quantity: 3, amount_paise: 150_000 }),
+      l(4, KEY_B, { label: 'Base cabinets, matt' }),
+      l(4, KEY_C),
+    ]);
+    expect(got.get(KEY_A)).toBe(3);
+    expect(got.get(KEY_B)).toBe(4);
+    expect(got.get(KEY_C)).toBeNull();
+  });
+
+  it('lists outstanding lines, open issues and open milestones, and groups lines by room', () => {
+    const line = (
+      n: number,
+      room: string | null,
+      result: HandoverLine['result'],
+    ): HandoverLine => ({
+      line_key: [KEY_A, KEY_B, KEY_C][n - 1]!,
+      line_no: n,
+      room,
+      label: `Line ${n}`,
+      quantity: 1,
+      unit: 'nos',
+      amount_paise: 100,
+      estimate_version: 1,
+      result,
+      note: null,
+      checked_at: result ? '2026-12-04T10:00:00.000Z' : null,
+      changed_in_version: null,
+    });
+    const lines = [
+      line(1, 'Kitchen', 'as_agreed'),
+      line(2, null, null),
+      line(3, 'Kitchen', 'not_done'),
+    ];
+    const out = handoverOutstanding({
+      lines,
+      issues: [
+        { id: ID, title: 'Hinge', status: 'fixed' },
+        { id: KEY_C, title: 'Grout', status: 'accepted' },
+      ],
+      milestones: [
+        { id: KEY_A, title: 'Shutters', status: 'submitted' },
+        { id: KEY_B, title: 'Carcass', status: 'confirmed' },
+        { id: KEY_C, title: 'Old', status: 'withdrawn' },
+      ],
+    });
+    expect(out.map((o) => [o.kind, o.title])).toEqual([
+      ['line_unchecked', 'Line 2'],
+      ['line_not_done', 'Line 3'],
+      ['issue_open', 'Hinge'],
+      ['milestone_open', 'Shutters'],
+    ]);
+    expect(handoverRooms(lines).map((r) => [r.room, r.lines.length])).toEqual([
+      ['Kitchen', 2],
+      [null, 1],
+    ]);
+  });
+
+  it('writes the fixed no-money line and a safe file name', () => {
+    const text = handoverNoMoneyLine('Ankit Interiors');
+    expect(text).toBe(
+      'Tatva records what you and Ankit Interiors agreed. Tatva does not collect, hold or release money.',
+    );
+    expect(text).not.toMatch(/\u2014/);
+    expect(handoverPackFileName('Kitchen / living: room')).toBe(
+      'Kitchen living room, handover pack.pdf',
+    );
+  });
+
+  it('has a fallback line for each handover card', () => {
+    expect(
+      projectEventFallbackText('handover_requested', { actor: 'Ankit', title: 'Kitchen' }),
+    ).toBe('Ankit requested handover for Kitchen. Update Tatva to open it.');
+    expect(ProjectEventKind.options).toEqual(
+      expect.arrayContaining(['handover_returned', 'handover_withdrawn', 'handover_line_checked']),
+    );
   });
 });

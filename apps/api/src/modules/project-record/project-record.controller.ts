@@ -42,6 +42,13 @@ import {
   type MilestoneDetail,
   type MilestoneList,
   type ProjectEvidence,
+  CheckHandoverLineBody,
+  CreateProjectExportBody,
+  RequestHandoverBody,
+  WithdrawHandoverBody,
+  type HandoverLine,
+  type HandoverSummary,
+  type ProjectExport,
   type Estimate,
   type EstimateDiff,
   type EstimateList,
@@ -54,6 +61,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectHandoverService } from './project-handover.service';
 import { ProjectIssuesService } from './project-issues.service';
 import { ProjectMilestonesService } from './project-milestones.service';
 import { ProjectRecordService } from './project-record.service';
@@ -106,6 +114,7 @@ export class ProjectRecordController {
     private readonly projects: ProjectRecordService,
     private readonly milestones: ProjectMilestonesService,
     private readonly issues: ProjectIssuesService,
+    private readonly handover: ProjectHandoverService,
   ) {}
 
   @Post('conversations/:id/projects')
@@ -347,6 +356,73 @@ export class ProjectRecordController {
     @Body(new ZodPipe(ReopenIssueBody)) body: ReopenIssueBody,
   ): Promise<IssueDetail> {
     return this.issues.reopen(actor, id, iid, body);
+  }
+
+  // Scenario 2 W4.02 structured handover (PR-3). The professional requests, withdraws and checks lines
+  // (the homeowner reads NOT_FOUND on those, as on every one-seat route); either side reads the summary
+  // and asks for the pack. Acceptance and close are W4.03.
+
+  @Post('projects/:id/handover/request')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  requestHandover(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RequestHandoverBody)) body: RequestHandoverBody,
+  ): Promise<HandoverSummary> {
+    return this.handover.request(actor, id, body);
+  }
+
+  @Post('projects/:id/handover/withdraw')
+  @Access(PROFESSIONAL)
+  @HttpCode(200)
+  withdrawHandover(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(WithdrawHandoverBody)) _body: WithdrawHandoverBody,
+  ): Promise<HandoverSummary> {
+    return this.handover.withdraw(actor, id);
+  }
+
+  @Put('projects/:id/handover/lines/:lineKey')
+  @Access(PROFESSIONAL)
+  checkHandoverLine(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('lineKey', uuid) lineKey: string,
+    @Body(new ZodPipe(CheckHandoverLineBody)) body: CheckHandoverLineBody,
+  ): Promise<HandoverLine> {
+    return this.handover.checkLine(actor, id, lineKey, body);
+  }
+
+  @Get('projects/:id/handover')
+  @Access(READ)
+  getHandover(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<HandoverSummary> {
+    return this.handover.summary(actor, id);
+  }
+
+  @Post('projects/:id/exports')
+  @Access(WRITE)
+  @HttpCode(202)
+  createProjectExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreateProjectExportBody)) _body: CreateProjectExportBody,
+  ): Promise<ProjectExport> {
+    return this.handover.createExport(actor, id);
+  }
+
+  @Get('projects/:id/exports/:exportId')
+  @Access(READ)
+  getProjectExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('exportId', uuid) exportId: string,
+  ): Promise<ProjectExport> {
+    return this.handover.getExport(actor, id, exportId);
   }
 
   @Get('projects/:id/estimates')

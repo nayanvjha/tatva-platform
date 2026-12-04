@@ -203,6 +203,15 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
         return 'Reopened a snag or issue';
       case 'milestone_issue_raised':
         return 'Raised an issue on a milestone';
+      // W4.02 structured handover.
+      case 'handover_requested':
+        return 'Asked for handover';
+      case 'handover_line_checked':
+        return 'Checked a line for handover';
+      case 'handover_withdrawn':
+        return 'Withdrew the handover request';
+      case 'handover_returned':
+        return 'Added a snag, so the job is back in progress';
     }
   })().replace(/,$/, '');
   return { line: `${who}: ${what}`, detail: dateTime(e.created_at) };

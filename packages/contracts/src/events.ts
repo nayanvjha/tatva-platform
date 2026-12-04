@@ -1021,6 +1021,10 @@ export const SERVER_EVENT_PROPS = {
   issue_fixed: z.object({ project_id: id, issue_id: id }).strict(),
   issue_accepted: z.object({ project_id: id, issue_id: id }).strict(),
   issue_reopened: z.object({ project_id: id, issue_id: id }).strict(),
+  // Scenario 2 W4.02: structured handover and the handover pack (ids only; never a note or a title).
+  handover_requested: z.object({ project_id: id }).strict(),
+  handover_withdrawn: z.object({ project_id: id }).strict(),
+  project_export_requested: z.object({ project_id: id, export_id: id }).strict(),
   estimate_change_sent: z
     .object({
       project_id: id,
@@ -1211,6 +1215,9 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   issue_fixed: 'project_id',
   issue_accepted: 'project_id',
   issue_reopened: 'project_id',
+  handover_requested: 'project_id',
+  handover_withdrawn: 'project_id',
+  project_export_requested: 'project_id',
   estimate_change_sent: 'project_id',
   project_cancelled: 'project_id',
   plan_sheets_requested: 'plan_id',
@@ -1308,6 +1315,9 @@ export const SERVER_EVENT_ACTOR: Record<
   issue_fixed: 'user',
   issue_accepted: 'user',
   issue_reopened: 'user',
+  handover_requested: 'user',
+  handover_withdrawn: 'user',
+  project_export_requested: 'user',
   estimate_change_sent: 'user',
   project_cancelled: 'user',
   plan_sheets_requested: 'user',

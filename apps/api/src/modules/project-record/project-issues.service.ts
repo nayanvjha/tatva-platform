@@ -259,7 +259,7 @@ export class ProjectIssuesService {
     return out;
   }
 
-  /** Snags move only on an active job that is writable (W4.02 adds handover). */
+  /** Snags move only on an active job that is writable (W4.02: raise also allows the homeowner in handover). */
   private assertActive(row: ProjectRow) {
     this.records.assertWritable(row);
     if (row.status !== 'active') throw state(row.status);
@@ -405,7 +405,11 @@ export class ProjectIssuesService {
     const me = actor.userId;
     return this.db.db.transaction(async (tx) => {
       const { row, side } = await this.records.project(tx, actor, id, { lock: true });
-      this.assertActive(row);
+      // W4.02: the homeowner may raise a snag on a job waiting for handover; it goes back to active
+      // in this transaction (D-S2-4202). Everyone else needs an active job.
+      const returning = row.status === 'handover' && side === 'homeowner';
+      if (returning) this.records.assertLive(row);
+      else this.assertActive(row);
       screen(body.title, body.detail, body.location_note);
       if (body.due_date < (await this.today(tx))) {
         throw invalid([{ path: '$.due_date', rule: 'date_in_past' }]);
@@ -466,6 +470,18 @@ export class ProjectIssuesService {
           milestone_id: milestone.id,
           issue_id: iid,
         });
+      }
+      if (returning) {
+        await tx.execute(sql`UPDATE projects SET status = 'active' WHERE id = ${row.id}`);
+        await this.records.card(
+          tx,
+          row,
+          side,
+          me,
+          'handover_returned',
+          { issue_id: iid, issue_title: body.title },
+          { issue_id: iid, from: 'handover', to: 'active' },
+        );
       }
       const other: ProjectSide = side === 'homeowner' ? 'professional' : 'homeowner';
       await this.records.notify(

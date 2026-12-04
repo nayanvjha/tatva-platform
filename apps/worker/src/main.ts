@@ -38,6 +38,7 @@ import {
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { PLAN_SHEETS_SWEEP_JOB, runPlanSheets, runPlanSheetsSweep } from './jobs/plan-sheets';
+import { runProjectExport, runProjectExportSweep } from './jobs/project-export';
 import { runSpatialSnapshot } from './jobs/spatial-snapshot';
 import {
   REDESIGN_EXPORT_SWEEP_JOB,
@@ -134,6 +135,9 @@ import {
   EXPORT_QUEUE,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
+  PROJECT_EXPORT_JOB,
+  PROJECT_EXPORT_SWEEP_JOB,
+  type ProjectExportData,
   A3_SET_JOB,
   CABINET_SCHEDULE_JOB,
   type CabinetScheduleData,
@@ -246,6 +250,8 @@ async function main(): Promise<void> {
     // MB-6: removal clocks every 15 minutes; J-34 licence review daily (exits while disabled).
     [REMOVAL_SLA_SWEEP_JOB, SCHEDULE.every15min],
     [BOARD_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
+    // S2 W4.02: handover packs left queued or rendering for 30 minutes are marked stuck.
+    [PROJECT_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     // G-15: canvas export files past `features.canvas_export.sweep_after_minutes` (not ones saved to a project).
     [CANVAS_EXPORT_SWEEP_JOB, SCHEDULE.every15min],
     // DS-063 J-39: drawing sheet PDFs older than `features.plan_sheets.sweep_after_minutes`.
@@ -564,6 +570,11 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'board export sweep completed');
         return result;
       }
+      if (job.name === PROJECT_EXPORT_SWEEP_JOB) {
+        const result = await runProjectExportSweep({ sql: db.sql }, 30);
+        log.info({ job: job.name, ...result }, 'handover pack sweep completed');
+        return result;
+      }
       if (job.name === PLAN_SHEETS_SWEEP_JOB) {
         const [row] = await db.sql<{ minutes: number }[]>`
           SELECT coalesce((value->>'sweep_after_minutes')::int, 30) AS minutes
@@ -845,6 +856,13 @@ async function main(): Promise<void> {
           export_id,
         );
         log.info({ job: job.name, exportId: export_id, outcome }, 'board export');
+        return { outcome };
+      }
+      if (job.name === PROJECT_EXPORT_JOB) {
+        const { export_id } = job.data as ProjectExportData;
+        const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const outcome = await runProjectExport({ sql: db.sql, storage, log }, export_id, { final });
+        log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
         return { outcome };
       }
       if (job.name === DRAWING_ISSUE_JOB) {

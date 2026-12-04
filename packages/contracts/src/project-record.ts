@@ -1,4 +1,4 @@
-import { GstMode, QuotationUnit } from './pro-tools';
+import { GstMode, ProTool, QuotationUnit } from './pro-tools';
 import { z } from './zod';
 
 /**
@@ -19,8 +19,11 @@ const id = z.uuid();
 
 export const ProjectStatus = z.enum(['proposed', 'active', 'handover', 'closed', 'cancelled']);
 export type ProjectStatus = z.infer<typeof ProjectStatus>;
-/** At most one project per conversation is open at a time (D-PR1-03). */
-export const OPEN_PROJECT_STATUSES: readonly ProjectStatus[] = ['proposed', 'active'];
+/**
+ * At most one project per conversation is open at a time (D-PR1-03). W4.02: a job waiting for handover
+ * is still open (D-S2-4201).
+ */
+export const OPEN_PROJECT_STATUSES: readonly ProjectStatus[] = ['proposed', 'active', 'handover'];
 
 export const EstimateStatus = z.enum([
   'draft',
@@ -57,6 +60,11 @@ export const ProjectEventKind = z.enum([
   'issue_accepted',
   'issue_reopened',
   'milestone_issue_raised',
+  // Scenario 2 W4.02 (0120): structured handover. An older build shows these as "updated".
+  'handover_requested',
+  'handover_line_checked',
+  'handover_withdrawn',
+  'handover_returned',
 ]);
 export type ProjectEventKind = z.infer<typeof ProjectEventKind>;
 
@@ -747,6 +755,353 @@ export const AdminOverdueIssueList = z
 export type AdminOverdueIssueList = z.infer<typeof AdminOverdueIssueList>;
 
 // ---------------------------------------------------------------------------------------------
+// Structured handover and the handover pack (Scenario 2 W4.02, PR-3; migrations 0120, 0121)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The professional asks for handover of an active job once every snag and issue is accepted and an
+ * estimate is agreed (D-PR-13). Each line of the accepted estimate is then checked as agreed, changed
+ * or not done, with a note. Outstanding items, which accepted version changed a line, and whether the
+ * job is ready are worked out on every read from the stored rows, never typed. The homeowner adding a
+ * snag, or the professional withdrawing, returns the job to active. Acceptance closes it (W4.03).
+ */
+export const HANDOVER_NOTE_MAX = 1_000;
+export const HANDOVER_LINE_NOTE_MAX = 280;
+/** Handover packs one job may ask for in a day (code default; `limits.rate.project_export_per_day`). */
+export const PROJECT_EXPORTS_PER_DAY = 10;
+
+export const HandoverResult = z.enum(['as_agreed', 'changed', 'not_done']);
+export type HandoverResult = z.infer<typeof HandoverResult>;
+
+/** `POST /projects/{id}/handover/request`: the professional's care and warranty note, optional. */
+export const RequestHandoverBody = z
+  .object({ handover_note: z.string().trim().max(HANDOVER_NOTE_MAX).optional() })
+  .strict();
+export type RequestHandoverBody = z.infer<typeof RequestHandoverBody>;
+
+export const WithdrawHandoverBody = z.object({}).strict();
+export type WithdrawHandoverBody = z.infer<typeof WithdrawHandoverBody>;
+
+/** `PUT /projects/{id}/handover/lines/{lineKey}`: the professional's result for one line. */
+export const CheckHandoverLineBody = z
+  .object({
+    result: HandoverResult,
+    note: z.string().trim().max(HANDOVER_LINE_NOTE_MAX).optional(),
+  })
+  .strict();
+export type CheckHandoverLineBody = z.infer<typeof CheckHandoverLineBody>;
+
+/** Why a handover request is refused (the `blocking` list of a 409 PROJECT_STATE `not_ready`). */
+export const HandoverBlockingReason = z.enum([
+  'not_active',
+  'no_accepted_estimate',
+  'change_waiting',
+  'open_issue',
+]);
+export type HandoverBlockingReason = z.infer<typeof HandoverBlockingReason>;
+
+export const HandoverBlockingItem = z
+  .object({
+    reason: HandoverBlockingReason,
+    /** The issue (open_issue) or null. `title` is null in an error (details never carry member text). */
+    ref_id: id.nullable(),
+    title: z.string().max(ISSUE_TITLE_MAX).nullable(),
+    status: z.string().max(20).nullable(),
+  })
+  .strict();
+export type HandoverBlockingItem = z.infer<typeof HandoverBlockingItem>;
+
+/** One line of the accepted estimate with the professional's check. */
+export const HandoverLine = z
+  .object({
+    line_key: id,
+    line_no: z.number().int().min(1),
+    room: z.string().max(LINE_ROOM_MAX).nullable(),
+    label: z.string().max(LINE_LABEL_MAX),
+    quantity: z.number().min(0),
+    unit: QuotationUnit,
+    amount_paise: z.number().int().min(0),
+    /** The accepted version the line was taken from. */
+    estimate_version: z.number().int().min(1),
+    result: HandoverResult.nullable(),
+    note: z.string().max(HANDOVER_LINE_NOTE_MAX).nullable(),
+    checked_at: isoInstant.nullable(),
+    /**
+     * The newest accepted version in which the line's label, quantity, unit, rate or amount differed
+     * from the accepted version before it; null when unchanged since first agreed. Computed by the
+     * server from the line history; the client never sends it.
+     */
+    changed_in_version: z.number().int().min(2).nullable(),
+  })
+  .strict();
+export type HandoverLine = z.infer<typeof HandoverLine>;
+
+/** Lines grouped by room, in estimate order; lines with no room come under `room: null`. */
+export const HandoverRoom = z
+  .object({ room: z.string().max(LINE_ROOM_MAX).nullable(), lines: z.array(HandoverLine) })
+  .strict();
+export type HandoverRoom = z.infer<typeof HandoverRoom>;
+
+export const HandoverOutstandingKind = z.enum([
+  'line_unchecked',
+  'line_not_done',
+  'issue_open',
+  'milestone_open',
+]);
+export type HandoverOutstandingKind = z.infer<typeof HandoverOutstandingKind>;
+
+/** Something still open at handover, worked out on read. `ref_id` is a line key, issue or milestone. */
+export const HandoverOutstandingItem = z
+  .object({
+    kind: HandoverOutstandingKind,
+    ref_id: id,
+    title: z.string().max(LINE_LABEL_MAX),
+    status: z.string().max(20).nullable(),
+  })
+  .strict();
+export type HandoverOutstandingItem = z.infer<typeof HandoverOutstandingItem>;
+
+/** An approvals row of the job (W0.04): the estimate decisions and the milestone confirmations. */
+export const HandoverApproval = z
+  .object({
+    id,
+    subject: z.enum(['estimate', 'milestone']),
+    /** The estimate version (estimate) or the accepted version the milestone was confirmed under. */
+    version: z.number().int().min(0),
+    /** The milestone's title (milestone rows); null for an estimate. */
+    milestone_title: z.string().max(MILESTONE_TITLE_MAX).nullable(),
+    decision: z.enum(['approved', 'rejected', 'withdrawn', 'superseded']),
+    approver_role: ProjectSide,
+    approver_name: z.string().max(PROJECT_NAME_MAX),
+    decided_at: isoInstant,
+  })
+  .strict();
+export type HandoverApproval = z.infer<typeof HandoverApproval>;
+
+/** A document the professional sent in the job's conversation (briefs, quotations, updates). */
+export const HandoverDocument = z
+  .object({
+    id,
+    kind: ProTool,
+    title: z.string().max(120),
+    version: z.number().int().min(1),
+    sent_at: isoInstant,
+  })
+  .strict();
+export type HandoverDocument = z.infer<typeof HandoverDocument>;
+
+export const HandoverIssue = z
+  .object({
+    id,
+    kind: IssueKind,
+    title: z.string().max(ISSUE_TITLE_MAX),
+    status: IssueStatus,
+    severity: IssueSeverity,
+    accepted_at: isoInstant.nullable(),
+  })
+  .strict();
+export type HandoverIssue = z.infer<typeof HandoverIssue>;
+
+export const HandoverMilestone = z
+  .object({
+    id,
+    title: z.string().max(MILESTONE_TITLE_MAX),
+    status: MilestoneStatus,
+    planned_date: isoDate,
+    due_date: isoDate,
+    /** How many times the date moved. */
+    moves: z.number().int().min(0),
+    /** Each move, oldest first. */
+    date_changes: z
+      .array(z.object({ from_date: isoDate, to_date: isoDate, created_at: isoInstant }).strict())
+      .max(500),
+    confirmed_at: isoInstant.nullable(),
+  })
+  .strict();
+export type HandoverMilestone = z.infer<typeof HandoverMilestone>;
+
+export const ProjectExportStatus = z.enum(['queued', 'rendering', 'ready', 'failed']);
+export type ProjectExportStatus = z.infer<typeof ProjectExportStatus>;
+export const ProjectExportStage = z.enum([
+  'queued',
+  'reading_record',
+  'drawing_pages',
+  'writing_file',
+  'ready',
+  'failed',
+]);
+export type ProjectExportStage = z.infer<typeof ProjectExportStage>;
+
+/**
+ * A handover pack PDF request. While ready and the file is still held, `url` is a short-lived signed
+ * download link (only ever given to the job's two people) and `content_hash` the SHA-256 of the PDF.
+ */
+export const ProjectExport = z
+  .object({
+    id,
+    project_id: id,
+    status: ProjectExportStatus,
+    stage: ProjectExportStage,
+    progress_done: z.number().int().min(0),
+    progress_total: z.number().int().min(0),
+    page_count: z.number().int().min(0).nullable(),
+    byte_size: z.number().int().min(0).nullable(),
+    file_id: id.nullable(),
+    content_hash: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .nullable(),
+    error_code: z.enum(['render', 'project_gone', 'stuck']).nullable(),
+    file_name: z.string().max(200),
+    url: z.string().nullable(),
+    url_expires_at: isoInstant.nullable(),
+    /** Whether the viewer asked for it. */
+    mine: z.boolean(),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type ProjectExport = z.infer<typeof ProjectExport>;
+
+export const CreateProjectExportBody = z.object({}).strict();
+export type CreateProjectExportBody = z.infer<typeof CreateProjectExportBody>;
+
+/**
+ * `GET /projects/{id}/handover`: either side, in active (status shows "not requested"), handover and
+ * closed. `ready` is true when there is nothing outstanding.
+ */
+export const HandoverSummary = z
+  .object({
+    project_id: id,
+    status: ProjectStatus,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    professional_name: z.string().max(PROJECT_NAME_MAX),
+    homeowner_name: z.string().max(PROJECT_NAME_MAX),
+    requested_at: isoInstant.nullable(),
+    /** The professional's care and warranty note. */
+    handover_note: z.string().max(HANDOVER_NOTE_MAX).nullable(),
+    accepted_estimate_version: z.number().int().min(1).nullable(),
+    rooms: z.array(HandoverRoom),
+    line_count: z.number().int().min(0),
+    checked_count: z.number().int().min(0),
+    outstanding: z.array(HandoverOutstandingItem),
+    outstanding_count: z.number().int().min(0),
+    ready: z.boolean(),
+    approvals: z.array(HandoverApproval).max(2000),
+    documents: z.array(HandoverDocument).max(500),
+    issues: z.array(HandoverIssue).max(2000),
+    milestones: z.array(HandoverMilestone).max(2000),
+    latest_export: ProjectExport.nullable(),
+    /** "Tatva records what you and {professional} agreed. Tatva does not collect, hold or release money." */
+    no_money_line: z.string().max(300),
+  })
+  .strict();
+export type HandoverSummary = z.infer<typeof HandoverSummary>;
+
+/** The fixed line on PR-06 and on every page of the pack (33/02 section 3, D-PR1-23; F-PR-3 counsel). */
+export function handoverNoMoneyLine(professionalName: string): string {
+  return `Tatva records what you and ${professionalName} agreed. Tatva does not collect, hold or release money.`;
+}
+
+/** One line of one accepted version, as `handoverChangedInVersion` compares it. */
+export interface AcceptedLine {
+  version: number;
+  line_key: string;
+  label: string;
+  quantity: number;
+  unit: string;
+  rate_paise: number;
+  amount_paise: number;
+}
+
+/**
+ * For each line key, the newest accepted version in which its label, quantity, unit, rate or amount
+ * differs from the accepted version before it that also held the line; null when unchanged since first
+ * agreed. Room, kind and spec changes are not counted (what was delivered is the line itself). Versions
+ * must be accepted ones only (declined and withdrawn versions are not in the history).
+ */
+export function handoverChangedInVersion(
+  lines: readonly AcceptedLine[],
+): Map<string, number | null> {
+  const byKey = new Map<string, AcceptedLine[]>();
+  for (const l of [...lines].sort((a, b) => a.version - b.version)) {
+    const list = byKey.get(l.line_key) ?? [];
+    list.push(l);
+    byKey.set(l.line_key, list);
+  }
+  const out = new Map<string, number | null>();
+  for (const [key, history] of byKey) {
+    let changed: number | null = null;
+    for (let i = 1; i < history.length; i += 1) {
+      const a = history[i - 1]!;
+      const b = history[i]!;
+      if (
+        a.label !== b.label ||
+        a.quantity !== b.quantity ||
+        a.unit !== b.unit ||
+        a.rate_paise !== b.rate_paise ||
+        a.amount_paise !== b.amount_paise
+      )
+        changed = b.version;
+    }
+    out.set(key, changed);
+  }
+  return out;
+}
+
+/**
+ * What is still open at handover: lines not yet checked, lines not done, snags and issues not accepted,
+ * and milestones neither confirmed nor withdrawn. Lines first in estimate order, then issues, then
+ * milestones.
+ */
+export function handoverOutstanding(input: {
+  lines: readonly Pick<HandoverLine, 'line_key' | 'label' | 'result'>[];
+  issues: readonly Pick<HandoverIssue, 'id' | 'title' | 'status'>[];
+  milestones: readonly Pick<HandoverMilestone, 'id' | 'title' | 'status'>[];
+}): HandoverOutstandingItem[] {
+  const out: HandoverOutstandingItem[] = [];
+  for (const l of input.lines) {
+    if (l.result === null)
+      out.push({ kind: 'line_unchecked', ref_id: l.line_key, title: l.label, status: null });
+    else if (l.result === 'not_done')
+      out.push({ kind: 'line_not_done', ref_id: l.line_key, title: l.label, status: 'not_done' });
+  }
+  for (const i of input.issues)
+    if (i.status !== 'accepted')
+      out.push({ kind: 'issue_open', ref_id: i.id, title: i.title, status: i.status });
+  for (const m of input.milestones)
+    if (m.status !== 'confirmed' && m.status !== 'withdrawn')
+      out.push({ kind: 'milestone_open', ref_id: m.id, title: m.title, status: m.status });
+  return out;
+}
+
+/** Lines grouped by room in estimate order (the first appearance of a room fixes its place). */
+export function handoverRooms(lines: readonly HandoverLine[]): HandoverRoom[] {
+  const rooms: HandoverRoom[] = [];
+  const index = new Map<string | null, HandoverRoom>();
+  for (const l of [...lines].sort((a, b) => a.line_no - b.line_no)) {
+    let r = index.get(l.room);
+    if (!r) {
+      r = { room: l.room, lines: [] };
+      index.set(l.room, r);
+      rooms.push(r);
+    }
+    r.lines.push(l);
+  }
+  return rooms;
+}
+
+/** "Kitchen and living room, handover pack.pdf", safe for a phone's or a laptop's file system. */
+export function handoverPackFileName(title: string): string {
+  const safe = [...title]
+    .map((ch) => (ch.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(ch) ? ' ' : ch))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${safe || 'Job'}, handover pack.pdf`;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Estimates
 // ---------------------------------------------------------------------------------------------
 
@@ -1017,6 +1372,14 @@ export function projectEventFallbackText(
         return `${actor} reopened a snag of ${title}.`;
       case 'milestone_issue_raised':
         return `${actor} raised an issue on a milestone of ${title}.`;
+      case 'handover_requested':
+        return `${actor} requested handover for ${title}.`;
+      case 'handover_line_checked':
+        return `${actor} checked a line of ${title} for handover.`;
+      case 'handover_withdrawn':
+        return `${actor} withdrew the handover request for ${title}.`;
+      case 'handover_returned':
+        return `${actor} added a snag, so ${title} is back in progress.`;
     }
   })();
   return `${line} ${tail}`.slice(0, 4_000);
@@ -1098,6 +1461,19 @@ export const AdminProjectRecord = z
     issues: z
       .array(ProjectIssue.extend({ history: z.array(IssueStatusChange).max(500) }).strict())
       .max(2000),
+    /**
+     * W4.02: the handover line checks with results and notes, the outstanding count and the latest
+     * pack's status, read only; null when handover was never requested.
+     */
+    handover: z
+      .object({
+        requested_at: isoInstant,
+        lines: z.array(HandoverLine).max(ESTIMATE_LINES_MAX),
+        outstanding_count: z.number().int().min(0),
+        latest_export_status: ProjectExportStatus.nullable(),
+      })
+      .strict()
+      .nullable(),
     events: z.array(AdminProjectEvent).max(ADMIN_PROJECT_EVENTS_MAX),
     created_at: isoInstant,
     updated_at: isoInstant,

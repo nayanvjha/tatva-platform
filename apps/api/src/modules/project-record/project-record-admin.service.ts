@@ -8,10 +8,11 @@ import {
   type ProjectCancelCode,
   type ProjectEventKind,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { loadHandoverRecord, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import { runnerOf } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { isoSql } from '../discovery/cards';
 import { loadIssuesWithHistory } from './project-issues.service';
@@ -120,6 +121,22 @@ export class ProjectRecordAdminService {
       );
       // W4.01: every snag and issue with its status history, read only; staff see photo counts only.
       const issues = await loadIssuesWithHistory(tx, row, row.id);
+      // W4.02: the handover line checks, read only; null when handover was never requested.
+      const record = await loadHandoverRecord(runnerOf(tx), row.id);
+      const [latest] = (await tx.execute(sql`
+        SELECT status FROM project_exports WHERE project_id = ${row.id}
+         ORDER BY created_at DESC, id DESC LIMIT 1`)) as unknown as {
+        status: NonNullable<AdminProjectRecord['handover']>['latest_export_status'];
+      }[];
+      const handover: AdminProjectRecord['handover'] =
+        record && record.requested_at
+          ? {
+              requested_at: record.requested_at,
+              lines: record.rooms.flatMap((r) => r.lines),
+              outstanding_count: record.outstanding_count,
+              latest_export_status: latest?.status ?? null,
+            }
+          : null;
       const events = (await tx.execute(sql`
         SELECT id, kind::text AS kind, actor_user_id, payload,
                ${sql.raw(isoSql('created_at'))} AS created_at
@@ -161,6 +178,7 @@ export class ProjectRecordAdminService {
         estimates,
         milestones,
         issues,
+        handover,
         events: events.map((e) => eventOf(e, row)),
         created_at: row.created_at,
         updated_at: row.updated_at,

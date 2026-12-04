@@ -492,4 +492,16 @@ export const NTF = {
     body: 'Open it to see the reason.',
     deepLink: `/record/${projectId}/issues/${issueId}`,
   }),
+  /**
+   * NTF-99 (W4.02): the professional asked for handover; the homeowner checks each line, the open
+   * items and the pack. NTF-40 (the pack is ready) is written by the worker (`@tatva/core`).
+   */
+  handoverRequested: (proName: string, projectTitle: string, projectId: string): InAppCopy => ({
+    code: 'NTF-99',
+    group: 'messages',
+    priority: 'high',
+    title: `${proName} requested handover for ${projectTitle}`,
+    body: 'Open it to check each line, the open items and the handover pack.',
+    deepLink: `/record/${projectId}/handover`,
+  }),
 };

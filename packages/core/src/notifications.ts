@@ -7,7 +7,7 @@
 export interface SharedInAppCopy {
   code: string;
   /** A `NotificationGroup` value from `@tatva/contracts` (`ops` only for staff rows). */
-  group: 'verification' | 'ops';
+  group: 'verification' | 'ops' | 'messages';
   priority: 'low' | 'normal' | 'high' | 'critical';
   title: string;
   body: string | null;
@@ -122,3 +122,21 @@ export function ntf33PhotoUnderReview(projectTitle: string, projectId: string): 
 
 /** One NTF-33 per automated hold (11 dedupe `ntf33:{moderation_action_id}`). */
 export const ntf33DedupeKey = (moderationActionId: string) => `ntf33:${moderationActionId}`;
+
+/**
+ * NTF-40 (Scenario 2 W4.02): the handover pack PDF a member asked for is ready. Written by the worker
+ * when the pack is stored, to the person who asked (no actor). Group messages, priority normal. Dedupe
+ * `ntf40:{export_id}`. Never the job's amounts or notes.
+ */
+export function ntf40HandoverPackReady(projectTitle: string, projectId: string): SharedInAppCopy {
+  return {
+    code: 'NTF-40',
+    group: 'messages',
+    priority: 'normal',
+    title: `The handover pack for ${projectTitle} is ready`,
+    body: 'Open it to download the PDF.',
+    deepLink: `/record/${projectId}/handover`,
+  };
+}
+
+export const ntf40DedupeKey = (exportId: string) => `ntf40:${exportId}`;

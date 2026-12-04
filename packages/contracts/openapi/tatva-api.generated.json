@@ -11658,7 +11658,11 @@
                       "issue_fixed",
                       "issue_accepted",
                       "issue_reopened",
-                      "milestone_issue_raised"
+                      "milestone_issue_raised",
+                      "handover_requested",
+                      "handover_line_checked",
+                      "handover_withdrawn",
+                      "handover_returned"
                     ]
                   },
                   "title": {
@@ -12622,7 +12626,11 @@
                   "issue_fixed",
                   "issue_accepted",
                   "issue_reopened",
-                  "milestone_issue_raised"
+                  "milestone_issue_raised",
+                  "handover_requested",
+                  "handover_line_checked",
+                  "handover_withdrawn",
+                  "handover_returned"
                 ]
               },
               "title": {
@@ -13584,7 +13592,11 @@
                         "issue_fixed",
                         "issue_accepted",
                         "issue_reopened",
-                        "milestone_issue_raised"
+                        "milestone_issue_raised",
+                        "handover_requested",
+                        "handover_line_checked",
+                        "handover_withdrawn",
+                        "handover_returned"
                       ]
                     },
                     "title": {
@@ -49222,7 +49234,11 @@
                   "issue_fixed",
                   "issue_accepted",
                   "issue_reopened",
-                  "milestone_issue_raised"
+                  "milestone_issue_raised",
+                  "handover_requested",
+                  "handover_line_checked",
+                  "handover_withdrawn",
+                  "handover_returned"
                 ]
               },
               "title": {
@@ -52238,7 +52254,11 @@
                     "issue_fixed",
                     "issue_accepted",
                     "issue_reopened",
-                    "milestone_issue_raised"
+                    "milestone_issue_raised",
+                    "handover_requested",
+                    "handover_line_checked",
+                    "handover_withdrawn",
+                    "handover_returned"
                   ]
                 },
                 "from": {
@@ -52332,6 +52352,867 @@
           "updated_at",
           "photos",
           "history"
+        ],
+        "additionalProperties": false
+      },
+      "HandoverSummary": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "active",
+              "handover",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "professional_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "homeowner_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "requested_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "handover_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
+          "accepted_estimate_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "room": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 60
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "line_key": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "line_no": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 60
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "nos",
+                          "set",
+                          "lot",
+                          "sq_ft",
+                          "running_ft",
+                          "sq_m",
+                          "running_m",
+                          "point"
+                        ]
+                      },
+                      "amount_paise": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate_version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "result": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "as_agreed",
+                          "changed",
+                          "not_done",
+                          null
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 280
+                      },
+                      "checked_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      },
+                      "changed_in_version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 2
+                      }
+                    },
+                    "required": [
+                      "line_key",
+                      "line_no",
+                      "room",
+                      "label",
+                      "quantity",
+                      "unit",
+                      "amount_paise",
+                      "estimate_version",
+                      "result",
+                      "note",
+                      "checked_at",
+                      "changed_in_version"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "room",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checked_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "outstanding": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "line_unchecked",
+                    "line_not_done",
+                    "issue_open",
+                    "milestone_open"
+                  ]
+                },
+                "ref_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20
+                }
+              },
+              "required": [
+                "kind",
+                "ref_id",
+                "title",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "outstanding_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "subject": {
+                  "type": "string",
+                  "enum": [
+                    "estimate",
+                    "milestone"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "milestone_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "withdrawn",
+                    "superseded"
+                  ]
+                },
+                "approver_role": {
+                  "type": "string",
+                  "enum": [
+                    "homeowner",
+                    "professional"
+                  ]
+                },
+                "approver_name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "decided_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "subject",
+                "version",
+                "milestone_title",
+                "decision",
+                "approver_role",
+                "approver_name",
+                "decided_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "client_brief",
+                    "quotation",
+                    "client_update"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sent_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "version",
+                "sent_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "snag",
+                    "issue"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "in_progress",
+                    "fixed",
+                    "accepted",
+                    "reopened"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "minor",
+                    "major",
+                    "critical"
+                  ]
+                },
+                "accepted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "status",
+                "severity",
+                "accepted_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "in_progress",
+                    "submitted",
+                    "confirmed",
+                    "issue_raised",
+                    "withdrawn"
+                  ]
+                },
+                "planned_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "due_date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "moves": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "date_changes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "to_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "from_date",
+                      "to_date",
+                      "created_at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 500
+                },
+                "confirmed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "status",
+                "planned_date",
+                "due_date",
+                "moves",
+                "date_changes",
+                "confirmed_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          },
+          "latest_export": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "project_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "rendering",
+                  "ready",
+                  "failed"
+                ]
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "reading_record",
+                  "drawing_pages",
+                  "writing_file",
+                  "ready",
+                  "failed"
+                ]
+              },
+              "progress_done": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "progress_total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "page_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "byte_size": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "file_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "content_hash": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "render",
+                  "project_gone",
+                  "stuck",
+                  null
+                ]
+              },
+              "file_name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url_expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "mine": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "project_id",
+              "status",
+              "stage",
+              "progress_done",
+              "progress_total",
+              "page_count",
+              "byte_size",
+              "file_id",
+              "content_hash",
+              "error_code",
+              "file_name",
+              "url",
+              "url_expires_at",
+              "mine",
+              "created_at",
+              "updated_at"
+            ],
+            "additionalProperties": false
+          },
+          "no_money_line": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "project_id",
+          "status",
+          "title",
+          "professional_name",
+          "homeowner_name",
+          "requested_at",
+          "handover_note",
+          "accepted_estimate_version",
+          "rooms",
+          "line_count",
+          "checked_count",
+          "outstanding",
+          "outstanding_count",
+          "ready",
+          "approvals",
+          "documents",
+          "issues",
+          "milestones",
+          "latest_export",
+          "no_money_line"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectExport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "rendering",
+              "ready",
+              "failed"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "reading_record",
+              "drawing_pages",
+              "writing_file",
+              "ready",
+              "failed"
+            ]
+          },
+          "progress_done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "progress_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "byte_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "content_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "render",
+              "project_gone",
+              "stuck",
+              null
+            ]
+          },
+          "file_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "status",
+          "stage",
+          "progress_done",
+          "progress_total",
+          "page_count",
+          "byte_size",
+          "file_id",
+          "content_hash",
+          "error_code",
+          "file_name",
+          "url",
+          "url_expires_at",
+          "mine",
+          "created_at",
+          "updated_at"
+        ],
+        "additionalProperties": false
+      },
+      "HandoverLine": {
+        "type": "object",
+        "properties": {
+          "line_key": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_no": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "nos",
+              "set",
+              "lot",
+              "sq_ft",
+              "running_ft",
+              "sq_m",
+              "running_m",
+              "point"
+            ]
+          },
+          "amount_paise": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimate_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "as_agreed",
+              "changed",
+              "not_done",
+              null
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 280
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "changed_in_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 2
+          }
+        },
+        "required": [
+          "line_key",
+          "line_no",
+          "room",
+          "label",
+          "quantity",
+          "unit",
+          "amount_paise",
+          "estimate_version",
+          "result",
+          "note",
+          "checked_at",
+          "changed_in_version"
         ],
         "additionalProperties": false
       },
@@ -53283,7 +54164,11 @@
                           "issue_fixed",
                           "issue_accepted",
                           "issue_reopened",
-                          "milestone_issue_raised"
+                          "milestone_issue_raised",
+                          "handover_requested",
+                          "handover_line_checked",
+                          "handover_withdrawn",
+                          "handover_returned"
                         ]
                       },
                       "from": {
@@ -53381,6 +54266,143 @@
             },
             "maxItems": 2000
           },
+          "handover": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "requested_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "line_key": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "line_no": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "room": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 60
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "quantity": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "nos",
+                        "set",
+                        "lot",
+                        "sq_ft",
+                        "running_ft",
+                        "sq_m",
+                        "running_m",
+                        "point"
+                      ]
+                    },
+                    "amount_paise": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "estimate_version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "result": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "as_agreed",
+                        "changed",
+                        "not_done",
+                        null
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 280
+                    },
+                    "checked_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "changed_in_version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 2
+                    }
+                  },
+                  "required": [
+                    "line_key",
+                    "line_no",
+                    "room",
+                    "label",
+                    "quantity",
+                    "unit",
+                    "amount_paise",
+                    "estimate_version",
+                    "result",
+                    "note",
+                    "checked_at",
+                    "changed_in_version"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 300
+              },
+              "outstanding_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "latest_export_status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "queued",
+                  "rendering",
+                  "ready",
+                  "failed",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "requested_at",
+              "lines",
+              "outstanding_count",
+              "latest_export_status"
+            ],
+            "additionalProperties": false
+          },
           "events": {
             "type": "array",
             "items": {
@@ -53411,7 +54433,11 @@
                     "issue_fixed",
                     "issue_accepted",
                     "issue_reopened",
-                    "milestone_issue_raised"
+                    "milestone_issue_raised",
+                    "handover_requested",
+                    "handover_line_checked",
+                    "handover_withdrawn",
+                    "handover_returned"
                   ]
                 },
                 "actor": {
@@ -53517,6 +54543,7 @@
           "estimates",
           "milestones",
           "issues",
+          "handover",
           "events",
           "created_at",
           "updated_at"
@@ -125906,6 +126933,881 @@
           },
           "422": {
             "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/handover/request": {
+      "post": {
+        "operationId": "requestHandover",
+        "summary": "The professional asks for handover of an active job: every snag and issue accepted and an estimate agreed (D-PR-13). One handover line per line of the accepted version; the homeowner gets a card and NTF-99",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "handover_note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The handover summary",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (details.reason not_ready with details.blocking listing open snags and other reasons; or the job state)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/handover/withdraw": {
+      "post": {
+        "operationId": "withdrawHandover",
+        "summary": "The professional takes the request back; the job returns to active",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The handover summary",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (details.reason not_ready with details.blocking listing open snags and other reasons; or the job state)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/handover/lines/{lineKey}": {
+      "put": {
+        "operationId": "checkHandoverLine",
+        "summary": "The professional marks one line as agreed, changed or not done with a note (0 to 280); only while in handover. changed_in_version is computed by the server",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "lineKey",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "as_agreed",
+                      "changed",
+                      "not_done"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "result"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverLine"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE (details.reason not_ready with details.blocking listing open snags and other reasons; or the job state)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/handover": {
+      "get": {
+        "operationId": "getHandover",
+        "summary": "Either side reads the handover: lines by room with results, outstanding items (computed on read), approvals, documents, snags, milestones, the latest pack and ready",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The handover summary",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/exports": {
+      "post": {
+        "operationId": "createProjectExport",
+        "summary": "Either side asks for the handover pack PDF while the job is in handover or closed (an active export is returned again). Replaces the GET /projects/{id}/export of 33/03",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The export, queued or the active one",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_STATE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "BLOCKED_TEXT (a phone number or a link in the text)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/exports/{exportId}": {
+      "get": {
+        "operationId": "getProjectExport",
+        "summary": "Either side reads a pack: status, stage, progress, and when ready the file, its SHA-256 and a short signed download link",
+        "tags": [
+          "Project record"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "exportId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (not part of this project, or the switch is off)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

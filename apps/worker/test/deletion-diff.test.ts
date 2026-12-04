@@ -236,9 +236,24 @@ async function seedEverything(): Promise<void> {
                                         due_date, status, started_at, fixed_at, fixed_by_user_id)
             VALUES (${hoProject!.id}, 'issue', 'Choose grout colour', 'minor', ${erased}, ${ravi!.user_id},
                     '2026-12-22', 'fixed', now(), now(), ${erased})`;
+  // Scenario 2 W4.02: the job the person runs as the professional is in handover (it is cancelled as
+  // account_closed below, like a proposed or active one).
+  // Scenario 2 W4.02 (0121): a handover pack the person asked for on that job, with its PDF.
+  const [packFile] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
+                       moderation_status)
+    VALUES (${erased}, 'project_export', 'exports/projects/deletion-diff.pdf', 'application/pdf', 3000,
+            'clean', true, 'approved')
+    RETURNING id`;
+  await sql`INSERT INTO project_exports (project_id, requested_by_user_id, status, stage, file_id,
+                                         content_hash, page_count, byte_size)
+            VALUES (${hoProject!.id}, ${erased}, 'ready', 'ready', ${packFile!.id}, ${'a'.repeat(64)}, 2,
+                    3000)`;
   const [proProject] = await sql<{ id: string }[]>`
-    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
-    VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Living room', ${erased}) RETURNING id`;
+    INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id,
+                          status, accepted_estimate_version, accepted_at, handover_requested_at)
+    VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Living room', ${erased}, 'handover', 1, now(), now())
+    RETURNING id`;
   await sql`INSERT INTO project_events (project_id, kind, actor_user_id)
             VALUES (${proProject!.id}, 'project_proposed', ${erased})`;
 
@@ -626,6 +641,8 @@ describe('the deletion diff (D-TC-111)', () => {
       // W4.01 (AC-09): their snag photo too; the snag stays.
       { purpose: 'project_evidence', deleted: true },
       { purpose: 'project_evidence', deleted: true },
+      // W4.02: the handover pack they asked for goes with their files; the job stays.
+      { purpose: 'project_export', deleted: true },
       // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
       { purpose: 'redesign_export', deleted: true },
       // BF-141: a wall photo the person took on another member's site visit goes with their files;
@@ -644,6 +661,14 @@ describe('the deletion diff (D-TC-111)', () => {
       await sql`SELECT 1 FROM project_milestones m JOIN projects p ON p.id = m.project_id
                  WHERE p.homeowner_user_id = ${erased}`,
     ).toHaveLength(1);
+    // W4.02: the job in handover they ran as the professional is cancelled as account_closed.
+    expect(await sql`SELECT status, cancel_code FROM projects WHERE title = 'Living room'`).toEqual(
+      [{ status: 'cancelled', cancel_code: 'account_closed' }],
+    );
+    // W4.02: the pack row they asked for is gone.
+    expect(
+      await sql`SELECT 1 FROM project_exports WHERE requested_by_user_id = ${erased}`,
+    ).toHaveLength(0);
     // W4.01 (AC-09): both snag rows stay for the professional; the photo rows are gone.
     expect(
       await sql`SELECT 1 FROM project_issues i JOIN projects p ON p.id = i.project_id
