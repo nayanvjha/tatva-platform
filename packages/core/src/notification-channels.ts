@@ -227,7 +227,7 @@ export function emailNoticeCopy(input: {
  * code from the mail into A-19 as easily as tap the link (D-S2-4507). About 40 bits; the verify
  * route is rate limited per person and the code expires.
  */
-export const EMAIL_TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const EMAIL_TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // gitleaks:allow (public alphabet)
 export const EMAIL_TOKEN_LENGTH = 8;
 
 /** The code as typed (any case, spaces or a dash) to its stored form, or null when it cannot be one. */

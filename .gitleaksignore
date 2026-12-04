@@ -2,3 +2,5 @@
 bc66ad23aaf68d90946ae359761be3bfa8a0e27b:apps/api/test/workspace-rr678.e2e.test.ts:generic-api-key:239
 49f9f9a6ee02579a0fed574fe6d4735e7fbdc249:packages/ai/src/prompt-engine/fragments.ts:generic-api-key:415
 a12a46c4441444541ade490c56cd7e4a1755a99d:packages/ai/src/prompt-engine/fragments.ts:generic-api-key:336
+# Reviewed 4 Dec 2026 (Scenario 2 W4.05): the public alphabet for typed email codes, not a secret.
+b2cf8229b84753e6127f6f6b4d45af2f30d8a9ca:packages/core/src/notification-channels.ts:generic-api-key:230
