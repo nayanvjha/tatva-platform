@@ -444,4 +444,52 @@ export const NTF = {
     body: 'Open it to see the new date and the reason.',
     deepLink: `/record/${projectId}/milestones/${milestoneId}`,
   }),
+  /** NTF-96 (W4.01): the other side added a snag or an issue to the job. Never the snag's detail. */
+  issueRaised: (
+    actorName: string,
+    issueTitle: string,
+    projectId: string,
+    issueId: string,
+  ): InAppCopy => ({
+    code: 'NTF-96',
+    group: 'messages',
+    priority: 'high',
+    title: `${actorName} added a snag: ${issueTitle}`,
+    body: 'Open it to see the photos, the owner and the due date.',
+    deepLink: `/record/${projectId}/issues/${issueId}`,
+  }),
+  /**
+   * NTF-97 (W4.01): the owner marked a snag fixed; the other side checks it. Also the once-a-day
+   * reminder of a fixed snag waiting for them.
+   */
+  issueFixed: (
+    actorName: string,
+    issueTitle: string,
+    projectId: string,
+    issueId: string,
+    nudge = false,
+  ): InAppCopy => ({
+    code: 'NTF-97',
+    group: 'messages',
+    priority: 'high',
+    title: nudge
+      ? `${actorName} is waiting for you to check ${issueTitle}`
+      : `${actorName} marked ${issueTitle} fixed`,
+    body: 'Open it to see the fix photo, then accept or reopen.',
+    deepLink: `/record/${projectId}/issues/${issueId}`,
+  }),
+  /** NTF-98 (W4.01): the other side reopened a fixed snag. */
+  issueReopened: (
+    actorName: string,
+    issueTitle: string,
+    projectId: string,
+    issueId: string,
+  ): InAppCopy => ({
+    code: 'NTF-98',
+    group: 'messages',
+    priority: 'high',
+    title: `${actorName} reopened ${issueTitle}`,
+    body: 'Open it to see the reason.',
+    deepLink: `/record/${projectId}/issues/${issueId}`,
+  }),
 };

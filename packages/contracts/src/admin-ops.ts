@@ -531,6 +531,18 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       held: z.boolean(),
     })
     .strict(),
+  /**
+   * Scenario 2 W4.01: a job reported by one of its two people. Staff see its title and status and
+   * open the read-only record (ADM-PR-01); they never edit or resolve its snags (D-PR-18).
+   */
+  z
+    .object({
+      type: z.literal('project'),
+      project_id: id,
+      title: z.string(),
+      status: z.string(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 

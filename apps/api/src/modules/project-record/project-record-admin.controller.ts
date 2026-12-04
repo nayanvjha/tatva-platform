@@ -11,7 +11,9 @@ import {
 } from '@nestjs/common';
 import {
   AdminJobHomeLinkBody,
+  AdminOverdueIssueQuery,
   AdminProjectListQuery,
+  type AdminOverdueIssueList,
   type AdminJobHomeLinkList,
   type SpineIntegrity,
   type AdminProjectList,
@@ -56,6 +58,19 @@ export class ProjectRecordAdminController {
     @AccessReason() reason: string,
   ): Promise<AdminJobHomeLinkList> {
     return this.homeLinks.waiting(actor, reason);
+  }
+
+  /** W4.01 ADM-PR-02: overdue snags and issues on every job, read only and audited. */
+  @Get('overdue-issues')
+  @staff('/admin/projects/overdue-issues')
+  @Header('Cache-Control', 'no-store')
+  overdueIssues(
+    @CurrentStaff() actor: StaffActor,
+    @Req() req: Request,
+    @AccessReason() reason: string,
+  ): Promise<AdminOverdueIssueList> {
+    const query = new ZodPipe(AdminOverdueIssueQuery).transform(req.query);
+    return this.service.overdueIssues(actor, query.cursor, reason);
   }
 
   /** W0.03: the spine integrity counts (`?since=` an instant: canvases without a project since then). */

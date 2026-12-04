@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ADMIN_PROJECT_EVENTS_MAX,
+  type AdminOverdueIssueList,
   type AdminProjectEvent,
   type AdminProjectList,
   type AdminProjectRecord,
@@ -13,6 +14,7 @@ import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { isoSql } from '../discovery/cards';
+import { loadIssuesWithHistory } from './project-issues.service';
 import { loadDateChanges, loadMilestones } from './project-milestones.service';
 import { DB } from '../../infra/infra.module';
 import {
@@ -116,6 +118,8 @@ export class ProjectRecordAdminService {
           date_changes: await loadDateChanges(tx, m.id),
         })),
       );
+      // W4.01: every snag and issue with its status history, read only; staff see photo counts only.
+      const issues = await loadIssuesWithHistory(tx, row, row.id);
       const events = (await tx.execute(sql`
         SELECT id, kind::text AS kind, actor_user_id, payload,
                ${sql.raw(isoSql('created_at'))} AS created_at
@@ -156,9 +160,61 @@ export class ProjectRecordAdminService {
         has_draft: all.some((e) => e.status === 'draft'),
         estimates,
         milestones,
+        issues,
         events: events.map((e) => eventOf(e, row)),
         created_at: row.created_at,
         updated_at: row.updated_at,
+      };
+    });
+  }
+
+  /**
+   * ADM-PR-02 (W4.01): snags and issues past their due date (India time) and not accepted, on every
+   * job, most days overdue first. Read only; audited `project.overdue_issues_view` with the reason.
+   */
+  async overdueIssues(
+    staff: StaffActor,
+    cursor: string | undefined,
+    reason: string,
+  ): Promise<AdminOverdueIssueList> {
+    let after: { days: number; id: string } | null = null;
+    if (cursor) {
+      const [d, cid] = Buffer.from(cursor, 'base64url').toString().split('|');
+      if (!d || !cid || !/^\d+$/.test(d) || !/^[0-9a-f-]{36}$/.test(cid)) {
+        throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.cursor', rule: 'cursor' }] });
+      }
+      after = { days: Number(d), id: cid };
+    }
+    return this.db.db.transaction(async (tx) => {
+      const rows = (await tx.execute(sql`
+        SELECT * FROM (
+          SELECT i.id, i.project_id, j.title AS project_title, i.kind, i.title, i.severity, i.status,
+                 CASE WHEN i.owner_user_id = j.homeowner_user_id THEN 'homeowner'
+                      WHEN i.owner_user_id = pr.user_id THEN 'professional' END AS owner,
+                 to_char(i.due_date, 'YYYY-MM-DD') AS due_date,
+                 ((now() AT TIME ZONE 'Asia/Kolkata')::date - i.due_date)::int AS days_overdue
+            FROM project_issues i
+            JOIN projects j ON j.id = i.project_id
+            JOIN professionals pr ON pr.id = j.professional_id
+           WHERE i.status <> 'accepted' AND i.due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date
+        ) o
+         ${after ? sql`WHERE (o.days_overdue < ${after.days} OR (o.days_overdue = ${after.days} AND o.id > ${after.id}::uuid))` : sql``}
+         ORDER BY o.days_overdue DESC, o.id
+         LIMIT 101`)) as unknown as AdminOverdueIssueList['data'];
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'project.overdue_issues_view',
+        entityType: 'project',
+        entityId: null,
+        after: { count: Math.min(rows.length, 100) },
+      });
+      const page = rows.slice(0, 100).map((r) => ({ ...r, days_overdue: Number(r.days_overdue) }));
+      const last = rows.length > 100 ? page[page.length - 1] : undefined;
+      return {
+        data: page,
+        next_cursor: last
+          ? Buffer.from(`${last.days_overdue}|${last.id}`).toString('base64url')
+          : null,
       };
     });
   }

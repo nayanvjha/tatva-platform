@@ -21,9 +21,9 @@ const AI_CODE = [
   ...files(join(SRC, 'modules', 'design')).filter((f) => /orchestrat/.test(f)),
 ];
 // W3.02: nor the samples service (a sample photo never reaches Tatva AI, D-RW-01); W4.04: nor the
-// milestone service or a job's evidence photos.
+// milestone service or a job's evidence photos; W4.01: nor the snag list.
 const REACHES =
-  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample|project-milestones\.service|ProjectMilestonesService|project_evidence/;
+  /approvals\.(service|module)|ApprovalsService|ApprovalsModule|RedesignApproval|plan-samples\.service|PlanSamplesService|spec_sample|project-milestones\.service|ProjectMilestonesService|project_evidence|project-issues\.service|ProjectIssuesService|project_issues/;
 
 describe('Tatva AI never approves (AC-08)', () => {
   it('scans the Tatva AI modules and the design orchestrator', () => {

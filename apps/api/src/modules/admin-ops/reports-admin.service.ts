@@ -668,6 +668,17 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'project': {
+        // Scenario 2 W4.01: the job's title and status; staff open ADM-PR-01 for the rest.
+        const j = await one<{ title: string; status: string }>(
+          tx,
+          sql`SELECT title, status::text AS status FROM projects WHERE id = ${r.target_id}`,
+        );
+        if (!j) throw new ApiError('NOT_FOUND');
+        return {
+          target: { type: 'project', project_id: r.target_id, title: j.title, status: j.status },
+        };
+      }
       case 'library_design': {
         // TC-15 (D-EV-01): what staff need to follow the takedown path; never the licence terms.
         const d = await one<{
@@ -838,10 +849,12 @@ export class ReportsAdminService {
       } else {
         if (body.action === 'hide') {
           // BF-140: a plan comment is not hideable by staff until DS-066 (`allowedDecisions`).
-          if (r.target_type === 'plan_comment') throw new ApiError('INVALID_STATE');
+          if (r.target_type === 'plan_comment' || r.target_type === 'project') {
+            throw new ApiError('INVALID_STATE');
+          }
           change = await this.moderation.hideTarget(
             tx,
-            r.target_type as Exclude<ReportTargetType, 'user' | 'plan_comment'>,
+            r.target_type as Exclude<ReportTargetType, 'user' | 'plan_comment' | 'project'>,
             r.target_id,
             body.reason_code,
           );

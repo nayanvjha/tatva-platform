@@ -27,6 +27,13 @@ import {
   ProjectListQuery,
   SendEstimateBody,
   AddEvidenceBody,
+  FixIssueBody,
+  IssueListQuery,
+  PatchIssueBody,
+  RaiseIssueBody,
+  ReopenIssueBody,
+  type IssueDetail,
+  type IssueList,
   ConfirmMilestoneBody,
   MoveMilestoneBody,
   NudgeProjectBody,
@@ -47,6 +54,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectIssuesService } from './project-issues.service';
 import { ProjectMilestonesService } from './project-milestones.service';
 import { ProjectRecordService } from './project-record.service';
 
@@ -97,6 +105,7 @@ export class ProjectRecordController {
   constructor(
     private readonly projects: ProjectRecordService,
     private readonly milestones: ProjectMilestonesService,
+    private readonly issues: ProjectIssuesService,
   ) {}
 
   @Post('conversations/:id/projects')
@@ -165,8 +174,10 @@ export class ProjectRecordController {
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(NudgeProjectBody.optional())) body: NudgeProjectBody | undefined,
   ): Promise<void> {
-    // W4.04: with a milestone, a reminder of that submitted milestone; else the estimate nudge.
+    // W4.04: with a milestone, a reminder of that submitted milestone; W4.01: with an issue, a reminder
+    // of that fixed snag; else the estimate nudge.
     if (body?.milestone_id) await this.milestones.nudge(actor, id, body.milestone_id);
+    else if (body?.issue_id) await this.issues.nudge(actor, id, body.issue_id);
     else await this.projects.nudge(actor, id);
   }
 
@@ -247,6 +258,95 @@ export class ProjectRecordController {
     @Body(new ZodPipe(AddEvidenceBody)) body: AddEvidenceBody,
   ): Promise<ProjectEvidence> {
     return this.milestones.addEvidence(actor, id, body);
+  }
+
+  // Scenario 2 W4.01 snag list (PR-3). Either seat; the service checks owner and other-side rules.
+
+  @Get('projects/:id/issues')
+  @Access(READ)
+  listIssues(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(IssueListQuery)) query: IssueListQuery,
+  ): Promise<IssueList> {
+    return this.issues.list(actor, id, query);
+  }
+
+  @Post('projects/:id/issues')
+  @Access(WRITE)
+  raiseIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(RaiseIssueBody)) body: RaiseIssueBody,
+  ): Promise<IssueDetail> {
+    return this.issues.raise(actor, id, body);
+  }
+
+  @Get('projects/:id/issues/:iid')
+  @Access(READ)
+  getIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+  ): Promise<IssueDetail> {
+    return this.issues.get(actor, id, iid);
+  }
+
+  @Patch('projects/:id/issues/:iid')
+  @Access(WRITE)
+  patchIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+    @Body(new ZodPipe(PatchIssueBody)) body: PatchIssueBody,
+  ): Promise<IssueDetail> {
+    return this.issues.patch(actor, id, iid, body);
+  }
+
+  @Post('projects/:id/issues/:iid/start')
+  @Access(WRITE)
+  @HttpCode(200)
+  startIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+  ): Promise<IssueDetail> {
+    return this.issues.start(actor, id, iid);
+  }
+
+  @Post('projects/:id/issues/:iid/fix')
+  @Access(WRITE)
+  @HttpCode(200)
+  fixIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+    @Body(new ZodPipe(FixIssueBody)) body: FixIssueBody,
+  ): Promise<IssueDetail> {
+    return this.issues.fix(actor, id, iid, body);
+  }
+
+  @Post('projects/:id/issues/:iid/accept')
+  @Access(WRITE)
+  @HttpCode(200)
+  acceptIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+  ): Promise<IssueDetail> {
+    return this.issues.accept(actor, id, iid);
+  }
+
+  @Post('projects/:id/issues/:iid/reopen')
+  @Access(WRITE)
+  @HttpCode(200)
+  reopenIssue(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('iid', uuid) iid: string,
+    @Body(new ZodPipe(ReopenIssueBody)) body: ReopenIssueBody,
+  ): Promise<IssueDetail> {
+    return this.issues.reopen(actor, id, iid, body);
   }
 
   @Get('projects/:id/estimates')

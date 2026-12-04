@@ -175,6 +175,10 @@ const ADDITIONS = new Set([
   'milestone_submitted',
   'milestone_confirmed',
   'milestone_date_moved',
+  'issue_raised',
+  'issue_fixed',
+  'issue_accepted',
+  'issue_reopened',
   'estimate_change_sent',
   'project_cancelled',
   // Design Studio DS-063 drawing sheets (D-DS-256).
