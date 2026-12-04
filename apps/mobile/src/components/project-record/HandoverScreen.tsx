@@ -248,6 +248,10 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
             <Text variant="small" tone="secondary">
               {HANDOVER.state.requested(dayInWords(s.requested_at))}
             </Text>
+          ) : s.requested_at ? (
+            <Text variant="small" tone="secondary">
+              {HANDOVER.state.returned(dayInWords(s.requested_at))}
+            </Text>
           ) : (
             <Text variant="small" tone="secondary">
               {HANDOVER.state.notRequested}

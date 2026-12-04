@@ -125,7 +125,12 @@ export function IssuesScreen({ id }: { id: string }) {
   const p = load.project;
   const name = counterpartOf(p);
   const first = firstOf(name);
-  const readOnly = issuesReadOnly(p);
+  // W4.02 (D-S2-4202): while the job waits for handover the homeowner may still add a snag, which
+  // returns the job to in progress; the rest of the list stays read only.
+  const handoverAdd = p.status === 'handover' && p.my_side === 'homeowner' && !p.frozen;
+  const readOnly = handoverAdd
+    ? { title: ISSUE.handoverTitle, body: ISSUE.handoverBody(first) }
+    : issuesReadOnly(p);
   const ready = load;
 
   const loadMore = async () => {
@@ -186,7 +191,7 @@ export function IssuesScreen({ id }: { id: string }) {
             />
           ))}
         </View>
-        {readOnly ? null : (
+        {readOnly && !handoverAdd ? null : (
           <View style={styles.block}>
             <Button
               label={ISSUE.add}

@@ -33,6 +33,8 @@ export const HANDOVER = {
     notRequested: 'Handover not asked for yet',
     requested: (day: string) => `Handover asked for on ${day}`,
     closed: 'This job is closed. The handover stays readable.',
+    returned: (day: string) =>
+      `Handover was asked for on ${day}, then the job went back to in progress.`,
   },
   // PR-01
   rowSub: {

@@ -25,6 +25,9 @@ export const ISSUE = {
   frozen: 'You can no longer make changes here',
   frozenBody: 'The snags stay readable.',
   closed: 'This job is not active, so the snags are read only.',
+  handoverTitle: 'This job is waiting for handover',
+  handoverBody: (first: string) =>
+    `Adding a snag returns the job to in progress so ${first} can fix it.`,
   offline: 'You are offline. Connect to make changes.',
   // Filters
   filter: { open: 'Open', overdue: 'Overdue', resolved: 'Resolved' } as Record<

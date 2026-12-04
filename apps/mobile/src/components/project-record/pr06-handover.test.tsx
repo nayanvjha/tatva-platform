@@ -32,6 +32,8 @@ import {
 import { blockingOf, dayInWords, withLine } from './handover-api';
 import { HANDOVER } from './handover-copy';
 import { HandoverScreen } from './HandoverScreen';
+import { ISSUE } from './issue-copy';
+import { IssuesScreen } from './IssuesScreen';
 import { projectPill } from './parts';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
 import { flush, isDisabled, wait, wrap } from './testing';
@@ -129,7 +131,7 @@ beforeEach(() => {
     if (path === `${base}/withdraw`) {
       withdrawn += 1;
       p = job({ status: 'active' });
-      s = handoverSummary({ lines: LINES, status: 'active', requested_at: null });
+      s = handoverSummary({ lines: LINES, status: 'active' });
       return Promise.resolve(s);
     }
     if (path.startsWith(`${base}/lines/`)) {
@@ -280,6 +282,11 @@ describe('PR-06 handover, professional', () => {
     expect(screen.getByText(HANDOVER.withdrawnToast)).toBeTruthy();
     expect(screen.queryByTestId('handover-withdraw')).toBeNull();
     expect(screen.getByTestId('handover-request-open')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Handover was asked for on 9 November 2026, then the job went back to in progress.',
+      ),
+    ).toBeTruthy();
   });
 
   it('keeps the page readable offline with the writes disabled', async () => {
@@ -330,6 +337,21 @@ describe('PR-06 handover, homeowner', () => {
       expect.anything(),
     );
     expect(screen.getByTestId('snag-sheet')).toBeTruthy();
+  });
+
+  it('may still add a snag from the snag list while the job waits for handover', async () => {
+    wrap(<IssuesScreen id={PID} />);
+    await flush();
+    expect(screen.getByText(ISSUE.handoverTitle)).toBeTruthy();
+    expect(screen.getByTestId('issue-add')).toBeTruthy();
+  });
+
+  it('keeps the snag list read only for the professional during handover', async () => {
+    p = job();
+    wrap(<IssuesScreen id={PID} />);
+    await flush();
+    expect(screen.getByText(ISSUE.closed)).toBeTruthy();
+    expect(screen.queryByTestId('issue-add')).toBeNull();
   });
 
   it('shows not available for a stranger and "not under way" for a proposed job', async () => {
@@ -404,6 +426,23 @@ describe('PR-06 handover pack', () => {
     expect(
       screen.getByText('Kitchen and living room, handover pack.pdf. PDF, 1 page'),
     ).toBeTruthy();
+  });
+
+  it('keeps reading while an unchanged export is still waiting to start', async () => {
+    exportReads = [
+      projectExport(),
+      projectExport(),
+      projectExport({ status: 'ready', stage: 'ready', url: URL, page_count: 2 }),
+    ];
+    await show();
+    fireEvent.press(screen.getByTestId('pack-make'));
+    await flush();
+    expect(screen.getByText(HANDOVER.stage.queued)).toBeTruthy();
+    for (let n = 0; n < 4 && !screen.queryByTestId('pack-ready'); n += 1) {
+      await wait(20);
+      await flush();
+    }
+    expect(screen.getByTestId('pack-ready')).toBeTruthy();
   });
 
   it('says a failed pack could not be made and tries again', async () => {

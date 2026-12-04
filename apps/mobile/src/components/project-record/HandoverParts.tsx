@@ -206,12 +206,18 @@ export function PackPanel({
   const following = exportBusy(exp);
   const exportId = exp?.id ?? null;
 
+  // One read per tick while the pack is being made; every answer (even an unchanged one) and every
+  // failed read arms the next tick. Offline it waits for the connection.
   useEffect(() => {
-    if (!following || !exportId) return;
+    if (!following || !exportId || offline) return;
     let live = true;
     const t = setTimeout(() => {
       handoverApi.getExport(projectId, exportId).then(
-        (next) => live && setExp(next),
+        (next) => {
+          if (!live) return;
+          setExp(next);
+          setTick((n) => n + 1);
+        },
         () => live && setTick((n) => n + 1),
       );
     }, pollMs);
@@ -219,7 +225,7 @@ export function PackPanel({
       live = false;
       clearTimeout(t);
     };
-  }, [projectId, exportId, following, pollMs, exp?.updated_at, exp?.stage, tick]);
+  }, [projectId, exportId, following, offline, pollMs, tick]);
 
   const make = async () => {
     setBusy('make');
