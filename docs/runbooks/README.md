@@ -17,7 +17,7 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 
 ## Before you start
 
-- **The console.** Staging: `https://edge-admin-staging-990c.up.railway.app`. Production: not yet set up. You sign in with your email, your password and the six-digit code from your authenticator app. The console signs you out after a period without activity and warns you first.
+- **The console.** Staging: `https://edge-admin-staging-990c.up.railway.app`. Production: `https://admin.tatvaenvironment.com` (D-RW-15). You sign in with your email, your password and the six-digit code from your authenticator app. The console signs you out after a period without activity and warns you first.
 - **Your role.** Ops, Support or Super admin. A button you may not use is shown greyed out with the reason. Super admin can do everything Ops can.
 - **Reasons.** Every look at private data and every change asks for a reason. Write something a colleague could check later, for example "Support ticket 1482" or "Report 77, abusive messages". Destructive actions (suspend, maintenance on, legal hold) need at least 10 characters. Every reason is kept in the audit log, which nobody can edit or delete.
 - **Commands.** A few jobs have no screen yet. They run as commands in the `api` service through the Railway command line on your own laptop:
