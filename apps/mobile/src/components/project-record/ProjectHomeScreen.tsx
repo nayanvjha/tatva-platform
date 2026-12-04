@@ -31,6 +31,8 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { issueApi } from './issue-api';
+import { ISSUE } from './issue-copy';
 import { MILESTONE } from './milestone-copy';
 import { dayOf, LinesCard, ProjectHead, projectPill, VersionRow } from './parts';
 
@@ -64,7 +66,8 @@ export function headMeta(p: Project): string | null {
  * PR-01 Project home (sheet "PR-01", both seats; the professional's face is the same layout, D-PR1-40):
  * the header, the "Needs you" strip with only what waits on the viewer, tabs Estimate and Files (Files is
  * an empty state in PR-1; no Milestones or Issues tab, D-PR1-19), the design and board rows (W4.04 adds
- * a Milestones row once an estimate is accepted), and the overflow with Cancel project. Strangers and
+ * a Milestones row once an estimate is accepted; W4.01 a "Snags and issues" row once the job is active and
+ * "A snag to check" when the other side marked one fixed), and the overflow with Cancel project. Strangers and
  * a switched-off feature both see "This project is not available" (D-PR-17). Offline, what is loaded stays readable.
  */
 export function ProjectHomeScreen({ id }: { id: string }) {
@@ -77,6 +80,7 @@ export function ProjectHomeScreen({ id }: { id: string }) {
   const [sheet, setSheet] = useState<null | 'cancel' | 'design'>(null);
   const [designs, setDesigns] = useState<DesignProjectSummary[] | null>(null);
   const [boardName, setBoardName] = useState<string | null>(null);
+  const [snagToCheck, setSnagToCheck] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -131,6 +135,25 @@ export function ProjectHomeScreen({ id }: { id: string }) {
       live = false;
     };
   }, [boardId, conversationId]);
+
+  // W4.01: "A snag to check" when the other side marked one fixed. Read from the first page of the
+  // open snags (fixed ones are open until accepted); a failed read only hides the item.
+  const active = project?.status === 'active';
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    issueApi.peek(id, 'open').then(
+      (l) =>
+        live &&
+        setSnagToCheck(
+          l.data.some((i) => i.status === 'fixed' && i.fixed_by !== null && i.fixed_by !== seat),
+        ),
+      () => live && setSnagToCheck(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id, active, seat, attempt]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/messages'));
 
@@ -283,6 +306,15 @@ export function ProjectHomeScreen({ id }: { id: string }) {
             testID="milestones-row"
           />
         ) : null}
+        {p.accepted_estimate_version !== null && p.status !== 'proposed' ? (
+          <ListRow
+            icon="repair"
+            title={ISSUE.open}
+            supporting={ISSUE.openSub}
+            onPress={() => go(`/record/${p.id}/issues`)}
+            testID="issues-row"
+          />
+        ) : null}
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow
@@ -366,6 +398,25 @@ export function ProjectHomeScreen({ id }: { id: string }) {
         {needs ? (
           <View style={styles.block} testID="needs-you">
             {needs}
+          </View>
+        ) : null}
+        {snagToCheck && p.status === 'active' ? (
+          <View style={styles.block} testID="needs-snag">
+            <Banner
+              tone="info"
+              icon="repair"
+              title={ISSUE.needsTitle}
+              message={ISSUE.needsBody(first)}
+              action={
+                <Button
+                  label={ISSUE.needsAction}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => go(`/record/${p.id}/issues`)}
+                />
+              }
+            />
           </View>
         ) : null}
         {pro && writable && current?.status === 'sent' ? (

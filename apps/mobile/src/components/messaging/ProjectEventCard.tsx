@@ -12,7 +12,8 @@ export type ProjectCardTarget =
   | { kind: 'project'; projectId: string }
   | { kind: 'changes'; projectId: string; version: number }
   | { kind: 'editor'; projectId: string }
-  | { kind: 'milestone'; projectId: string; milestoneId: string };
+  | { kind: 'milestone'; projectId: string; milestoneId: string }
+  | { kind: 'issue'; projectId: string; issueId: string };
 
 export interface ProjectCardView {
   title: string;
@@ -149,6 +150,31 @@ export function projectCardView(
         target,
       };
     }
+    // Scenario 2 W4.01: a snag added and a fix accepted open the snag; other issue kinds use the
+    // default card below.
+    case 'issue_raised':
+    case 'issue_accepted': {
+      const target: ProjectCardTarget = card.issue_id
+        ? { kind: 'issue', projectId: card.project_id, issueId: card.issue_id }
+        : project;
+      const name = card.issue_title ?? null;
+      const raised = card.kind === 'issue_raised';
+      return {
+        title: raised
+          ? mine
+            ? CARD.issueRaisedMine(name)
+            : CARD.issueRaised(who, name)
+          : mine
+            ? CARD.issueAcceptedMine(name)
+            : CARD.issueAccepted(who, name),
+        line: card.title,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: CARD.issueOpen,
+        target,
+      };
+    }
     default:
       return {
         title: CARD.updated,
@@ -171,6 +197,8 @@ export function projectCardHref(target: ProjectCardTarget): string {
       return `/record/${target.projectId}/edit`;
     case 'milestone':
       return `/record/${target.projectId}/milestones/${target.milestoneId}`;
+    case 'issue':
+      return `/record/${target.projectId}/issues/${target.issueId}`;
     default:
       return `/record/${target.projectId}`;
   }

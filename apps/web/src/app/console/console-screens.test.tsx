@@ -111,6 +111,8 @@ describe('Console shell', () => {
       'Feature status',
       'Suppliers',
       'Vastu rules',
+      // W4.01 ADM-PR-02: support reads the overdue snags as it reads ADM-PR-01.
+      'Overdue snags',
     ]);
     const today = navFor('ops')[0]!.items[0]!;
     expect(isCurrent(today, '/')).toBe(true);

@@ -6,7 +6,12 @@ import {
   type Estimate,
   type EstimateLine,
   type EstimateStatus,
+  type IssueKind,
+  type IssueSeverity,
+  type IssueStatus,
+  type IssueStatusChange,
   type ProjectCancelCode,
+  type ProjectSide,
   type ProjectStatus,
 } from '@tatva/contracts';
 import { dateTime } from './operations';
@@ -185,6 +190,19 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
         return 'Moved the date of a milestone';
       case 'evidence_added':
         return 'Added a photo';
+      // W4.01 snag list.
+      case 'issue_raised':
+        return 'Added a snag or issue';
+      case 'issue_updated':
+        return 'Changed a snag or issue';
+      case 'issue_fixed':
+        return 'Marked a snag or issue fixed';
+      case 'issue_accepted':
+        return 'Accepted the fix of a snag or issue';
+      case 'issue_reopened':
+        return 'Reopened a snag or issue';
+      case 'milestone_issue_raised':
+        return 'Raised an issue on a milestone';
     }
   })().replace(/,$/, '');
   return { line: `${who}: ${what}`, detail: dateTime(e.created_at) };
@@ -207,4 +225,56 @@ export function byRoom(lines: EstimateLine[]): { room: string; lines: EstimateLi
     ...named.map(([room, ls]) => ({ room, lines: ls })),
     ...(other ? [{ room: 'Other', lines: other }] : []),
   ];
+}
+
+// ---------------------------------------------------------------------------------------------
+// W4.01 snag list (ADM-PR-01 Issues section and ADM-PR-02), read only. Severity and overdue are
+// always words.
+
+export const ISSUE_KIND_LABEL: Readonly<Record<IssueKind, string>> = {
+  snag: 'Snag',
+  issue: 'Issue',
+};
+
+export const ISSUE_SEVERITY_LABEL: Readonly<Record<IssueSeverity, string>> = {
+  minor: 'Minor',
+  major: 'Major',
+  critical: 'Critical',
+};
+
+export const ISSUE_STATUS_LABEL: Readonly<Record<IssueStatus, string>> = {
+  open: 'Open',
+  in_progress: 'Being fixed',
+  fixed: 'Marked fixed, waiting for the other side',
+  accepted: 'Fix accepted',
+  reopened: 'Reopened',
+};
+
+/** "Homeowner", "Professional" or "Former member" for a side that left Tatva. */
+export const sideLabel = (side: ProjectSide | null) =>
+  side === null ? 'Former member' : side === 'homeowner' ? 'Homeowner' : 'Professional';
+
+/** "3 days overdue", or "Not overdue". */
+export const overdueText = (days: number) =>
+  days > 0 ? `${days} ${days === 1 ? 'day' : 'days'} overdue` : 'Not overdue';
+
+/** One status change of a snag in words: who, what, and the reopen reason. */
+export function issueChangeLine(c: IssueStatusChange): string {
+  const who = sideLabel(c.by);
+  switch (c.kind) {
+    case 'issue_raised':
+      return `${who}: added it`;
+    case 'milestone_issue_raised':
+      return `${who}: raised it on a milestone`;
+    case 'issue_updated':
+      return c.to === 'in_progress' ? `${who}: started the fix` : `${who}: edited it`;
+    case 'issue_fixed':
+      return `${who}: marked it fixed`;
+    case 'issue_accepted':
+      return `${who}: accepted the fix`;
+    case 'issue_reopened':
+      return c.reason ? `${who}: reopened it. Reason: ${c.reason}` : `${who}: reopened it`;
+    default:
+      return `${who}: changed it`;
+  }
 }

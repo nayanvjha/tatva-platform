@@ -159,6 +159,48 @@ describe('project cards', () => {
     ).toBe('Priya confirmed a milestone');
   });
 
+  it('W4.01 snag cards open the snag; other issue kinds use the default card', () => {
+    const iid = '33333333-3333-4333-8333-333333333333';
+    const raised = projectCardView(
+      card('issue_raised', { issue_id: iid, issue_title: 'Shutter hinge loose' }),
+      'professional',
+      false,
+      'Priya',
+    );
+    expect(raised).toMatchObject({
+      title: 'Priya added a snag: Shutter hinge loose',
+      line: 'Kitchen and living room',
+      amount: null,
+      action: 'Open snag',
+    });
+    expect(projectCardHref(raised.target)).toBe(`/record/${PID}/issues/${iid}`);
+    const accepted = projectCardView(
+      card('issue_accepted', { issue_id: iid, issue_title: 'Shutter hinge loose' }),
+      'professional',
+      false,
+      'Priya',
+    );
+    expect(accepted.title).toBe('Priya accepted the fix: Shutter hinge loose');
+    expect(projectCardHref(accepted.target)).toBe(`/record/${PID}/issues/${iid}`);
+    expect(
+      projectCardView(
+        card('issue_raised', { issue_id: iid, issue_title: 'Choose grout colour' }),
+        'homeowner',
+        true,
+        'Ankit',
+      ).title,
+    ).toBe('You added a snag: Choose grout colour');
+    const noId = projectCardView(card('issue_accepted'), 'homeowner', false, 'Ankit');
+    expect(noId.title).toBe('Ankit accepted a fix');
+    expect(projectCardHref(noId.target)).toBe(`/record/${PID}`);
+    expect(
+      projectCardView(card('issue_fixed', { issue_id: iid }), 'homeowner', false, 'Ankit'),
+    ).toMatchObject({
+      title: 'Project updated',
+      action: 'Open project',
+    });
+  });
+
   it('estimate sent after a decline reads as a new estimate', () => {
     expect(
       projectCardView(card('estimate_sent', { version: 2 }), 'homeowner', false, 'Ankit'),

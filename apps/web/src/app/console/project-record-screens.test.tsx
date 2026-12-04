@@ -21,6 +21,8 @@ const { ToastProvider } = await import('@/components/ui/Toast');
 const { ProjectRecordView, EstimateVersion } =
   await import('./(app)/projects/[id]/ProjectRecordView');
 const { ConversationProjectLinks } = await import('@/components/admin/ConversationProjects');
+const { OverdueIssuesView } = await import('./(app)/projects/overdue-issues/OverdueIssuesView');
+const { ADMIN_NAV } = await import('@/components/admin/nav');
 const model = await import('@/lib/project-record-admin');
 
 /**
@@ -159,6 +161,87 @@ const record = AdminProjectRecord.parse({
       slip: { moves: 0, days: 0 },
       evidence_count: 0,
       date_changes: [],
+    },
+  ],
+  issues: [
+    {
+      id: id(41),
+      kind: 'snag',
+      title: 'Shutter hinge loose',
+      detail: 'Left shutter drops.',
+      severity: 'major',
+      status: 'reopened',
+      owner: 'professional',
+      raised_by: 'homeowner',
+      fixed_by: 'professional',
+      due_date: '2026-11-28',
+      overdue: true,
+      days_overdue: 3,
+      milestone_id: null,
+      room: { plan_id: id(42), plan_version: 2, plan_room_id: 'r1', name: 'Kitchen' },
+      location_note: null,
+      resolution_note: 'Hinge tightened',
+      reopen_count: 1,
+      report_photo_count: 2,
+      fix_photo_count: 1,
+      started_at: '2026-11-20T05:00:00.000Z',
+      fixed_at: '2026-11-22T05:00:00.000Z',
+      accepted_at: null,
+      created_at: '2026-11-19T05:00:00.000Z',
+      updated_at: '2026-11-23T05:00:00.000Z',
+      history: [
+        {
+          kind: 'issue_raised',
+          from: null,
+          to: 'open',
+          by: 'homeowner',
+          reason: null,
+          created_at: '2026-11-19T05:00:00.000Z',
+        },
+        {
+          kind: 'issue_fixed',
+          from: 'in_progress',
+          to: 'fixed',
+          by: 'professional',
+          reason: null,
+          created_at: '2026-11-22T05:00:00.000Z',
+        },
+        {
+          kind: 'issue_reopened',
+          from: 'fixed',
+          to: 'reopened',
+          by: 'homeowner',
+          reason: 'Still loose',
+          created_at: '2026-11-23T05:00:00.000Z',
+        },
+      ],
+    },
+    {
+      id: id(43),
+      kind: 'issue',
+      title: 'Choose grout colour',
+      detail: '',
+      severity: 'minor',
+      status: 'accepted',
+      owner: 'homeowner',
+      raised_by: 'professional',
+      fixed_by: 'homeowner',
+      due_date: '2026-12-20',
+      overdue: false,
+      days_overdue: 0,
+      milestone_id: null,
+      room: null,
+      location_note: 'Bathroom floor',
+      resolution_note: null,
+      reopen_count: 0,
+      report_photo_count: 0,
+      fix_photo_count: 0,
+      started_at: null,
+      fixed_at: null,
+      accepted_at: null,
+      created_at: '2026-11-19T06:00:00.000Z',
+      updated_at: '2026-11-19T06:00:00.000Z',
+      history: [],
     },
   ],
   events: [
@@ -331,6 +414,53 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
     expect(empty).toContain('No milestones on this project.');
   });
 
+  it('draws the snags and issues read only: kind, severity, status, owner, due, overdue in words, photo counts, reopens and history', () => {
+    const out = view(null);
+    const at = out.indexOf('data-section="issues"');
+    expect(at).toBeGreaterThan(0);
+    const part = out.slice(at);
+    expect(part).toContain('Shutter hinge loose');
+    expect(part).toContain('Kitchen');
+    expect(part).toContain('Snag');
+    expect(part).toContain('Major');
+    expect(part).toContain('Reopened');
+    expect(part).toContain('Professional');
+    expect(part).toContain('28 November 2026');
+    expect(part).toContain('3 days overdue');
+    expect(part).toContain('2 photos reported, 1 photo of the fix');
+    expect(part).toContain('Homeowner: added it');
+    expect(part).toContain('Professional: marked it fixed');
+    expect(part).toContain('Homeowner: reopened it. Reason: Still loose');
+    expect(part).toContain('How it was fixed: Hinge tightened');
+    expect(part).toContain('Choose grout colour');
+    expect(part).toContain('Bathroom floor');
+    expect(part).toContain('Fix accepted');
+    expect(part).toContain('Not overdue');
+    expect(part).not.toMatch(/<img\b/);
+    expect(part).not.toMatch(/<(form|input|textarea|select|button)\b/);
+    const empty = html(
+      <ProjectRecordView
+        record={{ ...record, issues: [] }}
+        version={null}
+        onVersion={() => undefined}
+        reason={null}
+      />,
+    );
+    expect(empty).toContain('No snags or issues on this project.');
+  });
+
+  it('writes a history line for each snag event kind', () => {
+    const at = '2026-11-23T05:00:00.000Z';
+    const line = (kind: (typeof record.events)[number]['kind']) =>
+      model.eventLine({ ...record.events[0]!, kind, fields: [], created_at: at }).line;
+    expect(line('issue_raised')).toBe('Sharma Woodworks (professional): Added a snag or issue');
+    expect(line('issue_updated')).toContain('Changed a snag or issue');
+    expect(line('issue_fixed')).toContain('Marked a snag or issue fixed');
+    expect(line('issue_accepted')).toContain('Accepted the fix of a snag or issue');
+    expect(line('issue_reopened')).toContain('Reopened a snag or issue');
+    expect(line('milestone_issue_raised')).toContain('Raised an issue on a milestone');
+  });
+
   it('shows a mismatch between stored totals and the lines as a fact', () => {
     const out = html(<EstimateVersion estimate={{ ...v2, total_paise: v2.total_paise + 1 }} />);
     expect(out).toContain('The stored totals differ from the sum of the lines. Shown as stored.');
@@ -399,6 +529,77 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
   });
 });
 
+describe('ADM-PR-02 overdue snags and issues (W4.01)', () => {
+  const rows = [
+    {
+      id: id(51),
+      project_id: id(1),
+      project_title: 'Kitchen and living room',
+      kind: 'snag' as const,
+      title: 'Shutter hinge loose',
+      severity: 'critical' as const,
+      status: 'reopened' as const,
+      owner: 'professional' as const,
+      due_date: '2026-11-20',
+      days_overdue: 14,
+    },
+    {
+      id: id(52),
+      project_id: id(6),
+      project_title: 'Bathroom',
+      kind: 'issue' as const,
+      title: 'Choose grout colour',
+      severity: 'minor' as const,
+      status: 'open' as const,
+      owner: null,
+      due_date: '2026-12-03',
+      days_overdue: 1,
+    },
+  ];
+  const overdue = (over: Partial<Parameters<typeof OverdueIssuesView>[0]> = {}) =>
+    html(
+      <OverdueIssuesView
+        rows={rows}
+        reason="Weekly check"
+        hasMore={false}
+        loadingMore={false}
+        moreFailed={false}
+        onMore={() => undefined}
+        {...over}
+      />,
+    );
+
+  it('lists the rows read only in the order given, with days overdue in words and a link to each job', () => {
+    const out = overdue();
+    expect(out).toContain('Overdue snags and issues');
+    expect(out).toContain('Opening this list was recorded with your reason: Weekly check.');
+    expect(out.indexOf('14 days overdue')).toBeLessThan(out.indexOf('1 day overdue'));
+    expect(out).toContain('Critical');
+    expect(out).toContain('Reopened');
+    expect(out).toContain('Former member');
+    expect(out).toContain('20 November 2026');
+    expect(out).toContain(`href="/projects/${id(1)}"`);
+    expect(out).toContain(`href="/projects/${id(6)}"`);
+    expect(out).not.toMatch(/<(form|input|textarea|select|button)\b/);
+    expect(out).not.toMatch(/<img\b/);
+  });
+
+  it('offers only Load more when there is a next page, and says when nothing is overdue', () => {
+    const buttons = [...overdue({ hasMore: true }).matchAll(/<button\b[^>]*>(.*?)<\/button>/g)].map(
+      (m) => m[1]!.replace(/<[^>]+>/g, ''),
+    );
+    expect(buttons).toEqual(['Load more']);
+    expect(overdue({ rows: [] })).toContain('Nothing is overdue.');
+  });
+
+  it('is in the console menu for Operations and Support', () => {
+    const item = ADMIN_NAV.flatMap((g) => g.items).find(
+      (i) => i.href === '/projects/overdue-issues',
+    );
+    expect(item).toMatchObject({ screen: 'ADM-PR-02', roles: ['ops', 'support'] });
+  });
+});
+
 describe('ADM-PR-01 copy (33-PROJECT-RECORD/02 section 3)', () => {
   const files = [
     'src/lib/project-record-admin.ts',
@@ -406,6 +607,10 @@ describe('ADM-PR-01 copy (33-PROJECT-RECORD/02 section 3)', () => {
     'src/app/console/(app)/projects/[id]/ProjectRecordScreen.tsx',
     'src/app/console/(app)/projects/[id]/page.tsx',
     'src/components/admin/ConversationProjects.tsx',
+    // W4.01 ADM-PR-02.
+    'src/app/console/(app)/projects/overdue-issues/page.tsx',
+    'src/app/console/(app)/projects/overdue-issues/OverdueIssuesScreen.tsx',
+    'src/app/console/(app)/projects/overdue-issues/OverdueIssuesView.tsx',
   ].map((f) => readFileSync(join(process.cwd(), f), 'utf8'));
 
   it('never uses the banned money words or an em dash, in source or rendered page', () => {

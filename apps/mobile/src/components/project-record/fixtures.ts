@@ -2,9 +2,11 @@ import type {
   Estimate,
   EstimateLine,
   EstimateSummary,
+  IssueDetail,
   Milestone,
   MilestoneDetail,
   Project,
+  ProjectIssue,
   ProjectSummary,
 } from '@tatva/contracts';
 import { computeTotals, estimateLineAmount } from '@tatva/contracts';
@@ -174,4 +176,49 @@ export function milestone(over: Partial<Milestone> = {}): Milestone {
 
 export function milestoneDetail(over: Partial<MilestoneDetail> = {}): MilestoneDetail {
   return { ...milestone(over), date_changes: [], evidence: [], ...over };
+}
+
+// W4.01 snag list.
+export const I1 = '00000000-0000-4000-8000-00000000a501';
+export const I2 = '00000000-0000-4000-8000-00000000a502';
+export const PLAN = '00000000-0000-4000-8000-00000000a5f1';
+export const KITCHEN = {
+  plan_id: PLAN,
+  plan_version: 2,
+  plan_room_id: 'room-kitchen',
+  name: 'Kitchen',
+};
+
+export function issue(over: Partial<ProjectIssue> = {}): ProjectIssue {
+  return {
+    id: I1,
+    kind: 'snag',
+    title: 'Shutter hinge loose',
+    detail: 'The left shutter of the sink cabinet drops when opened.',
+    severity: 'major',
+    status: 'open',
+    owner: 'professional',
+    raised_by: 'homeowner',
+    fixed_by: null,
+    due_date: '2030-01-10',
+    overdue: false,
+    days_overdue: 0,
+    milestone_id: null,
+    room: KITCHEN,
+    location_note: null,
+    resolution_note: null,
+    reopen_count: 0,
+    report_photo_count: 2,
+    fix_photo_count: 0,
+    started_at: null,
+    fixed_at: null,
+    accepted_at: null,
+    created_at: AT,
+    updated_at: AT,
+    ...over,
+  };
+}
+
+export function issueDetail(over: Partial<IssueDetail> = {}): IssueDetail {
+  return { ...issue(over), photos: [], history: [], ...over };
 }

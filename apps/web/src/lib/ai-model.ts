@@ -65,6 +65,8 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   library_design: 'Library design',
   // BF-140 / DS-060: a comment on a shared plan (staff decisions are DS-066).
   plan_comment: 'Plan comment',
+  // W4.01: a job (project record) reported from the phone.
+  project: 'Job',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

@@ -1,4 +1,4 @@
-import type { MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
+import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
 import { milestoneConfirmWording } from '@tatva/core';
 import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -20,6 +20,9 @@ import {
   type RecordProblem,
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
+import { AddSnagSheet } from './AddSnagSheet';
+import { issueApi } from './issue-api';
+import { ISSUE } from './issue-copy';
 import { milestoneApi, milestoneProblem, photoSource, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
 import { MilestonePill } from './MilestoneParts';
@@ -38,7 +41,9 @@ type Load =
  * date history ("Moved from 12 December 2026 to 3 January 2027: reason"). The homeowner confirms a
  * submitted milestone in one sheet showing the confirm wording verbatim (core
  * `milestoneConfirmWording`, sent with its wording version) and may add photos. The professional's
- * actions are PR-12 (`MilestoneUpdatePanel`). Raising an issue is W4.01 and not offered here.
+ * actions are PR-12 (`MilestoneUpdatePanel`). W4.01: the homeowner may raise an issue on a submitted
+ * milestone (the Add snag sheet with this milestone's id); while one is open the page says so and
+ * Confirm is not offered.
  */
 export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) {
   const offline = useIsOffline();
@@ -49,6 +54,8 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [raising, setRaising] = useState(0);
+  const [rooms, setRooms] = useState<IssueRoom[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -132,6 +139,15 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
     }
   };
 
+  // The rooms come with the snag list; read them when the sheet opens. A failed read leaves a typed place.
+  const raise = () => {
+    setRaising((n) => n + 1);
+    issueApi.peek(id).then(
+      (l) => setRooms(l.rooms),
+      () => setRooms([]),
+    );
+  };
+
   const when = [
     m.started_at ? MILESTONE.startedOn(formatDay(m.started_at)) : null,
     m.submitted_at ? MILESTONE.submittedOn(formatDay(m.submitted_at)) : null,
@@ -173,6 +189,24 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
         {readOnly ? (
           <View style={styles.block}>
             <Banner tone="neutral" title={readOnly.title} message={readOnly.body || undefined} />
+          </View>
+        ) : null}
+        {m.status === 'issue_raised' ? (
+          <View style={styles.block} testID="milestone-issue-open">
+            <Banner
+              tone="warning"
+              title={ISSUE.milestoneOpenIssue}
+              message={homeowner ? ISSUE.milestoneOpenIssueBody : undefined}
+              action={
+                <Button
+                  label={ISSUE.seeIssues}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => router.push(`/record/${id}/issues` as Href)}
+                />
+              }
+            />
           </View>
         ) : null}
         {notice ? (
@@ -252,6 +286,15 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
                     testID="milestone-confirm"
                   />
                 ) : null}
+                {m.status === 'submitted' ? (
+                  <Button
+                    label={ISSUE.raiseFromMilestone}
+                    variant="secondary"
+                    disabled={offline}
+                    onPress={raise}
+                    testID="milestone-raise-issue"
+                  />
+                ) : null}
                 {openForUpdates(m) ? (
                   <PhotoAdder
                     projectId={id}
@@ -279,6 +322,29 @@ export function MilestoneDetailScreen({ id, mid }: { id: string; mid: string }) 
           </View>
         )}
       </ScrollView>
+
+      {raising > 0 ? (
+        <AddSnagSheet
+          key={raising}
+          visible
+          projectId={id}
+          mySide={p.my_side}
+          first={first}
+          rooms={rooms}
+          milestoneId={m.id}
+          onClose={() => setRaising(0)}
+          onStale={(message) => {
+            setRaising(0);
+            setNotice(message);
+            reload();
+          }}
+          onAdded={(made) => {
+            setRaising(0);
+            toast(made.kind === 'snag' ? ISSUE.added : ISSUE.addedIssue);
+            reload();
+          }}
+        />
+      ) : null}
 
       <BottomSheet
         visible={confirming}
