@@ -97,6 +97,6 @@ describe('NTF-41 job closed (Scenario 2 W4.03)', () => {
       body: 'The record and the handover pack stay in Tatva for you both.',
       deepLink: `/record/${job}`,
     });
-    expect(JSON.stringify(copy)).not.toMatch(/paid|payment|due|—|–/i);
+    expect(JSON.stringify(copy)).not.toMatch(/paid|payment|due|\u2014|\u2013/i);
   });
 });

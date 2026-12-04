@@ -21,12 +21,14 @@ import { color, size, space } from '@/theme';
 import { LIST } from './copy';
 import { ProjectRow, ProjectRowSkeleton, RoomHeading, summaryPill } from './parts';
 
-type Group = 'needs' | 'waiting' | 'active' | 'closed';
-const ORDER: Group[] = ['needs', 'waiting', 'active', 'closed'];
+type Group = 'needs' | 'waiting' | 'active' | 'closed' | 'cancelled';
+const ORDER: Group[] = ['needs', 'waiting', 'active', 'closed', 'cancelled'];
 
 /** The PR-13 group a project sits in, from the viewer's side. */
 export function groupOf(s: ProjectSummary): Group {
-  if (s.status === 'cancelled' || s.status === 'closed') return 'closed';
+  // W4.03: a closed job (handover accepted) has its own group, apart from cancelled ones.
+  if (s.status === 'closed') return 'closed';
+  if (s.status === 'cancelled') return 'cancelled';
   if (s.needs_me.length > 0) return 'needs';
   if (s.status === 'proposed') return 'waiting';
   return 'active';
@@ -87,7 +89,7 @@ function Grouped({ rows }: { rows: ProjectSummary[] }) {
 
 /**
  * PR-13 Projects (professional, `pro/records`) and the homeowner's full list (`record`, D-PR1-43): grouped
- * Needs you, Waiting for client, Active, Closed or cancelled, in that order, empty groups left out. A row
+ * Needs you, Waiting for client, Active, Closed, Cancelled, in that order, empty groups left out. A row
  * per project: title, the other person, where it stands and the Estimate total. Three skeleton rows
  * while loading; "No projects yet" when there are none.
  */

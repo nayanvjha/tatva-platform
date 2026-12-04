@@ -20,7 +20,10 @@ import {
   ESTIMATE_STATUS_LABEL,
   eventLine,
   EXPORT_STATUS_LABEL,
+  CLOSURE_ITEM_LABEL,
+  closureStateText,
   handoverResultText,
+  notDoneText,
   inr,
   ISSUE_KIND_LABEL,
   ISSUE_SEVERITY_LABEL,
@@ -369,6 +372,77 @@ export function HandoverSection({ handover }: { handover: AdminProjectRecord['ha
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// W4.03 controlled job closure, read only (staff never close or reopen, D-PR-18)
+
+type AdminClosure = NonNullable<AdminProjectRecord['closure']>;
+type AdminClosureItem = AdminClosure['items'][number];
+
+const CLOSURE_COLUMNS = [
+  {
+    key: 'kind',
+    label: 'Check',
+    render: (i: AdminClosureItem) => CLOSURE_ITEM_LABEL[i.kind],
+  },
+  { key: 'label', label: 'Item', render: (i: AdminClosureItem) => (i.id ? i.label : 'Whole job') },
+  { key: 'done', label: 'Done', render: (i: AdminClosureItem) => (i.done ? 'Yes' : 'No') },
+  {
+    key: 'status',
+    label: 'State',
+    end: true,
+    render: (i: AdminClosureItem) => (i.status ? i.status.replace(/_/g, ' ') : 'None'),
+  },
+];
+
+/** The closure list: what the job needs before the homeowner can accept handover, and when she did. */
+export function ClosureSection({
+  status,
+  closedAt,
+  closure,
+}: {
+  status: AdminProjectRecord['status'];
+  closedAt: string | null;
+  closure: AdminProjectRecord['closure'];
+}) {
+  return (
+    <section className={styles.region} aria-label="Closure" data-section="closure">
+      <div className={styles.regionHead}>
+        <h2>Closure</h2>
+        <span className={styles.small}>
+          Read only. Only the homeowner closes a job, by accepting handover.
+        </span>
+      </div>
+      <div className={styles.regionBody}>
+        {closure === null ? (
+          <p className={styles.small}>The closure list starts once handover is asked for.</p>
+        ) : (
+          <div className={styles.stack}>
+            <KeyValues
+              rows={[
+                ['State', closureStateText(status, closure)],
+                ['Closed', closedAt ? dateTime(closedAt) : 'Not closed'],
+                [
+                  'Handover accepted',
+                  closure.approved_at ? dateTime(closure.approved_at) : 'Not yet',
+                ],
+                ['Lines marked not done', notDoneText(closure.not_done_count)],
+              ]}
+            />
+            <Panel title={`Closure list (${closure.items.length})`} table>
+              <MiniTable
+                caption="Closure list"
+                columns={CLOSURE_COLUMNS}
+                rows={closure.items}
+                rowKey={(i) => `${i.kind}:${i.id ?? ''}`}
+              />
+            </Panel>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
   const facts: [string, string][] = [
@@ -519,6 +593,7 @@ export function ProjectRecordView({
         <IssuesSection issues={r.issues} />
 
         <HandoverSection handover={r.handover} />
+        <ClosureSection status={r.status} closedAt={r.closed_at} closure={r.closure} />
 
         <HistoryPanel
           title={COPY.history}

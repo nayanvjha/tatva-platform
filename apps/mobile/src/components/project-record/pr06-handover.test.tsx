@@ -1,6 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import type {
   CheckHandoverLineBody,
+  CloseProjectBody,
+  ProjectClosure,
   HandoverSummary,
   Project,
   ProjectEventCardPayload,
@@ -12,7 +14,7 @@ import { Linking } from 'react-native';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { projectCardHref, projectCardView } from '@/components/messaging/ProjectEventCard';
-import { PILL } from './copy';
+import { HOME_SCREEN, PILL } from './copy';
 import {
   estimate,
   EXP,
@@ -29,8 +31,8 @@ import {
   projectExport,
   summaryOf,
 } from './fixtures';
-import { blockingOf, dayInWords, withLine } from './handover-api';
-import { HANDOVER } from './handover-copy';
+import { blockingOf, closeBlockedOf, closureHref, dayInWords, withLine } from './handover-api';
+import { countInWords, HANDOVER } from './handover-copy';
 import { HandoverScreen } from './HandoverScreen';
 import { ISSUE } from './issue-copy';
 import { IssuesScreen } from './IssuesScreen';
@@ -577,5 +579,204 @@ describe('handover chat cards', () => {
     const c = projectCardView(card('handover_line_checked'), 'homeowner', false, 'Ankit');
     expect(c.title).toBe('Ankit checked a line for handover');
     expect(projectCardHref(c.target)).toBe(`/record/${PID}/handover`);
+  });
+});
+
+describe('W4.03 accept handover and the closed job', () => {
+  const NO_MONEY =
+    'Tatva records what you and Ankit Mehra agreed. Tatva does not collect, hold or release money.';
+  const HASH = 'a'.repeat(64);
+  const closure = (over: Partial<ProjectClosure> = {}): ProjectClosure => ({
+    project_id: PID,
+    status: 'handover',
+    ready: true,
+    items: [
+      {
+        kind: 'handover_requested',
+        id: null,
+        label: 'Handover requested',
+        done: true,
+        status: 'handover',
+      },
+      {
+        kind: 'estimate_accepted',
+        id: null,
+        label: 'An estimate agreed',
+        done: true,
+        status: null,
+      },
+      { kind: 'line_checked', id: L1, label: 'Base cabinets', done: true, status: 'as_agreed' },
+      { kind: 'line_checked', id: L3, label: 'TV unit', done: true, status: 'not_done' },
+      {
+        kind: 'issue_accepted',
+        id: I1,
+        label: 'Shutter hinge loose',
+        done: true,
+        status: 'accepted',
+      },
+    ],
+    missing_count: 0,
+    not_done_count: 2,
+    accepted_estimate_version: 3,
+    latest_pack_hash: HASH,
+    closed_at: null,
+    approval: null,
+    wording_version: 'handover-accept-v1',
+    wording: `I accept handover of Kitchen and living room and close the job. ${NO_MONEY}`,
+    no_money_line: NO_MONEY,
+    ...over,
+  });
+  let c: ProjectClosure;
+  let closes: CloseProjectBody[];
+  let closeError: Error | null;
+
+  beforeEach(() => {
+    p = job({ my_side: 'homeowner' });
+    s = handoverSummary({
+      lines: LINES.map((l, n) => ({ ...l, result: n === 0 ? 'as_agreed' : ('not_done' as const) })),
+    });
+    c = closure();
+    closes = [];
+    closeError = null;
+    const inner = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === `/projects/${PID}/closure`) return Promise.resolve(c);
+      if (path === `/projects/${PID}/close`) {
+        closes.push(opts?.body as CloseProjectBody);
+        if (closeError) return Promise.reject(closeError);
+        p = job({ my_side: 'homeowner', status: 'closed', closed_at: LATER });
+        s = { ...s, status: 'closed' };
+        c = closure({ status: 'closed', ready: false, closed_at: LATER });
+        return Promise.resolve(c);
+      }
+      return inner(path, opts);
+    });
+  });
+
+  it('names the button "Accept handover and close the job" and confirms on one sheet', async () => {
+    await show();
+    const open = screen.getByTestId('handover-accept-open');
+    expect(open.props.accessibilityLabel).toBe(HANDOVER.acceptA11y);
+    expect(isDisabled(open)).toBe(false);
+    fireEvent.press(open);
+    const sheet = screen.getByTestId('accept-sheet');
+    expect(within(sheet).getByTestId('fixed-line')).toHaveTextContent(NO_MONEY);
+    expect(within(sheet).getByTestId('accept-not-done')).toHaveTextContent(
+      'Two lines are marked not done. By accepting, you agree to close with them as they are.',
+    );
+    expect(within(sheet).getByText('TV unit')).toBeTruthy();
+    expect(within(sheet).getByText(HANDOVER.acceptPack)).toBeTruthy();
+    expect(screen.getByTestId('accept-confirm').props.accessibilityLabel).toBe(HANDOVER.acceptA11y);
+    fireEvent.press(screen.getByTestId('accept-confirm'));
+    await flush();
+    expect(closes).toEqual([
+      {
+        accepted_estimate_version: 3,
+        wording_version: 'handover-accept-v1',
+        pack_content_hash: HASH,
+      },
+    ]);
+    expect(screen.getByText(HANDOVER.acceptedToast)).toBeTruthy();
+    expect(screen.getByText(HANDOVER.closedOn(dayInWords(LATER)))).toBeTruthy();
+    expect(screen.queryByTestId('handover-accept-open')).toBeNull();
+  });
+
+  it('lists what is missing with links and keeps the button off until ready', async () => {
+    c = closure({
+      ready: false,
+      missing_count: 1,
+      items: [
+        ...closure().items.slice(0, 4),
+        {
+          kind: 'issue_accepted',
+          id: I1,
+          label: 'Shutter hinge loose',
+          done: false,
+          status: 'fixed',
+        },
+      ],
+    });
+    await show();
+    expect(isDisabled(screen.getByTestId('handover-accept-open'))).toBe(true);
+    const missing = screen.getByTestId('accept-missing');
+    expect(within(missing).getByText('Snag not accepted yet: Shutter hinge loose')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('missing-issue_accepted-0'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/issues/${I1}`);
+  });
+
+  it('shows a close_blocked refusal as a list and reads again', async () => {
+    closeError = new ApiError('PROJECT_STATE', 409, 'x', {
+      reason: 'close_blocked',
+      items: [{ kind: 'issue_accepted', id: I1, status: 'open' }],
+    });
+    await show();
+    fireEvent.press(screen.getByTestId('handover-accept-open'));
+    fireEvent.press(screen.getByTestId('accept-confirm'));
+    await flush();
+    expect(screen.getByTestId('close-blocked')).toBeTruthy();
+    expect(screen.getByText(HANDOVER.closeBlockedTitle)).toBeTruthy();
+  });
+
+  it('the professional never sees Accept handover', async () => {
+    p = job();
+    await show();
+    expect(screen.queryByTestId('handover-accept-open')).toBeNull();
+  });
+
+  it('reads close_blocked items and links only snags, milestones and the estimate', () => {
+    const e = new ApiError('PROJECT_STATE', 409, 'x', {
+      reason: 'close_blocked',
+      items: [{ kind: 'line_checked', id: L1, status: null }],
+    });
+    expect(closeBlockedOf(e)).toEqual([{ kind: 'line_checked', id: L1, status: null }]);
+    expect(
+      closeBlockedOf(new ApiError('PROJECT_STATE', 409, 'x', { reason: 'not_ready' })),
+    ).toBeNull();
+    expect(closureHref(PID, { kind: 'line_checked', id: L1 })).toBeNull();
+    expect(closureHref(PID, { kind: 'milestone_confirmed', id: I1 })).toBe(
+      `/record/${PID}/milestones/${I1}`,
+    );
+    expect(countInWords(2)).toBe('two');
+    expect(countInWords(12)).toBe('12');
+  });
+
+  it('PR-01 shows a closed job with its date, no actions, and Download record', async () => {
+    p = job({ my_side: 'homeowner', status: 'closed', closed_at: LATER });
+    mockRequest.mockImplementation((path) => {
+      if (path === `/projects/${PID}`) return Promise.resolve(p);
+      if (path === `/projects/${PID}/estimates`)
+        return Promise.resolve({ data: [p.current_estimate] });
+      if (path === '/design/projects') return Promise.resolve({ items: [] });
+      if (path.startsWith(`/projects/${PID}/issues?`))
+        return Promise.resolve({ data: [], next_cursor: null, rooms: [] });
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    wrap(<ProjectHomeScreen id={PID} />);
+    await flush();
+    const closed = screen.getByTestId('closed-state');
+    expect(within(closed).getByText(HOME_SCREEN.closedBody)).toBeTruthy();
+    expect(within(screen.getByTestId('record-head')).getByText(PILL.closed)).toBeTruthy();
+    expect(screen.queryByTestId('needs-handover')).toBeNull();
+    fireEvent.press(screen.getByTestId('closed-download'));
+    expect(router.push).toHaveBeenCalledWith(`/record/${PID}/handover`);
+  });
+
+  it('the closed card reads "Priya accepted handover" and opens PR-06', () => {
+    const card = {
+      type: 'project_event',
+      event_id: '00000000-0000-4000-8000-0000000000b2',
+      project_id: PID,
+      kind: 'project_closed',
+      title: 'Kitchen and living room',
+      professional_name: 'Ankit Mehra',
+    } as ProjectEventCardPayload;
+    const v = projectCardView(card, 'professional', false, 'Priya');
+    expect(v).toMatchObject({
+      title: 'Priya accepted handover',
+      line: 'Kitchen and living room is closed.',
+      amount: null,
+    });
+    expect(projectCardHref(v.target)).toBe(`/record/${PID}/handover`);
+    expect(projectCardView(card, 'homeowner', true, 'Ankit').title).toBe('You accepted handover');
   });
 });
