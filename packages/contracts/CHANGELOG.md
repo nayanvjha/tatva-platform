@@ -2,6 +2,21 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.01, snag list; version bump at merge)
+
+- Additive only. `project-record.ts`: `IssueKind`, `IssueSeverity`, `IssueStatus`, `IssueFilter`,
+  `EvidenceRole`, `IssueRoom`, `ProjectIssue`, `IssueListQuery`, `IssueList`, `IssueStatusChange`,
+  `IssueDetail`, `RaiseIssueBody`, `PatchIssueBody`, `FixIssueBody`, `ReopenIssueBody`,
+  `AdminOverdueIssue`, `AdminOverdueIssueQuery`, `AdminOverdueIssueList`;
+  `AdminProjectRecord.issues`. `ProjectEventKind` gains `issue_raised`, `issue_updated`,
+  `issue_fixed`, `issue_accepted`, `issue_reopened`, `milestone_issue_raised`;
+  `ProjectEventCardPayload` gains optional `issue_id`, `issue_title`. `NudgeProjectBody` gains
+  `issue_id` (at most one target). `safety.ts`: report target `project`; `admin-ops.ts`:
+  `AdminReportTarget` type `project`. Events `issue_raised`, `issue_fixed`, `issue_accepted`,
+  `issue_reopened`.
+- Routes: `GET`/`POST /projects/{id}/issues`, `GET`/`PATCH /projects/{id}/issues/{iid}`,
+  `POST /projects/{id}/issues/{iid}/start|fix|accept|reopen`, `GET /admin/projects/overdue-issues`.
+
 ## Unreleased (4 December 2026, Scenario 2 W4.04, agreed milestones; version bump at merge)
 
 - Additive only. `project-record.ts`: `MilestoneStatus`, `EstimateMilestoneInput`,
