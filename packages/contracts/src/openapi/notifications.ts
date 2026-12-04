@@ -11,6 +11,7 @@ import {
   PreferencesQuery,
   RegisterDevice,
   SetNoticeEmail,
+  SmsStatusAck,
   UpdatePreferences,
   VerifyNoticeEmail,
 } from '../notifications';
@@ -117,7 +118,7 @@ export function registerNotifications(
     path: '/me/notification-preferences',
     operationId: 'getNotificationPreferences',
     summary:
-      "Push groups, which are locked, and this phone's state (A-19); with channels=email also the email rows and the address state (W4.05)",
+      "Push groups, which are locked, and this phone's state (A-19); with channels=email also the email rows and the address state (W4.05); with channels=sms (or email,sms) also the SMS rows and the phone's last four digits (W4.06)",
     tags,
     security: session,
     request: { query: PreferencesQuery },
@@ -172,6 +173,29 @@ export function registerNotifications(
       401: error('Signed out'),
       403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
       404: error('Email notices are off (no provider, D-RM-10)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/webhooks/msg91/sms-status',
+    operationId: 'msg91SmsStatus',
+    summary:
+      'MSG91 SMS delivery report (W4.06): sets provider_status and delivered_at, or failed, on the SMS row with that request id; unknown ids are ignored',
+    tags,
+    request: {
+      headers: z.object({ 'x-tatva-webhook-secret': z.string() }),
+      body: {
+        content: {
+          'application/json': {
+            schema: z.unknown().openapi({ description: 'The delivery report as MSG91 sends it' }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: ok('Taken (also when no row matched)', SmsStatusAck),
+      401: error('UNAUTHENTICATED: missing or wrong secret'),
       429: error('RATE_LIMITED'),
     },
   });

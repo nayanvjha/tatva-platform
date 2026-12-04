@@ -1,5 +1,5 @@
 import { isPushCode, pushCopy, pushDecision, type SharedInAppCopy } from '@tatva/core';
-import { pushFacts, queueEmailDelivery, readyDevices } from '@tatva/db';
+import { pushFacts, queueEmailDelivery, queueSmsDelivery, readyDevices } from '@tatva/db';
 import type { TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
 
@@ -12,7 +12,8 @@ const PUSH_CHANNEL = 'tatva_push';
  * writes it in the API: the in-app row (a repeat dedupe key is a no-op), then one queued push row per
  * ready device when the shared push rule says send, and a wake-up for the push worker on commit. With
  * `email` on (EMAIL_PROVIDER not disabled, W4.05) also the one queued email row the shared email rule
- * allows. No actor, so no block check. Returns whether a new in-app row was written.
+ * allows, and with `sms` (the template map while SMS_NOTICE_PROVIDER is not disabled, W4.06) the one
+ * queued SMS row the shared SMS rule allows. No actor, so no block check. Returns whether a new in-app row was written.
  */
 export async function emitMemberNotice(
   tx: TransactionSql,
@@ -22,7 +23,7 @@ export async function emitMemberNotice(
     entity: { type: string; id: string };
     dedupeKey: string;
   },
-  channels: { email: boolean } = { email: false },
+  channels: { email: boolean; sms?: Readonly<Record<string, string>> | null } = { email: false },
 ): Promise<boolean> {
   const { copy } = input;
   const [row] = await tx<{ id: string }[]>`
@@ -41,6 +42,13 @@ export async function emitMemberNotice(
       actorUserId: null,
       code: copy.code,
     });
+  }
+  if (channels.sms) {
+    await queueSmsDelivery(
+      runnerOf(tx),
+      { notificationId: row.id, userId: input.userId, actorUserId: null, code: copy.code },
+      channels.sms,
+    );
   }
   if (!isPushCode(copy.code)) return true;
   const push = pushCopy({ code: copy.code });

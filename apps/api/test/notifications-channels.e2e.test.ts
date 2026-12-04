@@ -16,6 +16,10 @@ import { bearer } from './member';
  * preferences, and setting and verifying the address. EMAIL_PROVIDER is `fake` for this file only;
  * every other suite runs with the default `disabled` (no email rows at all). Addresses are made-up
  * `example.test` ones; nothing here sends mail (the API never does, the worker does).
+ *
+ * W4.06 adds SMS rows on the same outbox (AC-01, AC-02, AC-07) and the SMS preference rows, with
+ * SMS_NOTICE_PROVIDER `fake` and a made-up template map that leaves NTF-93 out. The webhook is in
+ * sms-status-webhook.e2e.test.ts; the disabled default in notifications-api.e2e.test.ts.
  */
 let h: Harness;
 let k: ReturnType<typeof conversationKit>;
@@ -25,15 +29,25 @@ const errorCode = (body: unknown) => ErrorEnvelope.parse(body).error.code;
 const API = '/api/v1';
 const PREFS = `${API}/me/notification-preferences`;
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+/** Made-up DLT template ids; NTF-93 has none on purpose (AC-02). */
+const SMS_TEMPLATES = {
+  'NTF-72': 'tmpl-estimate',
+  'NTF-99': 'tmpl-handover',
+  'NTF-41': 'tmpl-closed',
+};
 
 beforeAll(async () => {
   process.env.EMAIL_PROVIDER = 'fake';
+  process.env.SMS_NOTICE_PROVIDER = 'fake';
+  process.env.MSG91_NOTICE_TEMPLATES = JSON.stringify(SMS_TEMPLATES);
   h = await createHarness({ valkeyDb: 6 });
   k = conversationKit(h, '9781');
   notifications = h.app.get(NotificationService);
 });
 afterAll(async () => {
   delete process.env.EMAIL_PROVIDER;
+  delete process.env.SMS_NOTICE_PROVIDER;
+  delete process.env.MSG91_NOTICE_TEMPLATES;
   await h?.close();
 });
 beforeEach(async () => {
@@ -255,7 +269,7 @@ describe('preferences with email (W4.05)', () => {
     await request(server())
       .put(PREFS)
       .set(bearer(ho.token))
-      .send({ groups: [{ group: 'messages', channel: 'sms', enabled: false }] })
+      .send({ groups: [{ group: 'messages', channel: 'fax', enabled: false }] })
       .expect(400);
   });
 });
@@ -375,5 +389,238 @@ describe('setting and verifying the address (W4.05)', () => {
     await h.db.sql`UPDATE users SET email_verified_at = NULL WHERE id = ${ho.userId}`;
     expect((await prefs(ho.token)).email?.status).toBe('problem');
     expect(await emailRows((await emitEstimate(ho.userId, null))!)).toEqual([]);
+  });
+});
+
+const smsRows = (notificationId: string) =>
+  h.db.sql<
+    { status: string; template_version: number; push_title: string | null; delay_min: number }[]
+  >`
+    SELECT status::text AS status, template_version, push_title,
+           round(extract(epoch FROM next_attempt_at - created_at) / 60)::int AS delay_min
+      FROM notification_deliveries WHERE notification_id = ${notificationId} AND channel = 'sms'`;
+
+/** A notice of `code` the way its service writes it, to `userId`. */
+function emitCode(userId: string, code: 'NTF-93' | 'NTF-99' | 'NTF-17', actorUserId?: string) {
+  const projectId = randomUUID();
+  const copy =
+    code === 'NTF-93'
+      ? NTF.milestoneSubmitted('Ankit Sharma', 'Shutters fitted', projectId, randomUUID())
+      : code === 'NTF-99'
+        ? NTF.handoverRequested('Ankit Sharma', 'Kitchen and living room', projectId)
+        : { ...NTF.handoverRequested('Ankit Sharma', 'Kitchen', projectId), code: 'NTF-17' };
+  return h.db.db.transaction((tx) =>
+    notifications.emit(tx as never, {
+      userId,
+      copy,
+      entity: { type: 'project', id: projectId },
+      dedupeKey: randomUUID(),
+      actorUserId,
+    }),
+  );
+}
+
+describe('the SMS outbox (W4.06)', () => {
+  it('AC-01 through the real routes: a handover request queues exactly one SMS for the homeowner', async () => {
+    await h.db.sql`
+      INSERT INTO settings (key, value, description) VALUES ('features.project_record', '{"enabled":true}', 'test')
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"project_create_per_day":100,"estimate_send_per_hour":100}'::jsonb
+                    WHERE key = 'limits.rate'`;
+    const ho = await k.homeowner('Meera Joshi', 'homeowner');
+    const pro = await k.verifiedPro('Rohan Verma');
+    const conv = (await k.enquire(ho.token, pro.proId)).conversation.id;
+    await request(server())
+      .post(`${API}/conversations/${conv}/messages`)
+      .set(bearer(pro.token))
+      .send({ body: 'Happy to help with this.', client_msg_id: randomUUID() })
+      .expect(201);
+    const call = (token: string, method: 'post' | 'put', path: string, body: object) => {
+      const agent = request(server());
+      const r = method === 'post' ? agent.post(`${API}${path}`) : agent.put(`${API}${path}`);
+      return r
+        .set(bearer(token))
+        .set('X-Tatva-Message-Kinds', 'brief,document,project_event')
+        .send(body);
+    };
+    const project = await call(pro.token, 'post', `/conversations/${conv}/projects`, {
+      title: 'Kitchen and living room',
+    }).expect(201);
+    const pid = project.body.id as string;
+    await call(pro.token, 'put', `/projects/${pid}/estimates/draft`, {
+      lines: [
+        {
+          room: 'Kitchen',
+          kind: 'item',
+          label: 'Base cabinets',
+          quantity: 2,
+          unit: 'running_ft',
+          rate_paise: 50_000,
+          spec: null,
+          source: null,
+        },
+      ],
+      payment_terms: 'Half before work starts, half at handover.',
+      gst_mode: null,
+      gst_rate_percent: null,
+    }).expect(200);
+    const sent = await call(pro.token, 'post', `/projects/${pid}/estimates/draft/send`, {}).expect(
+      200,
+    );
+    await call(ho.token, 'post', `/projects/${pid}/estimates/1/accept`, {
+      version: 1,
+      total_paise: sent.body.total_paise,
+    }).expect(200);
+    const asked = await call(pro.token, 'post', `/projects/${pid}/handover/request`, {});
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    const rows = await h.db.sql<
+      { user_id: string; event_code: string; status: string; delay_min: number }[]
+    >`
+      SELECT n.user_id, n.event_code, d.status::text AS status,
+             round(extract(epoch FROM d.next_attempt_at - d.created_at) / 60)::int AS delay_min
+        FROM notifications n JOIN notification_deliveries d ON d.notification_id = n.id AND d.channel = 'sms'
+       WHERE n.entity_id = ${pid}`;
+    // NTF-71 (first estimate) and NTF-73 (accepted) are not SMS codes: only the handover request.
+    expect(rows).toEqual([
+      { user_id: ho.userId, event_code: 'NTF-99', status: 'queued', delay_min: 15 },
+    ]);
+  });
+
+  it('one SMS row per notice: no push copy, template version 1; a repeated dedupe key is a no-op', async () => {
+    const ho = await k.homeowner('Kavya Nair', 'homeowner');
+    const key = randomUUID();
+    const id = await emitEstimate(ho.userId, null, key);
+    expect(await smsRows(id!)).toEqual([
+      { status: 'queued', template_version: 1, push_title: null, delay_min: 15 },
+    ]);
+    expect(await emitEstimate(ho.userId, null, key)).toBeNull();
+    expect(await smsRows(id!)).toHaveLength(1);
+  });
+
+  it('AC-02: a code without a template id, and a code that is not an SMS code, write no SMS row', async () => {
+    const ho = await k.homeowner('Kabir Das', 'homeowner');
+    expect(await smsRows((await emitCode(ho.userId, 'NTF-93'))!)).toEqual([]);
+    expect(await smsRows((await emitCode(ho.userId, 'NTF-17'))!)).toEqual([]);
+    expect(await smsRows((await emitCode(ho.userId, 'NTF-99'))!)).toHaveLength(1);
+  });
+
+  it('AC-07: SMS off for messages writes no SMS row; push and email choices are separate', async () => {
+    const ho = await withVerifiedEmail('Tara Menon');
+    const p = NotificationPreferences.parse(
+      (
+        await request(server())
+          .put(`${PREFS}?channels=email,sms`)
+          .set(bearer(ho.token))
+          .send({ groups: [{ group: 'messages', channel: 'sms', enabled: false }] })
+          .expect(200)
+      ).body,
+    );
+    expect(p.groups.find((g) => g.channel === 'sms')).toMatchObject({ enabled: false });
+    expect(p.groups.find((g) => g.channel === 'email')).toMatchObject({ enabled: true });
+    expect(p.groups.find((g) => g.channel === 'push' && g.group === 'messages')).toMatchObject({
+      enabled: true,
+    });
+    const id = await emitEstimate(ho.userId, null);
+    expect(await smsRows(id!)).toEqual([]);
+    expect(await emailRows(id!)).toHaveLength(1);
+    const [ev] = await h.db.sql<{ props: Record<string, unknown> }[]>`
+      SELECT props FROM analytics_events WHERE name = 'notification_pref_changed' AND user_id = ${ho.userId}`;
+    expect(ev?.props).toEqual({ notification_key: 'messages', channel: 'sms', enabled: false });
+  });
+
+  it('no SMS row without notification consent, or to a suspended member', async () => {
+    const ho = await k.homeowner('Ira Sen', 'homeowner');
+    await h.db.sql`
+      INSERT INTO consents (user_id, notice_id, purposes, action)
+      SELECT ${ho.userId}, id, '{notifications}', 'withdrawn' FROM legal_notices
+       WHERE 'notifications' = ANY (purposes) LIMIT 1`;
+    expect(await smsRows((await emitEstimate(ho.userId, null))!)).toEqual([]);
+    const other = await k.homeowner('Dev Malhotra', 'homeowner');
+    await h.db.sql`UPDATE users SET status = 'suspended', suspended_at = now(),
+                                    suspension_reason_code = 'other' WHERE id = ${other.userId}`;
+    expect(await smsRows((await emitEstimate(other.userId, null))!)).toEqual([]);
+  });
+});
+
+describe('preferences with SMS (W4.06)', () => {
+  it('channels=email alone (installed W4.05 builds) gets no SMS row or field', async () => {
+    const ho = await k.homeowner('Nisha Paul', 'homeowner');
+    const body = (
+      await request(server()).get(`${PREFS}?channels=email`).set(bearer(ho.token)).expect(200)
+    ).body as Record<string, unknown> & { groups: { channel: string }[] };
+    expect(Object.keys(body).sort()).toEqual([
+      'device',
+      'email',
+      'email_available',
+      'groups',
+      'push_available',
+    ]);
+    expect(body.groups.some((g) => g.channel === 'sms')).toBe(false);
+  });
+
+  it('channels=sms adds the messages SMS row and the last four digits only', async () => {
+    const ho = await k.homeowner('Rhea Kapoor', 'homeowner');
+    const [u] = await h.db.sql<
+      { phone: string }[]
+    >`SELECT phone FROM users WHERE id = ${ho.userId}`;
+    const p = await prefs(ho.token, '?channels=sms');
+    expect(p.groups.filter((g) => g.channel === 'sms')).toEqual([
+      { group: 'messages', channel: 'sms', enabled: true, locked: false },
+    ]);
+    expect(p.sms).toEqual({ phone_last4: u!.phone.slice(-4) });
+    expect(p.sms_available).toBe(true);
+    expect(p.email).toBeUndefined();
+    expect(JSON.stringify(p)).not.toContain(u!.phone.slice(-8));
+    const both = await prefs(ho.token, '?channels=email,sms');
+    expect(both.groups.map((g) => g.channel).sort()).toEqual(
+      expect.arrayContaining(['email', 'push', 'sms']),
+    );
+    expect(both.email).toBeDefined();
+    await request(server()).get(`${PREFS}?channels=sms,email`).set(bearer(ho.token)).expect(400);
+  });
+
+  it('an SMS row for a locked group answers 422; a person changes only their own', async () => {
+    const ho = await k.homeowner('Aarav Shah', 'homeowner');
+    const other = await k.homeowner('Zoya Khan', 'homeowner');
+    const res = await request(server())
+      .put(PREFS)
+      .set(bearer(ho.token))
+      .send({ groups: [{ group: 'security', channel: 'sms', enabled: false }] })
+      .expect(422);
+    expect(errorCode(res.body)).toBe('LOCKED_PREFERENCE');
+    await request(server())
+      .put(PREFS)
+      .set(bearer(ho.token))
+      .send({ groups: [{ group: 'messages', channel: 'sms', enabled: false }] })
+      .expect(200);
+    const theirs = await prefs(other.token, '?channels=sms');
+    expect(theirs.groups.find((g) => g.channel === 'sms')?.enabled).toBe(true);
+    await request(server())
+      .put(PREFS)
+      .send({ groups: [{ group: 'messages', channel: 'sms', enabled: false }] })
+      .expect(401);
+  });
+
+  it('staff narrowing that leaves no templated code hides the SMS rows and refuses an SMS change', async () => {
+    const ho = await k.homeowner('Om Prakash', 'homeowner');
+    await h.db
+      .sql`UPDATE settings SET value = value || '{"sms":{"codes":["NTF-93"],"send_delay_min":15}}'
+                    WHERE key = 'notifications.channels'`;
+    try {
+      const p = await prefs(ho.token, '?channels=sms');
+      expect(p.groups.some((g) => g.channel === 'sms')).toBe(false);
+      expect(p.sms_available).toBe(false);
+      await request(server())
+        .put(PREFS)
+        .set(bearer(ho.token))
+        .send({ groups: [{ group: 'messages', channel: 'sms', enabled: false }] })
+        .expect(400);
+      expect(await smsRows((await emitEstimate(ho.userId, null))!)).toEqual([]);
+    } finally {
+      await h.db
+        .sql`UPDATE settings SET value = value || '{"sms":{"codes":null,"send_delay_min":15}}'
+                        WHERE key = 'notifications.channels'`;
+    }
   });
 });

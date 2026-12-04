@@ -595,4 +595,60 @@ describe('A-19 Notification preferences', () => {
       ).toMatchObject({ checked: true, disabled: true });
     });
   });
+
+  describe('W4.06 text messages', () => {
+    const S = A19.sms;
+    const withSms = (enabled = true): NotificationPreferences =>
+      prefs({
+        groups: [...prefs().groups, { group: 'messages', channel: 'sms', enabled, locked: false }],
+        sms_available: true,
+        sms: { phone_last4: '3210' },
+      });
+
+    beforeEach(() => {
+      (Notifications as jest.Mocked<typeof Notifications>).getPermissionsAsync.mockResolvedValue(
+        granted,
+      );
+    });
+
+    it('asks for SMS too; with SMS off on the server (sms null) no text message row is drawn', async () => {
+      getPrefs = () => prefs({ sms_available: false, sms: null });
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.stringMatching(/channels=email(%2C|,)sms/),
+        expect.anything(),
+      );
+      expect(screen.queryByText(S.heading)).toBeNull();
+      expect(screen.queryByRole('switch', { name: 'Text messages for Messages' })).toBeNull();
+    });
+
+    it('shows the phone as its last four digits and turns SMS off for Messages only', async () => {
+      getPrefs = () => withSms(true);
+      putPrefs = () => withSms(false);
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(screen.getByText(S.heading)).toBeTruthy();
+      expect(screen.getByText(S.phoneLine('3210'))).toBeTruthy();
+      const row = screen.getByRole('switch', { name: 'Text messages for Messages' });
+      expect(row.props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+      act(() => {
+        fireEvent.press(row);
+      });
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/me/notification-preferences'),
+        expect.objectContaining({
+          method: 'PUT',
+          body: { groups: [{ group: 'messages', channel: 'sms', enabled: false }] },
+        }),
+      );
+      expect(
+        screen.getByRole('switch', { name: 'Text messages for Messages' }).props.accessibilityState,
+      ).toMatchObject({ checked: false });
+      expect(
+        screen.getByRole('switch', { name: A19.messages.homeowner.label }).props.accessibilityState,
+      ).toMatchObject({ checked: true });
+    });
+  });
 });

@@ -84,6 +84,37 @@ describe('loadEnv', () => {
     ).toThrow(/EMAIL_PROVIDER/);
   });
 
+  it('W4.06: SMS_NOTICE_PROVIDER defaults to disabled, refuses fake outside local and test, and checks the template map', () => {
+    expect(loadEnv({ ...base, APP_ENV: 'test' }).SMS_NOTICE_PROVIDER).toBe('disabled');
+    expect(
+      loadEnv({ ...base, APP_ENV: 'test', SMS_NOTICE_PROVIDER: 'fake' }).SMS_NOTICE_PROVIDER,
+    ).toBe('fake');
+    expect(() =>
+      loadEnv({
+        ...base,
+        APP_ENV: 'staging',
+        SMS_PROVIDER: 'disabled',
+        SMS_NOTICE_PROVIDER: 'fake',
+      }),
+    ).toThrow(/SMS_NOTICE_PROVIDER/);
+    expect(() => loadEnv({ ...base, APP_ENV: 'test', SMS_NOTICE_PROVIDER: 'msg91' })).toThrow(
+      /SMS_NOTICE_PROVIDER/,
+    );
+    expect(() =>
+      loadEnv({ ...base, APP_ENV: 'test', MSG91_NOTICE_TEMPLATES: '{"NTF-10":"tmpl-x"}' }),
+    ).toThrow(/MSG91_NOTICE_TEMPLATES/);
+    const ok = loadEnv({
+      ...base,
+      APP_ENV: 'test',
+      SMS_NOTICE_PROVIDER: 'msg91',
+      MSG91_NOTICE_TEMPLATES: '{"NTF-99":"tmpl-handover"}',
+      MSG91_SMS_WEBHOOK_SECRET: 'w'.repeat(40),
+    });
+    expect(ok.SMS_NOTICE_PROVIDER).toBe('msg91');
+    // The sign-in code path is unchanged: SMS_PROVIDER still defaults to dev_log.
+    expect(ok.SMS_PROVIDER).toBe('dev_log');
+  });
+
   it('lets staging run without SMS or Sentry, never production (D-RW-08)', () => {
     const staging = {
       ...base,

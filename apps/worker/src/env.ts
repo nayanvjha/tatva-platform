@@ -1,3 +1,4 @@
+import { parseSmsTemplates } from '@tatva/core';
 import { checkStorageEnv, storageEnvShape } from '@tatva/storage';
 import { z } from 'zod';
 
@@ -68,6 +69,18 @@ export const WorkerEnv = z
      * will come from env only.
      */
     EMAIL_PROVIDER: z.enum(['disabled', 'fake']).default('disabled'),
+    /**
+     * SMS notices (Scenario 2 W4.06, D-S2-4601). `msg91` sends DLT templates through MSG91 and needs
+     * MSG91_AUTH_KEY and MSG91_NOTICE_TEMPLATES; real sending waits on D-RM-10. `fake` records in
+     * memory and is refused outside local and test. `disabled` (the default) sends nothing and ends
+     * every queued SMS row `suppressed`. The API reads the same variable and template map: set both
+     * alike. Credentials come from env only, never settings, logs or the database.
+     */
+    SMS_NOTICE_PROVIDER: z.enum(['disabled', 'fake', 'msg91']).default('disabled'),
+    /** W4.06: the MSG91 auth key for notice SMS (the API's OTP sender keeps its own variable). */
+    MSG91_AUTH_KEY: z.string().min(10).optional(),
+    /** W4.06: JSON object of NTF code to DLT template id; a code without one never sends. */
+    MSG91_NOTICE_TEMPLATES: z.string().max(4000).optional(),
     ...storageEnvShape,
   })
   .superRefine((env, ctx) => {
@@ -88,6 +101,31 @@ export const WorkerEnv = z
         code: 'custom',
         path: ['PUSH_PROVIDER'],
         message: 'fake is allowed only in local and test',
+      });
+    }
+    if (env.SMS_NOTICE_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_NOTICE_PROVIDER'],
+        message: 'fake is allowed only in local and test',
+      });
+    }
+    const smsTemplates = parseSmsTemplates(env.MSG91_NOTICE_TEMPLATES);
+    if (!smsTemplates.ok) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MSG91_NOTICE_TEMPLATES'],
+        message: smsTemplates.reason,
+      });
+    }
+    if (
+      env.SMS_NOTICE_PROVIDER === 'msg91' &&
+      (!env.MSG91_AUTH_KEY || !env.MSG91_NOTICE_TEMPLATES)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_NOTICE_PROVIDER'],
+        message: 'msg91 needs MSG91_AUTH_KEY and MSG91_NOTICE_TEMPLATES',
       });
     }
     if (env.EMAIL_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {

@@ -8,6 +8,18 @@ import {
   emailNoticeCopy,
   emailVerificationCopy,
   normalizeEmailToken,
+  parseSmsTemplates,
+  SMS_CODES,
+  SMS_NAME_FALLBACK,
+  SMS_NAME_MAX,
+  SMS_TEMPLATES,
+  smsAppLink,
+  smsChannelSettings,
+  smsCodesNow,
+  smsCopyProblems,
+  smsGroups,
+  smsNoticeCopy,
+  smsSafeName,
   type ChannelContext,
 } from './notification-channels';
 import { OFFABLE_GROUPS, PUSH_CODES } from './push';
@@ -131,5 +143,96 @@ describe('email copy', () => {
     expect(mail.text).toContain('tatva://account/notifications?email_token=ABCD2345');
     expect(mail.text).toContain('24 hours');
     expect(/[–—]/.test(mail.text)).toBe(false);
+  });
+});
+
+/** W4.06: the critical SMS codes, the template map, the name and the fixed wording. */
+describe('SMS_CODES (W4.06)', () => {
+  const ctxBase: ChannelContext = {
+    channel: 'sms',
+    code: 'NTF-99',
+    codeAllowed: true,
+    recipientState: 'active',
+    blocked: false,
+    groupEnabled: true,
+    consented: true,
+    addressReady: true,
+  };
+  it('holds only the five critical codes, all in the off-able messages group', () => {
+    expect(Object.keys(SMS_CODES).sort()).toEqual([
+      'NTF-41',
+      'NTF-72',
+      'NTF-82',
+      'NTF-93',
+      'NTF-99',
+    ]);
+    for (const [code, entry] of Object.entries(SMS_CODES)) {
+      expect(OFFABLE_GROUPS.has(entry.group), code).toBe(true);
+      expect(SMS_TEMPLATES[code], code).toBeDefined();
+    }
+    for (const locked of ['NTF-10', 'NTF-15', 'NTF-33', 'NTF-35', 'NTF-70', 'NTF-17']) {
+      expect(SMS_CODES[locked]).toBeUndefined();
+    }
+    expect(channelDecision({ ...ctxBase, channel: 'sms', code: 'NTF-10' })).toBe('not_on_channel');
+    expect(channelDecision({ ...ctxBase, channel: 'sms', code: 'NTF-99' })).toBe('send');
+    expect(channelDecision({ ...ctxBase, channel: 'sms', code: 'NTF-99', capReached: true })).toBe(
+      'cap_reached',
+    );
+  });
+
+  it('the staff setting narrows; a code without a template id never counts (AC-02)', () => {
+    const all = smsChannelSettings(null);
+    expect(all.codes.size).toBe(5);
+    expect(all.sendDelayMin).toBe(15);
+    const narrow = smsChannelSettings({ sms: { codes: ['NTF-99', 'NTF-10'], send_delay_min: 0 } });
+    expect([...narrow.codes]).toEqual(['NTF-99']);
+    expect(narrow.sendDelayMin).toBe(0);
+    expect([...smsCodesNow(all, { 'NTF-99': 'tmpl-handover' })]).toEqual(['NTF-99']);
+    expect(smsCodesNow(all, {}).size).toBe(0);
+    expect(smsGroups(smsCodesNow(all, { 'NTF-99': 'tmpl-handover' }))).toEqual(['messages']);
+    expect(smsGroups([])).toEqual([]);
+  });
+
+  it('parses MSG91_NOTICE_TEMPLATES strictly', () => {
+    expect(parseSmsTemplates(undefined)).toEqual({ ok: true, templates: {} });
+    expect(parseSmsTemplates('{"NTF-99":"tmpl-handover"}')).toEqual({
+      ok: true,
+      templates: { 'NTF-99': 'tmpl-handover' },
+    });
+    expect(parseSmsTemplates('not json').ok).toBe(false);
+    expect(parseSmsTemplates('["NTF-99"]').ok).toBe(false);
+    expect(parseSmsTemplates('{"NTF-10":"tmpl-security"}').ok).toBe(false);
+    expect(parseSmsTemplates('{"NTF-99":"a b"}').ok).toBe(false);
+  });
+
+  it('every template reads clean with the longest name and a link; only a name and the link vary', () => {
+    const link = 'https://tatva.in';
+    for (const code of Object.keys(SMS_CODES)) {
+      const copy = smsNoticeCopy({ code, name: 'Ankit Interiors and Kitchens', appLink: link })!;
+      expect(smsCopyProblems(copy.text, link), code).toEqual([]);
+      expect(copy.text.length, code).toBeLessThanOrEqual(160);
+      expect(copy.vars).toEqual({ name: 'Ankit Interiors and Kitchens', link });
+    }
+    expect(smsNoticeCopy({ code: 'NTF-99', name: 'Ankit', appLink: link })?.text).toBe(
+      'Ankit requested handover on Tatva. Open the app to check it: https://tatva.in',
+    );
+    expect(smsNoticeCopy({ code: 'NTF-17', name: 'Ankit', appLink: link })).toBeNull();
+  });
+
+  it('a name that breaks a rule falls back; a long one is cut at a word', () => {
+    expect(smsSafeName(null)).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('  ')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Call 98765 43210')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Asha@example.test')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Best deals at cheap.in')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Rs 5000 off')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Studio AI')).toBe(SMS_NAME_FALLBACK);
+    expect(smsSafeName('Neha')).toBe('Neha');
+    const long = smsSafeName('Sharma Brothers Modular Kitchen and Interior Works');
+    expect(long.length).toBeLessThanOrEqual(SMS_NAME_MAX);
+    expect(long).toBe('Sharma Brothers Modular');
+    expect(smsAppLink('https://tatva.in/some/path?x=1')).toBe('https://tatva.in');
+    expect(smsAppLink('not a url')).toBeNull();
+    expect(smsCopyProblems('Visit www.example.com now')).toContain('web link');
   });
 });

@@ -6,7 +6,7 @@ import type {
   PreferencesQuery,
   UpdatePreferences,
 } from '@tatva/contracts';
-import { emailGroups, OFFABLE_GROUPS, type PushGroup } from '@tatva/core';
+import { emailGroups, OFFABLE_GROUPS, type PushGroup, smsGroups } from '@tatva/core';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -15,17 +15,21 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { DevicesService } from './devices.service';
 import { NoticeEmailService } from './notice-email.service';
+import { NoticeSmsService } from './notice-sms.service';
 
 /** A-19 row order (main sheet): what the member chooses first, then what is always on. */
 const ORDER: readonly PushGroup[] = ['messages', 'security', 'account', 'verification', 'safety'];
 
 /**
  * Notification preferences and badges (08 lines 827 to 872, D-P11-06, D-P11-11, D-P11-26).
- * Push, and from W4.05 email per group; SMS (W4.06) and quiet hours are not built. A missing
+ * Push, from W4.05 email and from W4.06 SMS per group; quiet hours are not built. A missing
  * preference row means enabled; only `messages` can be turned off, everything else keeps the account
  * safe and answers 422. Email rows exist only for groups with an email code (EMAIL_CODES leaves the
  * locked groups out), only while email notices are on, and only for a caller that asks with
- * `channels=email`, so an installed build that parses the answer strictly sees no change.
+ * `channels=email`, so an installed build that parses the answer strictly sees no change. SMS rows
+ * follow the same rule (W4.06): only groups with an SMS code that has a template id now, only while
+ * SMS notices are on, and only for a caller whose `channels` names `sms`; a build that asks for
+ * `email` alone never sees an SMS row or field.
  */
 @Injectable()
 export class PreferencesService {
@@ -34,6 +38,7 @@ export class PreferencesService {
     private readonly devices: DevicesService,
     private readonly events: ServerEventsService,
     private readonly email: NoticeEmailService,
+    private readonly sms: NoticeSmsService,
   ) {}
 
   async get(userId: string, query: PreferencesQuery = {}): Promise<NotificationPreferences> {
@@ -42,7 +47,7 @@ export class PreferencesService {
     const isPro = roles.some((r) => r.role === 'professional');
     const off = (await this.db.db.execute(sql`
       SELECT event_group, channel::text AS channel FROM notification_preferences
-       WHERE user_id = ${userId} AND channel IN ('push', 'email') AND NOT enabled`)) as unknown as {
+       WHERE user_id = ${userId} AND channel IN ('push', 'email', 'sms') AND NOT enabled`)) as unknown as {
       event_group: string;
       channel: string;
     }[];
@@ -58,20 +63,43 @@ export class PreferencesService {
       this.devices.pushAvailable(userId),
       this.devices.ownState(userId, query.installation_id),
     ]);
-    const result: NotificationPreferences = { groups, push_available: pushAvailable, device };
-    if (query.channels !== 'email') return result;
-    if (!this.email.on) return { ...result, email_available: false, email: null };
-    const withEmail = new Set(emailGroups(await this.email.settings()));
-    for (const group of shown.filter((g) => withEmail.has(g))) {
-      groups.push({
-        group,
-        channel: 'email',
-        enabled: !disabled.has(`email:${group}`),
-        locked: !OFFABLE_GROUPS.has(group),
-      });
+    let result: NotificationPreferences = { groups, push_available: pushAvailable, device };
+    const asked = new Set((query.channels ?? '').split(',').filter(Boolean));
+    if (asked.has('email')) {
+      if (!this.email.on) {
+        result = { ...result, email_available: false, email: null };
+      } else {
+        const withEmail = new Set(emailGroups(await this.email.settings()));
+        for (const group of shown.filter((g) => withEmail.has(g))) {
+          groups.push({
+            group,
+            channel: 'email',
+            enabled: !disabled.has(`email:${group}`),
+            locked: !OFFABLE_GROUPS.has(group),
+          });
+        }
+        const email = await this.email.state(userId);
+        result = { ...result, email_available: email.status === 'verified', email };
+      }
     }
-    const email = await this.email.state(userId);
-    return { ...result, email_available: email.status === 'verified', email };
+    if (asked.has('sms')) {
+      if (!this.sms.on) {
+        result = { ...result, sms_available: false, sms: null };
+      } else {
+        const withSms = new Set(smsGroups(await this.sms.codesNow()));
+        for (const group of shown.filter((g) => withSms.has(g))) {
+          groups.push({
+            group,
+            channel: 'sms',
+            enabled: !disabled.has(`sms:${group}`),
+            locked: !OFFABLE_GROUPS.has(group),
+          });
+        }
+        const sms = await this.sms.target(userId);
+        result = { ...result, sms_available: sms !== null && withSms.size > 0, sms };
+      }
+    }
+    return result;
   }
 
   async update(
@@ -80,6 +108,7 @@ export class PreferencesService {
     query: PreferencesQuery = {},
   ): Promise<NotificationPreferences> {
     const withEmail = this.email.on ? new Set(emailGroups(await this.email.settings())) : null;
+    const withSms = this.sms.on ? new Set(smsGroups(await this.sms.codesNow())) : null;
     for (const g of body.groups) {
       if (!(ORDER as readonly string[]).includes(g.group)) {
         throw new ApiError('VALIDATION_FAILED', { field: 'groups' });
@@ -89,6 +118,10 @@ export class PreferencesService {
       }
       // An email row only for a group that can carry email now, and only while email is on.
       if (g.channel === 'email' && !withEmail?.has(g.group as PushGroup)) {
+        throw new ApiError('VALIDATION_FAILED', { field: 'channel' });
+      }
+      // W4.06: an SMS row likewise only for a group that can carry SMS now.
+      if (g.channel === 'sms' && !withSms?.has(g.group as PushGroup)) {
         throw new ApiError('VALIDATION_FAILED', { field: 'channel' });
       }
     }

@@ -1,8 +1,22 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Notification, NotificationList, NotificationsQuery } from '@tatva/contracts';
 import { UUID_PATTERN } from '@tatva/contracts';
-import { isPushCode, PUSH_CODES, pushCopy, pushDecision, type PushInput } from '@tatva/core';
-import { type DbHandle, pushFacts, queueEmailDelivery, readyDevices, schema } from '@tatva/db';
+import {
+  isPushCode,
+  parseSmsTemplates,
+  PUSH_CODES,
+  pushCopy,
+  pushDecision,
+  type PushInput,
+} from '@tatva/core';
+import {
+  type DbHandle,
+  pushFacts,
+  queueEmailDelivery,
+  queueSmsDelivery,
+  readyDevices,
+  schema,
+} from '@tatva/db';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { runnerOf, type Tx } from '../../common/database/transaction';
@@ -48,12 +62,19 @@ export const PUSH_CHANNEL = 'tatva_push';
  * transaction, so a rolled-back action never notifies. Delivery rows are written here in the same
  * transaction, one writer per channel, each with its own rule: push (P11, one row per ready device)
  * and email (W4.05, at most one row, only to a verified address, only while EMAIL_PROVIDER is not
- * `disabled`). A person with no device can still get an email, and the other way round.
+ * `disabled`), and SMS (W4.06, at most one row, only for the critical SMS_CODES with a DLT template
+ * id, only while SMS_NOTICE_PROVIDER is not `disabled`). A person with no device can still get an
+ * email or an SMS, and the other way round.
  */
 @Injectable()
 export class NotificationService {
   /** W4.05 (D-S2-4502): email rows are written only while the service has an email provider. */
   private readonly emailOn: boolean;
+  /**
+   * W4.06 (D-S2-4601): SMS rows only while the service has an SMS notice provider, and only for codes
+   * with a template id in MSG91_NOTICE_TEMPLATES (env, validated at boot).
+   */
+  private readonly smsTemplates: Readonly<Record<string, string>> | null;
 
   constructor(
     @Inject(DB) private readonly db: DbHandle,
@@ -62,6 +83,11 @@ export class NotificationService {
     @Optional() @Inject(ENV) env?: Env,
   ) {
     this.emailOn = (env?.EMAIL_PROVIDER ?? 'disabled') !== 'disabled';
+    const templates = parseSmsTemplates(env?.MSG91_NOTICE_TEMPLATES);
+    this.smsTemplates =
+      (env?.SMS_NOTICE_PROVIDER ?? 'disabled') !== 'disabled' && templates.ok
+        ? templates.templates
+        : null;
   }
 
   /**
@@ -106,6 +132,18 @@ export class NotificationService {
           actorUserId: input.actorUserId ?? null,
           code: input.copy.code,
         });
+      }
+      if (this.smsTemplates) {
+        await queueSmsDelivery(
+          runnerOf(tx),
+          {
+            notificationId: row.id,
+            userId: input.userId,
+            actorUserId: input.actorUserId ?? null,
+            code: input.copy.code,
+          },
+          this.smsTemplates,
+        );
       }
     }
     return row?.id ?? null;

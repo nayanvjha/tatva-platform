@@ -1,5 +1,5 @@
 /**
- * The notifications queue's processor and failure handler (P11 push, W4.05 email), used by main.ts
+ * The notifications queue's processor and failure handler (P11 push, W4.05 email, W4.06 SMS), used by main.ts
  * and by the tests, so a test that runs a real BullMQ worker exercises the same routing and the same
  * dead-letter path (AC-08).
  */
@@ -9,6 +9,7 @@ import type { Sql } from 'postgres';
 import { type FailureDeps, onFinalFailure } from '../failures';
 import type { EmailSender } from '../notify/email/email-sender';
 import type { PushProvider } from '../push/provider';
+import { DisabledNoticeSmsSender } from '../notify/sms/sms-sender';
 import {
   dueChannelIds,
   EMAIL_JOB,
@@ -27,17 +28,25 @@ import {
   runPushDelivery,
   runPushReceipts,
 } from './push';
+import { runSmsDelivery, SMS_JOB, SMS_JOB_OPTIONS, SMS_SWEEP_JOB, type SmsJobDeps } from './sms';
 
 export interface NotificationJobDeps {
   sql: Sql;
   queue: Queue;
   pushProvider: PushProvider;
   emailSender: EmailSender;
+  /** W4.06; left out (tests of other channels), SMS is disabled and queued rows end suppressed. */
+  sms?: SmsJobDeps;
   log: { info: (o: object, m: string) => void };
 }
 
 /** Routes a job on the notifications queue by name; an unknown name throws. */
 export function notificationProcessor(d: NotificationJobDeps) {
+  const sms: SmsJobDeps = d.sms ?? {
+    sender: new DisabledNoticeSmsSender(),
+    templates: {},
+    appLink: '',
+  };
   return async (job: Pick<Job, 'name' | 'data'>): Promise<unknown> => {
     if (job.name === PUSH_JOB) {
       const { deliveryId } = job.data as { deliveryId: string };
@@ -69,6 +78,23 @@ export function notificationProcessor(d: NotificationJobDeps) {
         await dueChannelIds(d.sql, 'email'),
       );
       if (added > 0) d.log.info({ job: job.name, added }, 'email sweep enqueued');
+      return { added };
+    }
+    if (job.name === SMS_JOB) {
+      const { deliveryId } = job.data as { deliveryId: string };
+      const r = await runSmsDelivery(d.sql, sms, deliveryId);
+      d.log.info({ job: job.name, deliveryId, ...r }, 'sms delivery');
+      return r;
+    }
+    if (job.name === SMS_SWEEP_JOB) {
+      // Runs with the provider disabled too: queued rows then end `suppressed` (the rollback path).
+      const added = await enqueueDeliveries(
+        d.queue,
+        SMS_JOB,
+        await dueChannelIds(d.sql, 'sms'),
+        SMS_JOB_OPTIONS,
+      );
+      if (added > 0) d.log.info({ job: job.name, added }, 'sms sweep enqueued');
       return { added };
     }
     if (job.name === EMAIL_VERIFY_JOB) {

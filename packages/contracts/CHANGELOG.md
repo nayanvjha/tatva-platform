@@ -2,6 +2,20 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.06, SMS notices; version bump at merge)
+
+- Additive. `notifications.ts`: `PreferenceChannel` gains `sms`; `SmsTarget` (`phone_last4`, four
+  digits, never the whole number); `NotificationPreferences` gains optional `sms_available` and `sms`
+  (null when SMS notices are off); `PreferencesQuery.channels` takes `email`, `sms` or `email,sms`
+  (a build that sends `email` keeps its old answer, D-S2-4608); `NoticeChannelsSetting` gains an
+  optional `sms` part (`codes`, `send_delay_min`); `SmsStatusAck` (`{ ok: true }`).
+- Route: `POST /webhooks/msg91/sms-status` (no session; shared secret in `x-tatva-webhook-secret`;
+  200 for every report once the secret matches, unknown ids ignored; 401 on a missing or wrong
+  secret or with SMS notices off; JSON only). Payload shape assumed until D-RM-10 (D-S2-4607).
+- Events: `notification_pref_changed.channel` and `notification_sent.channel` take `sms`. No number
+  in any event.
+- No new NTF code. Real sending waits on D-RM-10 (DLT templates and the auth key).
+
 ## Unreleased (4 December 2026, Scenario 2 W4.05, email notices; version bump at merge)
 
 - Additive. `notifications.ts`: `PreferenceChannel` (`push`, `email`) for `PreferenceGroup.channel`;

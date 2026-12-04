@@ -4,6 +4,9 @@ import {
   emailCopyProblems,
   emailNoticeCopy,
   ntf40HandoverPackReady,
+  SMS_CODES,
+  smsCopyProblems,
+  smsNoticeCopy,
 } from '@tatva/core';
 import { describe, expect, it } from 'vitest';
 import { NTF, type InAppCopy } from './catalogue';
@@ -143,6 +146,36 @@ describe('email copy over the catalogue (Scenario 2 W4.05)', () => {
       expect(mail.subject, c.code).toBe(c.title.replace(/\.$/, ''));
       // Never the in-app body (it may grow to name what the other person wrote).
       if (c.body) expect(mail.text, c.code).not.toContain(c.body);
+    }
+  });
+});
+
+describe('SMS codes over the catalogue (Scenario 2 W4.06)', () => {
+  const p = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
+  const m = '0d7a1a2b-6c1a-4c55-9a4b-7f1c2b8e3c4d';
+  const critical: InAppCopy[] = [
+    NTF.estimateToReview('Ankit Sharma', 'Kitchen and living room', p, false),
+    NTF.planSiteVisitRequested('Priya', m),
+    NTF.milestoneSubmitted('Ankit Sharma', 'Kitchen carcass fitted', p, m),
+    NTF.handoverRequested('Ankit Sharma', 'Kitchen and living room', p),
+    NTF.projectClosed('Priya Kapoor', 'Kitchen and living room', p),
+  ];
+
+  it('every SMS code is a real catalogue code in the off-able messages group', () => {
+    expect(new Set(critical.map((c) => c.code))).toEqual(new Set(Object.keys(SMS_CODES)));
+    for (const c of critical) {
+      expect(c.group, c.code).toBe('messages');
+      expect(SMS_CODES[c.code]?.group, c.code).toBe(c.group);
+    }
+  });
+
+  it('the text carries a name and the app link only: never the title, the body or an amount', () => {
+    const link = 'https://tatva.in';
+    for (const c of critical) {
+      const sms = smsNoticeCopy({ code: c.code, name: 'Ankit Sharma', appLink: link })!;
+      expect(smsCopyProblems(sms.text, link), c.code).toEqual([]);
+      expect(sms.text, c.code).not.toContain('Kitchen');
+      if (c.body) expect(sms.text, c.code).not.toContain(c.body);
     }
   });
 });
