@@ -146,9 +146,10 @@ export function PreferencesScreen() {
   };
 
   // The link in the verification email: check its code once, when A-19 knows email is on.
-  const hasEmail = prefs?.email != null;
+  // Already verified (the code was typed first, or the link opened twice): nothing to check.
+  const linkCheckable = prefs?.email != null && prefs.email.status !== 'verified';
   useEffect(() => {
-    if (!linkToken || !hasEmail || linkTried.current === linkToken) return;
+    if (!linkToken || !linkCheckable || linkTried.current === linkToken) return;
     linkTried.current = linkToken;
     notificationsApi
       .verifyEmail(linkToken)
@@ -157,7 +158,7 @@ export function PreferencesScreen() {
         return load();
       })
       .catch(() => toast(A19.email.badCode));
-  }, [linkToken, hasEmail, load, toast]);
+  }, [linkToken, linkCheckable, load, toast]);
 
   let body;
   if (failed && !prefs) {
