@@ -19,11 +19,15 @@ import {
   cancelLabel,
   ESTIMATE_STATUS_LABEL,
   eventLine,
+  EXPORT_STATUS_LABEL,
+  handoverResultText,
   inr,
   ISSUE_KIND_LABEL,
   ISSUE_SEVERITY_LABEL,
   ISSUE_STATUS_LABEL,
   issueChangeLine,
+  linesCheckedText,
+  outstandingText,
   overdueText,
   PROJECT_ADMIN_COPY as COPY,
   PROJECT_STATUS_LABEL,
@@ -291,6 +295,80 @@ export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// W4.02 structured handover, read only (no pack download for staff)
+
+type AdminHandover = NonNullable<AdminProjectRecord['handover']>;
+type AdminHandoverLine = AdminHandover['lines'][number];
+
+const HANDOVER_COLUMNS = [
+  { key: 'room', label: 'Room', render: (l: AdminHandoverLine) => l.room ?? 'Whole job' },
+  { key: 'label', label: 'Line', render: (l: AdminHandoverLine) => l.label },
+  { key: 'quantity', label: 'Quantity', render: (l: AdminHandoverLine) => quantityText(l) },
+  {
+    key: 'result',
+    label: 'Result',
+    render: (l: AdminHandoverLine) => handoverResultText(l.result),
+  },
+  {
+    key: 'changed',
+    label: 'Changed',
+    render: (l: AdminHandoverLine) =>
+      l.changed_in_version === null ? 'Unchanged' : `In version ${l.changed_in_version}`,
+  },
+  {
+    key: 'note',
+    label: 'Note',
+    end: true,
+    render: (l: AdminHandoverLine) => l.note ?? 'None',
+  },
+];
+
+/** When handover was asked for, the line checks, what is outstanding and the latest pack status. */
+export function HandoverSection({ handover }: { handover: AdminProjectRecord['handover'] }) {
+  return (
+    <section className={styles.region} aria-label="Handover" data-section="handover">
+      <div className={styles.regionHead}>
+        <h2>Handover</h2>
+        <span className={styles.small}>
+          Read only. The handover pack stays with the two people.
+        </span>
+      </div>
+      <div className={styles.regionBody}>
+        {handover === null ? (
+          <p className={styles.small}>Handover has not been asked for on this project.</p>
+        ) : (
+          <div className={styles.stack}>
+            <KeyValues
+              rows={[
+                ['Asked for', dateTime(handover.requested_at)],
+                ['Lines checked', linesCheckedText(handover.lines)],
+                ['Outstanding', outstandingText(handover.outstanding_count)],
+                [
+                  'Latest handover pack',
+                  handover.latest_export_status === null
+                    ? 'None made'
+                    : EXPORT_STATUS_LABEL[handover.latest_export_status],
+                ],
+              ]}
+            />
+            {handover.lines.length > 0 ? (
+              <Panel title={`Line check (${handover.lines.length})`} table>
+                <MiniTable
+                  caption="Handover line check"
+                  columns={HANDOVER_COLUMNS}
+                  rows={[...handover.lines].sort((a, b) => a.line_no - b.line_no)}
+                  rowKey={(l) => l.line_key}
+                />
+              </Panel>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
   const facts: [string, string][] = [
@@ -439,6 +517,8 @@ export function ProjectRecordView({
         <MilestonesSection milestones={r.milestones} />
 
         <IssuesSection issues={r.issues} />
+
+        <HandoverSection handover={r.handover} />
 
         <HistoryPanel
           title={COPY.history}

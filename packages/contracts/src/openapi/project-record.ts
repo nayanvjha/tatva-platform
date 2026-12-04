@@ -40,6 +40,13 @@ import {
   PatchIssueBody,
   RaiseIssueBody,
   ReopenIssueBody,
+  CheckHandoverLineBody,
+  CreateProjectExportBody,
+  HandoverLine,
+  HandoverSummary,
+  ProjectExport,
+  RequestHandoverBody,
+  WithdrawHandoverBody,
 } from '../project-record';
 import { z } from '../zod';
 
@@ -459,6 +466,94 @@ export function registerProjectRecord(
       responses: { 200: ok('The issue', issueDetail), ...issueWrites },
     });
   }
+  // Scenario 2 W4.02 structured handover (PR-3). The professional requests, withdraws and checks lines;
+  // either side reads the summary and asks for the pack. Acceptance and close are W4.03.
+  const handoverSummary = registry.register('HandoverSummary', HandoverSummary);
+  const projectExport = registry.register('ProjectExport', ProjectExport);
+  const handoverWrites = {
+    ...common,
+    ...writes,
+    400: error('VALIDATION_FAILED'),
+    409: error(
+      'PROJECT_STATE (details.reason not_ready with details.blocking listing open snags and other reasons; or the job state)',
+    ),
+  };
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/handover/request',
+    operationId: 'requestHandover',
+    summary:
+      'The professional asks for handover of an active job: every snag and issue accepted and an estimate agreed (D-PR-13). One handover line per line of the accepted version; the homeowner gets a card and NTF-99',
+    tags,
+    security,
+    request: { params: pid, body: json(RequestHandoverBody) },
+    responses: { 200: ok('The handover summary', handoverSummary), ...handoverWrites },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/handover/withdraw',
+    operationId: 'withdrawHandover',
+    summary: 'The professional takes the request back; the job returns to active',
+    tags,
+    security,
+    request: { params: pid, body: json(WithdrawHandoverBody) },
+    responses: { 200: ok('The handover summary', handoverSummary), ...handoverWrites },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/projects/{id}/handover/lines/{lineKey}',
+    operationId: 'checkHandoverLine',
+    summary:
+      'The professional marks one line as agreed, changed or not done with a note (0 to 280); only while in handover. changed_in_version is computed by the server',
+    tags,
+    security,
+    request: {
+      params: z.object({ id: z.uuid(), lineKey: z.uuid() }),
+      body: json(CheckHandoverLineBody),
+    },
+    responses: {
+      200: ok('The line', registry.register('HandoverLine', HandoverLine)),
+      ...handoverWrites,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/handover',
+    operationId: 'getHandover',
+    summary:
+      'Either side reads the handover: lines by room with results, outstanding items (computed on read), approvals, documents, snags, milestones, the latest pack and ready',
+    tags,
+    security,
+    request: { params: pid },
+    responses: { 200: ok('The handover summary', handoverSummary), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/exports',
+    operationId: 'createProjectExport',
+    summary:
+      'Either side asks for the handover pack PDF while the job is in handover or closed (an active export is returned again). Replaces the GET /projects/{id}/export of 33/03',
+    tags,
+    security,
+    request: { params: pid, body: json(CreateProjectExportBody) },
+    responses: {
+      202: ok('The export, queued or the active one', projectExport),
+      ...common,
+      ...writes,
+      409: error('PROJECT_STATE'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/exports/{exportId}',
+    operationId: 'getProjectExport',
+    summary:
+      'Either side reads a pack: status, stage, progress, and when ready the file, its SHA-256 and a short signed download link',
+    tags,
+    security,
+    request: { params: z.object({ id: z.uuid(), exportId: z.uuid() }) },
+    responses: { 200: ok('The export', projectExport), ...common },
+  });
   // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.
   const adminRecord = registry.register('AdminProjectRecord', AdminProjectRecord);
   const adminList = registry.register('AdminProjectList', AdminProjectList);

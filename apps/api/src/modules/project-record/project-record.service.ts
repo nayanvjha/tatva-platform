@@ -97,6 +97,8 @@ const DEFAULT_LIMITS = {
   // reminder of one fixed snag per day (no seed; staff may add the keys).
   issue_raise_per_day: 30,
   issue_nudge_per_day: 1,
+  // W4.02: handover packs one job may ask for in a day (an estimate, D-S2-4206; no seed).
+  project_export_per_day: 10,
 } as const;
 
 /** The parts of a stored design scene a fill reads; the rest of the scene is not this module's. */
@@ -212,6 +214,16 @@ export class ProjectRecordService {
   assertWritable(row: ProjectRow) {
     if (row.blocked) throw state('frozen');
     if (!isOpen(row.status)) throw state(row.status);
+    this.assertLive(row);
+  }
+
+  /**
+   * W4.02: no block between the pair and both people still members, whatever the state. Handover
+   * writes (request, withdraw, line checks, the homeowner's snag) check their own state on top; estimate
+   * and milestone writes keep `assertWritable`, so they stay refused during handover (D-S2-4201).
+   */
+  assertLive(row: ProjectRow) {
+    if (row.blocked) throw state('frozen');
     if (row.ho_status === 'deleted' || row.pro_deleted || row.pro_user_status === 'deleted') {
       throw state('member_left');
     }
@@ -460,7 +472,8 @@ export class ProjectRecordService {
       if (body.board_id) await this.assertSharedBoard(tx, conv.id, body.board_id);
       const homeProjectId = await this.homeProjectFor(tx, conv.homeowner_user_id, body);
       const [open] = (await tx.execute(sql`
-        SELECT 1 FROM projects WHERE conversation_id = ${conv.id} AND status IN ('proposed', 'active')`)) as unknown as unknown[];
+        SELECT 1 FROM projects
+         WHERE conversation_id = ${conv.id} AND status IN ('proposed', 'active', 'handover')`)) as unknown as unknown[];
       if (open) throw state('open_project');
       const limit = await this.limit('project_create_per_day');
       const [made] = (await tx.execute(sql`

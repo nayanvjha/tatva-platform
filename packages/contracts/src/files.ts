@@ -65,6 +65,9 @@ export const FilePurpose = z.enum([
   // Scenario 2 W4.04 (0115): a site photo of a job, added by either person of the job; private,
   // read by the job's two people through a short signed link, never moderated, never sent to Tatva AI.
   'project_evidence',
+  // Scenario 2 W4.02 (0120): the handover pack PDF of a job, made by the worker; server-only, private,
+  // downloaded by the job's two people through the export's short signed link, kept while the job exists.
+  'project_export',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
@@ -86,6 +89,7 @@ export const SERVER_ONLY_PURPOSES = [
   'ai_reference',
   'design_asset',
   'drawing_issue',
+  'project_export',
 ] as const;
 
 /** ARD 03A (D-ARD-07): purposes `GET /files/{id}` never serves, whoever asks. */

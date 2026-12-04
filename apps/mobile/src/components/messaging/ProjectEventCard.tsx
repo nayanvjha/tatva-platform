@@ -13,7 +13,8 @@ export type ProjectCardTarget =
   | { kind: 'changes'; projectId: string; version: number }
   | { kind: 'editor'; projectId: string }
   | { kind: 'milestone'; projectId: string; milestoneId: string }
-  | { kind: 'issue'; projectId: string; issueId: string };
+  | { kind: 'issue'; projectId: string; issueId: string }
+  | { kind: 'handover'; projectId: string };
 
 export interface ProjectCardView {
   title: string;
@@ -175,6 +176,49 @@ export function projectCardView(
         target,
       };
     }
+    // Scenario 2 W4.02: handover cards open PR-06; a snag added during handover opens the snag.
+    case 'handover_requested':
+      return {
+        title: mine ? CARD.handoverRequestedMine : CARD.handoverRequested(who),
+        line: card.title,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: home ? CARD.handoverReview : CARD.handoverOpen,
+        target: { kind: 'handover', projectId: card.project_id },
+      };
+    case 'handover_withdrawn':
+      return {
+        title: mine ? CARD.handoverWithdrawnMine : CARD.handoverWithdrawn(who),
+        line: card.title,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: CARD.open,
+        target: project,
+      };
+    case 'handover_returned':
+      return {
+        title: mine ? CARD.handoverReturnedMine : CARD.handoverReturned(who),
+        line: card.issue_title ? `${card.title}. ${card.issue_title}` : card.title,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: card.issue_id ? CARD.issueOpen : CARD.open,
+        target: card.issue_id
+          ? { kind: 'issue', projectId: card.project_id, issueId: card.issue_id }
+          : project,
+      };
+    case 'handover_line_checked':
+      return {
+        title: mine ? CARD.handoverLineCheckedMine : CARD.handoverLineChecked(who),
+        line: card.title,
+        amount: null,
+        amountLabel: null,
+        pill: null,
+        action: CARD.handoverOpen,
+        target: { kind: 'handover', projectId: card.project_id },
+      };
     default:
       return {
         title: CARD.updated,
@@ -199,6 +243,8 @@ export function projectCardHref(target: ProjectCardTarget): string {
       return `/record/${target.projectId}/milestones/${target.milestoneId}`;
     case 'issue':
       return `/record/${target.projectId}/issues/${target.issueId}`;
+    case 'handover':
+      return `/record/${target.projectId}/handover`;
     default:
       return `/record/${target.projectId}`;
   }

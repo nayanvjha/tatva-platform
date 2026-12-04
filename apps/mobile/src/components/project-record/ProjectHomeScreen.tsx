@@ -31,6 +31,7 @@ import {
 } from '@/lib/project-record';
 import { color, size, space } from '@/theme';
 import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
 import { ISSUE } from './issue-copy';
 import { MILESTONE } from './milestone-copy';
@@ -315,6 +316,22 @@ export function ProjectHomeScreen({ id }: { id: string }) {
             testID="issues-row"
           />
         ) : null}
+        {p.accepted_estimate_version !== null &&
+        (p.status === 'active' || p.status === 'handover' || p.status === 'closed') ? (
+          <ListRow
+            icon="door"
+            title={HANDOVER.open}
+            supporting={
+              p.status === 'active'
+                ? pro
+                  ? HANDOVER.rowSub.active
+                  : HANDOVER.rowSub.activeHome
+                : HANDOVER.rowSub[p.status]
+            }
+            onPress={() => go(`/record/${p.id}/handover`)}
+            testID="handover-row"
+          />
+        ) : null}
         {!pro && (p.design || (writable && designs && designs.length > 0)) ? (
           p.design ? (
             <ListRow
@@ -414,6 +431,26 @@ export function ProjectHomeScreen({ id }: { id: string }) {
                   size="sm"
                   fullWidth={false}
                   onPress={() => go(`/record/${p.id}/issues`)}
+                />
+              }
+            />
+          </View>
+        ) : null}
+        {!pro && p.status === 'handover' ? (
+          <View style={styles.block} testID="needs-handover">
+            <Banner
+              tone="info"
+              icon="door"
+              title={HANDOVER.needsTitle}
+              message={HANDOVER.needsBody(first)}
+              action={
+                <Button
+                  label={HANDOVER.needsAction}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => go(`/record/${p.id}/handover`)}
+                  testID="needs-handover-open"
                 />
               }
             />

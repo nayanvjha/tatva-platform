@@ -6,11 +6,13 @@ import {
   type Estimate,
   type EstimateLine,
   type EstimateStatus,
+  type HandoverResult,
   type IssueKind,
   type IssueSeverity,
   type IssueStatus,
   type IssueStatusChange,
   type ProjectCancelCode,
+  type ProjectExportStatus,
   type ProjectSide,
   type ProjectStatus,
 } from '@tatva/contracts';
@@ -203,6 +205,15 @@ export function eventLine(e: AdminProjectEvent): { line: string; detail: string 
         return 'Reopened a snag or issue';
       case 'milestone_issue_raised':
         return 'Raised an issue on a milestone';
+      // W4.02 structured handover.
+      case 'handover_requested':
+        return 'Asked for handover';
+      case 'handover_line_checked':
+        return 'Checked a line for handover';
+      case 'handover_withdrawn':
+        return 'Withdrew the handover request';
+      case 'handover_returned':
+        return 'Added a snag, so the job is back in progress';
     }
   })().replace(/,$/, '');
   return { line: `${who}: ${what}`, detail: dateTime(e.created_at) };
@@ -278,3 +289,31 @@ export function issueChangeLine(c: IssueStatusChange): string {
       return `${who}: changed it`;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// W4.02 structured handover (ADM-PR-01 Handover section), read only. Results are always words.
+
+export const HANDOVER_RESULT_LABEL: Readonly<Record<HandoverResult, string>> = {
+  as_agreed: 'Done as agreed',
+  changed: 'Done, changed',
+  not_done: 'Not done',
+};
+
+export const EXPORT_STATUS_LABEL: Readonly<Record<ProjectExportStatus, string>> = {
+  queued: 'Waiting to start',
+  rendering: 'Being made',
+  ready: 'Ready',
+  failed: 'Could not be made',
+};
+
+/** A line's result in words, or "Not checked yet". */
+export const handoverResultText = (r: HandoverResult | null) =>
+  r === null ? 'Not checked yet' : HANDOVER_RESULT_LABEL[r];
+
+/** "2 of 3 lines checked". */
+export const linesCheckedText = (lines: readonly { result: HandoverResult | null }[]) =>
+  `${lines.filter((l) => l.result !== null).length} of ${lines.length} lines checked`;
+
+/** "Nothing outstanding" or "2 items outstanding". */
+export const outstandingText = (n: number) =>
+  n === 0 ? 'Nothing outstanding' : `${n} ${n === 1 ? 'item' : 'items'} outstanding`;

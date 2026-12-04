@@ -244,6 +244,7 @@ const record = AdminProjectRecord.parse({
       history: [],
     },
   ],
+  handover: null,
   events: [
     {
       id: id(11),
@@ -447,6 +448,77 @@ describe('ADM-PR-01 project view (PR1.4)', () => {
       />,
     );
     expect(empty).toContain('No snags or issues on this project.');
+  });
+
+  it('draws the handover read only: asked for, lines checked, outstanding, latest pack status', () => {
+    const withHandover = AdminProjectRecord.parse({
+      ...record,
+      status: 'handover',
+      handover: {
+        requested_at: '2026-11-25T05:00:00.000Z',
+        lines: [
+          {
+            line_key: id(101),
+            line_no: 1,
+            room: 'Kitchen',
+            label: 'Base cabinets 1',
+            quantity: 2,
+            unit: 'running_ft',
+            amount_paise: 100_000,
+            estimate_version: 1,
+            result: 'changed',
+            note: 'Handles changed to brass',
+            checked_at: '2026-11-25T06:00:00.000Z',
+            changed_in_version: 2,
+          },
+          {
+            line_key: id(102),
+            line_no: 2,
+            room: null,
+            label: 'Cleaning',
+            quantity: 1,
+            unit: 'nos',
+            amount_paise: 0,
+            estimate_version: 1,
+            result: null,
+            note: null,
+            checked_at: null,
+            changed_in_version: null,
+          },
+        ],
+        outstanding_count: 2,
+        latest_export_status: 'ready',
+      },
+    });
+    const out = html(
+      <ProjectRecordView
+        record={withHandover}
+        version={null}
+        onVersion={() => undefined}
+        reason={null}
+      />,
+    );
+    const at = out.indexOf('data-section="handover"');
+    expect(at).toBeGreaterThan(0);
+    const part = out.slice(at, out.indexOf('</section>', at));
+    expect(part).toContain('Asked for');
+    expect(part).toContain('1 of 2 lines checked');
+    expect(part).toContain('2 items outstanding');
+    expect(part).toContain('Latest handover pack');
+    expect(part).toContain('Ready');
+    expect(part).toContain('Done, changed');
+    expect(part).toContain('In version 2');
+    expect(part).toContain('Handles changed to brass');
+    expect(part).toContain('Not checked yet');
+    expect(part).toContain('Whole job');
+    expect(part).not.toContain(model.inr(100_000));
+    expect(part).not.toMatch(/<(form|input|textarea|select|button)\b/);
+    expect(part).not.toMatch(/<a\b/);
+    const none = view(null);
+    const noneAt = none.indexOf('data-section="handover"');
+    expect(none.slice(noneAt)).toContain('Handover has not been asked for on this project.');
+    expect(model.outstandingText(0)).toBe('Nothing outstanding');
+    expect(model.EXPORT_STATUS_LABEL.failed).toBe('Could not be made');
   });
 
   it('writes a history line for each snag event kind', () => {

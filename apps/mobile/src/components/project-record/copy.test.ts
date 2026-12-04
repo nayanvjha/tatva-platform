@@ -25,6 +25,12 @@ const files = [
   'AddSnagSheet.tsx',
   '../../app/record/[id]/issues/index.tsx',
   '../../app/record/[id]/issues/[issueId].tsx',
+  // W4.02 structured handover (PR-06 and its parts).
+  'handover-copy.ts',
+  'handover-api.ts',
+  'HandoverParts.tsx',
+  'HandoverScreen.tsx',
+  '../../app/record/[id]/handover.tsx',
 ];
 const BANNED = [
   /escrow/i,

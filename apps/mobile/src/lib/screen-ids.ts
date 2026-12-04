@@ -152,6 +152,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // screen id pattern (two digits) cannot carry, so it records none, as the milestone page.
   'record/[id]/issues': 'PR-05',
   'record/[id]/issues/[issueId]': null,
+  // Scenario 2 W4.02: structured handover, both seats.
+  'record/[id]/handover': 'PR-06',
   'pro/records': 'PR-13',
   record: 'PR-14',
 };

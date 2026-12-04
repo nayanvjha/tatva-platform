@@ -179,6 +179,10 @@ const ADDITIONS = new Set([
   'issue_fixed',
   'issue_accepted',
   'issue_reopened',
+  // Scenario 2 W4.02 structured handover.
+  'handover_requested',
+  'handover_withdrawn',
+  'project_export_requested',
   'estimate_change_sent',
   'project_cancelled',
   // Design Studio DS-063 drawing sheets (D-DS-256).

@@ -2,6 +2,27 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.02, handover; version bump at merge)
+
+- Additive for the shapes; one behaviour change. `project-record.ts`: `HANDOVER_NOTE_MAX`,
+  `HANDOVER_LINE_NOTE_MAX`, `PROJECT_EXPORTS_PER_DAY`, `HandoverResult`, `RequestHandoverBody`,
+  `WithdrawHandoverBody`, `CheckHandoverLineBody`, `HandoverBlockingReason`,
+  `HandoverBlockingItem`, `HandoverLine`, `HandoverRoom`, `HandoverOutstandingKind`,
+  `HandoverOutstandingItem`, `HandoverApproval`, `HandoverDocument`, `HandoverIssue`,
+  `HandoverMilestone`, `HandoverSummary`, `ProjectExportStatus`, `ProjectExportStage`,
+  `ProjectExport`, `CreateProjectExportBody`, and the pure helpers `handoverNoMoneyLine`,
+  `handoverChangedInVersion`, `handoverOutstanding`, `handoverRooms`, `handoverPackFileName`.
+  `AdminProjectRecord.handover` (null until handover is first requested). `ProjectEventKind` gains
+  `handover_requested`, `handover_line_checked`, `handover_withdrawn`, `handover_returned`.
+  `OPEN_PROJECT_STATUSES` now includes `handover` (a job in handover is open: one open job per
+  conversation). `files.ts`: purpose `project_export` (server only). Events `handover_requested`,
+  `handover_withdrawn`, `project_export_requested`. `Project` and `ProjectNeed` are unchanged.
+- Routes: `POST /projects/{id}/handover/request`, `POST /projects/{id}/handover/withdraw`,
+  `PUT /projects/{id}/handover/lines/{lineKey}`, `GET /projects/{id}/handover`,
+  `POST /projects/{id}/exports` (202), `GET /projects/{id}/exports/{exportId}`.
+- Notices: NTF-99 handover requested (to the homeowner), NTF-40 handover pack ready (to whoever
+  asked), both in the messages group. Codes stay two digits (D-S2-4209).
+
 ## Unreleased (4 December 2026, Scenario 2 W4.01, snag list; version bump at merge)
 
 - Additive only. `project-record.ts`: `IssueKind`, `IssueSeverity`, `IssueStatus`, `IssueFilter`,

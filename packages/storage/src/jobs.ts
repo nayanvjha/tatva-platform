@@ -231,6 +231,18 @@ export interface CabinetScheduleData {
   export_id: string;
 }
 /**
+ * Scenario 2 W4.02: the handover pack PDF of one `project_exports` row, on the `exports` queue; job id
+ * `pe-<export id>`, three attempts (a failed render is retried; the row is marked failed only after the
+ * last). The pack is kept while the job exists. `PROJECT_EXPORT_SWEEP_JOB` (maintenance) fails rows
+ * stuck in queued or rendering so the job can ask again; it never removes a ready file.
+ */
+export const PROJECT_EXPORT_JOB = 'project-export';
+export const PROJECT_EXPORT_ATTEMPTS = 3;
+export interface ProjectExportData {
+  export_id: string;
+}
+export const PROJECT_EXPORT_SWEEP_JOB = 'project-export-sweep';
+/**
  * J-41 (EC-011a, D-EC-11A01): one redesign version as a PNG with the "Made with AI" mark, on the same
  * `exports` queue. The API produces it with jobId `j41-{export_id}`; the worker routes by name.
  */

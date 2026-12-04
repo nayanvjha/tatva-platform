@@ -161,7 +161,7 @@ export async function closeConversations(tx: TransactionSql, userId: string): Pr
 /**
  * PR-1 (D-PR1-14) for the conversations kept for the other side. The homeowner's projects stay for the
  * professional (the user row reads "Former member") and lose their design link, since the homeowner's designs
- * go with them. The professional's open projects (proposed or active) become cancelled with code
+ * go with them. The professional's open projects (proposed, active or in handover, W4.02) become cancelled with code
  * `account_closed`, a history row with no actor and a `project_event` card whose body is the plain line an
  * older build shows; the business name snapshot stays (F-PR-5 default (a)).
  */
@@ -182,7 +182,7 @@ export async function keepProjects(
       FROM projects p
       JOIN professionals pr ON pr.id = p.professional_id
      WHERE pr.user_id = ${userId} AND p.conversation_id IN ${tx(kept)}
-       AND p.status IN ('proposed', 'active')
+       AND p.status IN ('proposed', 'active', 'handover')
      ORDER BY p.created_at
      FOR UPDATE OF p`;
   for (const p of open) {
@@ -358,6 +358,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // EC-011a (D-EC-11A05): redesign PNG exports the person asked for go (they also cascade with the
   // projects deleted above); their files are marked deleted below for J-15.
   await tx`DELETE FROM redesign_exports WHERE requested_by_user_id = ${userId}`;
+  // Scenario 2 W4.02 (0121): handover packs the person asked for go (their PDFs are marked deleted with
+  // their other files below for J-15); the other person's packs of the same job stay theirs.
+  await tx`DELETE FROM project_exports WHERE requested_by_user_id = ${userId}`;
   // BF-140 / DS-059 and DS-060 (D-DS rows): sharing and comments. Their memberships and the invitations
   // and links they made go; their comments on other people's plans keep the thread but lose the text
   // ("Comment removed") and the author; their mentions and read state go; threads they started or

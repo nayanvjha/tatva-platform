@@ -34,6 +34,7 @@ export type PillKind =
   | 'change'
   | 'cancelled'
   | 'closed'
+  | 'handover'
   | 'waiting'
   | 'draft'
   | 'changesAsked'
@@ -46,6 +47,7 @@ const PILLS: Record<PillKind, { tone: Tone; icon: IconName }> = {
   change: { tone: 'warning', icon: 'file-edit' },
   cancelled: { tone: 'neutral', icon: 'status-blocked' },
   closed: { tone: 'neutral', icon: 'status-blocked' },
+  handover: { tone: 'info', icon: 'status-pending' },
   waiting: { tone: 'neutral', icon: 'status-pending' },
   draft: { tone: 'neutral', icon: 'edit' },
   changesAsked: { tone: 'danger', icon: 'file-missing' },
@@ -62,7 +64,8 @@ export function RecordPill({ kind, first = '' }: { kind: PillKind; first?: strin
 /** The pill for a full project, from the viewer's side (sheet `P`). */
 export function projectPill(p: Project): PillKind {
   if (p.status === 'cancelled') return 'cancelled';
-  if (p.status === 'closed' || p.status === 'handover') return 'closed';
+  if (p.status === 'closed') return 'closed';
+  if (p.status === 'handover') return 'handover';
   if (p.needs_me.includes('review_change')) return 'change';
   if (p.needs_me.includes('review_estimate')) return 'toReview';
   if (p.my_side === 'professional') {
@@ -81,7 +84,8 @@ export function projectPill(p: Project): PillKind {
 /** The pill for a list row (PR-13, PR-14); the summary carries no estimate status (D-PR1-44). */
 export function summaryPill(s: ProjectSummary): PillKind {
   if (s.status === 'cancelled') return 'cancelled';
-  if (s.status === 'closed' || s.status === 'handover') return 'closed';
+  if (s.status === 'closed') return 'closed';
+  if (s.status === 'handover') return 'handover';
   if (s.needs_me.includes('review_change')) return 'change';
   if (s.needs_me.includes('review_estimate')) return 'toReview';
   if (s.needs_me.includes('send_estimate')) return 'draft';
