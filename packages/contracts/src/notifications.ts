@@ -102,18 +102,45 @@ export type Device = z.infer<typeof Device>;
 export const DeviceList = z.object({ data: z.array(Device) }).strict();
 export type DeviceList = z.infer<typeof DeviceList>;
 
+/**
+ * The channels a member chooses per group (W4.05): push, and email once an email provider is on.
+ * W4.06 adds `sms`.
+ */
+export const PreferenceChannel = z.enum(['push', 'email']);
+export type PreferenceChannel = z.infer<typeof PreferenceChannel>;
+
 /** One group row of A-19 (C-5, D-P11-06): only `messages` can be turned off. */
 export const PreferenceGroup = z
   .object({
     group: z.enum(['messages', 'security', 'account', 'verification', 'safety']),
-    channel: z.literal('push'),
+    channel: PreferenceChannel,
     enabled: z.boolean(),
     locked: z.boolean(),
   })
   .strict();
 export type PreferenceGroup = z.infer<typeof PreferenceGroup>;
 
-/** `GET /me/notification-preferences` (08 line 845). */
+/**
+ * The member's own email for notices (W4.05): `none` (no address), `pending` (a code was mailed and
+ * still works), `expired` (not verified and no live code: send a new one), `verified`, or `problem`
+ * (mail to it bounced, so nothing is sent until it is verified again). Only ever the caller's own.
+ */
+export const EmailStatus = z.enum(['none', 'pending', 'expired', 'verified', 'problem']);
+export type EmailStatus = z.infer<typeof EmailStatus>;
+export const NoticeEmail = z
+  .object({
+    address: z.string().max(254).nullable(),
+    status: EmailStatus,
+  })
+  .strict();
+export type NoticeEmail = z.infer<typeof NoticeEmail>;
+
+/**
+ * `GET /me/notification-preferences` (08 line 845). The email fields come only when the caller asks
+ * with `channels=email` (W4.05), so an installed build that parses this strictly still gets exactly
+ * the push-only answer it knows. `email` is null when email notices are off for the whole service
+ * (no provider, D-RM-10), and the app then draws no email rows.
+ */
 export const NotificationPreferences = z
   .object({
     groups: z.array(PreferenceGroup),
@@ -124,6 +151,10 @@ export const NotificationPreferences = z
       .object({ os_permission: PushPermission, has_push_token: z.boolean() })
       .strict()
       .nullable(),
+    /** W4.05: a verified address that notices can go to (only with `channels=email`). */
+    email_available: z.boolean().optional(),
+    /** W4.05: the address and its state; null while email notices are off (only with `channels=email`). */
+    email: NoticeEmail.nullable().optional(),
   })
   .strict();
 export type NotificationPreferences = z.infer<typeof NotificationPreferences>;
@@ -134,20 +165,64 @@ export const PreferencesQuery = z
       .string()
       .regex(/^[A-Za-z0-9_-]{8,64}$/)
       .optional(),
+    /** W4.05: also answer the email rows and state. W4.06 adds `sms`. */
+    channels: z.enum(['email']).optional(),
   })
   .strict();
 export type PreferencesQuery = z.infer<typeof PreferencesQuery>;
 
-/** `PUT /me/notification-preferences` (08 line 865): push only; locked groups answer 422. */
+/**
+ * `PUT /me/notification-preferences` (08 line 865): locked groups answer 422. `channel` defaults to
+ * push, so an installed build that never sends it keeps working (W4.05).
+ */
 export const UpdatePreferences = z
   .object({
     groups: z
-      .array(z.object({ group: NotificationGroup, enabled: z.boolean() }).strict())
+      .array(
+        z
+          .object({
+            group: NotificationGroup,
+            channel: PreferenceChannel.optional(),
+            enabled: z.boolean(),
+          })
+          .strict(),
+      )
       .min(1)
       .max(8),
   })
   .strict();
 export type UpdatePreferences = z.infer<typeof UpdatePreferences>;
+
+/** `PUT /me/email` (W4.05): set the address notices go to and mail it a code (202). */
+export const SetNoticeEmail = z
+  .object({ email: z.string().trim().toLowerCase().email().max(254) })
+  .strict();
+export type SetNoticeEmail = z.infer<typeof SetNoticeEmail>;
+
+/**
+ * `notifications.channels` (seed 115, W4.05): per channel, the staff narrowing of the code list
+ * (null = the whole list in `@tatva/core`; a list only narrows), the send delay and the code life.
+ * The times are estimates (D-S2-4505). W4.06 adds `sms`.
+ */
+export const NoticeChannelsSetting = z
+  .object({
+    email: z
+      .object({
+        codes: z
+          .array(z.string().regex(/^NTF-\d{2}$/))
+          .max(100)
+          .nullable(),
+        send_delay_min: z.number().int().min(0).max(1440),
+        verify_token_hours: z.number().int().min(1).max(168),
+      })
+      .strict(),
+  })
+  .passthrough();
+export type NoticeChannelsSetting = z.infer<typeof NoticeChannelsSetting>;
+
+/** `POST /me/email/verify` (W4.05): the code from the mail, typed or from the link. */
+export const VerifyNoticeEmail = z.object({ token: z.string().min(1).max(32) }).strict();
+export type VerifyNoticeEmail = z.infer<typeof VerifyNoticeEmail>;
 
 /** `GET /me/badges` (08 line 827, D-P11-11). */
 export const Badges = z

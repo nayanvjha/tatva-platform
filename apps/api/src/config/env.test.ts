@@ -74,6 +74,16 @@ describe('loadEnv', () => {
     );
   });
 
+  it('W4.05: EMAIL_PROVIDER defaults to disabled and refuses fake outside local and test', () => {
+    expect(loadEnv({ ...base, APP_ENV: 'test' }).EMAIL_PROVIDER).toBe('disabled');
+    expect(loadEnv({ ...base, APP_ENV: 'test', EMAIL_PROVIDER: 'fake' }).EMAIL_PROVIDER).toBe(
+      'fake',
+    );
+    expect(() =>
+      loadEnv({ ...base, APP_ENV: 'staging', SMS_PROVIDER: 'disabled', EMAIL_PROVIDER: 'fake' }),
+    ).toThrow(/EMAIL_PROVIDER/);
+  });
+
   it('lets staging run without SMS or Sentry, never production (D-RW-08)', () => {
     const staging = {
       ...base,

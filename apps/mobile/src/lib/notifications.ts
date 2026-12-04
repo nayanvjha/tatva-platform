@@ -2,6 +2,7 @@ import {
   Badges,
   Device,
   NotificationList,
+  NoticeEmail,
   NotificationPreferences,
   type RegisterDevice,
   type UpdatePreferences,
@@ -18,6 +19,12 @@ import { api } from './api';
  */
 export const NOTICE_PAGE = 20;
 
+function prefsQuery(installationId: string | null): string {
+  const q = new URLSearchParams({ channels: 'email' });
+  if (installationId) q.set('installation_id', installationId);
+  return q.toString();
+}
+
 export const notificationsApi = {
   list: (cursor: string | null = null, limit = NOTICE_PAGE) => {
     const q = new URLSearchParams({ limit: String(limit) });
@@ -31,16 +38,24 @@ export const notificationsApi = {
       schema: z.undefined(),
     }),
   badges: () => api.request('/me/badges', { schema: Badges }),
+  // W4.05: `channels=email` asks for the email rows and the address state; an older server ignores
+  // it and answers push only, which still parses.
   preferences: (installationId: string | null) =>
-    api.request(
-      `/me/notification-preferences${installationId ? `?installation_id=${encodeURIComponent(installationId)}` : ''}`,
-      { schema: NotificationPreferences },
-    ),
+    api.request(`/me/notification-preferences?${prefsQuery(installationId)}`, {
+      schema: NotificationPreferences,
+    }),
   updatePreferences: (body: UpdatePreferences, installationId: string | null) =>
-    api.request(
-      `/me/notification-preferences${installationId ? `?installation_id=${encodeURIComponent(installationId)}` : ''}`,
-      { method: 'PUT', body, schema: NotificationPreferences },
-    ),
+    api.request(`/me/notification-preferences?${prefsQuery(installationId)}`, {
+      method: 'PUT',
+      body,
+      schema: NotificationPreferences,
+    }),
+  /** W4.05: set the email for notices; the server mails a code (202, pending). */
+  setEmail: (email: string) =>
+    api.request('/me/email', { method: 'PUT', body: { email }, schema: NoticeEmail }),
+  /** W4.05: the code as typed on A-19 or from the link in the email. */
+  verifyEmail: (token: string) =>
+    api.request('/me/email/verify', { method: 'POST', body: { token }, schema: NoticeEmail }),
   registerDevice: (body: RegisterDevice) =>
     api.request('/me/devices', { method: 'POST', body, schema: Device }),
 };

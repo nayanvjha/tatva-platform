@@ -1,6 +1,12 @@
 import { AiCapabilityLive } from '@tatva/contracts';
+import {
+  EMAIL_CODES,
+  emailCopyProblems,
+  emailNoticeCopy,
+  ntf40HandoverPackReady,
+} from '@tatva/core';
 import { describe, expect, it } from 'vitest';
-import { NTF } from './catalogue';
+import { NTF, type InAppCopy } from './catalogue';
 
 describe('NTF-67 Tatva AI run ready (MB-8-T20)', () => {
   it('carries generic text only: no image, no prompt, no output, no run id', () => {
@@ -98,5 +104,45 @@ describe('NTF-41 job closed (Scenario 2 W4.03)', () => {
       deepLink: `/record/${job}`,
     });
     expect(JSON.stringify(copy)).not.toMatch(/paid|payment|due|\u2014|\u2013/i);
+  });
+});
+
+describe('email copy over the catalogue (Scenario 2 W4.05)', () => {
+  const p = '7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d';
+  const m = '0d7a1a2b-6c1a-4c55-9a4b-7f1c2b8e3c4d';
+  const every: InAppCopy[] = [
+    NTF.projectProposed('Ankit Sharma', 'Kitchen and living room', p),
+    NTF.estimateToReview('Ankit Sharma', 'Kitchen and living room', p, false),
+    NTF.estimateToReview('Ankit Sharma', 'Kitchen and living room', p, true),
+    NTF.estimateAccepted('Priya Kapoor', 'Kitchen and living room', p, false),
+    NTF.estimateDeclined('Priya Kapoor', 'Kitchen and living room', p),
+    NTF.projectCancelled('Kitchen and living room', p),
+    NTF.projectNudge('Ankit Sharma', 'Kitchen and living room', p),
+    NTF.sampleToApprove('Flat 4B', p),
+    NTF.sampleDecided('Flat 4B', p, false),
+    NTF.milestoneSubmitted('Ankit Sharma', 'Kitchen carcass fitted', p, m),
+    NTF.milestoneConfirmed('Priya Kapoor', 'Kitchen carcass fitted', p, m),
+    NTF.milestoneDateMoved('Ankit Sharma', 'Kitchen carcass fitted', p, m),
+    NTF.issueRaised('Priya Kapoor', 'Hinge loose', p, m),
+    NTF.issueFixed('Ankit Sharma', 'Hinge loose', p, m),
+    NTF.issueReopened('Priya Kapoor', 'Hinge loose', p, m),
+    NTF.handoverRequested('Ankit Sharma', 'Kitchen and living room', p),
+    NTF.projectClosed('Priya Kapoor', 'Kitchen and living room', p),
+    ntf40HandoverPackReady('Kitchen and living room', p),
+  ];
+
+  it('every email code has a catalogue builder here, in the messages group', () => {
+    expect(new Set(every.map((c) => c.code))).toEqual(new Set(Object.keys(EMAIL_CODES)));
+    for (const c of every) expect(c.group, c.code).toBe('messages');
+  });
+
+  it('renders each one within the email rules: names and titles, the fixed line, the settings link', () => {
+    for (const c of every) {
+      const mail = emailNoticeCopy({ code: c.code, title: c.title, deepLink: c.deepLink })!;
+      expect(emailCopyProblems(`${mail.subject}\n${mail.text}`), c.code).toEqual([]);
+      expect(mail.subject, c.code).toBe(c.title.replace(/\.$/, ''));
+      // Never the in-app body (it may grow to name what the other person wrote).
+      if (c.body) expect(mail.text, c.code).not.toContain(c.body);
+    }
   });
 });

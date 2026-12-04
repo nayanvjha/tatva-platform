@@ -1,5 +1,5 @@
-import type { NotificationPreferences } from '@tatva/contracts';
-import { useFocusEffect } from 'expo-router';
+import type { NotificationPreferences, PreferenceGroup } from '@tatva/contracts';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { useToast } from '../Overlays';
 import { ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { A19 } from './copy';
+import { EmailSection } from './EmailSection';
 import {
   AlwaysOnRow,
   alwaysOnLabels,
@@ -38,6 +39,8 @@ export function pushStatus(p: OsPermission, hasToken: boolean): PushStatus {
  * A-19 Notification preferences (tatva-notifications A-19): this phone's status, the one group
  * the member chooses ("Messages and enquiries", saved at once), the "Always on" rows with a lock
  * and no switch (C-11), and the closing line. Suspended members read it but cannot change it.
+ * W4.05 adds the Email section when the server has email notices on; the link in the verification
+ * email opens this screen with `email_token`, which is checked once, as if typed.
  */
 export function PreferencesScreen() {
   const { state } = useAuth();
@@ -53,6 +56,9 @@ export function PreferencesScreen() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [emailSaving, setEmailSaving] = useState<string | null>(null);
+  const { email_token: linkToken } = useLocalSearchParams<{ email_token?: string }>();
+  const linkTried = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -87,7 +93,7 @@ export function PreferencesScreen() {
     homeowner: me?.roles.includes('homeowner') ?? true,
     professional: me?.roles.includes('professional') ?? false,
   };
-  const messages = prefs?.groups.find((g) => g.group === 'messages');
+  const messages = prefs?.groups.find((g) => g.group === 'messages' && g.channel === 'push');
   const status = phone
     ? pushStatus(phone.permission, prefs?.device?.has_push_token ?? false)
     : 'off';
@@ -122,6 +128,38 @@ export function PreferencesScreen() {
     }
   };
 
+  const changeEmail = async (group: PreferenceGroup['group'], enabled: boolean) => {
+    setEmailSaving(group);
+    try {
+      const id = deviceState()?.installationId ?? (await installationId());
+      setPrefs(
+        await notificationsApi.updatePreferences(
+          { groups: [{ group, channel: 'email', enabled }] },
+          id,
+        ),
+      );
+    } catch {
+      toast(A19.saveFailed);
+    } finally {
+      setEmailSaving(null);
+    }
+  };
+
+  // The link in the verification email: check its code once, when A-19 knows email is on.
+  // Already verified (the code was typed first, or the link opened twice): nothing to check.
+  const linkCheckable = prefs?.email != null && prefs.email.status !== 'verified';
+  useEffect(() => {
+    if (!linkToken || !linkCheckable || linkTried.current === linkToken) return;
+    linkTried.current = linkToken;
+    notificationsApi
+      .verifyEmail(linkToken)
+      .then(() => {
+        toast(A19.email.verifiedToast);
+        return load();
+      })
+      .catch(() => toast(A19.email.badCode));
+  }, [linkToken, linkCheckable, load, toast]);
+
   let body;
   if (failed && !prefs) {
     body = <ErrorState title={A19.saveFailed} message={A19.offline} onRetry={() => void load()} />;
@@ -152,6 +190,15 @@ export function PreferencesScreen() {
         <Text variant="small" tone="secondary">
           {A19.lockedReason(side)}
         </Text>
+        <EmailSection
+          prefs={prefs}
+          blocked={me?.status === 'suspended' || offline}
+          blockedReason={me?.status === 'suspended' ? A19.suspended : A19.offline}
+          saving={emailSaving}
+          onToggle={(g, v) => void changeEmail(g, v)}
+          onChanged={load}
+          toast={toast}
+        />
         <Text variant="small" tone="secondary" style={styles.closing}>
           {A19.closing}
         </Text>

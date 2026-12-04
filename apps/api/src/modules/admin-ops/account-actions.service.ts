@@ -68,7 +68,9 @@ export class AccountActionsService {
   /**
    * The member row, locked for this transaction. `pending_consent` rows are not accounts
    * (MVP-D-050) and answer the same 404 as an unknown id. `is_self` compares the staff email with
-   * the member's email: staff and members are separate tables with no link (D-P14-20).
+   * the member's email: staff and members are separate tables with no link (D-P14-20). Only a
+   * verified member email counts (D-S2-4511): since W4.05 a member can type any address, and an
+   * unverified staff address must not shield an account from that staff member.
    */
   private async subject(tx: Tx, staff: StaffActor, userId: string): Promise<Subject> {
     // The content library holder (D-TC-52) is not a member account: no staff action reaches it.
@@ -77,7 +79,7 @@ export class AccountActionsService {
       tx,
       sql`
         SELECT u.id, u.status::text AS status, u.suspended_at,
-               (u.email IS NOT NULL AND lower(u.email) = lower(s.email::text)) AS is_self,
+               (u.email_verified_at IS NOT NULL AND lower(u.email) = lower(s.email::text)) AS is_self,
                EXISTS (SELECT 1 FROM professionals p
                         WHERE p.user_id = u.id AND p.deleted_at IS NULL) AS is_professional
           FROM users u, staff s
@@ -332,7 +334,7 @@ export class AccountActionsService {
         tx,
         sql`
           SELECT pr.id, pr.user_id, pr.publishing_suspended_at,
-                 (u.email IS NOT NULL AND lower(u.email) = lower(s.email::text)) AS is_self
+                 (u.email_verified_at IS NOT NULL AND lower(u.email) = lower(s.email::text)) AS is_self
             FROM professionals pr JOIN users u ON u.id = pr.user_id, staff s
            WHERE pr.id = ${professionalId} AND pr.deleted_at IS NULL AND s.id = ${staff.staffId}
            FOR UPDATE OF pr`,

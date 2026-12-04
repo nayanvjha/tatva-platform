@@ -414,6 +414,10 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   providerTicket: text('provider_ticket'),
   pushTitle: text('push_title'),
   pushBody: text('push_body'),
+  /** When a provider reported the email or SMS delivered (migration 0124, W4.05 and W4.06). */
+  deliveredAt: tstz('delivered_at'),
+  /** The provider's last status word for the row; never a body or an address (0124). */
+  providerStatus: text('provider_status'),
 });
 
 export const notificationPreferences = pgTable(

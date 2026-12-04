@@ -60,6 +60,14 @@ export const WorkerEnv = z
     PUSH_PROVIDER: z.enum(['expo', 'fake', 'disabled']).default('disabled'),
     /** Optional (D-P11-02): only needed once "enhanced push security" is turned on in Expo. */
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
+    /**
+     * Email notices (Scenario 2 W4.05). The provider is not chosen yet (D-RM-10), so there is no
+     * real one: `fake` records in memory and is refused outside local and test, like PUSH_PROVIDER's
+     * `fake`; `disabled` (the default) sends nothing and ends every queued email row `suppressed`.
+     * The API reads the same variable (D-S2-4502): set both alike. A real provider's credentials
+     * will come from env only.
+     */
+    EMAIL_PROVIDER: z.enum(['disabled', 'fake']).default('disabled'),
     ...storageEnvShape,
   })
   .superRefine((env, ctx) => {
@@ -79,6 +87,13 @@ export const WorkerEnv = z
       ctx.addIssue({
         code: 'custom',
         path: ['PUSH_PROVIDER'],
+        message: 'fake is allowed only in local and test',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'fake' && env.APP_ENV !== 'local' && env.APP_ENV !== 'test') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
         message: 'fake is allowed only in local and test',
       });
     }

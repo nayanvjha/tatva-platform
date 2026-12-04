@@ -1,11 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { Notification, NotificationList, NotificationsQuery } from '@tatva/contracts';
 import { UUID_PATTERN } from '@tatva/contracts';
 import { isPushCode, PUSH_CODES, pushCopy, pushDecision, type PushInput } from '@tatva/core';
-import { type DbHandle, pushFacts, readyDevices, schema } from '@tatva/db';
+import { type DbHandle, pushFacts, queueEmailDelivery, readyDevices, schema } from '@tatva/db';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
 import { runnerOf, type Tx } from '../../common/database/transaction';
+import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import type { InAppCopy } from './catalogue';
 
@@ -44,13 +45,24 @@ export const PUSH_CHANNEL = 'tatva_push';
 
 /**
  * Notification core (08 §1.16, 11 §1 and §3.1): `emit` writes the in-app row inside the business
- * transaction, so a rolled-back action never notifies. Delivery rows (push, email, SMS) are written
- * here once a channel exists: push needs the devices table (P11, MVP-D-115) and email is cut in
- * the native plan, so in P3 every notification is in-app only (D-P3-33).
+ * transaction, so a rolled-back action never notifies. Delivery rows are written here in the same
+ * transaction, one writer per channel, each with its own rule: push (P11, one row per ready device)
+ * and email (W4.05, at most one row, only to a verified address, only while EMAIL_PROVIDER is not
+ * `disabled`). A person with no device can still get an email, and the other way round.
  */
 @Injectable()
 export class NotificationService {
-  constructor(@Inject(DB) private readonly db: DbHandle) {}
+  /** W4.05 (D-S2-4502): email rows are written only while the service has an email provider. */
+  private readonly emailOn: boolean;
+
+  constructor(
+    @Inject(DB) private readonly db: DbHandle,
+    // The CLIs build this service by hand without an environment: they send locked-group notices,
+    // which never go by email, so email stays off there.
+    @Optional() @Inject(ENV) env?: Env,
+  ) {
+    this.emailOn = (env?.EMAIL_PROVIDER ?? 'disabled') !== 'disabled';
+  }
 
   /**
    * Writes nothing when the notice comes from a member who is blocked by, or has blocked, the
@@ -85,16 +97,30 @@ export class NotificationService {
       })
       .onConflictDoNothing()
       .returning({ id: schema.notifications.id });
-    if (row) await this.writeDeliveries(tx, row.id, input);
+    if (row) {
+      await this.writePushDeliveries(tx, row.id, input);
+      if (this.emailOn) {
+        await queueEmailDelivery(runnerOf(tx), {
+          notificationId: row.id,
+          userId: input.userId,
+          actorUserId: input.actorUserId ?? null,
+          code: input.copy.code,
+        });
+      }
+    }
     return row?.id ?? null;
   }
 
   /**
-   * The outbox (P11.2-1, D-P11-27): one queued push row per device that can take it, in the
+   * The push outbox (P11.2-1, D-P11-27): one queued push row per device that can take it, in the
    * notice's transaction, after the same rule the worker applies again at send time. The commit
    * wakes the worker through NOTIFY; its sweeper catches anything the wake-up missed.
    */
-  private async writeDeliveries(tx: Tx, notificationId: string, input: EmitInput): Promise<void> {
+  private async writePushDeliveries(
+    tx: Tx,
+    notificationId: string,
+    input: EmitInput,
+  ): Promise<void> {
     const code = input.copy.code;
     if (!isPushCode(code)) return;
     if (BLANK_CODES.has(code) && input.push?.code !== code) return;

@@ -249,14 +249,25 @@ describe('POST /admin/users/{id}/suspend (ADMIN-011)', () => {
 
   it("refuses a staff member's own member account (D-P14-20)", async () => {
     const [own] = await h.db.sql<{ id: string }[]>`
-      INSERT INTO users (phone, name, email, status, active_role)
-      VALUES ('+919776099998', 'Ops Person', 'OPS@tatva.test', 'active', 'homeowner') RETURNING id`;
+      INSERT INTO users (phone, name, email, email_verified_at, status, active_role)
+      VALUES ('+919776099998', 'Ops Person', 'OPS@tatva.test', now(), 'active', 'homeowner')
+      RETURNING id`;
     const res = await act('ops', `/users/${own!.id}/suspend`, {
       reason_code: 'spam',
       note: 'Spam',
     }).expect(403);
     expect(errorOf(res.body).code).toBe('SELF_ACTION_NOT_ALLOWED');
     await act('ops', `/users/${own!.id}/sessions/revoke`, null, C1).expect(403);
+  });
+
+  it('an unverified copy of a staff email does not shield a member (D-S2-4511)', async () => {
+    const [other] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, email, status, active_role)
+      VALUES ('+919776099997', 'Not Ops', 'ops@tatva.test', 'active', 'homeowner')
+      RETURNING id`;
+    await act('ops', `/users/${other!.id}/suspend`, { reason_code: 'spam', note: 'Spam' }).expect(
+      200,
+    );
   });
 });
 

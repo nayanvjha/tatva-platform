@@ -14132,7 +14132,8 @@
                 "channel": {
                   "type": "string",
                   "enum": [
-                    "push"
+                    "push",
+                    "email"
                   ]
                 },
                 "enabled": {
@@ -14178,6 +14179,39 @@
               "has_push_token"
             ],
             "additionalProperties": false
+          },
+          "email_available": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 254
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending",
+                  "expired",
+                  "verified",
+                  "problem"
+                ]
+              }
+            },
+            "required": [
+              "address",
+              "status"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -14207,6 +14241,33 @@
           "notifications",
           "messages",
           "conversations_with_unread"
+        ],
+        "additionalProperties": false
+      },
+      "NoticeEmail": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 254
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "expired",
+              "verified",
+              "problem"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "status"
         ],
         "additionalProperties": false
       },
@@ -80043,7 +80104,7 @@
     "/me/notification-preferences": {
       "get": {
         "operationId": "getNotificationPreferences",
-        "summary": "Push groups, which are locked, and this phone's state (A-19)",
+        "summary": "Push groups, which are locked, and this phone's state (A-19); with channels=email also the email rows and the address state (W4.05)",
         "tags": [
           "Notifications"
         ],
@@ -80060,6 +80121,17 @@
             },
             "required": false,
             "name": "installation_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "email"
+              ]
+            },
+            "required": false,
+            "name": "channels",
             "in": "query"
           }
         ],
@@ -80104,7 +80176,7 @@
       },
       "put": {
         "operationId": "updateNotificationPreferences",
-        "summary": "Turn the messages group on or off; locked groups answer 422",
+        "summary": "Turn the messages group on or off per channel (push when channel is left out); locked groups answer 422",
         "tags": [
           "Notifications"
         ],
@@ -80135,6 +80207,13 @@
                             "safety",
                             "updates",
                             "ops"
+                          ]
+                        },
+                        "channel": {
+                          "type": "string",
+                          "enum": [
+                            "push",
+                            "email"
                           ]
                         },
                         "enabled": {
@@ -80234,6 +80313,294 @@
           },
           "422": {
             "description": "LOCKED_PREFERENCE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/email": {
+      "put": {
+        "operationId": "setNoticeEmail",
+        "summary": "Set the address notices go to and mail it a verification code (W4.05); 404 while email notices are off",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A code is on its way; the address is pending until verified",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEmail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Email notices are off (no provider, D-RM-10)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/email/verify": {
+      "post": {
+        "operationId": "verifyNoticeEmail",
+        "summary": "Verify the address with the code from the mail (W4.05)",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeEmail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a wrong or expired code",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED or DELETION_PENDING",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Email notices are off (no provider, D-RM-10)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
             "headers": {
               "X-Request-Id": {
                 "schema": {

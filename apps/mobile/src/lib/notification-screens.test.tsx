@@ -24,11 +24,13 @@ jest.mock('@/lib/api', () => {
   };
 });
 const mockPush = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const react = jest.requireActual<typeof ReactModule>('react');
   return {
     router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), canGoBack: () => true },
     useFocusEffect: (cb: () => void) => react.useEffect(cb, [cb]),
+    useLocalSearchParams: () => mockParams,
   };
 });
 const mockAuth = {
@@ -74,9 +76,12 @@ let list: () => unknown;
 let markRead: () => unknown;
 let getPrefs: () => unknown;
 let putPrefs: (body: unknown) => unknown;
+let setEmail: (body: unknown) => unknown;
+let verifyEmail: (body: unknown) => unknown;
 beforeEach(() => {
   mockRequest.mockReset();
   mockPush.mockReset();
+  mockParams = {};
   resetNotificationSnapshots();
   mockAuth.state = { kind: 'signed_in', me: baseMe };
   list = () => ({
@@ -88,6 +93,8 @@ beforeEach(() => {
     unread_count: 1,
   });
   markRead = () => undefined;
+  setEmail = () => ({ address: 'asha@example.com', status: 'pending' });
+  verifyEmail = () => ({ address: 'asha@example.com', status: 'verified' });
   getPrefs = () => prefs();
   putPrefs = () =>
     prefs({
@@ -101,6 +108,8 @@ beforeEach(() => {
       return answer({ notifications: 0, messages: 0, conversations_with_unread: 0 });
     if (path.startsWith('/me/notification-preferences'))
       return answer(opts?.method === 'PUT' ? putPrefs(opts.body) : getPrefs());
+    if (path === '/me/email') return answer(setEmail(opts?.body));
+    if (path === '/me/email/verify') return answer(verifyEmail(opts?.body));
     if (path === '/me/devices')
       return answer({
         id: id(77),
@@ -394,5 +403,196 @@ describe('A-19 Notification preferences', () => {
     show(<NotificationPreferencesRoute />);
     await flush();
     expect(screen.getByRole('button', { name: A13.retry })).toBeTruthy();
+  });
+
+  describe('W4.05 email', () => {
+    const E = A19.email;
+    const withEmail = (
+      status: 'none' | 'pending' | 'expired' | 'verified' | 'problem',
+      enabled = true,
+    ): NotificationPreferences =>
+      prefs({
+        groups: [
+          ...prefs().groups,
+          { group: 'messages', channel: 'email', enabled, locked: false },
+        ],
+        email_available: status === 'verified',
+        email: { address: status === 'none' ? null : 'asha@example.com', status },
+      });
+    const apiError = (status: number, code: string) =>
+      new (jest.requireActual<typeof ApiModule>('@/lib/api').ApiError)(code as never, status, 'r1');
+
+    beforeEach(() => {
+      (Notifications as jest.Mocked<typeof Notifications>).getPermissionsAsync.mockResolvedValue(
+        granted,
+      );
+    });
+
+    it('asks for the email rows, and a push-only answer renders as before', async () => {
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.stringContaining('channels=email'),
+        expect.anything(),
+      );
+      expect(screen.queryByText(E.heading)).toBeNull();
+      expect(screen.queryAllByRole('switch')).toHaveLength(1);
+    });
+
+    it('no email: Add email sends the address and shows the code step', async () => {
+      let state = withEmail('none');
+      getPrefs = () => state;
+      setEmail = () => {
+        state = withEmail('pending');
+        return { address: 'asha@example.com', status: 'pending' };
+      };
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(screen.getByText(E.noneLine)).toBeTruthy();
+      expect(screen.getByRole('switch', { name: 'Email for Messages' })).toBeTruthy();
+      fireEvent.changeText(screen.getByLabelText(E.addressLabel), ' asha@example.com ');
+      act(() => {
+        fireEvent.press(screen.getByRole('button', { name: E.add }));
+      });
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/me/email',
+        expect.objectContaining({ method: 'PUT', body: { email: 'asha@example.com' } }),
+      );
+      expect(screen.getByText(E.pendingLine('asha@example.com'))).toBeTruthy();
+      expect(screen.getByLabelText(E.codeLabel)).toBeTruthy();
+    });
+
+    it('a bad address reads as such', async () => {
+      getPrefs = () => withEmail('none');
+      setEmail = () => Promise.reject(apiError(400, 'VALIDATION_FAILED'));
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      fireEvent.changeText(screen.getByLabelText(E.addressLabel), 'nope');
+      act(() => {
+        fireEvent.press(screen.getByRole('button', { name: E.add }));
+      });
+      await flush();
+      expect(screen.getByText(E.badAddress)).toBeTruthy();
+    });
+
+    it('pending: the typed code verifies; a wrong one says so; Resend mails again', async () => {
+      let state = withEmail('pending');
+      getPrefs = () => state;
+      verifyEmail = () => Promise.reject(apiError(400, 'VALIDATION_FAILED'));
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(
+        screen.getByRole('switch', { name: 'Email for Messages' }).props.accessibilityHint,
+      ).toBe(E.verifyFirst);
+      fireEvent.changeText(screen.getByLabelText(E.codeLabel), 'WRONG123');
+      act(() => {
+        fireEvent.press(screen.getByRole('button', { name: E.verify }));
+      });
+      await flush();
+      expect(screen.getByText(E.badCode)).toBeTruthy();
+
+      act(() => {
+        fireEvent.press(screen.getByRole('button', { name: E.resend }));
+      });
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/me/email',
+        expect.objectContaining({ method: 'PUT', body: { email: 'asha@example.com' } }),
+      );
+
+      verifyEmail = (body) => {
+        expect(body).toEqual({ token: 'ABCD2345' });
+        state = withEmail('verified');
+        return { address: 'asha@example.com', status: 'verified' };
+      };
+      fireEvent.changeText(screen.getByLabelText(E.codeLabel), 'ABCD2345');
+      act(() => {
+        fireEvent.press(screen.getByRole('button', { name: E.verify }));
+      });
+      await flush();
+      expect(screen.getByText(E.verifiedLine('asha@example.com'))).toBeTruthy();
+    });
+
+    it('the link in the email verifies on open', async () => {
+      let state = withEmail('pending');
+      getPrefs = () => state;
+      verifyEmail = () => {
+        state = withEmail('verified');
+        return { address: 'asha@example.com', status: 'verified' };
+      };
+      mockParams = { email_token: 'abcd2345' };
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/me/email/verify',
+        expect.objectContaining({ method: 'POST', body: { token: 'abcd2345' } }),
+      );
+      expect(mockRequest.mock.calls.filter(([p]) => p === '/me/email/verify')).toHaveLength(1);
+      expect(screen.getByText(E.verifiedLine('asha@example.com'))).toBeTruthy();
+    });
+
+    it('verified: "Email for Messages" turns email off for that group only', async () => {
+      getPrefs = () => withEmail('verified');
+      putPrefs = () => withEmail('verified', false);
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      const row = screen.getByRole('switch', { name: 'Email for Messages' });
+      expect(row.props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+      act(() => {
+        fireEvent.press(row);
+      });
+      await flush();
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/me/notification-preferences'),
+        expect.objectContaining({
+          method: 'PUT',
+          body: { groups: [{ group: 'messages', channel: 'email', enabled: false }] },
+        }),
+      );
+      expect(
+        screen.getByRole('switch', { name: 'Email for Messages' }).props.accessibilityState,
+      ).toMatchObject({ checked: false });
+      // The push switch is still the push row.
+      expect(
+        screen.getByRole('switch', { name: A19.messages.homeowner.label }).props.accessibilityState,
+      ).toMatchObject({ checked: true });
+    });
+
+    it('problem: "We could not deliver to this address" with Send a new code', async () => {
+      getPrefs = () => withEmail('problem');
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(screen.getByText(E.problemTitle)).toBeTruthy();
+      expect(screen.getByRole('button', { name: E.resend })).toBeTruthy();
+      expect(screen.getByRole('button', { name: E.change })).toBeTruthy();
+    });
+
+    it('expired: no code field, Send a new code', async () => {
+      getPrefs = () => withEmail('expired');
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(screen.getByText(E.expiredLine('asha@example.com'))).toBeTruthy();
+      expect(screen.queryByLabelText(E.codeLabel)).toBeNull();
+      expect(screen.getByRole('button', { name: E.resend })).toBeTruthy();
+    });
+
+    it('a locked email group shows on and greyed', async () => {
+      getPrefs = () =>
+        prefs({
+          groups: [
+            ...prefs().groups,
+            { group: 'security', channel: 'email', enabled: true, locked: true },
+          ],
+          email_available: true,
+          email: { address: 'asha@example.com', status: 'verified' },
+        });
+      show(<NotificationPreferencesRoute />);
+      await flush();
+      expect(
+        screen.getByRole('switch', { name: 'Email for Security' }).props.accessibilityState,
+      ).toMatchObject({ checked: true, disabled: true });
+    });
   });
 });

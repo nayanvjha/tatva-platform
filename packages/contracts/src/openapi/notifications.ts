@@ -7,9 +7,12 @@ import {
   NotificationList,
   NotificationPreferences,
   NotificationsQuery,
+  NoticeEmail,
   PreferencesQuery,
   RegisterDevice,
+  SetNoticeEmail,
   UpdatePreferences,
+  VerifyNoticeEmail,
 } from '../notifications';
 import { z } from '../zod';
 
@@ -30,6 +33,7 @@ export function registerNotifications(
   const device = registry.register('Device', Device);
   const prefs = registry.register('NotificationPreferences', NotificationPreferences);
   const badges = registry.register('Badges', Badges);
+  const noticeEmail = registry.register('NoticeEmail', NoticeEmail);
   const tags = ['Notifications'];
   const session = [{ session: [] }];
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
@@ -112,7 +116,8 @@ export function registerNotifications(
     method: 'get',
     path: '/me/notification-preferences',
     operationId: 'getNotificationPreferences',
-    summary: "Push groups, which are locked, and this phone's state (A-19)",
+    summary:
+      "Push groups, which are locked, and this phone's state (A-19); with channels=email also the email rows and the address state (W4.05)",
     tags,
     security: session,
     request: { query: PreferencesQuery },
@@ -122,7 +127,8 @@ export function registerNotifications(
     method: 'put',
     path: '/me/notification-preferences',
     operationId: 'updateNotificationPreferences',
-    summary: 'Turn the messages group on or off; locked groups answer 422',
+    summary:
+      'Turn the messages group on or off per channel (push when channel is left out); locked groups answer 422',
     tags,
     security: session,
     request: { body: json(UpdatePreferences) },
@@ -132,6 +138,41 @@ export function registerNotifications(
       401: error('Signed out'),
       403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
       422: error('LOCKED_PREFERENCE'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/me/email',
+    operationId: 'setNoticeEmail',
+    summary:
+      'Set the address notices go to and mail it a verification code (W4.05); 404 while email notices are off',
+    tags,
+    security: session,
+    request: { body: json(SetNoticeEmail) },
+    responses: {
+      202: ok('A code is on its way; the address is pending until verified', noticeEmail),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
+      404: error('Email notices are off (no provider, D-RM-10)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/email/verify',
+    operationId: 'verifyNoticeEmail',
+    summary: 'Verify the address with the code from the mail (W4.05)',
+    tags,
+    security: session,
+    request: { body: json(VerifyNoticeEmail) },
+    responses: {
+      200: ok('Verified', noticeEmail),
+      400: error('VALIDATION_FAILED: a wrong or expired code'),
+      401: error('Signed out'),
+      403: error('ACCOUNT_SUSPENDED or DELETION_PENDING'),
+      404: error('Email notices are off (no provider, D-RM-10)'),
+      429: error('RATE_LIMITED'),
     },
   });
   registry.registerPath({

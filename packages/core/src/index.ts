@@ -13,6 +13,7 @@ export * from './messaging-notifications';
 export * from './message-preview';
 export * from './safety';
 export * from './push';
+export * from './notification-channels';
 export * from './boards';
 export * from './ideas-search';
 export * from './content';

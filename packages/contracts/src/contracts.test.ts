@@ -299,6 +299,8 @@ describe('openapi', () => {
       '/me/badges',
       '/me/devices',
       '/me/devices/{id}',
+      '/me/email',
+      '/me/email/verify',
       '/me/interests',
       '/me/library',
       '/me/notification-preferences',

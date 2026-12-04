@@ -2,6 +2,22 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (4 December 2026, Scenario 2 W4.05, email notices; version bump at merge)
+
+- Additive. `notifications.ts`: `PreferenceChannel` (`push`, `email`) for `PreferenceGroup.channel`;
+  `EmailStatus` (none, pending, expired, verified, problem) and `NoticeEmail` (`address`, `status`);
+  `NotificationPreferences` gains optional `email_available` and `email` (null when email notices
+  are off); `PreferencesQuery.channels` (`email`, opt-in, so installed builds that parse strictly see
+  no change, D-S2-4508); `UpdatePreferences` items gain optional `channel` (default push);
+  `SetNoticeEmail`, `VerifyNoticeEmail` and `NoticeChannelsSetting`.
+- Routes: `PUT /me/email` (202, pending; the worker mails a code) and `POST /me/email/verify` (200,
+  verified; 400 on `token` for a wrong or expired code). Both answer 404 while EMAIL_PROVIDER is
+  disabled (D-S2-4502).
+- Events: `notification_pref_changed.channel` and `notification_sent.channel` are push or email;
+  `notification_sent.platform` is optional. No address in any event.
+- No new NTF code. Email provider D-RM-10 is not decided: only a fake test sender and a disabled
+  sender exist.
+
 ## Unreleased (4 December 2026, Scenario 2 W4.03, controlled job closure; version bump at merge)
 
 - Additive for the shapes. `project-record.ts`: `CloseProjectBody`, `ClosureItemKind`,

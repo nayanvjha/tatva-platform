@@ -268,3 +268,54 @@ describe('emit allow-list (P11.3-5)', () => {
     );
   });
 });
+
+describe('email notices while EMAIL_PROVIDER is disabled (W4.05, the default)', () => {
+  it('hides email, refuses the email routes with 404, and writes no email row', async () => {
+    const ho = await k.homeowner('Asha Rao', 'homeowner');
+    await h.db.sql`UPDATE users SET email = 'asha@example.test', email_verified_at = now()
+                    WHERE id = ${ho.userId}`;
+    const p = await prefs(ho.token, '?channels=email');
+    expect(p.groups.every((g) => g.channel === 'push')).toBe(true);
+    expect(p).toMatchObject({ email_available: false, email: null });
+    const plain = (await request(server()).get(PREFS).set(bearer(ho.token)).expect(200)).body;
+    expect(plain).not.toHaveProperty('email');
+
+    await request(server())
+      .put('/api/v1/me/email')
+      .set(bearer(ho.token))
+      .send({ email: 'asha@example.test' })
+      .expect(404);
+    await request(server())
+      .post('/api/v1/me/email/verify')
+      .set(bearer(ho.token))
+      .send({ token: 'ABCD2345' })
+      .expect(404);
+    expect(
+      errorCode(
+        (await put(ho.token, [{ group: 'messages', channel: 'email', enabled: false }]).expect(400))
+          .body,
+      ),
+    ).toBe('VALIDATION_FAILED');
+
+    const notifications = h.app.get(NotificationService);
+    const projectId = randomUUID();
+    const id = await h.db.db.transaction((tx) =>
+      notifications.emit(tx as never, {
+        userId: ho.userId,
+        copy: {
+          code: 'NTF-72',
+          group: 'messages',
+          priority: 'high',
+          title: 'Ankit sent a new estimate for Kitchen',
+          body: null,
+          deepLink: `/record/${projectId}`,
+        },
+        entity: { type: 'project', id: projectId },
+        dedupeKey: randomUUID(),
+      }),
+    );
+    const rows = await h.db.sql`
+      SELECT 1 FROM notification_deliveries WHERE notification_id = ${id} AND channel = 'email'`;
+    expect(rows).toHaveLength(0);
+  });
+});

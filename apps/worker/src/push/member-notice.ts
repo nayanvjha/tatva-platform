@@ -1,5 +1,5 @@
 import { isPushCode, pushCopy, pushDecision, type SharedInAppCopy } from '@tatva/core';
-import { pushFacts, readyDevices } from '@tatva/db';
+import { pushFacts, queueEmailDelivery, readyDevices } from '@tatva/db';
 import type { TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
 
@@ -10,8 +10,9 @@ const PUSH_CHANNEL = 'tatva_push';
 /**
  * Scenario 2 W4.02: a system notice to a member written by the worker, the way `NotificationService.emit`
  * writes it in the API: the in-app row (a repeat dedupe key is a no-op), then one queued push row per
- * ready device when the shared push rule says send, and a wake-up for the push worker on commit. No
- * actor, so no block check. Returns whether a new in-app row was written.
+ * ready device when the shared push rule says send, and a wake-up for the push worker on commit. With
+ * `email` on (EMAIL_PROVIDER not disabled, W4.05) also the one queued email row the shared email rule
+ * allows. No actor, so no block check. Returns whether a new in-app row was written.
  */
 export async function emitMemberNotice(
   tx: TransactionSql,
@@ -21,6 +22,7 @@ export async function emitMemberNotice(
     entity: { type: string; id: string };
     dedupeKey: string;
   },
+  channels: { email: boolean } = { email: false },
 ): Promise<boolean> {
   const { copy } = input;
   const [row] = await tx<{ id: string }[]>`
@@ -32,6 +34,14 @@ export async function emitMemberNotice(
     ON CONFLICT DO NOTHING
     RETURNING id`;
   if (!row) return false;
+  if (channels.email) {
+    await queueEmailDelivery(runnerOf(tx), {
+      notificationId: row.id,
+      userId: input.userId,
+      actorUserId: null,
+      code: copy.code,
+    });
+  }
   if (!isPushCode(copy.code)) return true;
   const push = pushCopy({ code: copy.code });
   if (!push) return true;

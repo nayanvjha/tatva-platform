@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SERVER_EVENT_PROPS } from './events';
-import { readPushData, RegisterDevice, UpdatePreferences } from './notifications';
+import {
+  NoticeChannelsSetting,
+  NotificationPreferences,
+  readPushData,
+  RegisterDevice,
+  SetNoticeEmail,
+  UpdatePreferences,
+  VerifyNoticeEmail,
+} from './notifications';
 
 const uuid = () => crypto.randomUUID();
 
@@ -59,6 +67,51 @@ describe('notification contracts (P11)', () => {
         outcome: 'sent',
         attempt_number: 1,
         title: 'Ananya Sethi',
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('W4.05 email channel', () => {
+  it('a push-only answer still parses; email rows and state are optional', () => {
+    const push = {
+      groups: [{ group: 'messages', channel: 'push', enabled: true, locked: false }],
+      push_available: false,
+      device: null,
+    };
+    expect(NotificationPreferences.safeParse(push).success).toBe(true);
+    const withEmail = {
+      ...push,
+      groups: [
+        ...push.groups,
+        { group: 'messages', channel: 'email', enabled: true, locked: false },
+      ],
+      email_available: false,
+      email: { address: 'asha@example.test', status: 'pending' },
+    };
+    expect(NotificationPreferences.safeParse(withEmail).success).toBe(true);
+    expect(NotificationPreferences.safeParse({ ...push, email: null }).success).toBe(true);
+  });
+
+  it('a preference update without a channel is push; addresses and codes are checked', () => {
+    const u = UpdatePreferences.parse({ groups: [{ group: 'messages', enabled: false }] });
+    expect(u.groups[0]!.channel).toBeUndefined();
+    expect(
+      UpdatePreferences.safeParse({
+        groups: [{ group: 'messages', channel: 'sms', enabled: true }],
+      }).success,
+    ).toBe(false);
+    expect(SetNoticeEmail.parse({ email: '  Asha@Example.TEST ' }).email).toBe('asha@example.test');
+    expect(SetNoticeEmail.safeParse({ email: 'not an address' }).success).toBe(false);
+    expect(VerifyNoticeEmail.safeParse({ token: '' }).success).toBe(false);
+    expect(
+      NoticeChannelsSetting.safeParse({
+        email: { codes: null, send_delay_min: 60, verify_token_hours: 24 },
+      }).success,
+    ).toBe(true);
+    expect(
+      NoticeChannelsSetting.safeParse({
+        email: { codes: ['NTF-72'], send_delay_min: -1, verify_token_hours: 24 },
       }).success,
     ).toBe(false);
   });

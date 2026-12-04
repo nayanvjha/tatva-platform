@@ -120,6 +120,44 @@ export const A19 = {
   lockedToast: 'This notice keeps your account safe and cannot be turned off.',
   choiceA11y: (label: string) => `${label}, push notifications`,
   lockedA11y: (label: string) => `${label}, always on`,
+  // W4.05 email. Shown only while the server has email notices on.
+  email: {
+    heading: 'Email',
+    groups: {
+      messages: 'Messages',
+      security: 'Security',
+      account: 'Account',
+      verification: 'Verification',
+      safety: 'Safety',
+    } as Record<string, string>,
+    rowLabel: (group: string) => `Email for ${group}`,
+    noneLine: 'Add an email to get important notices by email too. We send a code to check it.',
+    addressLabel: 'Email address',
+    add: 'Add email',
+    change: 'Change email',
+    cancel: 'Cancel',
+    send: 'Send code',
+    pendingLine: (address: string) =>
+      `We sent a code to ${address}. Enter it here, or open the link in the email.`,
+    expiredLine: (address: string) =>
+      `The code for ${address} has expired. Send a new one to finish adding this email.`,
+    verifiedLine: (address: string) => `Notices can reach ${address}.`,
+    verified: 'Verified',
+    problemTitle: 'We could not deliver to this address',
+    problemLine: (address: string) =>
+      `Emails to ${address} came back. Check the address, or send a new code.`,
+    codeLabel: 'Code from the email',
+    verify: 'Verify',
+    resend: 'Send a new code',
+    sent: 'Code sent. Check your email.',
+    verifiedToast: 'Email verified',
+    verifyFirst: 'Verify your email to choose.',
+    badAddress: 'Enter a valid email address.',
+    badCode: 'That code is wrong or has expired. Check the latest email, or send a new code.',
+    tooMany: 'Too many tries. Try again later.',
+    failed: "We couldn't do that. Try again.",
+    help: 'Emails carry titles only, never amounts or messages. Turn them off here at any time.',
+  },
 };
 
 export const BELL = {
