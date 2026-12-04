@@ -14,8 +14,7 @@ let run: SqlRunner;
 
 beforeAll(async () => {
   temp = await createTempDatabase();
-  run = (text, params) =>
-    temp.sql.unsafe(text, params as never[]) as unknown as Promise<Record<string, unknown>[]>;
+  run = (text, params) => temp.sql.unsafe(text, params as never[]);
 });
 afterAll(async () => {
   await temp?.drop();
