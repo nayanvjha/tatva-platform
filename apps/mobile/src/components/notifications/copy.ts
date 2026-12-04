@@ -158,6 +158,14 @@ export const A19 = {
     failed: "We couldn't do that. Try again.",
     help: 'Emails carry titles only, never amounts or messages. Turn them off here at any time.',
   },
+  // W4.06 text messages. Shown only while the server has SMS notices on.
+  sms: {
+    heading: 'Text messages',
+    phoneLine: (last4: string) =>
+      `A few important updates also come by text message to your phone ending ${last4}.`,
+    rowLabel: (group: string) => `Text messages for ${group}`,
+    help: 'Texts carry a name and the Tatva app link only, never amounts or messages. Turn them off here at any time.',
+  },
 };
 
 export const BELL = {

@@ -19,6 +19,7 @@ import { ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { A19 } from './copy';
 import { EmailSection } from './EmailSection';
+import { SmsSection } from './SmsSection';
 import {
   AlwaysOnRow,
   alwaysOnLabels,
@@ -40,7 +41,8 @@ export function pushStatus(p: OsPermission, hasToken: boolean): PushStatus {
  * the member chooses ("Messages and enquiries", saved at once), the "Always on" rows with a lock
  * and no switch (C-11), and the closing line. Suspended members read it but cannot change it.
  * W4.05 adds the Email section when the server has email notices on; the link in the verification
- * email opens this screen with `email_token`, which is checked once, as if typed.
+ * email opens this screen with `email_token`, which is checked once, as if typed. W4.06 adds the
+ * Text messages section when the server has SMS notices on.
  */
 export function PreferencesScreen() {
   const { state } = useAuth();
@@ -57,6 +59,7 @@ export function PreferencesScreen() {
   const [error, setError] = useState<string | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [emailSaving, setEmailSaving] = useState<string | null>(null);
+  const [smsSaving, setSmsSaving] = useState<string | null>(null);
   const { email_token: linkToken } = useLocalSearchParams<{ email_token?: string }>();
   const linkTried = useRef<string | null>(null);
 
@@ -128,20 +131,22 @@ export function PreferencesScreen() {
     }
   };
 
-  const changeEmail = async (group: PreferenceGroup['group'], enabled: boolean) => {
-    setEmailSaving(group);
+  const changeChannel = async (
+    channel: 'email' | 'sms',
+    group: PreferenceGroup['group'],
+    enabled: boolean,
+  ) => {
+    const setBusy = channel === 'email' ? setEmailSaving : setSmsSaving;
+    setBusy(group);
     try {
       const id = deviceState()?.installationId ?? (await installationId());
       setPrefs(
-        await notificationsApi.updatePreferences(
-          { groups: [{ group, channel: 'email', enabled }] },
-          id,
-        ),
+        await notificationsApi.updatePreferences({ groups: [{ group, channel, enabled }] }, id),
       );
     } catch {
       toast(A19.saveFailed);
     } finally {
-      setEmailSaving(null);
+      setBusy(null);
     }
   };
 
@@ -195,9 +200,16 @@ export function PreferencesScreen() {
           blocked={me?.status === 'suspended' || offline}
           blockedReason={me?.status === 'suspended' ? A19.suspended : A19.offline}
           saving={emailSaving}
-          onToggle={(g, v) => void changeEmail(g, v)}
+          onToggle={(g, v) => void changeChannel('email', g, v)}
           onChanged={load}
           toast={toast}
+        />
+        <SmsSection
+          prefs={prefs}
+          blocked={me?.status === 'suspended' || offline}
+          blockedReason={me?.status === 'suspended' ? A19.suspended : A19.offline}
+          saving={smsSaving}
+          onToggle={(g, v) => void changeChannel('sms', g, v)}
         />
         <Text variant="small" tone="secondary" style={styles.closing}>
           {A19.closing}

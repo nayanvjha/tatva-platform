@@ -20,7 +20,7 @@ import { api } from './api';
 export const NOTICE_PAGE = 20;
 
 function prefsQuery(installationId: string | null): string {
-  const q = new URLSearchParams({ channels: 'email' });
+  const q = new URLSearchParams({ channels: 'email,sms' });
   if (installationId) q.set('installation_id', installationId);
   return q.toString();
 }
@@ -38,8 +38,8 @@ export const notificationsApi = {
       schema: z.undefined(),
     }),
   badges: () => api.request('/me/badges', { schema: Badges }),
-  // W4.05: `channels=email` asks for the email rows and the address state; an older server ignores
-  // it and answers push only, which still parses.
+  // W4.05 and W4.06: `channels=email,sms` asks for the email and SMS rows and their state. The
+  // server ships before this build; its answer without SMS fields still parses.
   preferences: (installationId: string | null) =>
     api.request(`/me/notification-preferences?${prefsQuery(installationId)}`, {
       schema: NotificationPreferences,
