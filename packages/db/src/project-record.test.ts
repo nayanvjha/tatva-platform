@@ -604,3 +604,112 @@ describe('0115 and 0116 agreed milestones (Scenario 2 W4.04)', () => {
     }
   });
 });
+
+describe('0117 to 0119 snag list (Scenario 2 W4.01)', () => {
+  async function job(): Promise<{ projectId: string; p: Pair }> {
+    const p = await pair();
+    const projectId = await project(p);
+    return { projectId, p };
+  }
+
+  async function issue(projectId: string, p: Pair): Promise<string> {
+    const [i] = await temp.sql<{ id: string }[]>`
+      INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date)
+      VALUES (${projectId}, 'snag', 'Shutter hinge loose', 'major', ${p.pro.userId}, ${p.homeownerId},
+              '2026-12-20') RETURNING id`;
+    return i!.id;
+  }
+
+  async function photo(owner: string): Promise<string> {
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+      VALUES (${owner}, 'project_evidence', ${`project-evidence/${randomUUID()}.jpg`}, 'image/jpeg', 1000, 'clean')
+      RETURNING id`;
+    return f!.id;
+  }
+
+  it('adds project_issues to the Drizzle mirror and the new enum values', async () => {
+    expect(schema.W4_01_ISSUE_TABLES).toEqual(['project_issues']);
+    expect(schema.ALL_TABLES).toEqual(expect.arrayContaining(['project_issues']));
+    const kinds = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::project_event_kind))::text AS v`;
+    expect(kinds.map((k) => k.v)).toEqual(
+      expect.arrayContaining(['issue_raised', 'issue_fixed', 'milestone_issue_raised']),
+    );
+    const targets = await temp.sql<{ v: string }[]>`
+      SELECT unnest(enum_range(NULL::report_target))::text AS v`;
+    expect(targets.map((t) => t.v)).toContain('project');
+  });
+
+  it('checks kind, severity, title, status fields and the room pin', async () => {
+    const { projectId, p } = await job();
+    await expect(
+      temp.sql`INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date)
+               VALUES (${projectId}, 'snag', 'X', 'huge', ${p.pro.userId}, ${p.homeownerId}, '2026-12-20')`,
+    ).rejects.toThrow(/project_issues_severity_ck/);
+    await expect(
+      temp.sql`INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id, due_date,
+                                           plan_room_id)
+               VALUES (${projectId}, 'snag', 'X', 'minor', ${p.pro.userId}, ${p.homeownerId}, '2026-12-20', 'r1')`,
+    ).rejects.toThrow(/project_issues_room_ck/);
+    const id = await issue(projectId, p);
+    await expect(
+      temp.sql`UPDATE project_issues SET status = 'in_progress' WHERE id = ${id}`,
+    ).rejects.toThrow(/project_issues_started_ck/);
+    await expect(
+      temp.sql`UPDATE project_issues SET status = 'fixed', started_at = now() WHERE id = ${id}`,
+    ).rejects.toThrow(/project_issues_fixed_ck/);
+    await temp.sql`UPDATE project_issues SET status = 'fixed', started_at = now(), fixed_at = now(),
+                     fixed_by_user_id = ${p.pro.userId} WHERE id = ${id}`;
+    await expect(
+      temp.sql`UPDATE project_issues SET status = 'accepted' WHERE id = ${id}`,
+    ).rejects.toThrow(/project_issues_accepted_ck/);
+    await expect(
+      temp.sql`UPDATE project_issues SET raised_by_user_id = ${p.pro.userId} WHERE id = ${id}`,
+    ).rejects.toThrow(/project_issues: job, raiser and kind are fixed/);
+    await temp.sql`UPDATE project_issues SET status = 'accepted', accepted_at = now(),
+                     accepted_by_user_id = ${p.homeownerId} WHERE id = ${id}`;
+    await expect(
+      temp.sql`UPDATE project_issues SET title = 'Other' WHERE id = ${id}`,
+    ).rejects.toThrow(/an accepted issue does not change/);
+  });
+
+  it('puts evidence on exactly one of milestone, issue or line, with a role only on an issue', async () => {
+    const { projectId, p } = await job();
+    const id = await issue(projectId, p);
+    const file = await photo(p.homeownerId);
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, issue_id, line_key, file_id, uploaded_by_user_id, role)
+               VALUES (${projectId}, ${id}, ${randomUUID()}, ${file}, ${p.homeownerId}, 'report')`,
+    ).rejects.toThrow(/project_evidence_target_ck/);
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, issue_id, file_id, uploaded_by_user_id)
+               VALUES (${projectId}, ${id}, ${file}, ${p.homeownerId})`,
+    ).rejects.toThrow(/project_evidence_role_ck/);
+    await expect(
+      temp.sql`INSERT INTO project_evidence (project_id, line_key, file_id, uploaded_by_user_id, role)
+               VALUES (${projectId}, ${randomUUID()}, ${file}, ${p.homeownerId}, 'fix')`,
+    ).rejects.toThrow(/project_evidence_role_ck/);
+    await temp.sql`INSERT INTO project_evidence (project_id, issue_id, file_id, uploaded_by_user_id, role)
+                   VALUES (${projectId}, ${id}, ${file}, ${p.homeownerId}, 'report')`;
+    await temp.sql`DELETE FROM projects WHERE id = ${projectId}`;
+    expect(await temp.sql`SELECT 1 FROM project_issues WHERE id = ${id}`).toHaveLength(0);
+    expect(await temp.sql`SELECT 1 FROM project_evidence WHERE file_id = ${file}`).toHaveLength(0);
+  });
+
+  it('gives the app no DELETE on project_issues, staff read only', async () => {
+    const held = async (role: string) => {
+      const got: string[] = [];
+      for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
+        const [r] = await temp.sql<{ ok: boolean }[]>`
+          SELECT has_table_privilege(${role}, 'project_issues', ${priv}) AS ok`;
+        if (r!.ok) got.push(priv[0]!);
+      }
+      return got.join('');
+    };
+    expect(await held('tatva_app')).toBe('SIU');
+    expect(await held('tatva_admin')).toBe('S');
+    expect(await held('tatva_worker')).toBe('SIUD');
+    expect(await held('tatva_ai')).toBe('');
+  });
+});
