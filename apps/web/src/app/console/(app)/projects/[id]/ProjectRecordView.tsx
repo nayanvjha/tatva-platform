@@ -20,9 +20,15 @@ import {
   ESTIMATE_STATUS_LABEL,
   eventLine,
   inr,
+  ISSUE_KIND_LABEL,
+  ISSUE_SEVERITY_LABEL,
+  ISSUE_STATUS_LABEL,
+  issueChangeLine,
+  overdueText,
   PROJECT_ADMIN_COPY as COPY,
   PROJECT_STATUS_LABEL,
   quantityText,
+  sideLabel,
   specText,
   totalsMatch,
   totalsRows,
@@ -191,6 +197,100 @@ export function MilestonesSection({ milestones }: { milestones: AdminMilestone[]
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// W4.01 snag list, read only (photo counts; the photos stay with the two people)
+
+type AdminIssue = AdminProjectRecord['issues'][number];
+
+const photoCount = (n: number) => `${n} ${n === 1 ? 'photo' : 'photos'}`;
+
+const ISSUE_COLUMNS = [
+  { key: 'kind', label: 'Kind', render: (i: AdminIssue) => ISSUE_KIND_LABEL[i.kind] },
+  {
+    key: 'title',
+    label: 'Title',
+    render: (i: AdminIssue) => (
+      <span style={{ display: 'grid' }}>
+        <span>{i.title}</span>
+        {i.room?.name || i.location_note ? (
+          <span className={styles.caption}>{i.room?.name || i.location_note}</span>
+        ) : null}
+      </span>
+    ),
+  },
+  {
+    key: 'severity',
+    label: 'Severity',
+    render: (i: AdminIssue) => ISSUE_SEVERITY_LABEL[i.severity],
+  },
+  { key: 'status', label: 'Status', render: (i: AdminIssue) => ISSUE_STATUS_LABEL[i.status] },
+  { key: 'owner', label: 'Owner', render: (i: AdminIssue) => sideLabel(i.owner) },
+  { key: 'due', label: 'Due', render: (i: AdminIssue) => dateInWords(i.due_date) },
+  {
+    key: 'overdue',
+    label: 'Overdue',
+    render: (i: AdminIssue) => (i.overdue ? overdueText(i.days_overdue) : 'Not overdue'),
+  },
+  {
+    key: 'photos',
+    label: 'Photos',
+    render: (i: AdminIssue) =>
+      `${photoCount(i.report_photo_count)} reported, ${photoCount(i.fix_photo_count)} of the fix`,
+  },
+  {
+    key: 'reopened',
+    label: 'Reopened',
+    end: true,
+    render: (i: AdminIssue) => (i.reopen_count === 0 ? 'Never' : `${i.reopen_count}`),
+  },
+];
+
+/** Every snag and issue with its status history, read only. Photos are not shown to staff. */
+export function IssuesSection({ issues }: { issues: AdminIssue[] }) {
+  return (
+    <section className={styles.region} aria-label="Snags and issues" data-section="issues">
+      <div className={styles.regionHead}>
+        <h2>Snags and issues</h2>
+        <span className={styles.small}>Read only. Photos are counted, not shown to staff.</span>
+      </div>
+      <div className={styles.regionBody}>
+        {issues.length === 0 ? (
+          <p className={styles.small}>No snags or issues on this project.</p>
+        ) : (
+          <div className={styles.stack}>
+            <Panel title={`Snags and issues (${issues.length})`} table>
+              <MiniTable
+                caption="Snags and issues on this project"
+                columns={ISSUE_COLUMNS}
+                rows={issues}
+                rowKey={(i) => i.id}
+              />
+            </Panel>
+            {issues.map((i) => (
+              <Panel key={i.id} title={`Status history: ${i.title}`}>
+                {i.history.length === 0 ? (
+                  <p className={styles.small}>Nothing recorded yet.</p>
+                ) : (
+                  <ul className={styles.small}>
+                    {i.history.map((c, n) => (
+                      <li key={`${c.created_at}:${n}`}>
+                        {issueChangeLine(c)} ({dateTime(c.created_at)})
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {i.resolution_note ? (
+                  <p className={styles.caption}>How it was fixed: {i.resolution_note}</p>
+                ) : null}
+              </Panel>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** One version, read only: status, dates, change reason, lines, totals with GST, payment terms. */
 export function EstimateVersion({ estimate: e }: { estimate: Estimate }) {
   const facts: [string, string][] = [
@@ -337,6 +437,8 @@ export function ProjectRecordView({
         </section>
 
         <MilestonesSection milestones={r.milestones} />
+
+        <IssuesSection issues={r.issues} />
 
         <HistoryPanel
           title={COPY.history}

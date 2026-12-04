@@ -128,7 +128,8 @@ describe('PR-04a milestone (homeowner)', () => {
         'Moved from 12 December 2026 to 3 January 2027: Laminate delivery late by three weeks',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/raise an issue/i)).toBeNull();
+    // W4.01: the homeowner may now raise an issue on a submitted milestone.
+    expect(screen.getByTestId('milestone-raise-issue')).toBeTruthy();
     expect(screen.queryByTestId('milestone-update')).toBeNull();
   });
 

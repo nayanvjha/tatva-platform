@@ -819,6 +819,8 @@ export const SERVER_EVENT_PROPS = {
         'library_design',
         // BF-140 / DS-060: version 3.
         'plan_comment',
+        // Scenario 2 W4.01: an added value.
+        'project',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       has_note: z.boolean(),
@@ -975,6 +977,8 @@ export const SERVER_EVENT_PROPS = {
         'library_design',
         // BF-140 / DS-060: an added value (staff hides of a plan comment are DS-066).
         'plan_comment',
+        // Scenario 2 W4.01: an added value (a job is never hidden).
+        'project',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),
@@ -1010,6 +1014,13 @@ export const SERVER_EVENT_PROPS = {
   milestone_submitted: z.object({ project_id: id, milestone_id: id }).strict(),
   milestone_confirmed: z.object({ project_id: id, milestone_id: id }).strict(),
   milestone_date_moved: z.object({ project_id: id, milestone_id: id }).strict(),
+  // Scenario 2 W4.01: the snag list (ids and the kind only; never a title or text).
+  issue_raised: z
+    .object({ project_id: id, issue_id: id, kind: z.enum(['snag', 'issue']) })
+    .strict(),
+  issue_fixed: z.object({ project_id: id, issue_id: id }).strict(),
+  issue_accepted: z.object({ project_id: id, issue_id: id }).strict(),
+  issue_reopened: z.object({ project_id: id, issue_id: id }).strict(),
   estimate_change_sent: z
     .object({
       project_id: id,
@@ -1196,6 +1207,10 @@ export const SERVER_EVENT_ENTITY: Record<ServerEventName, string | null> = {
   milestone_submitted: 'project_id',
   milestone_confirmed: 'project_id',
   milestone_date_moved: 'project_id',
+  issue_raised: 'project_id',
+  issue_fixed: 'project_id',
+  issue_accepted: 'project_id',
+  issue_reopened: 'project_id',
   estimate_change_sent: 'project_id',
   project_cancelled: 'project_id',
   plan_sheets_requested: 'plan_id',
@@ -1289,6 +1304,10 @@ export const SERVER_EVENT_ACTOR: Record<
   milestone_submitted: 'user',
   milestone_confirmed: 'user',
   milestone_date_moved: 'user',
+  issue_raised: 'user',
+  issue_fixed: 'user',
+  issue_accepted: 'user',
+  issue_reopened: 'user',
   estimate_change_sent: 'user',
   project_cancelled: 'user',
   plan_sheets_requested: 'user',

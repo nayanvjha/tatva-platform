@@ -47,6 +47,14 @@ const KEEP: Record<string, string> = {
   // snapshot becomes the fixed former-member wording.
   'approvals.approver_user_id':
     'the approvals record is append-only; the name snapshot reads Former Tatva member (W0.04)',
+  // Scenario 2 W4.01 (0119): snag rows stay for the other side of the job, the erased person shown
+  // as Former member (33/03 section 4, D-PR-19); their photos go with their files.
+  'project_issues.raised_by_user_id':
+    'snag kept for the other side, shown as Former member (W4.01)',
+  'project_issues.owner_user_id': 'snag kept for the other side, shown as Former member (W4.01)',
+  'project_issues.fixed_by_user_id': 'snag kept for the other side, shown as Former member (W4.01)',
+  'project_issues.accepted_by_user_id':
+    'snag kept for the other side, shown as Former member (W4.01)',
 };
 
 async function userColumns(): Promise<string[]> {
@@ -209,6 +217,25 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason,
                                                         changed_by_user_id)
             VALUES (${hoMilestone!.id}, '2026-12-12', '2026-12-20', 'Site closed for a festival', ${erased})`;
+  // Scenario 2 W4.01 (0119): a snag the person raised and accepted, with their photo, and an issue
+  // they owned and fixed.
+  const [hoSnag] = await sql<{ id: string }[]>`
+    INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id,
+                                due_date, status, started_at, fixed_at, fixed_by_user_id, accepted_at,
+                                accepted_by_user_id)
+    VALUES (${hoProject!.id}, 'snag', 'Shutter hinge loose', 'major', ${ravi!.user_id}, ${erased},
+            '2026-12-20', 'accepted', now(), now(), ${ravi!.user_id}, now(), ${erased})
+    RETURNING id`;
+  const [snagPhoto] = await sql<{ id: string }[]>`
+    INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status)
+    VALUES (${erased}, 'project_evidence', 'project-evidence/deletion-diff-snag.jpg', 'image/jpeg', 1000, 'clean')
+    RETURNING id`;
+  await sql`INSERT INTO project_evidence (project_id, issue_id, role, file_id, uploaded_by_user_id)
+            VALUES (${hoProject!.id}, ${hoSnag!.id}, 'report', ${snagPhoto!.id}, ${erased})`;
+  await sql`INSERT INTO project_issues (project_id, kind, title, severity, owner_user_id, raised_by_user_id,
+                                        due_date, status, started_at, fixed_at, fixed_by_user_id)
+            VALUES (${hoProject!.id}, 'issue', 'Choose grout colour', 'minor', ${erased}, ${ravi!.user_id},
+                    '2026-12-22', 'fixed', now(), now(), ${erased})`;
   const [proProject] = await sql<{ id: string }[]>`
     INSERT INTO projects (conversation_id, homeowner_user_id, professional_id, title, created_by_user_id)
     VALUES (${asProfessional!.id}, ${other}, ${myPro}, 'Living room', ${erased}) RETURNING id`;
@@ -596,6 +623,8 @@ describe('the deletion diff (D-TC-111)', () => {
       { purpose: 'message', deleted: false },
       { purpose: 'plan_export', deleted: true },
       // W4.04 (AC-10): an evidence photo on a job goes with their files; the milestone stays.
+      // W4.01 (AC-09): their snag photo too; the snag stays.
+      { purpose: 'project_evidence', deleted: true },
       { purpose: 'project_evidence', deleted: true },
       // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
       { purpose: 'redesign_export', deleted: true },
@@ -615,6 +644,15 @@ describe('the deletion diff (D-TC-111)', () => {
       await sql`SELECT 1 FROM project_milestones m JOIN projects p ON p.id = m.project_id
                  WHERE p.homeowner_user_id = ${erased}`,
     ).toHaveLength(1);
+    // W4.01 (AC-09): both snag rows stay for the professional; the photo rows are gone.
+    expect(
+      await sql`SELECT 1 FROM project_issues i JOIN projects p ON p.id = i.project_id
+                 WHERE p.homeowner_user_id = ${erased}`,
+    ).toHaveLength(2);
+    expect(
+      await sql`SELECT 1 FROM project_evidence e JOIN project_issues i ON i.id = e.issue_id
+                 JOIN projects p ON p.id = i.project_id WHERE p.homeowner_user_id = ${erased}`,
+    ).toHaveLength(0);
     expect(
       await sql`SELECT 1 FROM spec_samples WHERE requested_by = ${erased} OR recorded_by = ${erased}`,
     ).toHaveLength(0);

@@ -148,6 +148,10 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // homeowner and PR-12 for the professional, so it is not one fixed id.
   'record/[id]/milestones': 'PR-04',
   'record/[id]/milestones/[mid]': null,
+  // Scenario 2 W4.01: the snag list. PR-05 is the list; the snag page is PR-05a, which the canonical
+  // screen id pattern (two digits) cannot carry, so it records none, as the milestone page.
+  'record/[id]/issues': 'PR-05',
+  'record/[id]/issues/[issueId]': null,
   'pro/records': 'PR-13',
   record: 'PR-14',
 };

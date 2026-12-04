@@ -31,6 +31,15 @@ import {
   ProjectEvidence,
   StartMilestoneBody,
   SubmitMilestoneBody,
+  AdminOverdueIssueList,
+  AdminOverdueIssueQuery,
+  FixIssueBody,
+  IssueDetail,
+  IssueList,
+  IssueListQuery,
+  PatchIssueBody,
+  RaiseIssueBody,
+  ReopenIssueBody,
 } from '../project-record';
 import { z } from '../zod';
 
@@ -385,6 +394,71 @@ export function registerProjectRecord(
       400: error('VALIDATION_FAILED (wrong purpose, not the caller own file, unknown target)'),
     },
   });
+  // Scenario 2 W4.01 snag list (PR-3). Only the owner starts and fixes; only the other side accepts or
+  // reopens. No automatic accept (D-PR-11).
+  const issueList = registry.register('IssueList', IssueList);
+  const issueDetail = registry.register('IssueDetail', IssueDetail);
+  const pi = z.object({ id: z.uuid(), iid: z.uuid() });
+  const issueWrites = { ...common, ...writes, 400: error('VALIDATION_FAILED') };
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/issues',
+    operationId: 'listIssues',
+    summary:
+      'Either side reads the snag list (newest first, overdue worked out in India time) and the rooms of the linked plan',
+    tags,
+    security,
+    request: { params: pid, query: IssueListQuery },
+    responses: { 200: ok('Snags and issues', issueList), ...common },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/projects/{id}/issues',
+    operationId: 'raiseIssue',
+    summary:
+      'Either side raises a snag (1 to 6 photos) or an issue on an active job, owned by one side',
+    tags,
+    security,
+    request: { params: pid, body: json(RaiseIssueBody) },
+    responses: { 201: ok('The issue', issueDetail), ...issueWrites },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/issues/{iid}',
+    operationId: 'getIssue',
+    summary: 'Either side reads one issue with its photos and status history',
+    tags,
+    security,
+    request: { params: pi },
+    responses: { 200: ok('The issue', issueDetail), ...common },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: '/projects/{id}/issues/{iid}',
+    operationId: 'patchIssue',
+    summary: 'The raiser edits an open issue',
+    tags,
+    security,
+    request: { params: pi, body: json(PatchIssueBody) },
+    responses: { 200: ok('The issue', issueDetail), ...issueWrites },
+  });
+  for (const [action, body, summary] of [
+    ['start', null, 'The owner starts work on an open or reopened issue'],
+    ['fix', FixIssueBody, 'The owner marks it fixed (a snag needs at least one fix photo)'],
+    ['accept', null, 'The side that did not fix accepts it'],
+    ['reopen', ReopenIssueBody, 'The side that did not fix reopens it with a reason'],
+  ] as const) {
+    registry.registerPath({
+      method: 'post',
+      path: `/projects/{id}/issues/{iid}/${action}`,
+      operationId: `${action}Issue`,
+      summary,
+      tags,
+      security,
+      request: body ? { params: pi, body: json(body) } : { params: pi },
+      responses: { 200: ok('The issue', issueDetail), ...issueWrites },
+    });
+  }
   // ADM-PR-01, staff read only (PR1.4, D-PR1-52): every staff role, X-Access-Reason audited before data.
   const adminRecord = registry.register('AdminProjectRecord', AdminProjectRecord);
   const adminList = registry.register('AdminProjectList', AdminProjectList);
@@ -421,6 +495,20 @@ export function registerProjectRecord(
       200: ok('The project', adminRecord),
       ...staffCommon,
       404: error('No such project (the switch does not hide staff reads)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/projects/overdue-issues',
+    operationId: 'listAdminOverdueIssues',
+    summary:
+      'ADM-PR-02: snags and issues past their due date (India time), most days overdue first. Read only, audited project.overdue_issues_view',
+    tags: adminTags,
+    security: staffSecurity,
+    request: { query: AdminOverdueIssueQuery, headers: accessReason },
+    responses: {
+      200: ok('Overdue issues', registry.register('AdminOverdueIssueList', AdminOverdueIssueList)),
+      ...staffCommon,
     },
   });
 }

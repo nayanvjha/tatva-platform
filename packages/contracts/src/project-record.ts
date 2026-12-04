@@ -50,6 +50,13 @@ export const ProjectEventKind = z.enum([
   'milestone_confirmed',
   'milestone_date_moved',
   'evidence_added',
+  // Scenario 2 W4.01 (0117): the snag list. An older build shows these as "updated".
+  'issue_raised',
+  'issue_updated',
+  'issue_fixed',
+  'issue_accepted',
+  'issue_reopened',
+  'milestone_issue_raised',
 ]);
 export type ProjectEventKind = z.infer<typeof ProjectEventKind>;
 
@@ -527,9 +534,217 @@ export const ProjectEvidence = z
   .strict();
 export type ProjectEvidence = z.infer<typeof ProjectEvidence>;
 
-/** `POST /projects/{id}/nudge`: with a milestone, a reminder of that submitted milestone (W4.04). */
-export const NudgeProjectBody = z.object({ milestone_id: id.optional() }).strict();
+/**
+ * `POST /projects/{id}/nudge`: with a milestone, a reminder of that submitted milestone (W4.04); with
+ * an issue, a reminder of that fixed snag waiting for the other side (W4.01). At most one of the two.
+ */
+export const NudgeProjectBody = z
+  .object({ milestone_id: id.optional(), issue_id: id.optional() })
+  .strict()
+  .refine((b) => b.milestone_id === undefined || b.issue_id === undefined, {
+    message: 'one_target',
+    path: ['issue_id'],
+  });
 export type NudgeProjectBody = z.infer<typeof NudgeProjectBody>;
+
+// ---------------------------------------------------------------------------------------------
+// Snag list (Scenario 2 W4.01, PR-3; migrations 0117 to 0119)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A snag (a defect, with photos) or an issue (something either side must act on) on one job. One of
+ * the job's two people owns it and has a due date. Status open -> in_progress -> fixed -> accepted,
+ * or fixed -> reopened -> in_progress. Only the owner starts and fixes; only the other side accepts or
+ * reopens. There is no automatic accept (D-PR-11). Overdue (due before today in India, not accepted)
+ * is worked out on every read.
+ */
+export const ISSUE_TITLE_MAX = 120;
+export const ISSUE_DETAIL_MAX = 2_000;
+export const ISSUE_LOCATION_MAX = 120;
+export const ISSUE_RESOLUTION_MAX = 500;
+export const ISSUE_PHOTOS_MAX = 6;
+export const ISSUE_ROOM_NAME_MAX = 40;
+
+export const IssueKind = z.enum(['snag', 'issue']);
+export type IssueKind = z.infer<typeof IssueKind>;
+export const IssueSeverity = z.enum(['minor', 'major', 'critical']);
+export type IssueSeverity = z.infer<typeof IssueSeverity>;
+export const IssueStatus = z.enum(['open', 'in_progress', 'fixed', 'accepted', 'reopened']);
+export type IssueStatus = z.infer<typeof IssueStatus>;
+export const IssueFilter = z.enum(['open', 'overdue', 'resolved']);
+export type IssueFilter = z.infer<typeof IssueFilter>;
+export const EvidenceRole = z.enum(['report', 'fix']);
+export type EvidenceRole = z.infer<typeof EvidenceRole>;
+
+const photoIds = z.array(id).max(ISSUE_PHOTOS_MAX);
+
+/** A room of the job's home project plan a snag can name (the plan's current version). */
+export const IssueRoom = z
+  .object({
+    plan_id: id,
+    plan_version: z.number().int().min(1),
+    plan_room_id: z.string().min(1).max(64),
+    name: z.string().max(ISSUE_ROOM_NAME_MAX),
+  })
+  .strict();
+export type IssueRoom = z.infer<typeof IssueRoom>;
+
+export const ProjectIssue = z
+  .object({
+    id,
+    kind: IssueKind,
+    title: z.string().max(ISSUE_TITLE_MAX),
+    detail: z.string().max(ISSUE_DETAIL_MAX),
+    severity: IssueSeverity,
+    status: IssueStatus,
+    /** The side that owns it; null once that person left Tatva. */
+    owner: ProjectSide.nullable(),
+    raised_by: ProjectSide.nullable(),
+    fixed_by: ProjectSide.nullable(),
+    due_date: isoDate,
+    /** Due before today in India and not accepted. */
+    overdue: z.boolean(),
+    /** Whole days past the due date; 0 when not overdue. */
+    days_overdue: z.number().int().min(0),
+    milestone_id: id.nullable(),
+    room: IssueRoom.nullable(),
+    location_note: z.string().max(ISSUE_LOCATION_MAX).nullable(),
+    resolution_note: z.string().max(ISSUE_RESOLUTION_MAX).nullable(),
+    reopen_count: z.number().int().min(0),
+    report_photo_count: z.number().int().min(0),
+    fix_photo_count: z.number().int().min(0),
+    started_at: isoInstant.nullable(),
+    fixed_at: isoInstant.nullable(),
+    accepted_at: isoInstant.nullable(),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type ProjectIssue = z.infer<typeof ProjectIssue>;
+
+/** `GET /projects/{id}/issues?filter=&kind=&cursor=`: newest first, and the rooms a snag can name. */
+export const IssueListQuery = z
+  .object({
+    filter: IssueFilter.optional(),
+    kind: IssueKind.optional(),
+    cursor: z.string().max(200).optional(),
+  })
+  .strict();
+export type IssueListQuery = z.infer<typeof IssueListQuery>;
+
+export const IssueList = z
+  .object({
+    data: z.array(ProjectIssue).max(100),
+    next_cursor: z.string().nullable(),
+    /** Rooms of the job's linked plan; empty when the job has no plan (type a location instead). */
+    rooms: z.array(IssueRoom).max(200),
+  })
+  .strict();
+export type IssueList = z.infer<typeof IssueList>;
+
+/** One status change of an issue, from its history rows. */
+export const IssueStatusChange = z
+  .object({
+    kind: ProjectEventKind,
+    from: IssueStatus.nullable(),
+    to: IssueStatus.nullable(),
+    by: ProjectSide.nullable(),
+    reason: z.string().max(REASON_MAX).nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type IssueStatusChange = z.infer<typeof IssueStatusChange>;
+
+/** `GET /projects/{id}/issues/{iid}`: one issue with its photos and status history. */
+export const IssueDetail = ProjectIssue.extend({
+  photos: z.array(MilestoneEvidence.extend({ role: EvidenceRole }).strict()).max(200),
+  history: z.array(IssueStatusChange).max(500),
+}).strict();
+export type IssueDetail = z.infer<typeof IssueDetail>;
+
+/** `POST /projects/{id}/issues`. A snag needs 1 to 6 photos; a room or a typed location, not both. */
+export const RaiseIssueBody = z
+  .object({
+    kind: IssueKind,
+    title: z.string().trim().min(1).max(ISSUE_TITLE_MAX),
+    detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
+    severity: IssueSeverity,
+    owner: ProjectSide,
+    due_date: isoDate,
+    milestone_id: id.optional(),
+    plan_id: id.optional(),
+    plan_version: z.number().int().min(1).optional(),
+    plan_room_id: z.string().min(1).max(64).optional(),
+    location_note: z.string().trim().min(1).max(ISSUE_LOCATION_MAX).optional(),
+    file_ids: photoIds.default([]),
+  })
+  .strict()
+  .refine((b) => b.kind !== 'snag' || b.file_ids.length >= 1, {
+    message: 'photo_required',
+    path: ['file_ids'],
+  })
+  .refine(
+    (b) =>
+      (b.plan_room_id === undefined) === (b.plan_id === undefined) &&
+      (b.plan_id === undefined) === (b.plan_version === undefined),
+    { message: 'room_incomplete', path: ['plan_room_id'] },
+  )
+  .refine((b) => b.plan_room_id === undefined || b.location_note === undefined, {
+    message: 'one_location',
+    path: ['location_note'],
+  });
+export type RaiseIssueBody = z.infer<typeof RaiseIssueBody>;
+
+/** `PATCH /projects/{id}/issues/{iid}`: the raiser, while open. */
+export const PatchIssueBody = z
+  .object({
+    title: z.string().trim().min(1).max(ISSUE_TITLE_MAX).optional(),
+    detail: z.string().trim().max(ISSUE_DETAIL_MAX).optional(),
+    severity: IssueSeverity.optional(),
+    owner: ProjectSide.optional(),
+    due_date: isoDate.optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: 'empty', path: [] });
+export type PatchIssueBody = z.infer<typeof PatchIssueBody>;
+
+/** `POST /projects/{id}/issues/{iid}/fix`: the owner. A snag needs at least one fix photo. */
+export const FixIssueBody = z
+  .object({
+    resolution_note: z.string().trim().min(1).max(ISSUE_RESOLUTION_MAX).optional(),
+    file_ids: photoIds.default([]),
+  })
+  .strict();
+export type FixIssueBody = z.infer<typeof FixIssueBody>;
+
+export const ReopenIssueBody = z.object({ reason }).strict();
+export type ReopenIssueBody = z.infer<typeof ReopenIssueBody>;
+
+/** One row of ADM-PR-02, the staff overdue list (`GET /admin/projects/overdue-issues`). */
+export const AdminOverdueIssue = z
+  .object({
+    id,
+    project_id: id,
+    project_title: z.string().max(PROJECT_TITLE_MAX),
+    kind: IssueKind,
+    title: z.string().max(ISSUE_TITLE_MAX),
+    severity: IssueSeverity,
+    status: IssueStatus,
+    owner: ProjectSide.nullable(),
+    due_date: isoDate,
+    days_overdue: z.number().int().min(1),
+  })
+  .strict();
+export type AdminOverdueIssue = z.infer<typeof AdminOverdueIssue>;
+
+export const AdminOverdueIssueQuery = z.object({ cursor: z.string().max(200).optional() }).strict();
+export type AdminOverdueIssueQuery = z.infer<typeof AdminOverdueIssueQuery>;
+
+/** Most days overdue first. */
+export const AdminOverdueIssueList = z
+  .object({ data: z.array(AdminOverdueIssue).max(100), next_cursor: z.string().nullable() })
+  .strict();
+export type AdminOverdueIssueList = z.infer<typeof AdminOverdueIssueList>;
 
 // ---------------------------------------------------------------------------------------------
 // Estimates
@@ -742,6 +957,9 @@ export const ProjectEventCardPayload = z
     milestone_title: z.string().max(MILESTONE_TITLE_MAX).optional(),
     from_date: isoDate.optional(),
     to_date: isoDate.optional(),
+    /** W4.01: the issue an issue card is about, and its title. */
+    issue_id: id.optional(),
+    issue_title: z.string().max(ISSUE_TITLE_MAX).optional(),
   })
   .strict();
 export type ProjectEventCardPayload = z.infer<typeof ProjectEventCardPayload>;
@@ -787,6 +1005,18 @@ export function projectEventFallbackText(
         return `${actor} moved a milestone date of ${title}.`;
       case 'evidence_added':
         return `${actor} added photos to ${title}.`;
+      case 'issue_raised':
+        return `${actor} added a snag to ${title}.`;
+      case 'issue_updated':
+        return `${actor} updated a snag of ${title}.`;
+      case 'issue_fixed':
+        return `${actor} marked a snag of ${title} fixed.`;
+      case 'issue_accepted':
+        return `${actor} accepted a fixed snag of ${title}.`;
+      case 'issue_reopened':
+        return `${actor} reopened a snag of ${title}.`;
+      case 'milestone_issue_raised':
+        return `${actor} raised an issue on a milestone of ${title}.`;
     }
   })();
   return `${line} ${tail}`.slice(0, 4_000);
@@ -863,6 +1093,10 @@ export const AdminProjectRecord = z
     /** W4.04: the agreed timeline with its date history, read only (no photos for staff). */
     milestones: z
       .array(Milestone.extend({ date_changes: z.array(MilestoneDateChange).max(500) }).strict())
+      .max(2000),
+    /** W4.01: every snag and issue with its status history, read only (photo counts, no photos). */
+    issues: z
+      .array(ProjectIssue.extend({ history: z.array(IssueStatusChange).max(500) }).strict())
       .max(2000),
     events: z.array(AdminProjectEvent).max(ADMIN_PROJECT_EVENTS_MAX),
     created_at: isoInstant,

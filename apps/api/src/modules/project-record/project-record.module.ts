@@ -2,6 +2,7 @@ import { ApprovalsModule } from '../projects/approvals.module';
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ProjectIssuesService } from './project-issues.service';
 import { ProjectMilestonesService } from './project-milestones.service';
 import { ProjectRecordAdminController } from './project-record-admin.controller';
 import { ProjectHomeLinksAdminService } from './project-home-links-admin.service';
@@ -17,6 +18,7 @@ import { ProjectRecordService } from './project-record.service';
   providers: [
     ProjectRecordService,
     ProjectMilestonesService,
+    ProjectIssuesService,
     ProjectRecordAdminService,
     ProjectHomeLinksAdminService,
   ],

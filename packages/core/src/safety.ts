@@ -22,7 +22,12 @@ export type ReportTarget =
    * BF-140 / DS-060: a comment on a plan the reporter can read. Its author is the subject; at the
    * threshold the comment is held ("Hidden after reports"), as a message is.
    */
-  | 'plan_comment';
+  | 'plan_comment'
+  /**
+   * Scenario 2 W4.01 (0118): a job, reported by one of its two people. The other person is the
+   * subject; a job is never held (staff never edit a job, D-PR-18), reports only raise severity.
+   */
+  | 'project';
 export type ReportReason = 'spam' | 'abuse' | 'fake' | 'copyright' | 'inappropriate' | 'other';
 export type ReportSeverity = 'low' | 'normal' | 'high';
 
@@ -55,6 +60,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
       return 'Report this design';
     case 'plan_comment':
       return 'Report this comment';
+    case 'project':
+      return 'Report this job';
   }
 }
 
@@ -115,7 +122,8 @@ export function autoHideOutcome(
     target === 'user' ||
     target === 'board' ||
     target === 'ai_output' ||
-    target === 'library_design'
+    target === 'library_design' ||
+    target === 'project'
   )
     return 'raise_only';
   return alreadyHeld ? 'none' : 'hold';

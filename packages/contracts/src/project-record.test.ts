@@ -17,6 +17,10 @@ import {
   ProjectEventCardPayload,
   ProjectEventKind,
   projectEventFallbackText,
+  NudgeProjectBody,
+  PatchIssueBody,
+  RaiseIssueBody,
+  ReopenIssueBody,
 } from './project-record';
 
 const KEY_A = '6f1b7a52-0f7b-4d1e-9a5e-1c2d3e4f5a61';
@@ -319,5 +323,63 @@ describe('PR1.2 contract additions', () => {
         cancel_code: 'by_homeowner',
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('W4.01 snag list schemas', () => {
+  const base = {
+    kind: 'snag',
+    title: 'Shutter hinge loose',
+    severity: 'major',
+    owner: 'professional',
+    due_date: '2026-12-20',
+    file_ids: ['11111111-1111-4111-8111-111111111111'],
+  };
+
+  it('accepts a snag with a photo and refuses one without', () => {
+    expect(RaiseIssueBody.safeParse(base).success).toBe(true);
+    expect(RaiseIssueBody.safeParse({ ...base, file_ids: [] }).success).toBe(false);
+    expect(RaiseIssueBody.safeParse({ ...base, kind: 'issue', file_ids: [] }).success).toBe(true);
+  });
+
+  it('refuses an unknown severity, a long title and more than six photos', () => {
+    expect(RaiseIssueBody.safeParse({ ...base, severity: 'huge' }).success).toBe(false);
+    expect(RaiseIssueBody.safeParse({ ...base, title: 'x'.repeat(121) }).success).toBe(false);
+    const seven = Array.from({ length: 7 }, () => '11111111-1111-4111-8111-111111111111');
+    expect(RaiseIssueBody.safeParse({ ...base, file_ids: seven }).success).toBe(false);
+  });
+
+  it('needs the whole room pin, and a room or a typed location, not both', () => {
+    const room = {
+      plan_id: '22222222-2222-4222-8222-222222222222',
+      plan_version: 3,
+      plan_room_id: 'room-1',
+    };
+    expect(RaiseIssueBody.safeParse({ ...base, ...room }).success).toBe(true);
+    expect(RaiseIssueBody.safeParse({ ...base, plan_room_id: 'room-1' }).success).toBe(false);
+    expect(
+      RaiseIssueBody.safeParse({ ...base, ...room, location_note: 'Near the window' }).success,
+    ).toBe(false);
+  });
+
+  it('needs a reason of 5 to 280 characters to reopen, and something to patch', () => {
+    expect(ReopenIssueBody.safeParse({ reason: 'Still loose' }).success).toBe(true);
+    expect(ReopenIssueBody.safeParse({ reason: 'No' }).success).toBe(false);
+    expect(PatchIssueBody.safeParse({}).success).toBe(false);
+  });
+
+  it('names one nudge target at most', () => {
+    expect(
+      NudgeProjectBody.safeParse({
+        milestone_id: '11111111-1111-4111-8111-111111111111',
+        issue_id: '22222222-2222-4222-8222-222222222222',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('has a fallback line for every issue kind', () => {
+    for (const k of ['issue_raised', 'issue_fixed', 'milestone_issue_raised'] as const) {
+      expect(projectEventFallbackText(k, { actor: 'Priya', title: 'Kitchen' })).toMatch(/Priya/);
+    }
   });
 });

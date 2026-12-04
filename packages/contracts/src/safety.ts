@@ -47,6 +47,11 @@ export const ReportTarget = z.enum([
    * the subject; reporters cannot report their own comment.
    */
   'plan_comment',
+  /**
+   * Scenario 2 W4.01 (0118): a job, by its id, reported by one of its two people. The other person
+   * is the subject; a job is never held.
+   */
+  'project',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

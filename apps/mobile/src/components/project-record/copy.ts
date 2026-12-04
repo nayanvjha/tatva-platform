@@ -415,6 +415,16 @@ export const CARD = {
   milestoneMovedMine: 'You moved a milestone date',
   milestoneConfirmAction: 'See and confirm',
   milestoneOpen: 'Open milestone',
+  // Scenario 2 W4.01 snag cards.
+  issueRaised: (who: string, title: string | null) =>
+    title ? `${who} added a snag: ${title}` : `${who} added a snag`,
+  issueRaisedMine: (title: string | null) =>
+    title ? `You added a snag: ${title}` : 'You added a snag',
+  issueAccepted: (who: string, title: string | null) =>
+    title ? `${who} accepted the fix: ${title}` : `${who} accepted a fix`,
+  issueAcceptedMine: (title: string | null) =>
+    title ? `You accepted the fix: ${title}` : 'You accepted a fix',
+  issueOpen: 'Open snag',
   version: (v: number) => `Version ${v}`,
   versionReason: (v: number, reason: string) => `Version ${v}. ${reason}`,
   versionDeclined: (v: number) => `Version ${v} declined`,

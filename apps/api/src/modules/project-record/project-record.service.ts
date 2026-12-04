@@ -93,6 +93,10 @@ const DEFAULT_LIMITS = {
   project_nudge_per_day: 1,
   // W4.04: a reminder of one submitted milestone, per milestone (no seed; staff may add the key).
   milestone_nudge_per_day: 1,
+  // W4.01: snags and issues one person raises on one job per day (an estimate, D-S2-4103), and a
+  // reminder of one fixed snag per day (no seed; staff may add the keys).
+  issue_raise_per_day: 30,
+  issue_nudge_per_day: 1,
 } as const;
 
 /** The parts of a stored design scene a fill reads; the rest of the scene is not this module's. */
@@ -368,6 +372,8 @@ export class ProjectRecordService {
       | 'milestone_title'
       | 'from_date'
       | 'to_date'
+      | 'issue_id'
+      | 'issue_title'
     >,
     payload: Record<string, unknown>,
   ): Promise<string> {

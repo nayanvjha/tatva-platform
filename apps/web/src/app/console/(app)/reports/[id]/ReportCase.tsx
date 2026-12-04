@@ -610,6 +610,26 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'project') {
+    // W4.01: a job reported from the phone. Its record opens read only, with its own access reason.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', 'Job'],
+            ['Title', t.title],
+            ['Status', t.status.replace(/_/g, ' ')],
+            [
+              'Record',
+              <Link key="record" href={`/projects/${t.project_id}`}>
+                Open the job record
+              </Link>,
+            ],
+          ]}
+        />
+      </Region>
+    );
+  }
   if (t.type === 'plan_comment') {
     // BF-140 / DS-060: a comment on a shared plan. Staff decisions on it are DS-066.
     return (

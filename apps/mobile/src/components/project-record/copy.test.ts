@@ -16,6 +16,15 @@ const files = [
   'MilestonesScreen.tsx',
   'MilestoneDetailScreen.tsx',
   'MilestoneUpdateScreen.tsx',
+  // W4.01 snag list (PR-05, PR-05a, the Add snag sheet and their parts).
+  'issue-copy.ts',
+  'issue-api.ts',
+  'IssueParts.tsx',
+  'IssuesScreen.tsx',
+  'IssueDetailScreen.tsx',
+  'AddSnagSheet.tsx',
+  '../../app/record/[id]/issues/index.tsx',
+  '../../app/record/[id]/issues/[issueId].tsx',
 ];
 const BANNED = [
   /escrow/i,

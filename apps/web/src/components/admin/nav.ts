@@ -356,6 +356,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'W0.03',
         roles: ['ops'],
       },
+      // W4.01: snags and issues past their due date on every job (read only; support reads it too).
+      {
+        href: '/projects/overdue-issues',
+        label: 'Overdue snags',
+        icon: 'repair',
+        screen: 'ADM-PR-02',
+        phase: 'W4.01',
+        roles: ['ops', 'support'],
+      },
     ],
   },
   {

@@ -1069,6 +1069,8 @@ export const reportTarget = pgEnum('report_target', [
   'library_design',
   // 0054 (BF-140 / DS-060): a comment on a plan the reporter can read.
   'plan_comment',
+  // 0118 (Scenario 2 W4.01): a job the reporter is one of the two people of.
+  'project',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1094,6 +1096,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'library_design',
   // 0054 (BF-140 / DS-060).
   'plan_comment',
+  // 0118 (Scenario 2 W4.01).
+  'project',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -1899,6 +1903,9 @@ export const W4_04_MILESTONE_TABLES = [
   'project_evidence',
 ] as const;
 
+/** Scenario 2 W4.01 (0119): the snag list. */
+export const W4_01_ISSUE_TABLES = ['project_issues'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1972,6 +1979,7 @@ export const ALL_TABLES = [
   ...W3_01_SPECIFICATION_TABLES,
   ...W3_02_SAMPLE_TABLES,
   ...W4_04_MILESTONE_TABLES,
+  ...W4_01_ISSUE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -2684,6 +2692,13 @@ export const projectEventKind = pgEnum('project_event_kind', [
   'milestone_confirmed',
   'milestone_date_moved',
   'evidence_added',
+  // 0117 (Scenario 2 W4.01): the snag list.
+  'issue_raised',
+  'issue_updated',
+  'issue_fixed',
+  'issue_accepted',
+  'issue_reopened',
+  'milestone_issue_raised',
 ]);
 
 /**
@@ -4879,13 +4894,55 @@ export const projectMilestoneDateChanges = pgTable('project_milestone_date_chang
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
-/** W4.04 (0116): a photo on exactly one milestone or estimate line of a job. */
+/** W4.01 (0119): a snag or an issue on one job, owned by one of its two people. */
+export const projectIssues = pgTable('project_issues', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  milestoneId: uuid('milestone_id').references(() => projectMilestones.id, {
+    onDelete: 'set null',
+  }),
+  kind: text('kind').notNull(),
+  title: text('title').notNull(),
+  detail: text('detail').notNull().default(''),
+  severity: text('severity').notNull(),
+  ownerUserId: uuid('owner_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  raisedByUserId: uuid('raised_by_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  dueDate: date('due_date', { mode: 'string' }).notNull(),
+  status: text('status').notNull().default('open'),
+  planId: uuid('plan_id'),
+  planVersion: integer('plan_version'),
+  planRoomId: text('plan_room_id'),
+  roomName: text('room_name'),
+  locationNote: text('location_note'),
+  resolutionNote: text('resolution_note'),
+  fixedByUserId: uuid('fixed_by_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  acceptedByUserId: uuid('accepted_by_user_id').references(() => users.id, {
+    onDelete: 'restrict',
+  }),
+  reopenCount: integer('reopen_count').notNull().default(0),
+  startedAt: tstz('started_at'),
+  fixedAt: tstz('fixed_at'),
+  acceptedAt: tstz('accepted_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** W4.04 (0116), W4.01 (0119): a photo on exactly one milestone, issue or estimate line of a job. */
 export const projectEvidence = pgTable('project_evidence', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
   milestoneId: uuid('milestone_id').references(() => projectMilestones.id, { onDelete: 'cascade' }),
+  issueId: uuid('issue_id').references(() => projectIssues.id, { onDelete: 'cascade' }),
+  /** W4.01: `report` or `fix` on an issue photo; null otherwise. */
+  role: text('role'),
   lineKey: uuid('line_key'),
   fileId: uuid('file_id')
     .notNull()

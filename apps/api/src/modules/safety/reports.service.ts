@@ -51,7 +51,7 @@ interface Resolved {
 
 /** The report target as `moderation_target` names it (07 §4). */
 const MODERATION_TARGET: Record<
-  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design'>,
+  Exclude<ReportTarget, 'user' | 'board' | 'ai_output' | 'library_design' | 'project'>,
   string
 > = {
   message: 'message',
@@ -349,6 +349,20 @@ export class ReportsService {
         if (c.author === me) throw new ApiError('SELF_TARGET');
         return { targetType: 'plan_comment', targetId: body.target_id!, subjectUserId: c.author };
       }
+      case 'project': {
+        // Scenario 2 W4.01 (33/04 PR-3): one of the job's two people reports it; the other person is
+        // the subject. Anyone else, or a job with an erased other side, is 404 (no leak, D-PR-17).
+        const j = await one<{ homeowner: string; pro: string }>(sql`
+          SELECT j.homeowner_user_id AS homeowner, pr.user_id AS pro
+            FROM projects j JOIN professionals pr ON pr.id = j.professional_id
+           WHERE j.id = ${body.target_id!}`);
+        if (!j || (j.homeowner !== me && j.pro !== me)) throw new ApiError('NOT_FOUND');
+        return {
+          targetType: 'project',
+          targetId: body.target_id!,
+          subjectUserId: j.homeowner === me ? j.pro : j.homeowner,
+        };
+      }
       case 'user': {
         const u = await one<{ user_id: string }>(
           body.professional_id
@@ -436,6 +450,7 @@ export class ReportsService {
       t.targetType === 'board' ||
       t.targetType === 'ai_output' ||
       t.targetType === 'library_design' ||
+      t.targetType === 'project' ||
       t.subjectUserId === null
     )
       return;

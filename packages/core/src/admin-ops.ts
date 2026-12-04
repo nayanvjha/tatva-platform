@@ -241,6 +241,16 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'none',
     audit: [],
   },
+  // Scenario 2 W4.01: ADM-PR-02, overdue snags and issues on every job (read only, the support role
+  // reads it as it reads ADM-PR-01). Row 115 sits outside the 08 §5 numbering, like 101 to 114.
+  {
+    row: 115,
+    method: 'GET',
+    path: '/admin/projects/overdue-issues',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['project.overdue_issues_view'],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the
@@ -425,7 +435,9 @@ export type ReportTargetType =
   /** TC-15 (D-EV-01): a hide removes the library file, as an AI design's (no member to tell). */
   | 'library_design'
   /** BF-140 / DS-060: a plan comment; staff decisions on it are DS-066 (not hideable here yet). */
-  | 'plan_comment';
+  | 'plan_comment'
+  /** Scenario 2 W4.01: a job; never hidden (D-PR-18), the other person may be warned or suspended. */
+  | 'project';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */

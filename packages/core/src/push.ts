@@ -56,6 +56,10 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-93': { group: 'messages', channel: 'messages' },
   'NTF-94': { group: 'messages', channel: 'messages' },
   'NTF-95': { group: 'messages', channel: 'messages' },
+  // Scenario 2 W4.01: the snag list (raised, fixed, reopened).
+  'NTF-96': { group: 'messages', channel: 'messages' },
+  'NTF-97': { group: 'messages', channel: 'messages' },
+  'NTF-98': { group: 'messages', channel: 'messages' },
 };
 
 /** Groups the member may turn off (C-5): only messages. Everything else keeps the account safe. */
@@ -125,6 +129,9 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-93': { title: 'A milestone is waiting for you', body: 'Open Tatva to confirm it.' },
   'NTF-94': { title: 'A milestone was confirmed', body: 'Open Tatva to see the timeline.' },
   'NTF-95': { title: 'A milestone date moved', body: 'Open Tatva to see the reason.' },
+  'NTF-96': { title: 'A snag was added to your job', body: 'Open Tatva to see it.' },
+  'NTF-97': { title: 'A snag was marked fixed', body: 'Open Tatva to check it.' },
+  'NTF-98': { title: 'A snag was reopened', body: 'Open Tatva to see why.' },
 };
 
 /** The values a push may name (D-P11-03): display labels and fixed-list labels only. */
