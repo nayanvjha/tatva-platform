@@ -106,7 +106,9 @@ export function StartProjectScreen({ conversationId }: { conversationId: string 
             ? START.open()
             : p.reason === 'frozen'
               ? START.frozen
-              : START.notActive,
+              : p.reason === 'professional_not_verified'
+                ? START.notVerified
+                : START.notActive,
         );
       else setBanner(p.kind === 'offline' ? START.offline : START.failed);
     } finally {

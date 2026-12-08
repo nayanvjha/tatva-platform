@@ -1134,6 +1134,64 @@ describe('a block between the pair freezes the project (F-23)', () => {
   });
 });
 
+describe('a professional who is not verified now (MVP brief 7.4, MVP-D-132)', () => {
+  const setStatus = (status: 'verified' | 'suspended') =>
+    h.db.sql`UPDATE professionals SET verification_status = ${status} WHERE id = ${pro.proId}`;
+  const notVerified = (res: { status: number; body: unknown }, name: string) => {
+    expect(res.status, name).toBe(409);
+    expect(err(res), name).toMatchObject({
+      code: 'PROJECT_STATE',
+      details: { reason: 'professional_not_verified' },
+    });
+  };
+
+  it('refuses a new project, a sent estimate and an acceptance, and keeps the rest', async () => {
+    try {
+      // Start: refused while revoked, allowed again once verified.
+      await setStatus('suspended');
+      notVerified(await create(pro.token), 'create');
+      await setStatus('verified');
+      const project = await newProject();
+      await putDraft(project.id, draftBody([line({ rate_paise: 50_000, quantity: 2 })])).expect(
+        200,
+      );
+
+      // Send: refused while revoked; the draft itself can still be edited.
+      await setStatus('suspended');
+      notVerified(await send(project.id), 'send');
+      await putDraft(project.id, draftBody([line({ rate_paise: 60_000, quantity: 2 })])).expect(
+        200,
+      );
+      await setStatus('verified');
+      const v1 = Estimate.parse((await send(project.id).expect(200)).body);
+
+      // Accept: refused while revoked; the homeowner can still decline.
+      await setStatus('suspended');
+      notVerified(await accept(project.id, 1, v1.total_paise), 'accept');
+      await decline(project.id, 1, v1.total_paise).expect(200);
+    } finally {
+      await setStatus('verified');
+    }
+  });
+
+  it('lets an active project carry on: a change estimate is sent and accepted (MVP-D-056)', async () => {
+    try {
+      const { project, v1 } = await sentProject();
+      await accept(project.id, 1, v1.total_paise).expect(200);
+      await setStatus('suspended');
+      await putDraft(project.id, draftBody([line({ rate_paise: 70_000, quantity: 2 })])).expect(
+        200,
+      );
+      const v2 = Estimate.parse(
+        (await send(project.id, { change_reason: 'Extra shelf' }).expect(200)).body,
+      );
+      await accept(project.id, 2, v2.total_paise).expect(200);
+    } finally {
+      await setStatus('verified');
+    }
+  });
+});
+
 describe('POST /projects/{id}/nudge', () => {
   it('reminds the homeowner once a day of a version waiting for them', async () => {
     const p = await newProject();

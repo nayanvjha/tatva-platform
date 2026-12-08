@@ -184,6 +184,8 @@ export const ESTIMATE = {
   declinedBody: (first: string) => `${first} can send a new version. This one stays in the record.`,
   withdrawnTitle: 'A newer version replaced this one',
   failed: 'That did not go through. Try again.',
+  notVerified: (first: string) =>
+    `${first} isn't taking new projects right now, so this estimate cannot be accepted. You can still decline it or keep talking in the chat.`,
   offline: 'You are offline. Connect to accept or decline.',
   notFoundTitle: 'This estimate is not available',
 };
@@ -248,6 +250,8 @@ export const START = {
   notActive: 'A project can start once the conversation is active.',
   frozen: 'This conversation is closed, so a project cannot start here.',
   failed: 'The project could not be created. Try again.',
+  notVerified:
+    'Your verification is paused, so a new project cannot start. This conversation continues.',
   offline: 'You are offline. Connect to create the project.',
 };
 
@@ -305,6 +309,7 @@ export const EDITOR = {
   sending: 'Sending',
   sentToast: (first: string) => `Sent to ${first}.`,
   sendFailed: 'Not sent. Your draft is kept. Try again.',
+  notVerified: 'Not sent. Your verification is paused. Your draft is kept.',
   rateLimited: 'Too many sends in the last hour. Try again later.',
   readOnlyTitle: 'This estimate cannot be edited now',
   readOnlyBody: 'The project is cancelled or closed.',

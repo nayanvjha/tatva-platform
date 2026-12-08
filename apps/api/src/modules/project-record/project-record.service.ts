@@ -138,6 +138,20 @@ function screenLine(l: EstimateLineInput) {
 const state = (reason: string) => new ApiError('PROJECT_STATE', { reason });
 
 /**
+ * A new engagement needs a professional who is verified now (MVP brief 3 Dec 2026, section 7.4;
+ * MVP-D-132, recorded 3 Dec 2026). Starting a project, and sending or accepting its first estimate, are refused
+ * once verification is revoked (or was never granted). Work already under way continues
+ * (MVP-D-056): reads, drafts, declines, cancels, and change estimates on an active project.
+ */
+async function assertProfessionalVerified(tx: Tx, professionalId: string): Promise<void> {
+  const [pro] = (await tx.execute(sql`
+    SELECT verification_status FROM professionals WHERE id = ${professionalId}`)) as unknown as {
+    verification_status: string;
+  }[];
+  if (pro?.verification_status !== 'verified') throw state('professional_not_verified');
+}
+
+/**
  * Project record, Part 1 (PR1.2; TATVA-DOCS/33-PROJECT-RECORD/03 sections 2 to 4, corrected by
  * PROJECT-RECORD-PART-1/02). A project is one home job between the homeowner and the professional of one
  * active conversation, with a versioned, item-wise estimate. No money moves through Tatva (D-PR1-23).
@@ -474,6 +488,7 @@ export class ProjectRecordService {
       if (conv.blocked) throw state('frozen');
       if (conv.status !== 'active') throw state('conversation_not_active');
       if (counterpartState(conv, 'professional') !== 'active') throw state('member_left');
+      await assertProfessionalVerified(tx, conv.professional_id);
       screen(body.title);
       if (body.board_id) await this.assertSharedBoard(tx, conv.id, body.board_id);
       const homeProjectId = await this.homeProjectFor(tx, conv.homeowner_user_id, body);
@@ -1355,6 +1370,8 @@ export class ProjectRecordService {
       this.assertWritable(row);
       const draft = await this.draftOf(tx, row.id);
       if (!draft) throw state('no_draft');
+      if (row.accepted_estimate_version === null)
+        await assertProfessionalVerified(tx, row.professional_id);
       const lines = await loadLines(tx, row.id, draft.version);
       if (lines.length === 0) throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'empty' });
       const unpriced = lines.filter((l) => l.rate_paise === 0).map((l) => l.line_no);
@@ -1497,6 +1514,7 @@ export class ProjectRecordService {
     return this.db.db.transaction(async (tx) => {
       const { row, e } = await this.answerable(tx, actor, id, version, body, true);
       const change = row.accepted_estimate_version !== null;
+      if (!change) await assertProfessionalVerified(tx, row.professional_id);
       await tx.execute(sql`
         UPDATE project_estimates SET status = 'superseded'
          WHERE project_id = ${row.id} AND status = 'accepted'`);

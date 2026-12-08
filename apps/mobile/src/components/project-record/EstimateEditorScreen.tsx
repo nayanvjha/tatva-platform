@@ -424,6 +424,8 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         }
       } else if (prob.kind === 'rate_limited') {
         setSendError(EDITOR.rateLimited);
+      } else if (prob.kind === 'state' && prob.reason === 'professional_not_verified') {
+        setSendError(EDITOR.notVerified);
       } else if (err instanceof ApiError && err.code === 'VALIDATION_FAILED') {
         setSendError(MILESTONE.fixMilestones);
       } else {

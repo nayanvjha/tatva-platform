@@ -195,7 +195,9 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       reload();
     } catch (err) {
       const problem = recordProblemOf(err);
-      if (!onStale(problem))
+      if (problem.kind === 'state' && problem.reason === 'professional_not_verified')
+        setError(ESTIMATE.notVerified(first));
+      else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {
       setBusy(false);
