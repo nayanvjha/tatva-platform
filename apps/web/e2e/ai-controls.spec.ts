@@ -135,7 +135,15 @@ test.describe('AI controls (ARD 13)', () => {
     });
     await page.goto(`${ADMIN}/ai/settings`);
     const routes = page.getByRole('region', { name: 'Routes' });
-    await routes.getByLabel('Feature').selectOption('room_edit');
+    // MVP-T9: the form renders on the server. A pick made before hydration changes the select on
+    // screen but not the form state, which stays on Room redesign (whose route is the one typed
+    // below), so the preview showed no Room edit row (CI 7 and 8 Dec 2026). Room edit has no route,
+    // so its fields come up empty once the pick has really taken; pick again until they do.
+    await expect(async () => {
+      await routes.getByLabel('Feature').selectOption('room_redesign');
+      await routes.getByLabel('Feature').selectOption('room_edit');
+      await expect(routes.getByLabel('Primary provider')).toHaveValue('', { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
     await routes.getByLabel('Primary provider').fill('gemini');
     await routes.getByLabel('Model id').fill('gemini-nano-banana-2.1');
     await routes.getByLabel('Region').fill('global');

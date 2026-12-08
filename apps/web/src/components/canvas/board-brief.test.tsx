@@ -252,12 +252,19 @@ describe('BoardBriefPanel: Show me this room (W2.03)', () => {
       (b) => b.textContent === 'Leave out',
     )!;
     await click(leave);
+    // MVP-T9: the first read is held until the waiting state has been checked, so a fast 1 ms poll
+    // cannot move the panel on before the assertion (CI run 47363558181, attempt 1).
+    let releaseFirstPoll!: () => void;
+    const firstPoll = new Promise<Awaited<ReturnType<typeof client.listRoomImages>>>((resolve) => {
+      releaseFirstPoll = () =>
+        resolve({
+          ok: true,
+          status: 200,
+          data: { items: [room({ status: 'running', outputs: [] })] },
+        });
+    });
     client.listRoomImages
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        data: { items: [room({ status: 'running', outputs: [] })] },
-      })
+      .mockReturnValueOnce(firstPoll)
       .mockResolvedValue({ ok: true, status: 200, data: { items: [room()] } });
     await click(host.querySelector('[data-testid="room-show"]')!);
     expect(client.startRoomImage).toHaveBeenCalledTimes(1);
@@ -266,6 +273,9 @@ describe('BoardBriefPanel: Show me this room (W2.03)', () => {
       exclude_element_ids: [A],
     });
     expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.waiting);
+    await wait(2);
+    expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.waiting);
+    releaseFirstPoll();
     await wait();
     expect(host.querySelector('[data-testid="room-status"]')!.textContent).toBe(ROOM_WORDS.done);
     expect(placed).toEqual([{ source: 'ai_output', output_id: OUT, x: 100, y: 50 }]);
