@@ -1,9 +1,21 @@
+import { readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { AppStatus, ServerVersion, ErrorEnvelope, HealthReady } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
+
+/** The newest migration file, so the expectation moves with every later migration. */
+function newestMigration(): { version: string; name: string } {
+  const files = readdirSync(join(__dirname, '../../../packages/db/migrations'))
+    .filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f))
+    .sort();
+  const m = /^(\d{4})_([a-z0-9_]+)\.sql$/.exec(files[files.length - 1] ?? '');
+  if (!m) throw new Error('no migrations found');
+  return { version: m[1]!, name: m[2]! };
+}
 
 let h: Harness;
 // MVP-T11: a known commit for GET /version; Railway's own variable must lose to it.
@@ -88,7 +100,8 @@ describe('GET /api/v1/version (MVP-T11)', () => {
     const res = await request(server()).get('/api/v1/version').expect(200);
     const body = ServerVersion.parse(res.body);
     expect(body.commit).toBe(COMMIT);
-    expect(body.migration).toEqual({ version: '0126', name: 'schema_migrations_read' });
+    expect(body.migration).toEqual(newestMigration());
+    expect(body.migration!.version >= '0126').toBe(true);
     expect(res.headers['cache-control']).toBe('public, max-age=30');
   });
 

@@ -212,8 +212,8 @@ expired, so Railway's own logs were not read.
 
 | Environment | Last successful deploy | Failed deploy | What the live API shows | Migration level |
 |---|---|---|---|---|
-| Production (`edge-production-3bc2733e`) | `707ff49b` (7 Dec 13:46 UTC) | `45079dbb` reported failure (7 Dec 14:15 UTC) | Ready (database and Valkey up); the W4.06 route `/webhooks/msg91/sms-status` exists (405 on GET), so the API runs `45079dbb` code | 0125 (`sms_delivery_report_idx`), inferred: preDeploy migrates before the API starts |
-| Staging (`edge-staging-32ac`) | `707ff49b` (4 Dec 14:28 UTC) | `45079dbb` (4 Dec 15:41 UTC) | Ready; the W4.06 route is absent (404), so the API runs `707ff49b` | 0124 (`notification_delivery_tracking`), inferred, unless the failed deploy's migrate step ran |
+| Production | `707ff49b` (7 Dec 13:46 UTC) | `45079dbb` reported failure (7 Dec 14:15 UTC) | Ready (database and Valkey up); the W4.06 route `/webhooks/msg91/sms-status` exists (405 on GET), so the API runs `45079dbb` code | 0125 (`sms_delivery_report_idx`), inferred: preDeploy migrates before the API starts |
+| Staging | `707ff49b` (4 Dec 14:28 UTC) | `45079dbb` (4 Dec 15:41 UTC) | Ready; the W4.06 route is absent (404), so the API runs `707ff49b` | 0124 (`notification_delivery_tracking`), inferred, unless the failed deploy's migrate step ran |
 
 The failure status for `45079dbb` likely belongs to one of the five services rather than the API on
 production; which one, and why, needs the Railway dashboard (a founder sign-in). From this release
