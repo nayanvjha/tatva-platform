@@ -203,3 +203,39 @@ Open: the five inline text paths still reserve nothing (lands with `callCapabili
 
 - **Result: not measured yet.** AC-05 needs the founder's low-end Android phone: open the benchmark furnished plan in 3D in Chrome and on the iPhone browser, and record the frame readout, the device name and the date here.
 - Until then the per-room model budget (8, or 3 after a slow first frame) is an estimate and W2.09 stays TESTING.
+
+## MVP-T11: production level and the deploy source (8 Dec 2026)
+
+Read on 8 Dec 2026 without changing anything: GitHub deployment records for `nayanvjha/tatva-platform`
+and plain GET requests to the public health, status and route paths. The Railway CLI session had
+expired, so Railway's own logs were not read.
+
+| Environment | Last successful deploy | Failed deploy | What the live API shows | Migration level |
+|---|---|---|---|---|
+| Production | `707ff49b` (7 Dec 13:46 UTC) | `45079dbb` reported failure (7 Dec 14:15 UTC) | Ready (database and Valkey up); the W4.06 route `/webhooks/msg91/sms-status` exists (405 on GET), so the API runs `45079dbb` code | 0125 (`sms_delivery_report_idx`), inferred: preDeploy migrates before the API starts |
+| Staging | `707ff49b` (4 Dec 14:28 UTC) | `45079dbb` (4 Dec 15:41 UTC) | Ready; the W4.06 route is absent (404), so the API runs `707ff49b` | 0124 (`notification_delivery_tracking`), inferred, unless the failed deploy's migrate step ran |
+
+The failure status for `45079dbb` likely belongs to one of the five services rather than the API on
+production; which one, and why, needs the Railway dashboard (a founder sign-in). From this release
+`GET /api/v1/version` answers the commit (Railway sets `RAILWAY_GIT_COMMIT_SHA` for GitHub deploys;
+`GIT_COMMIT_SHA` overrides it) and the newest row of `schema_migrations`, so the level is read, not
+inferred. Migration 0126 grants `tatva_app` read access to that ledger.
+
+### D-RW-06 deploy source: options for the founder (not decided)
+
+D-RW-06 is still REVIEW in `docs/decision-log.md`; D-RW-14 connected staging to `main`. Today both
+staging and production deploy from `main` on every merge, so a merge is a production release.
+
+1. **Keep both on `main` (today).** No extra step; nothing is proven on staging before production
+   gets it, and a bad merge reaches homeowners at once.
+2. **Production on a `production` branch (the D-RW-06 text).** Staging stays on `main`; production
+   moves only when someone fast-forwards `production` to a commit already running on staging
+   (`git push origin <sha>:production`). One manual step per release; Railway rebuilds the same commit.
+3. **Production on release tags.** As option 2, but a tag such as `release-2026-12-08` marks what
+   production runs; needs a small workflow to move the branch or a Railway trigger on tags.
+4. **Production redeployed by hand from the dashboard.** Turn automatic deploys off for production and
+   redeploy a chosen commit; no repository change, but nothing in git records what is live.
+
+Recommendation for the founder to weigh, not applied: option 2, because `/api/v1/version` now shows
+what each environment runs and the branch records it. The pipeline is unchanged until D-RW-06 is
+decided (MVP-T11 exclusion).

@@ -45,6 +45,25 @@ export const AppStatus = z
   .strict();
 export type AppStatus = z.infer<typeof AppStatus>;
 
+/**
+ * GET /version (MVP-T11): which commit the API runs and the newest migration applied to its
+ * database. Both are null when unknown (no commit variable set on the host, or the ledger could
+ * not be read). Nothing secret: a public commit id of a public repository and a migration name.
+ */
+export const ServerVersion = z
+  .object({
+    commit: z
+      .string()
+      .regex(/^[0-9a-f]{7,40}$/)
+      .nullable(),
+    migration: z
+      .object({ version: z.string().regex(/^\d{4}$/), name: z.string().min(1).max(200) })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ServerVersion = z.infer<typeof ServerVersion>;
+
 /** GET /health: liveness. Answers while the process can serve HTTP. */
 export const HealthLive = z.object({ status: z.literal('ok') }).strict();
 export type HealthLive = z.infer<typeof HealthLive>;

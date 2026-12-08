@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (8 December 2026, MVP-T11, server version; version bump at merge)
+
+- Additive. `platform.ts`: `ServerVersion` (`commit`, a 7 to 40 character lower-case hex id or null;
+  `migration`, the newest applied `{ version, name }` from `schema_migrations` or null when it cannot
+  be read). Named `ServerVersion` because `AppVersion` is the mobile build number already.
+- Route: `GET /version` (no session; kept open during maintenance; 60 a minute per address;
+  `Cache-Control: public, max-age=30`). No secret, host or address in the answer; a commit value
+  that is not a hex id is reported as null.
+- Migration 0126 grants `SELECT` on `schema_migrations` to `tatva_app` (read only).
+
 ## Unreleased (4 December 2026, Scenario 2 W4.06, SMS notices; version bump at merge)
 
 - Additive. `notifications.ts`: `PreferenceChannel` gains `sms`; `SmsTarget` (`phone_last4`, four

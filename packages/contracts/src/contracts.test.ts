@@ -463,6 +463,7 @@ describe('openapi', () => {
       '/taxonomy/styles',
       '/taxonomy/tags',
       '/verification/requirements',
+      '/version',
       // W4.06: the MSG91 SMS delivery report (secret header, no session).
       '/webhooks/msg91/sms-status',
       '/workspace/from-design',

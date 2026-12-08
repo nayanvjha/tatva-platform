@@ -1,12 +1,28 @@
+import { readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AppStatus, ErrorEnvelope, HealthReady } from '@tatva/contracts';
+import { join } from 'node:path';
+import { AppStatus, ServerVersion, ErrorEnvelope, HealthReady } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 
+/** The newest migration file, so the expectation moves with every later migration. */
+function newestMigration(): { version: string; name: string } {
+  const files = readdirSync(join(__dirname, '../../../packages/db/migrations'))
+    .filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f))
+    .sort();
+  const m = /^(\d{4})_([a-z0-9_]+)\.sql$/.exec(files[files.length - 1] ?? '');
+  if (!m) throw new Error('no migrations found');
+  return { version: m[1]!, name: m[2]! };
+}
+
 let h: Harness;
+// MVP-T11: a known commit for GET /version; Railway's own variable must lose to it.
+const COMMIT = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 beforeAll(async () => {
+  process.env.GIT_COMMIT_SHA = COMMIT;
+  process.env.RAILWAY_GIT_COMMIT_SHA = 'ffffffffffffffffffffffffffffffffffffffff';
   h = await createHarness({ valkeyDb: 10 });
 });
 afterAll(async () => {
@@ -76,6 +92,29 @@ describe('GET /api/v1/app/status', () => {
     // No version gate is seeded (MVP-D-118): every platform is null until ops sets one.
     expect(body.min_supported_version).toEqual({ android: null, ios: null });
     expect(body.latest_version).toEqual({ android: null, ios: null });
+  });
+});
+
+describe('GET /api/v1/version (MVP-T11)', () => {
+  it('shows the commit and the newest applied migration, signed out, cacheable for 30 s', async () => {
+    const res = await request(server()).get('/api/v1/version').expect(200);
+    const body = ServerVersion.parse(res.body);
+    expect(body.commit).toBe(COMMIT);
+    expect(body.migration).toEqual(newestMigration());
+    expect(body.migration!.version >= '0126').toBe(true);
+    expect(res.headers['cache-control']).toBe('public, max-age=30');
+  });
+
+  it('answers only the two fields and no environment value', async () => {
+    const res = await request(server()).get('/api/v1/version').expect(200);
+    expect(Object.keys(res.body).sort()).toEqual(['commit', 'migration']);
+    expect(JSON.stringify(res.body)).not.toContain('ffffffff');
+  });
+
+  it('refuses a write to the route', async () => {
+    const res = await request(server()).post('/api/v1/version').send({}).expect(405);
+    expect(ErrorEnvelope.parse(res.body).error.code).toBe('METHOD_NOT_ALLOWED');
+    expect(res.headers.allow).toBe('GET');
   });
 });
 
