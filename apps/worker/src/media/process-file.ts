@@ -38,9 +38,9 @@ const MAX_BYTES = 15_728_640;
 const MODERATED = new Set(['cover', 'portfolio']);
 /**
  * MB-2 purposes with no moderation rule yet (own photos on boards, AI inputs and outputs): they stay
- * `pending` (private by constraint, never public) until MB-3 and MB-8 decide, because
- * `files_not_moderated_ck` allows `not_applicable` only for verification, message and export
- * (D-MB2-11).
+ * `pending` (private by constraint, never public) until MB-3 and MB-8 decide (D-MB2-11);
+ * `files_not_moderated_ck` (0127) allows `not_applicable` only for the private, never-public
+ * purposes and refuses it for these.
  */
 // ARD 08: member inspiration pictures (`ai_reference`) are private like `ai_input`.
 // ARD 09: uploaded region masks (`ai_mask`) are private and never shown to anyone.
