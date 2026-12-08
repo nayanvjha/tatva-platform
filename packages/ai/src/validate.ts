@@ -4,6 +4,7 @@
  * additionalProperties false, items, enum, minLength, maxLength, minItems, maxItems, pattern, and
  * anyOf (how `z.toJSONSchema` writes a nullable field, for example `RoomAnalysis.room_type`).
  */
+import { isMachineToken } from './pii';
 
 export type JsonSchema = {
   type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
@@ -124,9 +125,15 @@ export interface BusinessViolation {
   rule: string;
 }
 
+/**
+ * A string that is exactly a UUID or a machine hash is an identifier (an element or file the answer cites), not words
+ * a person reads; the cited ids are checked against what the caller can see elsewhere. MVP-T9: a
+ * random id whose last group holds ten digits in a row read as a phone number and blocked the answer.
+ */
 function strings(value: unknown, path = '$', out: { path: string; text: string }[] = []) {
-  if (typeof value === 'string') out.push({ path, text: value });
-  else if (Array.isArray(value)) value.forEach((v, i) => strings(v, `${path}[${i}]`, out));
+  if (typeof value === 'string') {
+    if (!isMachineToken(value)) out.push({ path, text: value });
+  } else if (Array.isArray(value)) value.forEach((v, i) => strings(v, `${path}[${i}]`, out));
   else if (value && typeof value === 'object') {
     for (const [k, v] of Object.entries(value as Record<string, unknown>))
       strings(v, `${path}.${k}`, out);

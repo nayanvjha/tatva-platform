@@ -250,6 +250,23 @@ describe('W2.02 board brief', () => {
       .expect(404);
   });
 
+  it('MVP-T9: an item whose id holds a run of digits is cited, not read as a phone number', async () => {
+    // The last group is ten digits from 9: the phone rule matches the bare id. Server-made ids (the
+    // imported picture) can look like this at random, which made this file fail now and then in CI.
+    const digits = el(
+      'sticky',
+      { text: 'Cane chair by the window' },
+      { id: '3f2b8c1e-4a5d-4e6f-9a7b-987654321012' },
+    );
+    await ops(doc, [{ op: 'create', element: digits }]);
+    const res = await as(owner.token).post(`/canvas/documents/${doc}/interpret`, {});
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const r = BoardBriefStarted.parse(res.body);
+    const cited = r.brief.fields.find((f) => f.source_ids.includes(digits.id));
+    expect(cited?.text).toBe('Cane chair by the window');
+    await ops(doc, [{ op: 'delete', id: digits.id }]);
+  });
+
   it('AC-02: a field citing an item not on the board, or a hidden one, is removed; styles map to the list', async () => {
     const plant = el('sticky', {
       text: `[[fake:output]]${JSON.stringify({
