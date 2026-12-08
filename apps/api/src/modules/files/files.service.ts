@@ -44,7 +44,7 @@ const PROFESSIONAL_PURPOSES = new Set(['cover', 'portfolio', 'verification', 'si
 /** Never sent to Rekognition: they never become public (10 §6.2 step 7). */
 // SI-003: an uploaded plan image is private to its owner and never shown to anyone else, so it is
 // not moderated (as `site_photo`).
-const NOT_MODERATED = new Set([
+export const NOT_MODERATED = new Set([
   'verification',
   'message',
   'data_export',

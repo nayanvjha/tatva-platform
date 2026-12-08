@@ -195,7 +195,7 @@ export async function runBoardExport(
     );
     deps.onRendered?.(result);
     // D-A4-49: the PDF is drawn only from approved, public content, the owner's own notes and
-    // (T2-3b) the owner's own AI pictures; it is private to the owner, so it is stored as approved (files_not_moderated_ck allows not_applicable for 0006 purposes only).
+    // (T2-3b) the owner's own AI pictures; it is private to the owner, so it is stored as approved (0127 would also allow not_applicable for board_export; approved is kept).
     const key = `exports/${row.id}.pdf`;
     await storage.write(key, Buffer.from(result.bytes), 'application/pdf');
     const [file] = await sql<{ id: string }[]>`
