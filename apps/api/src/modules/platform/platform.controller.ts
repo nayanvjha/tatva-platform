@@ -4,6 +4,7 @@ import type {
   AppFlags,
   AppLimits,
   AppStatus,
+  ServerVersion,
   HealthLive,
   HealthReady,
 } from '@tatva/contracts';
@@ -12,6 +13,7 @@ import type { Response } from 'express';
 import type { Redis } from 'ioredis';
 import { MaintenanceExempt, Public } from '../../common/access/access.decorator';
 import { RateLimit, SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -28,6 +30,20 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   ]);
 }
 
+const COMMIT_RE = /^[0-9a-f]{7,40}$/;
+
+/**
+ * MVP-T11: the commit id GET /version shows. GIT_COMMIT_SHA (any deploy source) wins over the
+ * RAILWAY_GIT_COMMIT_SHA Railway sets on GitHub deploys; anything that is not a lowercase hex id
+ * of 7 to 40 characters is shown as null, so a stray value is never echoed back.
+ */
+export function commitOf(
+  env: Pick<Env, 'GIT_COMMIT_SHA' | 'RAILWAY_GIT_COMMIT_SHA'>,
+): string | null {
+  const raw = (env.GIT_COMMIT_SHA ?? env.RAILWAY_GIT_COMMIT_SHA ?? '').trim().toLowerCase();
+  return COMMIT_RE.test(raw) ? raw : null;
+}
+
 /** A1 Platform (P1): liveness, readiness and GET /app/status (08 §2.3). */
 @Controller()
 export class PlatformController {
@@ -36,6 +52,7 @@ export class PlatformController {
     private readonly features: FeatureFlagsService,
     @Inject(DB) private readonly db: DbHandle,
     @Inject(VALKEY) private readonly valkey: Redis,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   @Get('health')
@@ -64,6 +81,28 @@ export class PlatformController {
     const ready = database === 'up' && valkey === 'up';
     res.status(ready ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
     return { status: ready ? 'ready' : 'not_ready', checks: { database, valkey } };
+  }
+
+  /**
+   * MVP-T11: the commit this API runs and the newest migration in its database's ledger, so
+   * anyone can read which code and schema level staging or production has. The ledger is read
+   * with the API's own role (SELECT granted in 0126); if it cannot be read the migration is null
+   * rather than an error. Never blocked by maintenance. Cacheable 30 s.
+   */
+  @Get('version')
+  @Public()
+  @MaintenanceExempt()
+  @RateLimit({ id: 'app.version', limit: 60, windowS: 60, key: 'ip' })
+  @Header('Cache-Control', 'public, max-age=30')
+  async version(): Promise<ServerVersion> {
+    const migration = await withTimeout(
+      this.db.sql<{ version: string; name: string }[]>`
+        SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 1`,
+    ).then(
+      ([row]) => (row ? { version: row.version, name: row.name } : null),
+      () => null,
+    );
+    return { commit: commitOf(this.env), migration };
   }
 
   /** Never blocked by maintenance; the app polls it on launch and on resume. Cacheable 30 s. */

@@ -1,6 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { ErrorEnvelope } from '../envelope';
-import { AppFlags, AppStatus, HealthLive, HealthReady } from '../platform';
+import { AppFlags, AppStatus, ServerVersion, HealthLive, HealthReady } from '../platform';
 import { TagList } from '../taxonomy';
 import { AdminFeatureStatus, AppFeatures } from '../feature-flags';
 import { registerAdminOps } from './admin-ops';
@@ -164,6 +164,24 @@ export function buildOpenApiDocument(version = '0.1.0') {
     security: [],
     responses: {
       200: { description: 'Alive', content: { 'application/json': { schema: HealthLive } } },
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/version',
+    operationId: 'getVersion',
+    summary: 'The commit the API runs and the newest applied migration (MVP-T11)',
+    tags: ['Operations'],
+    security: [],
+    responses: {
+      200: {
+        description: 'Version',
+        content: {
+          'application/json': { schema: registry.register('ServerVersion', ServerVersion) },
+        },
+      },
+      429: error('Rate limited (L-30)'),
     },
   });
 

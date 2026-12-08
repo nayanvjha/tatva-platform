@@ -410,6 +410,7 @@ describe('route coverage', () => {
       'GET /api/v1/taxonomy/styles none',
       'GET /api/v1/taxonomy/tags none',
       'GET /api/v1/verification/requirements session',
+      'GET /api/v1/version none',
       'GET /api/v1/workspace/from-design session',
       'GET /api/v1/workspace/projects session',
       'GET /api/v1/workspace/projects/:id session',

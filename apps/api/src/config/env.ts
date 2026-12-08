@@ -64,6 +64,14 @@ export const EnvSchema = z
     SETTINGS_CACHE_MS: z.coerce.number().int().min(0).max(60_000).default(60_000),
     SENTRY_DSN: z.string().url().optional(),
     /**
+     * MVP-T11: the commit this build runs, shown by GET /version. Railway sets
+     * RAILWAY_GIT_COMMIT_SHA itself when it deploys from GitHub; GIT_COMMIT_SHA is for any other
+     * deploy source (D-RW-06) and wins when both are set. Not checked here, so a malformed value
+     * can never stop a boot: the route shows only a 7 to 40 character lowercase hex id, else null.
+     */
+    GIT_COMMIT_SHA: emptyAsUnset(z.string().max(200)),
+    RAILWAY_GIT_COMMIT_SHA: emptyAsUnset(z.string().max(200)),
+    /**
      * EC-003 (D-EC-03): AI provider keys, set as Railway variables, never in code or chat. Only
      * whether each is present is ever shown (console Feature status, EC-A-10); the value is not
      * logged or returned. The adapters that use them arrive with Prompts 008 and 009.
