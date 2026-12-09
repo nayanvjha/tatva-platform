@@ -24,6 +24,13 @@ export const FURNITURE_COPY = Object.freeze({
   moveRight: 'Move right',
   moveUp: 'Move up',
   moveDown: 'Move down',
+  /** MVP-T20: resize from the inspector. */
+  resize: 'Resize',
+  width: 'Width',
+  depth: 'Depth',
+  applySize: 'Apply size',
+  sizeFixed: 'This piece keeps its listed or measured size.',
+  sizeRange: (min: string, max: string) => `Width and depth go from ${min} to ${max}.`,
   noSpace: (room: string, label: string, size: string) =>
     `There is not enough free floor in ${room} for a ${label}. It needs ${size} plus walking space.`,
   added: (label: string) => `Added ${label}.`,

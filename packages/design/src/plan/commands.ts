@@ -985,6 +985,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'add_furniture':
     case 'move_furniture':
     case 'rotate_furniture':
+    case 'resize_furniture':
     case 'remove_furniture':
     case 'set_furniture_lock':
       return applyFurnitureCommand(plan, c);

@@ -140,6 +140,13 @@ jobs:
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
+      # MVP-T20: furniture drag (ghost, live checks) and resize with undo, on the Advanced editor.
+      # Stub API only; no secrets.
+      - name: Furniture drag and resize (Plan Studio)
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-furniture-drag
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
       # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
       # milestone, reopen a snag). Spine on; the spec answers the job's reads itself. No secrets.
       - name: Job decisions on the web

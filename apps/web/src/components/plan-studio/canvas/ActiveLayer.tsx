@@ -5,6 +5,7 @@ import {
   angleFromHorizontal,
   type DetectedWall,
   dimensionGeom,
+  furnitureFootprint,
   offsetFor,
   type GuideLine,
   levelUnderlay,
@@ -445,6 +446,21 @@ export function ActiveLayer({
               >
                 {note.text}
               </text>
+            );
+          })()
+        : null}
+      {draft && draft.type === 'move_furniture' && draft.to
+        ? (() => {
+            // MVP-T20: where a dragged piece will land, drawn as a ghost of its footprint.
+            const f = plan.furniture.find((x) => x.id === draft.id);
+            if (!f || !draft.to) return null;
+            const poly = furnitureFootprint({ ...f, x_mm: draft.to.x_mm, y_mm: draft.to.y_mm });
+            return (
+              <polygon
+                className={styles.ghost}
+                data-testid="furniture-drag-ghost"
+                points={poly.map((q) => `${q.x},${q.y}`).join(' ')}
+              />
             );
           })()
         : null}

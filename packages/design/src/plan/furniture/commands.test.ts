@@ -26,7 +26,10 @@ import { fcOptions } from '../robustness/arbitraries';
 import { validatePlan } from '../validate';
 import { furnitureProblems } from './clearance';
 import {
+  FURNITURE_FIXED_SIZE_MESSAGE,
   FURNITURE_LOCKED_MESSAGE,
+  FURNITURE_RESIZE_MAX_MM,
+  FURNITURE_RESIZE_MIN_MM,
   FurnitureCommandError,
   nextQuarterTurn,
   placeFurniture,
@@ -287,5 +290,96 @@ describe('BF-090 selection helpers and the piece lock', () => {
     expect(deleteCommands(locked, sel)).toEqual([]);
     const open = applyPlanCommand(locked, { type: 'set_furniture_lock', id: 'f1', locked: false });
     expect(open.furniture[0]!.locked).toBe(false);
+  });
+});
+
+describe('MVP-T20 resize_furniture', () => {
+  const placed = () => {
+    let h = startPlanHistory(bedroomPlan());
+    h = runPlan(h, {
+      type: 'add_furniture',
+      key: 'bed_queen',
+      room_id: roomId(h.present),
+      id: 'f1',
+    });
+    h = runPlan(h, { type: 'move_furniture', id: 'f1', to: { x_mm: 2_000, y_mm: 1_750 } });
+    return h;
+  };
+
+  it("resizes about the same centre as one undo step, and the size becomes the person's own", () => {
+    let h = placed();
+    const before = h.present.furniture[0]!;
+    h = runPlan(h, { type: 'resize_furniture', id: 'f1', width_mm: 1_400, depth_mm: 1_900 });
+    const f = h.present.furniture[0]!;
+    expect(f.size).toMatchObject({ width_mm: 1_400, depth_mm: 1_900, source: 'user' });
+    expect(f.size.note).toBe('Resized on the plan');
+    expect(f.size.height_mm).toBe(before.size.height_mm);
+    expect({ x: f.x_mm, y: f.y_mm }).toEqual({ x: before.x_mm, y: before.y_mm });
+    h = undoPlan(h);
+    expect(h.present.furniture[0]).toEqual(before);
+  });
+
+  it('is no change when the size is the same', () => {
+    const h = placed();
+    const f = h.present.furniture[0]!;
+    const same = applyPlanCommand(h.present, {
+      type: 'resize_furniture',
+      id: 'f1',
+      width_mm: f.size.width_mm,
+      depth_mm: f.size.depth_mm,
+    });
+    expect(same).toBe(h.present);
+  });
+
+  it('refuses a size outside the limits or not in whole millimetres', () => {
+    const p = placed().present;
+    for (const [w, d] of [
+      [FURNITURE_RESIZE_MIN_MM - 1, 1_000],
+      [1_000, FURNITURE_RESIZE_MAX_MM + 1],
+      [1_000.5, 1_000],
+      [Number.NaN, 1_000],
+    ] as const) {
+      const e = refused(p, { type: 'resize_furniture', id: 'f1', width_mm: w, depth_mm: d });
+      expect(e.message).toMatch(/Width and depth go from 100 to 6000 mm/);
+    }
+  });
+
+  it('refuses a size that would push the piece through a wall, and leaves the plan unchanged', () => {
+    const p = placed().present;
+    const e = refused(p, { type: 'resize_furniture', id: 'f1', width_mm: 5_000, depth_mm: 2_000 });
+    expect(e.reason).toBe('no_space');
+    expect(e.message).toMatch(/would go through a wall/);
+  });
+
+  it('keeps a catalogue product or a measured piece at its size, and a locked piece unchanged', () => {
+    const p = placed().present;
+    for (const source of ['catalogue_listed', 'site_verified'] as const) {
+      const fixed: PlanScene = {
+        ...p,
+        furniture: p.furniture.map((f) => ({ ...f, size: { ...f.size, source } })),
+      };
+      const e = refused(fixed, {
+        type: 'resize_furniture',
+        id: 'f1',
+        width_mm: 1_400,
+        depth_mm: 1_900,
+      });
+      expect(e.message).toBe(FURNITURE_FIXED_SIZE_MESSAGE);
+    }
+    const locked = applyPlanCommand(p, { type: 'set_furniture_lock', id: 'f1', locked: true });
+    expect(
+      refused(locked, { type: 'resize_furniture', id: 'f1', width_mm: 1_400, depth_mm: 1_900 })
+        .message,
+    ).toBe(FURNITURE_LOCKED_MESSAGE);
+  });
+
+  it('resizing next to a wall slides the piece back into the room', () => {
+    let h = placed();
+    h = runPlan(h, { type: 'move_furniture', id: 'f1', to: { x_mm: 1_000, y_mm: 1_750 } });
+    h = runPlan(h, { type: 'resize_furniture', id: 'f1', width_mm: 2_200, depth_mm: 2_000 });
+    const f = h.present.furniture[0]!;
+    expect(f.size.width_mm).toBe(2_200);
+    // A 2200 mm bed centred 1000 mm from the outer face would cross the wall: it slid right.
+    expect(f.x_mm).toBeGreaterThan(1_000);
   });
 });

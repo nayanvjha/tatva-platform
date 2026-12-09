@@ -55,6 +55,11 @@ export type FurnitureCommand =
       by?: { dx_mm: number; dy_mm: number };
     }
   | { type: 'rotate_furniture'; id: string; rotation_deg: 0 | 90 | 180 | 270 }
+  /**
+   * MVP-T20: a new width and depth (mm) about the same centre, within `FURNITURE_RESIZE_MIN_MM` to
+   * `FURNITURE_RESIZE_MAX_MM`. A catalogue product or a site-measured piece keeps its size.
+   */
+  | { type: 'resize_furniture'; id: string; width_mm: number; depth_mm: number }
   | { type: 'remove_furniture'; id: string }
   /** Lock or unlock one piece (never refused by its own lock: this is how it is unlocked). */
   | { type: 'set_furniture_lock'; id: string; locked: boolean };
@@ -63,6 +68,7 @@ export const FURNITURE_COMMAND_TYPES = [
   'add_furniture',
   'move_furniture',
   'rotate_furniture',
+  'resize_furniture',
   'remove_furniture',
   'set_furniture_lock',
 ] as const;
@@ -94,6 +100,20 @@ export class FurnitureCommandError extends PlanCommandError {
 export const FURNITURE_SNAP_MM = 50;
 
 const RIGHT_ANGLES = [0, 90, 180, 270] as const;
+
+/**
+ * MVP-T20: the smallest and largest width or depth a piece can be resized to on the plan (mm). A
+ * Tatva choice, not a cited standard: 100 mm is a small side table, 6000 mm a long sectional.
+ */
+export const FURNITURE_RESIZE_MIN_MM = 100;
+export const FURNITURE_RESIZE_MAX_MM = 6000;
+
+/** The size sources whose size is a fact the plan must not change (a product, a measurement). */
+const FIXED_SIZE_SOURCES = new Set(['catalogue_listed', 'site_verified']);
+
+/** The words when a resize is refused because the size is a fact. */
+export const FURNITURE_FIXED_SIZE_MESSAGE =
+  'This piece keeps its listed or measured size. Add your own item to use a different size.';
 
 function needPiece(plan: PlanScene, id: string): PlanFurniture {
   const f = plan.furniture.find((x) => x.id === id);
@@ -417,6 +437,33 @@ export function applyFurnitureCommand(plan: PlanScene, c: FurnitureCommand): Pla
       const turned = nudgeInside(plan, f, { ...f, rotation_deg: c.rotation_deg });
       keepInside(plan, f, turned);
       return { ...plan, furniture: plan.furniture.map((p) => (p.id === c.id ? turned : p)) };
+    }
+    case 'resize_furniture': {
+      const f = needPiece(plan, c.id);
+      const ok = (n: number) =>
+        Number.isInteger(n) && n >= FURNITURE_RESIZE_MIN_MM && n <= FURNITURE_RESIZE_MAX_MM;
+      if (!ok(c.width_mm) || !ok(c.depth_mm))
+        throw new FurnitureCommandError(
+          'unknown',
+          `Width and depth go from ${FURNITURE_RESIZE_MIN_MM} to ${FURNITURE_RESIZE_MAX_MM} mm, in whole millimetres.`,
+        );
+      if (FIXED_SIZE_SOURCES.has(f.size.source))
+        throw new FurnitureCommandError('unknown', FURNITURE_FIXED_SIZE_MESSAGE);
+      if (f.size.width_mm === c.width_mm && f.size.depth_mm === c.depth_mm) return plan;
+      const sized: PlanFurniture = {
+        ...f,
+        size: {
+          ...f.size,
+          width_mm: c.width_mm,
+          depth_mm: c.depth_mm,
+          // A standard or template size the person changed is now their own size.
+          source: 'user',
+          note: f.size.source === 'user' ? f.size.note : 'Resized on the plan',
+        },
+      };
+      const fitted = nudgeInside(plan, f, sized);
+      keepInside(plan, f, fitted);
+      return { ...plan, furniture: plan.furniture.map((p) => (p.id === c.id ? fitted : p)) };
     }
     case 'set_furniture_lock': {
       const f = plan.furniture.find((x) => x.id === c.id);

@@ -287,6 +287,8 @@ export const PLAN_TRUST_TOOL_NAMES: readonly string[] = [
   // and never sizes a piece (sizes come from the engine's generic list only).
   'set_furniture_lock',
   'set_furniture_size',
+  // MVP-T20: resizing is the person's own action on the plan, never a model's.
+  'resize_furniture',
 ];
 const TRUST_TOOL_RE = /review|verif|approv|source|calibrat|confirm|status|underlay|plot/i;
 

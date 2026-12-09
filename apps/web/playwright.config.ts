@@ -451,6 +451,12 @@ export default defineConfig({
                 testMatch: /plan-furniture\.spec\.ts$/,
                 use: { ...devices['Pixel 7'], viewport: { width: 375, height: 812 } },
               },
+              // MVP-T20: furniture drag (ghost, live checks) and resize, with undo, at 1440 px.
+              {
+                name: 'plan-furniture-drag',
+                testMatch: /plan-furniture-drag\.spec\.ts$/,
+                use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+              },
               // BF-100: "See my home in 3D", the five presets, a room picked in 3D, at 1440 px; and at
               // 390 px with touch (two-finger pinch). Chromium's own WebGL (the renderer is recorded).
               {

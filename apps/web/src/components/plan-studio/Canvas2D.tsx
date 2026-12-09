@@ -322,6 +322,8 @@ type Drag =
   | { kind: 'node' | 'opening' | 'wall'; id: string; start: Pt; moved: boolean }
   /** DS-029: a dimension line dragged to a new offset, or a note moved. */
   | { kind: 'dimension' | 'annotation'; id: string; start: Pt; moved: boolean }
+  /** MVP-T20: a furniture piece dragged across the floor (one move_furniture on release). */
+  | { kind: 'furniture'; id: string; start: Pt; moved: boolean }
   | {
       kind: 'group';
       start: Pt;
@@ -864,6 +866,21 @@ export function Canvas2D(props: CanvasProps) {
           });
           scheduleLive();
         }
+      } else if (d.kind === 'furniture') {
+        // MVP-T20: on the grid step (Alt for 10 mm), through move_furniture, with the live
+        // checks (walking space, door swings, walls) from the furniture findings as it goes.
+        const f = plan.furniture.find((x) => x.id === d.id);
+        if (f) {
+          const step = snapOn && !e.altKey ? gridMm : 10;
+          const dx = Math.round((raw.x - d.start.x) / step) * step;
+          const dy = Math.round((raw.y - d.start.y) / step) * step;
+          setDraft({
+            type: 'move_furniture',
+            id: f.id,
+            to: { x_mm: f.x_mm + dx, y_mm: f.y_mm + dy },
+          });
+          scheduleLive();
+        }
       } else if (d.kind === 'annotation') {
         const note = plan.annotations.find((x) => x.id === d.id);
         if (note) {
@@ -1241,8 +1258,20 @@ export function Canvas2D(props: CanvasProps) {
       return;
     }
     if (kind === 'furniture' && id) {
-      // BF-090: a piece is picked here and moved, turned or removed in the inspector or by keys.
+      // BF-090: a piece is picked here and turned or removed in the inspector or by keys.
+      // MVP-T20: pressing on a piece that is not locked also starts a drag; a press without a
+      // move only selects it.
       props.onSelect(selectOne({ kind, id }));
+      const f = plan.furniture.find((x) => x.id === id);
+      if (f && !f.locked) {
+        drag.current = { kind, id, start: raw, moved: false };
+        // A press sent by a script (no live pointer) cannot be captured; the drag still works.
+        try {
+          capture();
+        } catch {
+          /* no live pointer to capture */
+        }
+      }
       return;
     }
     if (kind === 'column' && id) {
