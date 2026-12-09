@@ -9,12 +9,15 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 const adminPost = vi.fn();
 const adminSend = vi.fn();
 vi.mock('@/lib/admin-client', async (orig) => ({
-  ...(await orig<typeof import('@/lib/admin-client')>()),
-  adminPost: (...a: unknown[]) => adminPost(...a),
-  adminSend: (...a: unknown[]) => adminSend(...a),
+  ...(await orig<AdminClient>()),
+  adminPost: (...a: unknown[]): unknown => adminPost(...a),
+  adminSend: (...a: unknown[]): unknown => adminSend(...a),
 }));
 
+import type * as adminClient from '@/lib/admin-client';
 import { AdminApiError } from '@/lib/admin-client';
+
+type AdminClient = typeof adminClient;
 import {
   DecideRunForm,
   RateRunForm,
@@ -93,7 +96,7 @@ describe('scorecard forms (MVP-T23)', () => {
     const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     act(() => box.click());
     expect(button('Start run').getAttribute('aria-disabled')).toBeNull();
-    await act(async () => button('Start run').click());
+    act(() => button('Start run').click());
     await flush();
     expect(adminPost).toHaveBeenCalledWith(
       '/ai/scorecard',
@@ -107,7 +110,7 @@ describe('scorecard forms (MVP-T23)', () => {
     adminPost.mockResolvedValueOnce({ id: RUN });
     act(() => root.render(<RateRunForm runId={RUN} />));
     act(() => type(host.querySelector('textarea')!, 'Showed a phone number'));
-    await act(async () => button('Save rating').click());
+    act(() => button('Save rating').click());
     await flush();
     expect(adminPost).toHaveBeenCalledWith(
       `/ai/scorecard/${RUN}/ratings`,
@@ -121,7 +124,7 @@ describe('scorecard forms (MVP-T23)', () => {
       new AdminApiError('VALIDATION_FAILED', { fields: { rater: 'already_rated' } }),
     );
     act(() => root.render(<RateRunForm runId={RUN} />));
-    await act(async () => button('Save rating').click());
+    act(() => button('Save rating').click());
     await flush();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       'You have already rated this run.',
@@ -133,7 +136,7 @@ describe('scorecard forms (MVP-T23)', () => {
     expect(button('Record decision').getAttribute('aria-disabled')).toBe('true');
     act(() => type(host.querySelector('input')!, 'Release review'));
     adminSend.mockRejectedValueOnce(new AdminApiError('RATERS_MISSING', { raters: 1, needed: 2 }));
-    await act(async () => button('Record decision').click());
+    act(() => button('Record decision').click());
     await flush();
     expect(adminSend).toHaveBeenCalledWith(
       'POST',
@@ -144,7 +147,7 @@ describe('scorecard forms (MVP-T23)', () => {
     );
     expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/1 of 2 raters/);
     adminSend.mockResolvedValueOnce({ id: '00000000-0000-4000-8000-000000000002' });
-    await act(async () => button('Record decision').click());
+    act(() => button('Record decision').click());
     await flush();
     expect(push).toHaveBeenCalledWith('/ai/scorecard/00000000-0000-4000-8000-000000000002');
   });
