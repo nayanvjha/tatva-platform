@@ -54,6 +54,9 @@ import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
 import { BoardProductsSection, useBoardProducts } from './BoardProductsSection';
 import { BOARDS } from './copy';
+import { useBoardToProject } from '../projects/SaveToProject';
+import { useFeatures } from '@/lib/features';
+import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
 import { useReadOnlyBoards } from './MyBoards';
 import { track } from '@/lib/analytics';
@@ -125,6 +128,9 @@ export function BoardDetailScreen({ id }: { id: string }) {
   const [itemNote, setItemNote] = useState('');
   const [itemNoteError, setItemNoteError] = useState<string | null>(null);
   const [barMenu, setBarMenu] = useState(false);
+  // MVP-T15: the board in a home project (behind the project spine).
+  const spine = spineOn(useFeatures());
+  const toProject = useBoardToProject(id);
   const [itemMenu, setItemMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
   const [moving, setMoving] = useState<BoardItem | null>(null);
   const [others, setOthers] = useState<BoardCardData[]>([]);
@@ -805,6 +811,7 @@ export function BoardDetailScreen({ id }: { id: string }) {
         </View>
       ) : null}
 
+      {toProject.sheet}
       <OverflowMenu
         visible={barMenu}
         title={board?.name ?? ''}
@@ -818,6 +825,18 @@ export function BoardDetailScreen({ id }: { id: string }) {
               router.push(`/boards/${id}/edit`);
             },
           },
+          ...(spine
+            ? [
+                {
+                  label: SPINE_COPY.boardToProject,
+                  icon: 'project' as const,
+                  onPress: () => {
+                    setBarMenu(false);
+                    toProject.open();
+                  },
+                },
+              ]
+            : []),
           {
             label: BOARDS.present,
             icon: 'present' as const,
