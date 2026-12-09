@@ -1,5 +1,5 @@
 import { ProfessionalProfile, type PublicProjectSummary } from '@tatva/contracts';
-import { istMonth, ROOM_LABEL } from '@tatva/core';
+import { istMonth, profilePhotoOf, ROOM_LABEL } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
@@ -320,7 +320,13 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.column}>
           <View style={styles.avatar}>
-            <Avatar name={name || ' '} size="lg" loading={!name} />
+            {/* MVP-T5: the professional's own approved photo, else initials. */}
+            <Avatar
+              name={name || ' '}
+              uri={p ? (profilePhotoOf(p)?.url ?? null) : null}
+              size="lg"
+              loading={!name}
+            />
           </View>
           {name ? (
             <Text variant="title1" accessibilityRole="header">

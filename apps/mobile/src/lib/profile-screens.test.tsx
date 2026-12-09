@@ -330,6 +330,38 @@ describe('H-32 profile', () => {
     });
   });
 
+  it("the professional's own approved photo is the avatar; a project cover leaves initials (MVP-T5)", async () => {
+    const pic = (n: number, url: string) => ({
+      file_id: id(n),
+      url,
+      width: 800,
+      height: 800,
+      alt: 'Work by Kavya Rao',
+    });
+    // The avatar is the one element labelled with the name: a host Image, or the initials.
+    const avatarUri = () =>
+      (screen.getByLabelText('Kavya Rao').props as { source?: { uri?: string } }).source?.uri ??
+      null;
+
+    onProfile = () => ({ ...PROFILE, cover: pic(800, 'https://img.test/own.jpg'), viewer: VIEWER });
+    const first = show(<ProfileScreen />);
+    await flush();
+    expect(avatarUri()).toBe('https://img.test/own.jpg');
+    first.unmount();
+
+    resetDiscoveryCache();
+    const work = pic(801, 'https://img.test/work.jpg');
+    onProfile = () => ({
+      ...PROFILE,
+      cover: work,
+      projects: [project(1, { cover: work }), project(2)],
+      viewer: VIEWER,
+    });
+    show(<ProfileScreen />);
+    await flush();
+    expect(avatarUri()).toBeNull();
+  });
+
   it('a project opens at the web path with the source screen', async () => {
     show(<ProfileScreen />);
     await flush();

@@ -13,6 +13,7 @@ export type CropAspect = ImageCrop['aspect'];
 export type Nudge = 'up' | 'down' | 'left' | 'right';
 
 const ASPECT: Record<CropAspect, number> = { '4:3': 4 / 3, '1:1': 1 };
+const ASPECTS: readonly CropAspect[] = ['4:3', '1:1'];
 /** One nudge moves the crop by this share of the photo. */
 export const NUDGE_STEP = 0.05;
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
@@ -73,6 +74,11 @@ export function CropSheet({
   saving = false,
   onSave,
   onClose,
+  title,
+  areaLabel,
+  saveLabel = 'Save crop',
+  aspects = ASPECTS,
+  photoRatio,
 }: {
   visible: boolean;
   /** 1-based place of the photo, for the title "Crop photo 2". */
@@ -82,17 +88,30 @@ export function CropSheet({
   saving?: boolean;
   onSave: (crop: ImageCrop) => void;
   onClose: () => void;
+  /** MVP-T5: the profile photo's own title and crop-area label instead of "Crop photo 2". */
+  title?: string;
+  areaLabel?: string;
+  saveLabel?: string;
+  /** The shapes offered; with one there is no shape choice (the profile photo is square). */
+  aspects?: readonly CropAspect[];
+  /** The photo's width over height when the caller already knows it, so it is not measured. */
+  photoRatio?: number;
 }) {
+  const first = crop?.aspect ?? aspects[0] ?? '4:3';
   // The photo's own shape; 4:3 until the size is known (phone photos are mostly 4:3).
-  const [ratio, setRatio] = useState(4 / 3);
-  const [draft, setDraft] = useState<ImageCrop>(() => cropFor(crop?.aspect ?? '4:3', 4 / 3, crop));
+  const [ratio, setRatio] = useState(photoRatio ?? 4 / 3);
+  const [draft, setDraft] = useState<ImageCrop>(() => cropFor(first, photoRatio ?? 4 / 3, crop));
   const [open, setOpen] = useState(false);
   if (visible !== open) {
     setOpen(visible);
-    if (visible) setDraft(cropFor(crop?.aspect ?? '4:3', ratio, crop));
+    if (visible) {
+      const r = photoRatio ?? ratio;
+      if (photoRatio) setRatio(photoRatio);
+      setDraft(cropFor(first, r, crop));
+    }
   }
   useEffect(() => {
-    if (!visible || !uri || typeof Image.getSize !== 'function') return;
+    if (!visible || !uri || photoRatio || typeof Image.getSize !== 'function') return;
     let active = true;
     try {
       Image.getSize(
@@ -110,19 +129,19 @@ export function CropSheet({
     return () => {
       active = false;
     };
-  }, [visible, uri]);
+  }, [visible, uri, photoRatio]);
 
   const wide = ratio >= 1;
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={`Crop photo ${position}`}
+      title={title ?? `Crop photo ${position}`}
       dismissible={!saving}
       footer={
         <View style={styles.footer}>
           <Button
-            label="Save crop"
+            label={saveLabel}
             size="md"
             loading={saving}
             loadingLabel="Saving"
@@ -132,7 +151,11 @@ export function CropSheet({
         </View>
       }
     >
-      <View style={styles.stage} accessibilityLabel={`Photo ${position}, crop area`} accessible>
+      <View
+        style={styles.stage}
+        accessibilityLabel={areaLabel ?? `Photo ${position}, crop area`}
+        accessible
+      >
         <View style={[wide ? styles.fullWidth : styles.fullHeight, { aspectRatio: ratio }]}>
           {uri ? (
             <Image
@@ -177,16 +200,18 @@ export function CropSheet({
           />
         </View>
       </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Shape" style={styles.shapes}>
-        {(['4:3', '1:1'] as const).map((a) => (
-          <Radio
-            key={a}
-            label={a}
-            selected={draft.aspect === a}
-            onSelect={() => setDraft(cropFor(a, ratio, draft))}
-          />
-        ))}
-      </View>
+      {aspects.length > 1 ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Shape" style={styles.shapes}>
+          {aspects.map((a) => (
+            <Radio
+              key={a}
+              label={a}
+              selected={draft.aspect === a}
+              onSelect={() => setDraft(cropFor(a, ratio, draft))}
+            />
+          ))}
+        </View>
+      ) : null}
       <View style={styles.nudges}>
         {NUDGES.map((n) => (
           <IconButton

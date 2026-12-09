@@ -45,6 +45,33 @@ describe('ProfileHeader (WEB-PROFILE identity)', () => {
       expect(text(out)).toContain(s);
   });
 
+  it("shows the professional's own approved photo, and initials when the cover is a project's (MVP-T5)", () => {
+    const own = {
+      file_id: '00000000-0000-4000-8000-000000000a01',
+      url: 'https://img.test/own.jpg',
+      width: 800,
+      height: 800,
+      alt: 'Work by Sample Studio',
+    };
+    const withPhoto = html(<ProfileHeader profile={{ ...SAMPLE_PROFILE, cover: own }} />);
+    expect(withPhoto).toContain('src="https://img.test/own.jpg"');
+    expect(withPhoto).toContain('alt=""');
+    const work = { ...own, file_id: '00000000-0000-4000-8000-000000000b01' };
+    const [first, ...rest] = SAMPLE_PROFILE.projects;
+    const fallback = html(
+      <ProfileHeader
+        profile={{
+          ...SAMPLE_PROFILE,
+          cover: work,
+          projects: [{ ...first!, cover: work }, ...rest],
+        }}
+      />,
+    );
+    expect(fallback).not.toContain('<img');
+    expect(fallback).toContain('>SS</span>');
+    expect(html(<ProfileHeader profile={SAMPLE_PROFILE} />)).not.toContain('<img');
+  });
+
   it('labels a staging sample professional and only a sample (D-FO-01)', () => {
     const label = 'title="Sample profile for testing. Not a real professional."';
     expect(html(<ProfileHeader profile={SAMPLE_PROFILE} />)).not.toContain(label);
