@@ -1,5 +1,5 @@
 import type { ProfessionalProfile } from '@tatva/contracts';
-import { verifiedLine } from '@tatva/core';
+import { profilePhotoOf, verifiedLine } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
 import { Avatar } from '../ui/Avatar';
 import { PROFILE } from './copy';
@@ -28,8 +28,8 @@ export function SamplePill() {
 }
 
 /**
- * WEB-PROFILE identity block: initials, the name as the page's one h1, business, the Verified pill
- * and the verified line, an in-page link to "What Tatva verified". Optional facts (team, more
+ * WEB-PROFILE identity block: the professional's own approved photo or initials (MVP-T5), the
+ * name as the page's one h1, business, the Verified pill and the verified line, an in-page link to "What Tatva verified". Optional facts (team, more
  * categories) are left out with their labels when absent, never "Not provided".
  */
 export function ProfileHeader({
@@ -47,6 +47,8 @@ export function ProfileHeader({
     | 'team_size'
     | 'verification'
     | 'is_sample'
+    | 'cover'
+    | 'projects'
   >;
   verificationId?: string;
 }) {
@@ -57,7 +59,12 @@ export function ProfileHeader({
   const lang = (text: string | null) => (text && /[\u0900-\u097F]/.test(text) ? 'hi' : undefined);
   return (
     <header className={styles.identity}>
-      <Avatar name={profile.display_name} size={56} decorative />
+      <Avatar
+        name={profile.display_name}
+        src={profilePhotoOf(profile)?.url ?? null}
+        size={56}
+        decorative
+      />
       <div className={styles.names}>
         <h1 className={`t-title-1 ${styles.name}`} lang={lang(profile.display_name)}>
           {profile.display_name}

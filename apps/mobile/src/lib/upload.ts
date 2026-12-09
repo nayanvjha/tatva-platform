@@ -1,4 +1,10 @@
-import { CreateFileResult, FileStatus, MAX_UPLOAD_BYTES, type FilePurpose } from '@tatva/contracts';
+import {
+  CreateFileResult,
+  FileStatus,
+  MAX_UPLOAD_BYTES,
+  type FilePurpose,
+  type ImageCrop,
+} from '@tatva/contracts';
 import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { File, UploadType } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -22,6 +28,27 @@ export interface PickedImage {
   mimeType?: string | null;
   /** The original file's size in bytes when the picker reports it. */
   fileSize?: number | null;
+  /**
+   * MVP-T5: a crop chosen on the phone, cut from the pixels before the resize (the profile photo
+   * has nowhere to store a crop). Kept on the picked image so Try again sends the same crop.
+   */
+  crop?: ImageCrop | null;
+}
+
+/** A normalised crop as whole pixels, never past the photo's edge and at least one pixel. */
+export function cropPixels(
+  crop: ImageCrop,
+  width: number,
+  height: number,
+): { originX: number; originY: number; width: number; height: number } {
+  const originX = Math.min(Math.max(0, Math.round(crop.x * width)), width - 1);
+  const originY = Math.min(Math.max(0, Math.round(crop.y * height)), height - 1);
+  return {
+    originX,
+    originY,
+    width: Math.max(1, Math.min(Math.round(crop.w * width), width - originX)),
+    height: Math.max(1, Math.min(Math.round(crop.h * height), height - originY)),
+  };
 }
 
 export interface PreparedImage {
@@ -59,14 +86,20 @@ const hex = (buf: ArrayBuffer) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
- * Resizes, re-encodes as JPEG (dropping the camera's metadata) and hashes the bytes. `fullSize`
- * keeps every pixel (verification documents are sent as taken, D-P7-33); HEIC still becomes JPEG.
+ * Crops when a crop was chosen, resizes, re-encodes as JPEG (dropping the camera's metadata) and
+ * hashes the bytes. `fullSize` keeps every pixel (verification documents are sent as taken, D-P7-33); HEIC still becomes JPEG.
  */
 export async function prepareImage(picked: PickedImage, fullSize = false): Promise<PreparedImage> {
   const context = ImageManipulator.manipulate(picked.uri);
-  const longEdge = Math.max(picked.width, picked.height);
+  let { width, height } = picked;
+  if (picked.crop) {
+    const rect = cropPixels(picked.crop, picked.width, picked.height);
+    context.crop(rect);
+    ({ width, height } = rect);
+  }
+  const longEdge = Math.max(width, height);
   if (!fullSize && longEdge > MAX_EDGE) {
-    context.resize(picked.width >= picked.height ? { width: MAX_EDGE } : { height: MAX_EDGE });
+    context.resize(width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE });
   }
   const rendered = await context.renderAsync();
   const saved = await rendered.saveAsync({ compress: COMPRESS, format: SaveFormat.JPEG });

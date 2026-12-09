@@ -4,14 +4,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import { ProfileImage } from '@/components/ProfileImage';
 import type * as ApiModule from '@/lib/api';
-import { pickImages, refuseOnPhone, uploadFile, UploadFailed } from '@/lib/upload';
+import { cropPixels, pickImages, refuseOnPhone, uploadFile, UploadFailed } from '@/lib/upload';
 
 // Native modules are replaced: the pipeline logic is under test, not the platform.
 const mockResize = jest.fn();
+const mockCrop = jest.fn();
 jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },
   ImageManipulator: {
     manipulate: () => ({
+      crop: (...a: unknown[]) => {
+        mockCrop(...a);
+      },
       resize: (...a: unknown[]) => {
         mockResize(...a);
       },
@@ -112,10 +116,15 @@ function serve(final: Record<string, unknown>) {
   });
 }
 
+/** Picks a photo and confirms the square crop (MVP-T5), which starts the upload. */
 async function choosePhoto(onChanged = jest.fn()) {
   mount(pro, onChanged);
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
+    await Promise.resolve();
+  });
+  await act(async () => {
+    fireEvent.press(await screen.findByRole('button', { name: 'Use photo' }));
     await Promise.resolve();
   });
   return onChanged;
@@ -125,6 +134,7 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockUploadAsync.mockReset();
   mockResize.mockReset();
+  mockCrop.mockReset();
   mockLibrary.mockResolvedValue({
     canceled: false,
     assets: [{ uri: 'file:///picked.heic', width: 4032, height: 3024 }],
@@ -228,6 +238,45 @@ describe('profile image upload', () => {
     expect(patch?.[1]?.body).toEqual({ cover_file_id: FILE_ID });
   });
 
+  it('crops to a centred square before it resizes and uploads (MVP-T5)', async () => {
+    serve(status());
+    mount(pro);
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Crop profile photo')).toBeTruthy();
+    // A profile photo is always square: no shape choice, only the nudges.
+    expect(screen.queryByRole('radio', { name: '4:3' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move crop left' })).toBeTruthy();
+    expect(mockRequest).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Use photo' }));
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/me')).toBe(true),
+    );
+    expect(mockCrop).toHaveBeenCalledWith({ originX: 504, originY: 0, width: 3024, height: 3024 });
+    expect(mockResize).toHaveBeenCalledWith({ width: 3000 });
+  });
+
+  it('Cancel on the crop step uploads nothing and keeps the current photo (MVP-T5)', async () => {
+    mount(withPhoto);
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Change photo' }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Crop profile photo')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Crop profile photo')).toBeNull();
+    expect(mockCrop).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
   it('shows a held image as held and never sets it', async () => {
     serve(status({ moderation_status: 'flagged', ready: false }));
     await choosePhoto();
@@ -273,6 +322,27 @@ describe('profile image upload', () => {
     expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose from photos' })).toBeTruthy();
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('cropPixels (MVP-T5)', () => {
+  it('turns a normalised crop into whole pixels inside the photo', () => {
+    expect(cropPixels({ x: 0.125, y: 0, w: 0.75, h: 1, aspect: '1:1' }, 4032, 3024)).toEqual({
+      originX: 504,
+      originY: 0,
+      width: 3024,
+      height: 3024,
+    });
+    // Rounding never reaches past the edge, and a crop is at least one pixel.
+    expect(
+      cropPixels({ x: 0.9999, y: 0.9999, w: 0.0001, h: 0.0001, aspect: '1:1' }, 100, 100),
+    ).toEqual({ originX: 99, originY: 99, width: 1, height: 1 });
+    expect(cropPixels({ x: 0.33335, y: 0, w: 0.66667, h: 1, aspect: '4:3' }, 1001, 751)).toEqual({
+      originX: 334,
+      originY: 0,
+      width: 667,
+      height: 751,
+    });
   });
 });
 

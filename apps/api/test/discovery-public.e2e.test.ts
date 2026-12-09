@@ -6,6 +6,7 @@ import {
   PortfolioProjectPublic,
   ProfessionalProfile,
 } from '@tatva/contracts';
+import { profilePhotoOf } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -157,6 +158,24 @@ describe('GET /professionals/{slug} (DISCOVERY-012, 013, 014; PROFILE-017)', () 
       'Draft kitchen',
     ]) {
       expect(text).not.toContain(leak);
+    }
+  });
+
+  it('MVP-T5: the approved photo is the profile photo; a held one is never shown', async () => {
+    const own = ProfessionalProfile.parse((await profile(slugA).expect(200)).body);
+    expect(own.cover?.file_id).toBe(photos.coverFile);
+    expect(profilePhotoOf(own)?.file_id).toBe(photos.coverFile);
+    // Held for review after the fact: the profile falls back to a project cover and initials.
+    await h.db.sql`UPDATE files SET moderation_status = 'flagged' WHERE id = ${photos.coverFile}`;
+    try {
+      const held = ProfessionalProfile.parse((await profile(slugA).expect(200)).body);
+      expect(held.cover).not.toBeNull();
+      expect(held.cover?.file_id).not.toBe(photos.coverFile);
+      expect(profilePhotoOf(held)).toBeNull();
+      expect(JSON.stringify(held)).not.toContain(photos.coverFile);
+    } finally {
+      await h.db
+        .sql`UPDATE files SET moderation_status = 'approved' WHERE id = ${photos.coverFile}`;
     }
   });
 
