@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  EstimateStaleness,
   IssueList,
   MilestoneList,
   Project,
@@ -20,14 +21,23 @@ import {
   REOPEN_REASON_MIN,
   type Decision,
 } from '@/lib/job-decisions';
+import { ESTIMATE_COPY } from '@/lib/job-estimate';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
+import { JobEstimate } from './JobEstimate';
 import styles from './spine.module.css';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'ready'; project: Project; milestones: Milestone[]; issues: ProjectIssue[] }
+  | {
+      kind: 'ready';
+      project: Project;
+      milestones: Milestone[];
+      issues: ProjectIssue[];
+      /** MVP-T28: has the plan changed since the waiting version was filled from it? */
+      planStale: EstimateStaleness | null;
+    }
   | { kind: 'gone' }
   | { kind: 'failed' };
 
@@ -50,6 +60,7 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const back = `/projects/${projectId}`;
   const base = `/projects/${jobId}`;
 
@@ -62,20 +73,25 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
     }
     if (p.status === 404) return { kind: 'gone' };
     if (!p.ok) return { kind: 'failed' };
-    const [m, i] = await Promise.all([
+    const sent = p.data.current_estimate?.status === 'sent' ? p.data.current_estimate : null;
+    const [m, i, st] = await Promise.all([
       memberFetch(`${base}/milestones`, MilestoneList),
       memberFetch(`${base}/issues`, IssueList),
+      // As the phone: a version whose plan changed cannot be accepted (the API refuses it too).
+      sent ? memberFetch(`${base}/estimates/${sent.version}/staleness`, EstimateStaleness) : null,
     ]);
     return {
       kind: 'ready',
       project: p.data,
       milestones: m.ok ? m.data.data : [],
       issues: i.ok ? i.data.data : [],
+      planStale: st?.ok ? st.data : null,
     };
   }, [back, base, jobId]);
   const load = async () => {
     const next = await fetchJob();
     if (next) setState(next);
+    setRefresh((n) => n + 1);
   };
 
   useEffect(() => {
@@ -108,8 +124,21 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
     }
     if (r.code === 'ESTIMATE_STALE' && state.kind === 'ready') {
       close();
-      setNotice(C.estimate.stale(firstName(state.project.professional_name)));
+      const who = firstName(state.project.professional_name);
+      setNotice(
+        r.details.reason === 'plan_changed'
+          ? ESTIMATE_COPY.planChangedBody(who)
+          : C.estimate.stale(who),
+      );
       await load();
+      return;
+    }
+    if (
+      r.code === 'PROJECT_STATE' &&
+      r.details.reason === 'professional_not_verified' &&
+      state.kind === 'ready'
+    ) {
+      setError(ESTIMATE_COPY.notVerified(firstName(state.project.professional_name)));
       return;
     }
     setError(C.error);
@@ -135,6 +164,7 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
   const first = firstName(project.professional_name);
   const open = openDecisions(project, state.milestones, state.issues);
   const approver = project.homeowner.display_name;
+  const planStale = state.planStale?.stale ? state.planStale : null;
 
   const row = (d: Decision) => {
     if (d.kind === 'estimate')
@@ -144,9 +174,14 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
             {C.estimate.title(d.version)}, {inr(d.total_paise)}
           </span>
           <span className={styles.chips}>
+            <a href="#estimate" className={buttonClass('tertiary')}>
+              {ESTIMATE_COPY.readIt}
+            </a>
             <button
               type="button"
               className={buttonClass('primary')}
+              disabled={!!planStale}
+              aria-describedby={planStale ? 'plan-stale-reason' : undefined}
               onClick={() =>
                 setSheet({ kind: 'estimate-accept', version: d.version, total: d.total_paise })
               }
@@ -156,6 +191,8 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
             <button
               type="button"
               className={buttonClass('secondary')}
+              disabled={!!planStale}
+              aria-describedby={planStale ? 'plan-stale-reason' : undefined}
               onClick={() =>
                 setSheet({ kind: 'estimate-decline', version: d.version, total: d.total_paise })
               }
@@ -234,7 +271,13 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
         ) : (
           <ul className={styles.people}>{open.map(row)}</ul>
         )}
+        {planStale ? (
+          <p id="plan-stale-reason" className={styles.muted} data-testid="decision-plan-stale">
+            {ESTIMATE_COPY.planChangedBody(first)}
+          </p>
+        ) : null}
       </section>
+      <JobEstimate project={project} planStale={state.planStale} refresh={refresh} />
 
       <ApprovalSheet
         open={sheet?.kind === 'estimate-accept'}

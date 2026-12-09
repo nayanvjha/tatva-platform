@@ -1557,3 +1557,31 @@ describe('MVP-T16: the homeowner decides an estimate from the web session', () =
       .expect(401);
   });
 });
+
+describe('MVP-T28: the homeowner reads the estimate on the web', () => {
+  it('reads every version and its plan staleness with the cookie; others are refused', async () => {
+    await setWebSignin(h, true);
+    const { project } = await sentProject();
+    const web = await webOf(ho);
+    const get = (path: string, cookie: string) =>
+      request(server()).get(`${API}/projects/${project.id}${path}`).set('Cookie', cookie);
+    const list = EstimateList.parse((await get('/estimates', web.cookie).expect(200)).body);
+    expect(list.data.map((e) => [e.version, e.status])).toEqual([[1, 'sent']]);
+    const v1 = Estimate.parse((await get('/estimates/1', web.cookie).expect(200)).body);
+    expect(v1.lines).toHaveLength(1);
+    // Not filled from a plan: never stale, so the web page leaves Accept on.
+    const st = EstimateStaleness.parse(
+      (await get('/estimates/1/staleness', web.cookie).expect(200)).body,
+    );
+    expect(st).toMatchObject({ stale: false, reason: null });
+    // A stranger on the web reads nothing of it (the module's own 404).
+    const stranger = await webOf(strangerHo);
+    expect(err(await get('/estimates/1/staleness', stranger.cookie).expect(404)).code).toBe(
+      'NOT_FOUND',
+    );
+    await get('/estimates', stranger.cookie).expect(404);
+    // With the web switch off the cookie is not a session on the staleness read either.
+    await setWebSignin(h, false);
+    await get('/estimates/1/staleness', web.cookie).expect(401);
+  });
+});

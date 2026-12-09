@@ -541,8 +541,12 @@ export class ProjectRecordController {
     return this.projects.getEstimate(actor, id, v);
   }
 
-  /** Scenario 2 W3.07: has the plan changed since this version was filled from it? */
+  /**
+   * Scenario 2 W3.07: has the plan changed since this version was filled from it? MVP-T28: the web
+   * member session reads it too, so the web estimate page disables Accept as the phone does.
+   */
   @Get('projects/:id/estimates/:v/staleness')
+  @WebSession()
   @Access(READ)
   staleness(
     @CurrentUser() actor: UserActor,
