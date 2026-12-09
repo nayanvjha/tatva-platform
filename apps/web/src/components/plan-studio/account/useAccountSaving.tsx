@@ -81,6 +81,8 @@ export function useAccountSaving(input: {
   dialogs: ReactNode;
   /** BF-140: the plan's id in the account while signed in and linked, else null (browser only). */
   accountPlanId: string | null;
+  /** MVP-T18: the home project of the linked account plan, for the requirement list chip. */
+  projectId: string | null;
   /** BF-140: "Save to my account" (sign in first when needed). */
   startSave: () => void;
   /** BF-141: the account has not got the latest change yet (a review asks "Save this version first"). */
@@ -236,6 +238,7 @@ export function useAccountSaving(input: {
       notices: null,
       dialogs: null,
       accountPlanId: null,
+      projectId: null,
       unsaved: false,
       saveNow: () => {},
       startSave,
@@ -392,6 +395,8 @@ export function useAccountSaving(input: {
     notices,
     dialogs,
     accountPlanId: link && me ? link.moved_to : null,
+    // MVP-T18: the home project this account plan belongs to (for the requirement list chip).
+    projectId: link && me ? (link.project_id ?? null) : null,
     startSave,
     unsaved: Boolean(link && me) && state.kind !== 'saved' && state.kind !== 'idle',
     saveNow: () => syncRef.current?.saveNow(),

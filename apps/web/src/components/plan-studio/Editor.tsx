@@ -150,6 +150,7 @@ import { VastuSettings } from './VastuSettings';
 import { useConversationLayout } from './conversation/Conversation';
 import { SIMPLE_SAVE_TEXT } from './SimpleTopBar';
 import type { ProjectMenuEntry } from './ProjectMenu';
+import { REQUIREMENT_CHIP, requirementListHref } from './requirement-chip';
 import { CommentsPanel, COMMENT_COPY, useCommentCount } from './share/CommentsPanel';
 import { ShareDialog } from './share/ShareDialog';
 import { AskReviewDialog, OpenRequests, ReviewLine, useReviews } from './review/ReviewPieces';
@@ -2055,6 +2056,16 @@ export function Editor({
       account.saveText ??
       (saved === 'Saving' ? SIMPLE_SAVE_TEXT.saving : saveFailed ? saved : SIMPLE_SAVE_TEXT.saved);
     const projectEntries: ProjectMenuEntry[] = [
+      ...(account.projectId
+        ? [
+            {
+              id: 'requirements',
+              label: REQUIREMENT_CHIP,
+              onSelect: () =>
+                window.location.assign(requirementListHref(account.projectId as string)),
+            },
+          ]
+        : []),
       {
         id: 'download',
         label: SAVE_COPY['menu.download'],
@@ -2231,6 +2242,16 @@ export function Editor({
         >
           {OUTPUT_LEVEL_LABELS[planLevel]}
         </span>
+        {account.projectId ? (
+          // MVP-T18: the project's requirement list (Met, Open, Conflict), not the plan's brief.
+          <a
+            className={styles.badge}
+            href={requirementListHref(account.projectId)}
+            data-testid="requirements-chip"
+          >
+            {REQUIREMENT_CHIP}
+          </a>
+        ) : null}
         <span className={styles.saved} role="status" title={SAVE_COPY['save.explain']}>
           {account.saveText ?? saved}
         </span>

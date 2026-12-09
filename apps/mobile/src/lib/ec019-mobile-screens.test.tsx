@@ -574,6 +574,68 @@ describe('EC-J-06 a home project on the phone', () => {
     max: 100,
   });
 
+  it('MVP-T18: shows the requirement list in words; the owner confirms a wish and takes it back', async () => {
+    let confirmed = false;
+    const wish = (on: boolean) => ({
+      key: 'wish:reading',
+      label: 'A sunny reading corner',
+      status: on ? 'met' : 'open',
+      reason: on ? 'Confirmed by Asha' : 'The plan cannot show this; a person confirms it',
+      evidence: on
+        ? { kind: 'person_confirmed', version: 3, by: 'Asha', at: '2026-12-09T06:00:00.000Z' }
+        : null,
+      assumed: false,
+      confirmable: true,
+      options: [],
+    });
+    const list = () => ({
+      plan_id: '00000000-0000-4000-8000-0000000000aa',
+      version: 3,
+      rows: [
+        {
+          key: 'bedrooms',
+          label: '3 bedrooms',
+          status: 'met',
+          reason: 'The plan has 3 bedrooms',
+          evidence: { kind: 'check', check: 'bedrooms', version: 3, observed: 3 },
+          assumed: false,
+          confirmable: false,
+          options: [],
+        },
+        wish(confirmed),
+      ],
+    });
+    serve({
+      [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
+      [`/home-projects/${HP}/steps`]: () => Promise.resolve(steps(false)),
+      [`/home-projects/${HP}/requirements`]: () => Promise.resolve(list()),
+      [`POST /home-projects/${HP}/requirements/confirmations`]: () => {
+        confirmed = true;
+        return Promise.resolve(wish(true));
+      },
+      [`DELETE /home-projects/${HP}/requirements/confirmations/wish%3Areading`]: () => {
+        confirmed = false;
+        return Promise.resolve(undefined);
+      },
+    });
+    show(<HomeProjectScreen id={HP} name="TEST Home" />);
+    await flush();
+    expect(screen.getByText('What the plan delivers')).toBeTruthy();
+    expect(screen.getByText('Met: 3 bedrooms. The plan has 3 bedrooms.')).toBeTruthy();
+    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'It is in the plan' }));
+    const post = mockRequest.mock.calls.find(
+      ([p, o]) => o?.method === 'POST' && p.endsWith('/requirements/confirmations'),
+    );
+    expect(post?.[1]?.body).toEqual({ key: 'wish:reading', version: 3 });
+    await flush();
+    expect(screen.getByText(/^Met: A sunny reading corner\./)).toBeTruthy();
+    await press(screen.getByRole('button', { name: 'Take back' }));
+    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(true);
+    await flush();
+    expect(screen.getByText(/^Open: A sunny reading corner\./)).toBeTruthy();
+  });
+
   it('lists the people and lets the owner tick a step', async () => {
     serve({
       [`/home-projects/${HP}/people`]: () => Promise.resolve(people),
