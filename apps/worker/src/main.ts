@@ -1,6 +1,11 @@
 import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
-import { parseSmsTemplates, smsAppLink } from '@tatva/core';
+import {
+  parseSmsTemplates,
+  scrubReportBreadcrumb,
+  scrubReportEvent,
+  smsAppLink,
+} from '@tatva/core';
 import { createDb, runSpineIntegrityReport } from '@tatva/db';
 import {
   CATALOGUE_INGEST_JOB,
@@ -186,6 +191,10 @@ async function main(): Promise<void> {
       environment: env.APP_ENV,
       release: env.RELEASE,
       sendDefaultPii: false,
+      tracesSampleRate: 0,
+      // MVP-T30: the same scrubbing as the API and the phone.
+      beforeSend: (event) => scrubReportEvent(event),
+      beforeBreadcrumb: (b) => scrubReportBreadcrumb(b),
     });
   }
 
