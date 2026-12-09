@@ -24,6 +24,48 @@ export const TAB_WORDS: Record<CanvasImportTab, string> = {
   boards: 'Boards',
 };
 
+/** MVP-T14: the failure the server gave for a placement, or null when it was placed. */
+export type PlaceFailure = { code: string; details: Record<string, unknown> } | null;
+
+const KIND_WORDS: Record<string, string> = {
+  idea: 'This idea',
+  library_design: 'This library design',
+  ai_design: 'This Tatva AI design',
+  post: 'This post',
+  product: 'This product',
+};
+
+/** MVP-T14: words for a refused placement, by what went wrong, never one message for every case. */
+export function importFailureWords(failure: NonNullable<PlaceFailure>): string {
+  const d = failure.details;
+  switch (failure.code) {
+    case 'BOARD_ITEM_KIND_UNAVAILABLE': {
+      const who = (typeof d.kind === 'string' && KIND_WORDS[d.kind]) || 'This board item';
+      return d.reason === 'unavailable'
+        ? `${who} is no longer available, so it cannot be added.`
+        : `${who} has nothing that can go on the canvas yet.`;
+    }
+    case 'NETWORK':
+      return 'You seem to be offline. Check the connection and try again.';
+    case 'NOT_FOUND':
+      return 'That is no longer available. It may have been removed.';
+    case 'INVALID_STATE':
+      return d.reason === 'already_placed'
+        ? 'That picture is already on this canvas.'
+        : 'That cannot be added right now.';
+    case 'VALIDATION_FAILED':
+      return 'That picture does not have enough colours for a palette.';
+    case 'FEATURE_OFF':
+      return 'Adding from here is switched off for now.';
+    default:
+      return 'That could not be added. Try again.';
+  }
+}
+
+/** MVP-T14: a plan with no walls and no rooms has nothing to draw. */
+export const planHasDrawing = (scene: { walls: unknown[]; rooms: unknown[] }) =>
+  scene.walls.length > 0 || scene.rooms.length > 0;
+
 export function importTabs(interior: boolean, inProject: boolean): CanvasImportTab[] {
   const base: CanvasImportTab[] = ['uploads', ...(inProject ? (['project_assets'] as const) : [])];
   return interior ? ['collections', 'studio', ...base, 'catalogue', 'plans', 'boards'] : base;
@@ -71,7 +113,7 @@ export function ImportPanel({
   interior: boolean;
   inProject: boolean;
   where: () => { x: number; y: number };
-  place: (body: CanvasImport) => Promise<boolean>;
+  place: (body: CanvasImport) => Promise<PlaceFailure>;
   onClose: () => void;
 }) {
   const tabs = importTabs(interior, inProject);
@@ -98,19 +140,20 @@ export function ImportPanel({
     if (c.source === 'plan') {
       setNote('Drawing the plan');
       const plan = await readPlan(c.id);
-      const png = plan.ok ? await planSnapshotPng(plan.data.scene) : null;
+      if (!plan.ok) return setNote(importFailureWords(plan));
+      if (!planHasDrawing(plan.data.scene))
+        return setNote(
+          'This plan has nothing drawn yet. Draw its walls in Plan Studio, then add it.',
+        );
+      const png = await planSnapshotPng(plan.data.scene);
       planFile = png ? ((await uploadCanvasAsset(png)) ?? undefined) : undefined;
       if (!planFile) return setNote('The plan could not be added. Try again.');
     }
     const body = importBody(c, where(), planFile);
     if (!body) return;
-    const ok = await place(body);
-    setNote(
-      ok
-        ? `${c.title || TAB_WORDS[tab]} added.`
-        : 'That could not be added. It may no longer be available.',
-    );
-    if (ok) webEvent('canvas_import_used', { tab });
+    const failure = await place(body);
+    setNote(failure ? importFailureWords(failure) : `${c.title || TAB_WORDS[tab]} added.`);
+    if (!failure) webEvent('canvas_import_used', { tab });
   };
 
   return (

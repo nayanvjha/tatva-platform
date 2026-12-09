@@ -124,7 +124,7 @@ export function BoardBriefPanel({
   /** W2.04: `features.plan_studio`; off hides Plan this. */
   planThis?: boolean;
   /** Places an import on the canvas (the editor's import path, one undo step). */
-  place?: (body: CanvasImport) => Promise<boolean>;
+  place?: (body: CanvasImport) => Promise<unknown>;
   where?: () => { x: number; y: number };
   pollMs?: number;
 }) {

@@ -799,15 +799,36 @@ export class CanvasDocumentsService {
         };
       }
       case 'board_item': {
+        // MVP-T14: every board item kind. Ideas and library designs go through their eligible views
+        // (a taken-down or expired source is refused, never placed) and carry their credit, locked;
+        // a Tatva AI design is marked made with Tatva AI; notes and labels become notes. A kind with
+        // nothing to place answers BOARD_ITEM_KIND_UNAVAILABLE with the kind, so the screen can say why.
         const [b] = (await this.db.execute(sql`
-          SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.product_id
+          SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.label_text, i.product_id,
+                 nullif(i.snapshot->>'professional_name', '') AS pro_name,
+                 i.portfolio_image_id IS NOT NULL AS has_idea, ie.file_id AS idea_file,
+                 i.ai_run_output_id IS NOT NULL AS has_ai, o.file_id AS ai_file,
+                 i.studio_design_id IS NOT NULL AS has_design, lde.file_id AS design_file,
+                 lde.attribution_text AS design_credit
             FROM board_items i JOIN boards b ON b.id = i.board_id
+            LEFT JOIN ideas_eligible ie ON ie.idea_id = i.portfolio_image_id
+            LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
+            LEFT JOIN library_designs_eligible lde ON lde.design_id = i.studio_design_id
            WHERE i.id = ${body.item_id} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL`)) as unknown as {
           kind: string;
           file_id: string | null;
           swatch: unknown;
           note_text: string | null;
+          label_text: string | null;
           product_id: string | null;
+          pro_name: string | null;
+          has_idea: boolean;
+          idea_file: string | null;
+          has_ai: boolean;
+          ai_file: string | null;
+          has_design: boolean;
+          design_file: string | null;
+          design_credit: string | null;
         }[];
         if (!b) throw new ApiError('NOT_FOUND');
         const sw = json<{ hex?: string; name?: string } | null>(b.swatch);
@@ -832,22 +853,60 @@ export class CanvasDocumentsService {
             y: body.y,
             parent_id: body.parent_id,
           });
-        if (b.file_id)
+        const from = {
+          board_item_id: body.item_id,
+          source: { kind: 'board_item', id: body.item_id },
+        };
+        const credited = (credit: string | null) =>
+          credit ? { credit: credit.slice(0, 300), credit_locked: true } : {};
+        if (b.has_idea) {
+          if (!b.idea_file)
+            throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', {
+              kind: b.kind,
+              reason: 'unavailable',
+            });
           return {
             elements: [
-              await image(b.file_id, {
-                board_item_id: body.item_id,
-                source: { kind: 'board_item', id: body.item_id },
-              }),
+              await image(b.idea_file, { ...from, caption: true, ...credited(b.pro_name) }),
             ],
-            trusted: [b.file_id],
+            trusted: [b.idea_file],
           };
-        if (b.note_text)
+        }
+        if (b.has_design) {
+          if (!b.design_file)
+            throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', {
+              kind: b.kind,
+              reason: 'unavailable',
+            });
           return {
-            elements: [{ ...at, type: 'sticky', w: 200, h: 200, props: { text: b.note_text } }],
+            elements: [
+              await image(b.design_file, { ...from, caption: true, ...credited(b.design_credit) }),
+            ],
+            trusted: [b.design_file],
+          };
+        }
+        if (b.has_ai) {
+          if (!b.ai_file)
+            throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', {
+              kind: b.kind,
+              reason: 'unavailable',
+            });
+          return {
+            elements: [await image(b.ai_file, { ...from, made_with_ai: true })],
+            trusted: [b.ai_file],
+          };
+        }
+        if (b.file_id) return { elements: [await image(b.file_id, from)], trusted: [b.file_id] };
+        const text = b.note_text ?? b.label_text;
+        if (text)
+          return {
+            elements: [{ ...at, type: 'sticky', w: 200, h: 200, props: { text } }],
             trusted: [],
           };
-        throw new ApiError('NOT_FOUND');
+        throw new ApiError('BOARD_ITEM_KIND_UNAVAILABLE', {
+          kind: b.kind,
+          reason: 'not_supported',
+        });
       }
       case 'catalogue_product': {
         const [p] = (await this.db.execute(sql`
@@ -1137,8 +1196,14 @@ export class CanvasDocumentsService {
     } else if (tab === 'boards') {
       source = 'board_item';
       rows = (await this.db.execute(sql`
-        SELECT i.id, coalesce(i.label_text, i.note_text, i.snapshot->>'title', b.name) AS title, i.file_id, i.swatch->>'hex' AS hex, NULL AS credit, b.made_with_ai
+        SELECT i.id, coalesce(i.label_text, i.note_text, i.snapshot->>'title', b.name) AS title,
+               coalesce(i.file_id, ie.file_id, lde.file_id, o.file_id) AS file_id, i.swatch->>'hex' AS hex,
+               coalesce(lde.attribution_text, CASE WHEN ie.file_id IS NOT NULL THEN nullif(i.snapshot->>'professional_name', '') END) AS credit,
+               (b.made_with_ai OR i.ai_run_output_id IS NOT NULL) AS made_with_ai
           FROM board_items i JOIN boards b ON b.id = i.board_id
+          LEFT JOIN ideas_eligible ie ON ie.idea_id = i.portfolio_image_id
+          LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
+          LEFT JOIN library_designs_eligible lde ON lde.design_id = i.studio_design_id
          WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
          ORDER BY b.last_edited_at DESC, i.sort_order LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'catalogue') {

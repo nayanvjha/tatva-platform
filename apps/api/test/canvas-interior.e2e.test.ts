@@ -7,6 +7,7 @@ import {
   HomeProjectDetail,
   SpineProjectList,
 } from '@tatva/contracts';
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -191,6 +192,101 @@ describe('sources', () => {
         y: 0,
       })
       .expect(404);
+  });
+
+  it('MVP-T14: every board item kind places with its picture and credit, or a clear refusal', async () => {
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner.userId}, 'Every kind') RETURNING id`;
+    const item = async (kind: string, cols: Record<string, unknown> = {}) => {
+      const [i] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO board_items (board_id, kind, added_by_user_id, note_text, label_text, file_id, studio_design_id)
+        VALUES (${b!.id}, ${kind}::board_item_kind, ${owner.userId}, ${(cols.note as string) ?? null},
+                ${(cols.label as string) ?? null}, ${(cols.file as string) ?? null}, ${(cols.design as string) ?? null})
+        RETURNING id`;
+      return i!.id;
+    };
+    const place = (id: string) =>
+      as(owner.token).post(`/canvas/documents/${doc}/import`, {
+        source: 'board_item',
+        item_id: id,
+        x: 0,
+        y: 0,
+      });
+    // An own photo: an image that keeps where it came from.
+    const photoFile = await file(owner.userId, 'board_photo');
+    const photo = await item('own_photo', { file: photoFile });
+    expect(CanvasOpResult.parse((await place(photo).expect(201)).body).elements[0]).toMatchObject({
+      type: 'image',
+      props: { file_id: photoFile, source: { kind: 'board_item', id: photo } },
+    });
+    // A note and a label become notes on the canvas.
+    for (const [kind, cols, text] of [
+      ['note', { note: 'Warm light in the evening' }, 'Warm light in the evening'],
+      ['label', { label: 'Kitchen' }, 'Kitchen'],
+    ] as const) {
+      const id = await item(kind, cols);
+      expect(CanvasOpResult.parse((await place(id).expect(201)).body).elements[0]).toMatchObject({
+        type: 'sticky',
+        props: { text },
+      });
+    }
+    // A library design: its picture with its licence credit, locked.
+    const [src] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial T14') RETURNING id`;
+    const [lic] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_display, allowed_commercial,
+                                    allowed_edit, attribution_required, attribution_text, starts_at, review_due_at)
+      VALUES (${src!.id}, 'tatva-assignment', 'Tatva Environment', true, true, false, true,
+              'Photo: Tatva Environment', now() - interval '1 day', now() + interval '180 days')
+      RETURNING id`;
+    const lf = randomUUID();
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, scan_status,
+                         moderation_status, exif_stripped, upload_completed_at, source_kind, rights, variants)
+      VALUES (${lf}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${`files/${lf}/original.jpg`}, 'image/jpeg', 1000,
+              2400, 1600, 'clean', 'approved', true, now(), 'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+              ${JSON.stringify({ display: `files/${lf}/display.jpg` })}::jsonb)`;
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
+      VALUES ('licensed', ${lf}, (SELECT id FROM studio_categories WHERE slug = 'modular-kitchens'), 'Sage kitchen',
+              '{"label":"tatva_editorial"}'::jsonb, 'published', now())
+      RETURNING id`;
+    await h.db.sql`
+      INSERT INTO library_assets (status, source_id, licence_id, file_id, title, category_id, checklist,
+                                  studio_design_id, published_at)
+      VALUES ('published', ${src!.id}, ${lic!.id}, ${lf}, 'Sage kitchen',
+              (SELECT id FROM studio_categories WHERE slug = 'modular-kitchens'), '{}'::jsonb, ${d!.id}, now())`;
+    const design = await item('library_design', { design: d!.id });
+    expect(CanvasOpResult.parse((await place(design).expect(201)).body).elements[0]).toMatchObject({
+      type: 'image',
+      props: { file_id: lf, credit: 'Photo: Tatva Environment', credit_locked: true },
+    });
+    // The import list shows its picture and credit too.
+    const list = CanvasImportList.parse(
+      (
+        await as(owner.token)
+          .get(`/canvas/documents/${doc}/import-candidates?tab=boards`)
+          .expect(200)
+      ).body,
+    );
+    expect(list.data.find((c) => c.id === design)).toMatchObject({
+      file_id: lf,
+      credit: 'Photo: Tatva Environment',
+    });
+    // Once the design expires from the library, it is refused with the kind, never placed.
+    await h.db.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE studio_design_id = ${d!.id}`;
+    const gone = await place(design).expect(422);
+    expect(codeOf(gone.body)).toBe('BOARD_ITEM_KIND_UNAVAILABLE');
+    expect((gone.body as { error: { details?: unknown } }).error.details).toMatchObject({
+      kind: 'library_design',
+      reason: 'unavailable',
+    });
+    // An item with nothing to place says so.
+    const empty = await place(await item('idea')).expect(422);
+    expect((empty.body as { error: { details?: unknown } }).error.details).toMatchObject({
+      kind: 'idea',
+      reason: 'not_supported',
+    });
   });
 
   it('a palette from a picture places 3 to 7 named swatches; too few colours is refused', async () => {
