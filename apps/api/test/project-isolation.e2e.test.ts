@@ -184,8 +184,11 @@ describe('project isolation: A parent ids with B child ids', () => {
 describe('sessions (MVP-T32.01)', () => {
   it('a member session past its expiry answers 401 SESSION_EXPIRED', async () => {
     await as(late.token).get('/me').expect(200);
-    await h.db
-      .sql`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE user_id = ${late.userId}`;
+    // sessions_expiry_ck needs expires_at > created_at, so the row is moved back an hour first.
+    await h.db.sql`
+      UPDATE sessions
+         SET created_at = now() - interval '1 hour', expires_at = now() - interval '1 second'
+       WHERE user_id = ${late.userId}`;
     // The resolved-session cache would otherwise serve the old expiry for up to five minutes.
     await h.valkey.flushdb();
     const r = await as(late.token).get('/me');
