@@ -248,7 +248,9 @@ function echo(guides: Map<string, Uint8Array>): AiProvider {
   });
 }
 
-describe('IE-M5 step 2: the arm runner', () => {
+// Each test runs whole arms over the corpus with the fake adapter (about 1 to 4 s on a laptop, over
+// 5 s on a shared CI runner, which is vitest's default). The assertions are unchanged.
+describe('IE-M5 step 2: the arm runner', { timeout: 30_000 }, () => {
   it('produces a well-formed report with the fake adapter; D is skipped; no pass mark', async () => {
     const report = await runArms({
       provider: new FakeAdapter(),
