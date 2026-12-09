@@ -274,7 +274,8 @@ describe('sources', () => {
       credit: 'Photo: Tatva Environment',
     });
     // Once the design expires from the library, it is refused with the kind, never placed.
-    await h.db.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE studio_design_id = ${d!.id}`;
+    await h.db
+      .sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE studio_design_id = ${d!.id}`;
     const gone = await place(design).expect(422);
     expect(codeOf(gone.body)).toBe('BOARD_ITEM_KIND_UNAVAILABLE');
     expect((gone.body as { error: { details?: unknown } }).error.details).toMatchObject({
