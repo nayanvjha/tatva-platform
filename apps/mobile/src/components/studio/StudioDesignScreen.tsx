@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
-import { tileUri } from '@/lib/ideas';
+import { makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { studioApi, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -102,6 +102,8 @@ export function StudioDesignScreen({ id }: { id: string }) {
     ProfessionalProfile,
   );
   const prof = profile.data;
+  // MVP-T2-4: the verified line only while the maker is verified now (C-02's rule).
+  const verifiedNow = makerVerifiedNow(pro?.verified, profile.status, profile.fromCache);
   // D-TC-16: "Message {first}" opens M-03 with this design as the origin.
   const message = useMessageAction(first, `/studio/${id}`, {
     slug: pro?.slug ?? null,
@@ -318,8 +320,9 @@ export function StudioDesignScreen({ id }: { id: string }) {
             sample={d.idea.is_sample}
             checks={prof?.verification.checks ?? null}
             verifiedAt={prof?.verification.verified_at ?? null}
+            verified={verifiedNow}
             onFacts={
-              prof
+              prof && verifiedNow
                 ? () => {
                     track(
                       'verification_facts_opened',

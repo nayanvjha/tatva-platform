@@ -424,6 +424,50 @@ describe('ideas (MB-4)', () => {
     // Guests and other members still see it.
     expect((await feedAll()).map((i) => i.id)).toContain(eligible.images[0]);
   });
+  it('MVP-T2-4. drops a professional whose verification lapsed after publishing from every Ideas read', async () => {
+    const lapsed = await work('Lapsed Pro');
+    const id = lapsed.images[0]!;
+    // A room no other photo in this file uses, so the filtered read is a real match before the lapse.
+    await h.db.sql`UPDATE portfolio_images SET room_type = 'pooja' WHERE id = ${id}`;
+    const setOrder = (enabled: boolean) =>
+      h.db
+        .sql`UPDATE settings SET value = ${JSON.stringify({ enabled, refresh_seconds: 300 })}::jsonb
+                WHERE key = 'ideas.feed_order'`;
+    // Verified now: shown, and the item says so.
+    const before = (await feedAll()).find((i) => i.id === id);
+    expect(before?.professional.verified).toBe(true);
+    expect((await feedAll(`${IDEAS}?room=pooja`)).map((i) => i.id)).toEqual([id]);
+    const slug = before!.professional.slug;
+    await guest(`/api/v1/professionals/${slug}`).expect(200);
+    // The materialised order keys still hold the photo after the lapse (a stale row).
+    await h.db.sql`SELECT refresh_ideas_feed_order()`;
+    await h.db.sql`UPDATE professionals SET verification_status = 'suspended'
+                   WHERE id = ${before!.professional.id}`;
+    try {
+      for (const order of [false, true]) {
+        await setOrder(order);
+        const plain = new Set((await feedAll()).map((i) => i.id));
+        const filtered = new Set((await feedAll(`${IDEAS}?room=pooja`)).map((i) => i.id));
+        expect({ order, plain: plain.has(id), filtered: filtered.has(id) }).toEqual({
+          order,
+          plain: false,
+          filtered: false,
+        });
+        // Every item still served carries a verified-now professional (the one badge rule).
+        for (const idea of await feedAll()) expect(idea.professional.verified).toBe(true);
+      }
+      expect(errorOf((await guest(`${IDEAS}/${id}`).expect(404)).body).code).toBe('IDEA_NOT_FOUND');
+      await guest(`${IDEAS}/${id}/related`).expect(404);
+      // The maker's public profile answers "not found", so the phone drops its verified line.
+      await guest(`/api/v1/professionals/${slug}`).expect(404);
+    } finally {
+      await setOrder(false);
+      // Out of the other tests' way: verified again, with the project kept out of Ideas.
+      await h.db.sql`UPDATE professionals SET verification_status = 'verified'
+                     WHERE id = ${before!.professional.id}`;
+      await k.kit.patch(lapsed.pro.token, lapsed.project.id, { show_in_ideas: false }).expect(200);
+    }
+  });
 });
 
 describe('portfolio Ideas tagging (MB-4)', () => {

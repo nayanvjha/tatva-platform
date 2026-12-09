@@ -573,12 +573,12 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'community',
-    title: 'Community posts',
+    title: 'Community member controls',
     area: 'Design Studio',
     brief: false,
     built: true,
     backing: [feature('community')],
-    note: 'features.community.',
+    note: 'features.community. Member posts are not built (MVP-T2-4): this switch carries only Interests and "Not for me". Off hides both, and the Interests screen sends a direct link back to Account.',
   },
   {
     id: 'portfolio_pairing',
