@@ -78,7 +78,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // IE-M4 adds the two /admin/ai/knowledge/relations routes (list, review).
     // Scenario 2 W3.01 adds the two colour code routes (list, add).
     // Scenario 2 W4.01 adds the overdue issues list (row 115).
-    expect(staffRoutes().length).toBe(208);
+    // MVP-T34 adds the weekly KPI funnel read (row 116).
+    expect(staffRoutes().length).toBe(209);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

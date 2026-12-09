@@ -17,6 +17,8 @@ import {
   AdminJobFailureQuery,
   type AdminProviderHealth,
   type AdminQueues,
+  type AdminWeeklyKpi,
+  AdminWeeklyKpiQuery,
 } from '@tatva/contracts';
 import { ApiError } from '../../common/errors/api-error';
 import { rolesFor } from '@tatva/core';
@@ -49,6 +51,15 @@ export class AdminConsoleController {
   @Header('Cache-Control', 'no-store')
   spend(): Promise<AdminAiSpend> {
     return this.console_.spend();
+  }
+
+  /** MVP-T34: the weekly funnel counts behind the console's KPI export (Ops; counts only). */
+  @Get('kpi/weekly')
+  @staff('GET', '/admin/kpi/weekly')
+  @RateLimit(L_QUEUES)
+  @Header('Cache-Control', 'no-store')
+  weeklyKpi(@Query(new ZodPipe(AdminWeeklyKpiQuery)) q: AdminWeeklyKpiQuery): Promise<AdminWeeklyKpi> {
+    return this.console_.weeklyKpi(q.weeks ?? 8);
   }
 
   @Get('ops/queues')
