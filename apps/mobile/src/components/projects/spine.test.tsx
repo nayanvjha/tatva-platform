@@ -9,6 +9,8 @@ import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
 import { flush, wrap } from '../project-record/testing';
+import { Text } from '../Text';
+import { boardProjectRows, useBoardToProject } from './SaveToProject';
 import { SpineLibraryScreen, SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
 /** G-10: the phone project spine screens (HP-01 to HP-03) in each state, against fixtures. */
@@ -242,5 +244,84 @@ describe('HP-03 Library', () => {
     wrap(<SpineLibraryScreen />);
     await flush();
     expect(screen.getByText('Your library is empty')).toBeTruthy();
+  });
+});
+
+describe('MVP-T15 a board in a home project', () => {
+  const BOARD = '00000000-0000-4000-8000-0000000000c1';
+  const P2 = '00000000-0000-4000-8000-0000000000a2';
+  const boardAsset = asset({
+    id: '00000000-0000-4000-8000-0000000000b9',
+    kind: 'board',
+    ref_id: BOARD,
+  });
+
+  it('lists only projects the member can edit, each with the board asset when it is there', async () => {
+    const rows = await boardProjectRows(BOARD, {
+      projects: () =>
+        Promise.resolve({
+          data: [
+            project(),
+            project({ id: P2, name: 'Parents home', role: 'editor' }),
+            project({ id: '00000000-0000-4000-8000-0000000000a3', role: 'viewer' }),
+            project({ id: '00000000-0000-4000-8000-0000000000a4', invite_id: 'x' }),
+          ],
+        }),
+      assets: (id: string) => Promise.resolve(list(id === PID ? [boardAsset] : [asset()])),
+    });
+    expect(rows.map((r) => [r.project.id, r.assetId])).toEqual([
+      [PID, boardAsset.id],
+      [P2, null],
+    ]);
+  });
+
+  function Harness() {
+    const t = useBoardToProject(BOARD);
+    return (
+      <>
+        <Text onPress={t.open}>open</Text>
+        {t.sheet}
+      </>
+    );
+  }
+
+  it('adds the board to a project with one keyed request, and takes it out of another', async () => {
+    let attached = false;
+    mockRequest.mockImplementation((path, opts) => {
+      const answer = (): unknown => {
+        if (path === '/me/projects')
+          return { data: [project(), project({ id: P2, name: 'Parents home' })] };
+        if (path.startsWith(`/home-projects/${PID}/assets?`)) return list([boardAsset]);
+        if (path.startsWith(`/home-projects/${P2}/assets?`))
+          return list(attached ? [asset({ ...boardAsset, project_id: P2 })] : []);
+        if (path === `/home-projects/${P2}/assets` && opts?.method === 'POST') {
+          attached = true;
+          return asset({ ...boardAsset, project_id: P2 });
+        }
+        if (path === `/home-projects/${PID}/assets/${boardAsset.id}` && opts?.method === 'DELETE')
+          return undefined;
+        throw new Error(`unexpected ${path}`);
+      };
+      return Promise.resolve().then(answer);
+    });
+    wrap(<Harness />);
+    fireEvent.press(screen.getByText('open'));
+    await flush();
+    expect(screen.getByText('In this project. Tap to take it out.')).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`board-project-${P2}`));
+    await flush();
+    const post = mockRequest.mock.calls.find(
+      ([p, o]) => p === `/home-projects/${P2}/assets` && o?.method === 'POST',
+    );
+    expect(post?.[1]?.body).toEqual({ kind: 'board', board_id: BOARD });
+    expect(screen.getByText('Added to Parents home.')).toBeTruthy();
+    fireEvent.press(screen.getByTestId(`board-project-${PID}`));
+    await flush();
+    expect(
+      mockRequest.mock.calls.some(
+        ([p, o]) => p === `/home-projects/${PID}/assets/${boardAsset.id}` && o?.method === 'DELETE',
+      ),
+    ).toBe(true);
+    expect(screen.getByText('Taken out of Our flat. The board itself is kept.')).toBeTruthy();
   });
 });

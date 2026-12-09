@@ -1,10 +1,10 @@
 import {
+  ProjectAsset,
   ProjectAssetList,
   ProjectMember,
   ProjectMemberList,
   SaveToProjectResult,
   SpineProjectList,
-  type ProjectAsset,
   type ProjectAssetKind,
   type ProjectAssetSource,
   type ProjectRole,
@@ -50,6 +50,22 @@ export const spineApi = {
       schema: NoContent,
       screenId: 'HP-02',
     }),
+  /** MVP-T15: a board the member owns, attached to a project they can edit (existing route). */
+  attachBoard: (projectId: string, boardId: string, key: string) =>
+    api.request(`/home-projects/${enc(projectId)}/assets`, {
+      method: 'POST',
+      body: { kind: 'board', board_id: boardId },
+      idempotencyKey: key,
+      schema: ProjectAsset,
+      screenId: 'B-02',
+    }),
+  /** MVP-T15: takes one asset (here a board) off the project; the board itself stays. */
+  removeAsset: (projectId: string, assetId: string) =>
+    api.request(`/home-projects/${enc(projectId)}/assets/${enc(assetId)}`, {
+      method: 'DELETE',
+      schema: NoContent,
+      screenId: 'B-02',
+    }),
   library: (q: string) =>
     api.request(`/me/library?${q}`, { schema: ProjectAssetList, screenId: 'HP-03' }),
   saveToProject: (itemId: string, projectId: string, key: string) =>
@@ -90,6 +106,14 @@ export const SPINE_COPY = {
   savedTo: (name: string) => `Saved to ${name}.`,
   alreadyIn: (name: string) => `Already in ${name}.`,
   pickProject: 'Save to which project?',
+  /** MVP-T15: a board in a home project. */
+  boardToProject: 'Add to a home project',
+  boardPick: 'Add this board to which project?',
+  boardIn: 'In this project. Tap to take it out.',
+  boardAdd: 'Tap to add',
+  boardAdded: (name: string) => `Added to ${name}.`,
+  boardRemoved: (name: string) => `Taken out of ${name}. The board itself is kept.`,
+  boardNoProject: 'You have no project you can add to yet.',
   noProjectToSave: 'You have no project to save into yet.',
   numberEnding: (last4: string) => `Number ending ${last4}`,
   invitedNotJoined: 'Invited, not joined yet',

@@ -55,3 +55,96 @@ export function useSaveToProject(itemId: string) {
   );
   return { open, sheet, note };
 }
+
+/** One project the member can edit, and the board's asset in it when it is already there. */
+export interface BoardProjectRow {
+  project: SpineProject;
+  assetId: string | null;
+}
+
+/** Finds the board's asset in each project (the same rows the project pages and the library read). */
+export async function boardProjectRows(
+  boardId: string,
+  read: Pick<typeof spineApi, 'projects' | 'assets'> = spineApi,
+): Promise<BoardProjectRow[]> {
+  const r = await read.projects();
+  const editable = r.data.filter(
+    (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
+  );
+  return Promise.all(
+    editable.map(async (project) => {
+      const list = await read.assets(project.id, 'kind=board&limit=60');
+      const hit = list.data.find((a) => a.ref_id === boardId);
+      return { project, assetId: hit?.id ?? null };
+    }),
+  );
+}
+
+/**
+ * MVP-T15: a board in a home project, from the board's own screen. The sheet lists the projects
+ * the member can edit, each saying whether the board is in it; a tap adds it (one key per tap, so
+ * a retry never adds twice) or takes it out (the board itself is kept). The project pages on the
+ * phone and the web, and the library, read the same project asset rows.
+ */
+export function useBoardToProject(boardId: string) {
+  const [visible, setVisible] = useState(false);
+  const [rows, setRows] = useState<BoardProjectRow[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const failed = 'That did not work. Try again.';
+
+  const load = () =>
+    boardProjectRows(boardId).then(setRows, () => {
+      setRows([]);
+      setNote(failed);
+    });
+  const open = () => {
+    setVisible(true);
+    setRows(null);
+    setNote(null);
+    void load();
+  };
+  const toggle = async (row: BoardProjectRow) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (row.assetId) {
+        await spineApi.removeAsset(row.project.id, row.assetId);
+        setNote(SPINE_COPY.boardRemoved(row.project.name));
+      } else {
+        await spineApi.attachBoard(row.project.id, boardId, uuidV4());
+        setNote(SPINE_COPY.boardAdded(row.project.name));
+      }
+      await load();
+    } catch {
+      setNote(failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sheet = (
+    <BottomSheet visible={visible} onClose={() => setVisible(false)} title={SPINE_COPY.boardPick}>
+      {rows === null ? <Text tone="secondary">Loading your projects</Text> : null}
+      {rows?.length === 0 && !note ? (
+        <Text tone="secondary">{SPINE_COPY.boardNoProject}</Text>
+      ) : null}
+      {note ? (
+        <Text tone="secondary" accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      ) : null}
+      {(rows ?? []).map((r) => (
+        <ListRow
+          key={r.project.id}
+          icon="project"
+          title={r.project.name}
+          supporting={r.assetId ? SPINE_COPY.boardIn : SPINE_COPY.boardAdd}
+          onPress={() => void toggle(r)}
+          testID={`board-project-${r.project.id}`}
+        />
+      ))}
+    </BottomSheet>
+  );
+  return { open, sheet, note };
+}

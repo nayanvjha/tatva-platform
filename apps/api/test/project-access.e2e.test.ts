@@ -464,6 +464,81 @@ describe('save to project from collections, rights and the library', () => {
   });
 });
 
+describe('MVP-T15: a board belongs to the home project', () => {
+  it('the owner attaches their board once; members read it; strangers and other people cannot', async () => {
+    await setFlag('features.boards', true);
+    const board = (
+      await as(owner.token).post('/boards', { name: 'Kitchen ideas' }, randomUUID()).expect(201)
+    ).body as { id: string };
+    // Someone else's board cannot be attached, even by an editor of the project.
+    expect(
+      codeOf(
+        (
+          await as(editor.token)
+            .post(
+              `/home-projects/${projectId}/assets`,
+              { kind: 'board', board_id: board.id },
+              randomUUID(),
+            )
+            .expect(404)
+        ).body,
+      ),
+    ).toBe('PROJECT_NOT_FOUND');
+    // A viewer may not add, and a stranger does not see the project.
+    await as(viewer.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(404);
+    await as(stranger.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(404);
+    const added = ProjectAsset.parse(
+      (
+        await as(owner.token)
+          .post(
+            `/home-projects/${projectId}/assets`,
+            { kind: 'board', board_id: board.id },
+            randomUUID(),
+          )
+          .expect(201)
+      ).body,
+    );
+    expect(added).toMatchObject({ kind: 'board', ref_id: board.id, title: 'Kitchen ideas' });
+    // Attaching again (a new key) returns the same row.
+    const again = await as(owner.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(200);
+    expect(again.body.id).toBe(added.id);
+    // Every member reads it in the project's boards; a stranger reads nothing.
+    for (const who of [owner, editor, commenter, viewer]) {
+      const list = ProjectAssetList.parse(
+        (await as(who.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+      );
+      expect(list.data.map((a) => a.ref_id)).toContain(board.id);
+    }
+    await as(stranger.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(404);
+    // Taking it out keeps the board.
+    await as(viewer.token).del(`/home-projects/${projectId}/assets/${added.id}`).expect(404);
+    await as(owner.token).del(`/home-projects/${projectId}/assets/${added.id}`).expect(204);
+    const after = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+    );
+    expect(after.data.map((a) => a.ref_id)).not.toContain(board.id);
+    await as(owner.token).get(`/boards/${board.id}`).expect(200);
+  });
+});
+
 describe('invitations, leaving and removal', () => {
   it('a number with no account keeps only a hash and four digits and attaches on sign-in', async () => {
     const pending = ProjectMember.parse((await invite(phoneOf(6), 'commenter').expect(201)).body);
