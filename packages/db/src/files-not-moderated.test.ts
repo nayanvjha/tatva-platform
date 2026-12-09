@@ -69,3 +69,32 @@ describe('files_not_moderated_ck (MVP-T8, 0127)', () => {
     }
   });
 });
+
+describe('files_public_clean_ck (0006, rechecked by MVP-T32.03)', () => {
+  it('refuses a public file that is not approved, scanned clean and stripped', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status, active_role) VALUES ('+919800032301', 'T32 owner', 'active', 'homeowner') RETURNING id`;
+    const insert = (key: string, moderation: string, scan: string, stripped: boolean) => temp.sql`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, source_kind,
+                         moderation_status, scan_status, exif_stripped)
+      VALUES (${u!.id}, 'portfolio', 'public', ${`incoming/t32-${key}`}, 'image/jpeg', 10, 'user_upload',
+              ${moderation}, ${scan}, ${stripped})`;
+    await expect(insert('pending', 'pending', 'clean', true)).rejects.toThrow(
+      /files_public_clean_ck/,
+    );
+    await expect(insert('na', 'not_applicable', 'clean', true)).rejects.toThrow(
+      /files_public_clean_ck|files_not_moderated_ck/,
+    );
+    await expect(insert('unscanned', 'approved', 'pending', true)).rejects.toThrow(
+      /files_public_clean_ck/,
+    );
+    await expect(insert('exif', 'approved', 'clean', false)).rejects.toThrow(
+      /files_public_clean_ck/,
+    );
+    await expect(insert('ok', 'approved', 'clean', true)).resolves.toBeDefined();
+    // An approved public file cannot later be moved back to pending while it stays public.
+    const update = temp.sql`
+      UPDATE files SET moderation_status = 'pending' WHERE storage_key = 'incoming/t32-ok'`;
+    await expect(update).rejects.toThrow(/files_public_clean_ck/);
+  });
+});
