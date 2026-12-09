@@ -366,6 +366,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       },
       // W4.01: snags and issues past their due date on every job (read only; support reads it too).
       {
+        href: '/projects',
+        label: 'Projects',
+        icon: 'checklist',
+        screen: 'ADM-T17-1',
+        phase: 'MVP-T17',
+        roles: ['ops', 'support'],
+      },
+      {
         href: '/projects/overdue-issues',
         label: 'Overdue snags',
         icon: 'repair',

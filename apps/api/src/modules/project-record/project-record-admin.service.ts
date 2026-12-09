@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  ADMIN_PROJECT_BROWSE_MAX,
   ADMIN_PROJECT_EVENTS_MAX,
+  type AdminProjectBrowse,
+  type AdminProjectBrowseQuery,
   type AdminOverdueIssueList,
   type AdminProjectEvent,
   type AdminProjectList,
@@ -209,6 +212,77 @@ export class ProjectRecordAdminService {
         events: events.map((e) => eventOf(e, row)),
         created_at: row.created_at,
         updated_at: row.updated_at,
+      };
+    });
+  }
+
+  /**
+   * MVP-T17: every job, newest first, filtered by status, area (the enquiry's locality) and the
+   * India date it was created (both ends included), paged by (created_at, id). Read only; audited
+   * `project.list` with the reason and the filters (never a name).
+   */
+  async browse(
+    staff: StaffActor,
+    q: AdminProjectBrowseQuery,
+    reason: string,
+  ): Promise<AdminProjectBrowse> {
+    if (q.created_from && q.created_to && q.created_from > q.created_to)
+      throw new ApiError('VALIDATION_FAILED', {
+        issues: [{ path: '$.created_to', rule: 'not_before_created_from' }],
+      });
+    let after: { at: string; id: string } | null = null;
+    if (q.cursor) {
+      const [at, cid] = Buffer.from(q.cursor, 'base64url').toString().split('|');
+      if (!at || !cid || Number.isNaN(Date.parse(at)) || !/^[0-9a-f-]{36}$/.test(cid))
+        throw new ApiError('VALIDATION_FAILED', { issues: [{ path: '$.cursor', rule: 'cursor' }] });
+      after = { at, id: cid };
+    }
+    const limit = q.limit ?? ADMIN_PROJECT_BROWSE_MAX;
+    const where = [
+      q.status ? sql`j.status = ${q.status}::project_status` : null,
+      q.locality_id ? sql`c.locality_id = ${q.locality_id}::uuid` : null,
+      q.created_from
+        ? sql`j.created_at >= (${q.created_from}::date::timestamp AT TIME ZONE 'Asia/Kolkata')`
+        : null,
+      q.created_to
+        ? sql`j.created_at < ((${q.created_to}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`
+        : null,
+      after ? sql`(j.created_at, j.id) < (${after.at}::timestamptz, ${after.id}::uuid)` : null,
+    ].filter((w) => w !== null);
+    return this.db.db.transaction(async (tx) => {
+      const rows = (await tx.execute(sql`
+        SELECT j.id, j.title, j.status::text AS status, l.name AS area,
+               ${sql.raw(isoSql('j.created_at'))} AS created_at,
+               ${sql.raw(isoSql('j.updated_at'))} AS updated_at,
+               j.created_at::text AS cursor_at
+          FROM projects j
+          JOIN conversations c ON c.id = j.conversation_id
+          LEFT JOIN localities l ON l.id = c.locality_id
+         ${where.length ? sql`WHERE ${sql.join(where, sql` AND `)}` : sql``}
+         ORDER BY j.created_at DESC, j.id DESC
+         LIMIT ${limit + 1}`)) as unknown as (AdminProjectBrowse['data'][number] & {
+        cursor_at: string;
+      })[];
+      const page = rows.slice(0, limit);
+      await this.audit.write(tx, {
+        actor: { actorType: 'staff', actorId: staff.staffId, reason },
+        action: 'project.list',
+        entityType: 'project',
+        entityId: null,
+        after: {
+          count: page.length,
+          filters: {
+            status: q.status ?? null,
+            locality_id: q.locality_id ?? null,
+            created_from: q.created_from ?? null,
+            created_to: q.created_to ?? null,
+          },
+        },
+      });
+      const last = rows.length > limit ? page[page.length - 1] : undefined;
+      return {
+        data: page.map(({ cursor_at: _c, ...r }) => r),
+        next_cursor: last ? Buffer.from(`${last.cursor_at}|${last.id}`).toString('base64url') : null,
       };
     });
   }

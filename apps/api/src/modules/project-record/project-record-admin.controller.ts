@@ -12,6 +12,8 @@ import {
 import {
   AdminJobHomeLinkBody,
   AdminOverdueIssueQuery,
+  AdminProjectBrowseQuery,
+  type AdminProjectBrowse,
   AdminProjectListQuery,
   type AdminOverdueIssueList,
   type AdminJobHomeLinkList,
@@ -71,6 +73,18 @@ export class ProjectRecordAdminController {
   ): Promise<AdminOverdueIssueList> {
     const query = new ZodPipe(AdminOverdueIssueQuery).transform(req.query);
     return this.service.overdueIssues(actor, query.cursor, reason);
+  }
+
+  /** MVP-T17: every job, filtered and paged, for the console's project list. */
+  @Get('browse')
+  @staff('/admin/projects/browse')
+  @Header('Cache-Control', 'no-store')
+  browse(
+    @CurrentStaff() actor: StaffActor,
+    @Req() req: Request,
+    @AccessReason() reason: string,
+  ): Promise<AdminProjectBrowse> {
+    return this.service.browse(actor, new ZodPipe(AdminProjectBrowseQuery).transform(req.query), reason);
   }
 
   /** W0.03: the spine integrity counts (`?since=` an instant: canvases without a project since then). */

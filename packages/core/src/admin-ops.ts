@@ -262,6 +262,17 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'none',
     audit: [],
   },
+  // MVP-T17: the console project list, every job with filters and paging. Every staff role reads
+  // it, as ADM-PR-01; it needs the access reason and is audited `project.list` like the per-enquiry
+  // list. Row 117 sits outside the 08 §5 numbering, like 101 to 116.
+  {
+    row: 117,
+    method: 'GET',
+    path: '/admin/projects/browse',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'AR',
+    audit: ['project.list'],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the
