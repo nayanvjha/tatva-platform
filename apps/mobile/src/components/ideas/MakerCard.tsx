@@ -11,7 +11,8 @@ import { IDEAS } from './copy';
  * The C-02 maker card (tatva-canvas `makerCard()`): Avatar 56, the name in title 3, "{business},
  * {trade}", the verified line as a dense list row that opens H-33, and View profile. The business
  * name and the checks come from the public profile; until it arrives the line reads "Verified by
- * Tatva" (every maker in Ideas is verified) and does not open anything.
+ * Tatva" (the idea read itself said the maker is verified now) and does not open anything. Once
+ * the profile answers "not found" (verification lapsed, MVP-T2-4) the line is gone.
  */
 export function MakerCard({
   name,
@@ -20,6 +21,7 @@ export function MakerCard({
   sample,
   checks,
   verifiedAt,
+  verified,
   onFacts,
   onProfile,
 }: {
@@ -30,6 +32,11 @@ export function MakerCard({
   /** From the profile, null while it loads or when it could not load. */
   checks: readonly PublicCheck[] | null;
   verifiedAt: string | null;
+  /**
+   * Verified now (MVP-T2-4, MVP-D-132): the idea's `professional.verified` from a fresh read, and
+   * the profile has not since answered "not found". False hides the verified line and the word.
+   */
+  verified: boolean;
   onFacts?: () => void;
   onProfile: () => void;
 }) {
@@ -39,7 +46,7 @@ export function MakerCard({
       <View
         style={styles.who}
         accessible
-        accessibilityLabel={DETAIL.makerLabel(name, business, trade)}
+        accessibilityLabel={DETAIL.makerLabel(name, business, trade, verified)}
       >
         <Avatar name={name} size="lg" />
         <View style={styles.texts}>
@@ -52,13 +59,15 @@ export function MakerCard({
         </View>
       </View>
       {sample ? <SampleTag /> : null}
-      <ListRow
-        icon="verified"
-        title={line}
-        dense
-        onPress={onFacts}
-        accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
-      />
+      {verified ? (
+        <ListRow
+          icon="verified"
+          title={line}
+          dense
+          onPress={onFacts}
+          accessibilityLabel={onFacts ? DETAIL.verifiedLabel : line}
+        />
+      ) : null}
       <View style={styles.link}>
         <Button
           label={IDEAS.viewProfile}

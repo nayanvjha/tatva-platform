@@ -33,7 +33,12 @@ import {
   type ProjectSide,
   type SendEstimateBody,
 } from '@tatva/contracts';
-import { ESTIMATE_APPROVAL_WORDING_VERSION, estimateSnapshot, screenText } from '@tatva/core';
+import {
+  ESTIMATE_APPROVAL_WORDING_VERSION,
+  estimateSnapshot,
+  isVerifiedNow,
+  screenText,
+} from '@tatva/core';
 import { estimateStaleness, libraryMaterial, planBoq, upgradePlan } from '@tatva/design';
 import { type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -148,7 +153,7 @@ async function assertProfessionalVerified(tx: Tx, professionalId: string): Promi
     SELECT verification_status FROM professionals WHERE id = ${professionalId}`)) as unknown as {
     verification_status: string;
   }[];
-  if (pro?.verification_status !== 'verified') throw state('professional_not_verified');
+  if (!isVerifiedNow(pro?.verification_status)) throw state('professional_not_verified');
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkRows,
+  isVerifiedNow,
   istDay,
   istMonth,
   publicFacts,
@@ -127,5 +128,16 @@ describe('verifiedLine (H-32, WEB-PROFILE)', () => {
 
   it('is null when not verified', () => {
     expect(verifiedLine(ARCHITECT, null)).toBeNull();
+  });
+});
+
+describe('isVerifiedNow (MVP-D-132, MVP-T2-4)', () => {
+  it('is true only for a verification status of verified today', () => {
+    expect(isVerifiedNow('verified')).toBe(true);
+    for (const lapsed of ['suspended', 'rejected', 'needs_more', 'pending', 'not_started']) {
+      expect(isVerifiedNow(lapsed)).toBe(false);
+    }
+    expect(isVerifiedNow(null)).toBe(false);
+    expect(isVerifiedNow(undefined)).toBe(false);
   });
 });

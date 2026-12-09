@@ -136,6 +136,15 @@ export function checkRows(checks: readonly PublicCheck[], verifiedAt: string | n
 }
 
 /**
+ * MVP-D-132 (MVP-T1, MVP-T2-4): a professional counts as verified only while their verification
+ * status is `verified` today. A past `verified_at` alone (verification since suspended, rejected or
+ * sent back for more) never counts. Every verified mark and every verified-only action reads this.
+ */
+export function isVerifiedNow(status: string | null | undefined): boolean {
+  return status === 'verified';
+}
+
+/**
  * The verified line on H-32 and WEB-PROFILE: "Verified by Tatva: identity and business checked,
  * Aug 2026" (DISCOVERY-012). Names only the checks that were done; null when not verified.
  */

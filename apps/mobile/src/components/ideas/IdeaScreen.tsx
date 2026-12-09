@@ -26,7 +26,7 @@ import { useAuth } from '@/lib/auth';
 import { boardsApi, useAppFlags } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
 import { discoveryApi, lastOrderingText, usePublicRead } from '@/lib/discovery';
-import { ideasApi, tileUri } from '@/lib/ideas';
+import { ideasApi, makerVerifiedNow, tileUri } from '@/lib/ideas';
 import { siteUrl } from '@/lib/links';
 import { onSafetyChange } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
@@ -151,6 +151,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     };
   }, [id, flags.boards, signedIn]);
   const prof = profile.data;
+  const verifiedNow = makerVerifiedNow(pro?.verified, profile.status, profile.fromCache);
 
   const message = useMessageAction(first, `/ideas/${id}`, {
     slug: pro?.slug ?? null,
@@ -463,8 +464,9 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               sample={idea.is_sample}
               checks={prof?.verification.checks ?? null}
               verifiedAt={prof?.verification.verified_at ?? null}
+              verified={verifiedNow}
               onFacts={
-                prof
+                prof && verifiedNow
                   ? () => {
                       track('verification_facts_opened', { professional_id: pro.id }, SCREEN);
                       setSheet('facts');
