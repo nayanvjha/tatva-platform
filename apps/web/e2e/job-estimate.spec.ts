@@ -20,7 +20,7 @@ const lines = [
     kind: 'item',
     label: 'Base cabinets',
     quantity: 12,
-    unit: 'rft',
+    unit: 'running_ft',
     rate_paise: 450_000,
     amount_paise: 5_400_000,
     spec: { width_mm: 600, depth_mm: 560, height_mm: 720, material_label: 'BWP plywood' },
@@ -205,9 +205,12 @@ test('the homeowner reads the estimate by room with GST and terms, then accepts 
 
   const est = page.getByTestId('estimate');
   await expect(est).toHaveAttribute('data-version', '2');
-  await expect(est.locator('caption').filter({ hasText: 'Kitchen' })).toBeVisible();
-  await expect(est.locator('caption').filter({ hasText: 'Living room' })).toBeVisible();
+  await expect(est.getByRole('heading', { level: 3 }).filter({ hasText: 'Kitchen' })).toBeVisible();
+  await expect(
+    est.getByRole('heading', { level: 3 }).filter({ hasText: 'Living room' }),
+  ).toBeVisible();
   await expect(est).toContainText('Base cabinets');
+  await expect(est).toContainText('Version 2, sent 1 Dec 2026');
   await expect(est).toContainText('600 x 560 x 720 mm. BWP plywood');
   await expect(est).toContainText('Reason from Ankit');
   await expect(est).toContainText('Moved the TV unit to the living room wall');
@@ -249,7 +252,7 @@ test('the homeowner declines the estimate on the web', async ({ page }, info) =>
   await page.goto(jobUrl);
 
   await page.getByRole('button', { name: 'Decline this version' }).click();
-  const d = page.getByRole('dialog', { name: 'Decline version 2?' });
+  const d = page.getByRole('alertdialog', { name: 'Decline version 2?' });
   await expect(d).toContainText('Ankit will be told you asked for changes.');
   await d.getByRole('button', { name: 'Decline' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Estimate declined' })).toBeVisible();

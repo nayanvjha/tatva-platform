@@ -12,7 +12,7 @@ export const ESTIMATE_COPY = {
   versions: 'Versions',
   version: (v: number) => `Version ${v}`,
   current: 'newest',
-  sent: (day: string) => `Sent ${day}`,
+  sent: (day: string) => `sent ${day}`,
   acceptedOn: (v: number, day: string) => `Version ${v}, accepted ${day}`,
   loading: 'Loading the estimate',
   failed: 'The estimate could not be loaded. Try again later.',

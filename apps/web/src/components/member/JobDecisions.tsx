@@ -181,6 +181,7 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
               type="button"
               className={buttonClass('primary')}
               disabled={!!planStale}
+              aria-disabled={planStale ? true : undefined}
               aria-describedby={planStale ? 'plan-stale-reason' : undefined}
               onClick={() =>
                 setSheet({ kind: 'estimate-accept', version: d.version, total: d.total_paise })
@@ -192,6 +193,7 @@ export function JobDecisions({ projectId, jobId }: { projectId: string; jobId: s
               type="button"
               className={buttonClass('secondary')}
               disabled={!!planStale}
+              aria-disabled={planStale ? true : undefined}
               aria-describedby={planStale ? 'plan-stale-reason' : undefined}
               onClick={() =>
                 setSheet({ kind: 'estimate-decline', version: d.version, total: d.total_paise })

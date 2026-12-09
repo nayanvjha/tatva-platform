@@ -96,7 +96,7 @@ export function JobEstimate({
     const meta =
       e.status === 'accepted' && e.decided_at
         ? C.acceptedOn(e.version, dayText(e.decided_at))
-        : `${C.version(e.version)}${e.sent_at ? `, ${C.sent(dayText(e.sent_at)).toLowerCase()}` : ''}`;
+        : `${C.version(e.version)}${e.sent_at ? `, ${C.sent(dayText(e.sent_at))}` : ''}`;
     body = (
       <div className={styles.estimate} data-testid="estimate" data-version={e.version}>
         {load.versions.length > 1 ? (
@@ -129,7 +129,6 @@ export function JobEstimate({
         {stale ? (
           <div className={styles.warning} data-testid="plan-stale">
             <p className={styles.strong}>{C.planChangedTitle}</p>
-            <p>{C.planChangedBody(first)}</p>
             <ul className={styles.list}>
               {planChangeLines(stale).map((l) => (
                 <li key={l} className={styles.caption}>
@@ -139,43 +138,45 @@ export function JobEstimate({
             </ul>
           </div>
         ) : null}
-        {roomsOf(e.lines).map((g) => (
-          <table key={g.room} className={styles.table}>
-            <caption className={styles.room}>
+        {roomsOf(e.lines).map((g, gi) => (
+          <div key={g.room} className={styles.group}>
+            <h3 id={`room-${gi}`} className={styles.room}>
               <span>{g.room}</span>
               <span className={styles.caption}>{C.lines(g.lines.length)}</span>
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">{C.item}</th>
-                <th scope="col" className={styles.end}>
-                  {C.quantity}
-                </th>
-                <th scope="col" className={styles.end}>
-                  {C.rate}
-                </th>
-                <th scope="col" className={styles.end}>
-                  {C.amount}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {g.lines.map((l) => {
-                const spec = specText(l.spec);
-                return (
-                  <tr key={l.line_key}>
-                    <td>
-                      <span className={styles.item}>{l.label}</span>
-                      {spec ? <span className={styles.caption}>{spec}</span> : null}
-                    </td>
-                    <td className={styles.end}>{quantityText(l)}</td>
-                    <td className={styles.end}>{inr(l.rate_paise)}</td>
-                    <td className={styles.end}>{inr(l.amount_paise)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+            </h3>
+            <table className={styles.table} aria-labelledby={`room-${gi}`}>
+              <thead>
+                <tr>
+                  <th scope="col">{C.item}</th>
+                  <th scope="col" className={styles.end}>
+                    {C.quantity}
+                  </th>
+                  <th scope="col" className={styles.end}>
+                    {C.rate}
+                  </th>
+                  <th scope="col" className={styles.end}>
+                    {C.amount}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.lines.map((l) => {
+                  const spec = specText(l.spec);
+                  return (
+                    <tr key={l.line_key}>
+                      <td>
+                        <span className={styles.item}>{l.label}</span>
+                        {spec ? <span className={styles.caption}>{spec}</span> : null}
+                      </td>
+                      <td className={styles.end}>{quantityText(l)}</td>
+                      <td className={styles.end}>{inr(l.rate_paise)}</td>
+                      <td className={styles.end}>{inr(l.amount_paise)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ))}
         <dl className={styles.totals} data-testid="totals">
           {totalsOf(e, first).map(([k, v], i, all) => (

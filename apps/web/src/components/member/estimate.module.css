@@ -80,13 +80,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
 .room {
   display: flex;
   align-items: baseline;
   gap: var(--tv-space-8);
-  padding-bottom: var(--tv-space-4);
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
   font-weight: var(--tv-font-weight-medium);
-  text-align: left;
+}
+
+.table th:first-child {
+  width: 50%;
 }
 
 .table th,
