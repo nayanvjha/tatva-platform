@@ -58,7 +58,9 @@ export class AdminConsoleController {
   @staff('GET', '/admin/kpi/weekly')
   @RateLimit(L_QUEUES)
   @Header('Cache-Control', 'no-store')
-  weeklyKpi(@Query(new ZodPipe(AdminWeeklyKpiQuery)) q: AdminWeeklyKpiQuery): Promise<AdminWeeklyKpi> {
+  weeklyKpi(
+    @Query(new ZodPipe(AdminWeeklyKpiQuery)) q: AdminWeeklyKpiQuery,
+  ): Promise<AdminWeeklyKpi> {
     return this.console_.weeklyKpi(q.weeks ?? 8);
   }
 

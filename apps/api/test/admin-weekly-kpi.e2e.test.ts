@@ -74,7 +74,8 @@ describe('weekly KPI funnel (MVP-T34)', () => {
     await h.db.sql`
       INSERT INTO home_projects (owner_user_id, name, created_at, deleted_at)
       VALUES (${c}, 'Removed', ${at}, ${at}::timestamptz + interval '1 hour')`;
-    await h.db.sql`INSERT INTO home_plans (owner_user_id, title, created_at) VALUES (${a}, 'Ground floor', ${at})`;
+    await h.db
+      .sql`INSERT INTO home_plans (owner_user_id, title, created_at) VALUES (${a}, 'Ground floor', ${at})`;
     await h.db.sql`
       INSERT INTO home_plans (owner_user_id, title, created_at, deleted_at)
       VALUES (${b}, 'Draft', ${at}, ${at}::timestamptz + interval '1 hour')`;
@@ -140,8 +141,11 @@ describe('weekly KPI funnel (MVP-T34)', () => {
       gst_rate_percent: null,
     }).expect(200);
     const v1 = Estimate.parse(
-      (await member('post', `/projects/${project.id}/estimates/draft/send`, pro.token, {}).expect(200))
-        .body,
+      (
+        await member('post', `/projects/${project.id}/estimates/draft/send`, pro.token, {}).expect(
+          200,
+        )
+      ).body,
     );
     await member('post', `/projects/${project.id}/estimates/1/accept`, ho.token, {
       version: 1,

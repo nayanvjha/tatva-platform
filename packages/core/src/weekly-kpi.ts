@@ -35,7 +35,8 @@ export function weeklyKpiCsv(rows: readonly WeeklyKpiRow[]): string {
       WEEKLY_KPI_COLUMNS.map(({ key }) => {
         const v = row[key];
         if (key === 'week_start') {
-          if (typeof v !== 'string' || !DATE.test(v)) throw new Error(`bad week_start ${String(v)}`);
+          if (typeof v !== 'string' || !DATE.test(v))
+            throw new Error(`bad week_start ${String(v)}`);
           return v;
         }
         if (typeof v !== 'number' || !Number.isInteger(v) || v < 0)
