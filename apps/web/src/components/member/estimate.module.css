@@ -1,0 +1,165 @@
+/* MVP-T28: the homeowner's estimate on a job. Semantic tokens only; no new colour or radius. */
+
+.estimate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-round);
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+.caption {
+  display: block;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+.strong {
+  margin: 0;
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.note,
+.warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+}
+
+.note p,
+.warning p {
+  margin: 0;
+}
+
+.warning {
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+}
+
+.pre {
+  white-space: pre-wrap;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding-left: var(--tv-space-16);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+  font-variant-numeric: tabular-nums;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+.room {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tv-space-8);
+  margin: 0;
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.table th:first-child {
+  width: 50%;
+}
+
+.table th,
+.table td {
+  padding: var(--tv-space-12);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.table .end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.item {
+  display: block;
+}
+
+.totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: var(--tv-space-12) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  font-variant-numeric: tabular-nums;
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+}
+
+.totals dd {
+  margin: 0;
+}
+
+.total {
+  padding-top: var(--tv-space-8);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+/* Narrow screens: the rate column folds away; quantity and amount stay. */
+@media (max-width: 559px) {
+  .table th:nth-child(3),
+  .table td:nth-child(3) {
+    display: none;
+  }
+
+  .table th,
+  .table td {
+    padding: var(--tv-space-8);
+  }
+}
