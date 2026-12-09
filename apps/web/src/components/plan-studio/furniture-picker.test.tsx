@@ -222,7 +222,7 @@ describe('BF-090 selected piece', () => {
     return { ...p, furniture: [{ ...f, locked }] };
   };
 
-  it('shows the badge, size, source line and Move, Turn, Remove (no Resize or Replace)', () => {
+  it('shows the badge, size, source line and Move, Turn, Resize (MVP-T20), Remove (no Replace)', () => {
     const p = withBed();
     const runs: PlanCommand[] = [];
     mount(
@@ -239,7 +239,8 @@ describe('BF-090 selected piece', () => {
     expect(text()).toContain('1,550 x 2,050 mm');
     expect(text()).toContain('Tatva standard size, estimate');
     expect(button(/^Move$/)).toBeTruthy();
-    expect(button(/Resize|Replace|Change material/)).toBeUndefined();
+    expect(button(/^Resize$/)).toBeTruthy();
+    expect(button(/Replace|Change material/)).toBeUndefined();
     click(button(/^Turn$/));
     expect(runs[0]).toEqual({ type: 'rotate_furniture', id: 'f1', rotation_deg: 90 });
     click(button(/^Move$/));
@@ -252,6 +253,65 @@ describe('BF-090 selected piece', () => {
         '[aria-label="Queen-size bed, generic, 1,550 mm by 2,050 mm, in Bedroom 1"]',
       ),
     ).toBeTruthy();
+  });
+
+  it('MVP-T20: resizes from typed width and depth as one command, and refuses an out-of-range size', () => {
+    const runs: PlanCommand[] = [];
+    mount(
+      <FurniturePanel
+        plan={withBed()}
+        id="f1"
+        units="metric"
+        findings={[]}
+        run={(c) => runs.push(c as PlanCommand)}
+        onDone={() => {}}
+      />,
+    );
+    click(button(/^Resize$/));
+    const [w, d] = [...host!.querySelectorAll<HTMLInputElement>('form input')];
+    // The fields start at the piece's size.
+    expect([w!.value, d!.value]).toEqual(['1,550 mm', '2,050 mm']);
+    const setValue = (el: HTMLInputElement, v: string) =>
+      act(() => {
+        Reflect.set(HTMLInputElement.prototype, 'value', v, el);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    setValue(w!, '50 mm');
+    click(button(/^Apply size$/));
+    expect(runs).toEqual([]);
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe(
+      'Width and depth go from 100 mm to 6,000 mm.',
+    );
+    setValue(w!, '1,400 mm');
+    setValue(d!, '1900');
+    click(button(/^Apply size$/));
+    expect(runs).toEqual([
+      { type: 'resize_furniture', id: 'f1', width_mm: 1_400, depth_mm: 1_900 },
+    ]);
+  });
+
+  it('MVP-T20: a catalogue product keeps its size and says why instead of the fields', () => {
+    const p = withBed();
+    const fixed = {
+      ...p,
+      furniture: p.furniture.map((f) => ({
+        ...f,
+        size: { ...f.size, source: 'catalogue_listed' as const },
+      })),
+    };
+    mount(
+      <FurniturePanel
+        plan={fixed}
+        id="f1"
+        units="metric"
+        findings={[]}
+        run={() => {}}
+        onDone={() => {}}
+      />,
+    );
+    click(button(/^Resize$/));
+    expect(host!.querySelector('form input')).toBeNull();
+    expect(text()).toContain('This piece keeps its listed or measured size.');
   });
 
   it('a locked piece says so and its actions are off', () => {

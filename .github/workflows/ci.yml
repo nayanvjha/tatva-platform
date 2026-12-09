@@ -140,6 +140,13 @@ jobs:
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
+      # MVP-T20: furniture drag (ghost, live checks) and resize with undo, on the Advanced editor.
+      # Stub API only; no secrets.
+      - name: Furniture drag and resize (Plan Studio)
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-furniture-drag
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
 
   # W0.07: the four canvas UI specs, which skip unless CANVAS_E2E=on. The stub serves the canvas
   # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.
