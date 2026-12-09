@@ -282,7 +282,9 @@ export class ProjectRecordAdminService {
       const last = rows.length > limit ? page[page.length - 1] : undefined;
       return {
         data: page.map(({ cursor_at: _c, ...r }) => r),
-        next_cursor: last ? Buffer.from(`${last.cursor_at}|${last.id}`).toString('base64url') : null,
+        next_cursor: last
+          ? Buffer.from(`${last.cursor_at}|${last.id}`).toString('base64url')
+          : null,
       };
     });
   }

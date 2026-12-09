@@ -84,7 +84,11 @@ export class ProjectRecordAdminController {
     @Req() req: Request,
     @AccessReason() reason: string,
   ): Promise<AdminProjectBrowse> {
-    return this.service.browse(actor, new ZodPipe(AdminProjectBrowseQuery).transform(req.query), reason);
+    return this.service.browse(
+      actor,
+      new ZodPipe(AdminProjectBrowseQuery).transform(req.query),
+      reason,
+    );
   }
 
   /** W0.03: the spine integrity counts (`?since=` an instant: canvases without a project since then). */

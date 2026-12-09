@@ -96,9 +96,7 @@ describe('console project list (MVP-T17)', () => {
     expect(await ids('?status=cancelled')).toContain(older.id);
     expect(await ids('?status=cancelled')).not.toContain(newer.id);
     expect(await ids('?status=proposed')).toContain(newer.id);
-    expect(await ids(`?locality_id=${localityId}`)).toEqual(
-      expect.arrayContaining([older.id]),
-    );
+    expect(await ids(`?locality_id=${localityId}`)).toEqual(expect.arrayContaining([older.id]));
     expect(await ids(`?locality_id=${localityId}`)).not.toContain(newer.id);
     expect(await ids('?created_from=2026-03-01&created_to=2026-03-01')).toEqual([older.id]);
     expect(await ids('?created_to=2026-02-28')).not.toContain(older.id);
@@ -110,11 +108,8 @@ describe('console project list (MVP-T17)', () => {
     expect(first.data).toHaveLength(1);
     expect(first.next_cursor).not.toBeNull();
     const second = AdminProjectBrowse.parse(
-      (
-        await browse('ops', `?limit=1&cursor=${encodeURIComponent(first.next_cursor!)}`).expect(
-          200,
-        )
-      ).body,
+      (await browse('ops', `?limit=1&cursor=${encodeURIComponent(first.next_cursor!)}`).expect(200))
+        .body,
     );
     expect(second.data).toHaveLength(1);
     expect(second.data[0]!.id).not.toBe(first.data[0]!.id);

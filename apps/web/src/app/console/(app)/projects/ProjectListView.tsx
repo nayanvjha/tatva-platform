@@ -44,7 +44,7 @@ export function createdInWords(iso: string): string {
 /** The query string for a filter set and a cursor; empty filters are left out. */
 export function projectListPath(f: ProjectFilters, cursor: string | null): string {
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v) q.set(k, v);
+  for (const [k, v] of Object.entries(f) as [string, string | undefined][]) if (v) q.set(k, v);
   if (cursor) q.set('cursor', cursor);
   const s = q.toString();
   return s ? `/projects/browse?${s}` : '/projects/browse';

@@ -65,7 +65,20 @@ export function ProjectListScreen({ areas }: { areas: Pick<Locality, 'id' | 'nam
 
   // A reason given in the last 30 minutes is reused: read once, on arrival.
   useEffect(() => {
-    if (reason) void load(reason, {});
+    if (!reason) return;
+    let live = true;
+    const ticket = ++latest.current;
+    readPage(reason, {}, null).then(
+      (page) =>
+        live &&
+        page &&
+        ticket === latest.current &&
+        setPhase({ at: 'ready', rows: page.data, cursor: page.next_cursor, loading: false }),
+      () => live && ticket === latest.current && setPhase({ at: 'failed' }),
+    );
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
