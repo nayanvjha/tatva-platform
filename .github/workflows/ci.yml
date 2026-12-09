@@ -140,6 +140,13 @@ jobs:
             apps/web/test-results
             apps/web/playwright-report
           if-no-files-found: ignore
+      # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
+      # milestone, reopen a snag). Spine on; the spec answers the job's reads itself. No secrets.
+      - name: Job decisions on the web
+        run: pnpm --filter @tatva/web exec playwright test e2e/job-decisions.spec.ts --project=desktop
+        env:
+          CI: 'true'
+          SPINE_E2E: 'on'
 
   # W0.07: the four canvas UI specs, which skip unless CANVAS_E2E=on. The stub serves the canvas
   # from memory and starts the realtime service (apps/realtime) on 4101, so that is built too.

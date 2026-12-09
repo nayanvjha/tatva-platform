@@ -237,7 +237,8 @@ export function SpineProject({ id }: { id: string }) {
           <ul className={styles.people}>
             {jobs.data.map((j) => (
               <li key={j.id} className={styles.person}>
-                <span>{j.title}</span>
+                {/* MVP-T16: the job's own page, where the homeowner decides on the web. */}
+                <Link href={`/projects/${id}/jobs/${j.id}`}>{j.title}</Link>
                 <span className={styles.muted}>
                   {j.professional_name ?? 'Professional'} · {JOB_STATUS_LABEL[j.status]}
                   {j.accepted_estimate_version
