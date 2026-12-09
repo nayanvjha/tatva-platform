@@ -3,6 +3,7 @@ import '@/lib/crypto-polyfill';
 import { IBMPlexSans_400Regular, IBMPlexSans_500Medium } from '@expo-google-fonts/ibm-plex-sans';
 import { Spectral_500Medium } from '@expo-google-fonts/spectral';
 import * as Sentry from '@sentry/react-native';
+import { scrubReportBreadcrumb, scrubReportEvent } from '@tatva/core';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -29,7 +30,15 @@ void SplashScreen.preventAutoHideAsync();
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 if (dsn) {
   // No personal data, no screenshots, no session replay (SRS privacy rules).
-  Sentry.init({ dsn, sendDefaultPii: false, attachScreenshot: false, tracesSampleRate: 0 });
+  // MVP-T30: the same scrubbing as the API and the worker (no phones, e-mails, tokens or queries).
+  Sentry.init({
+    dsn,
+    sendDefaultPii: false,
+    attachScreenshot: false,
+    tracesSampleRate: 0,
+    beforeSend: (event) => scrubReportEvent(event),
+    beforeBreadcrumb: (b) => scrubReportBreadcrumb(b),
+  });
 }
 
 function RootLayout() {
