@@ -24,6 +24,7 @@ import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
+import { RequirementsList } from './RequirementsList';
 
 const enc = encodeURIComponent;
 
@@ -300,6 +301,8 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
           </Text>
         </View>
       ) : null}
+      {/* MVP-T18: the project's requirement list (Met, Open, Conflict), as on the web project page. */}
+      {people.data ? <RequirementsList projectId={id} canConfirm={canStep} owner={owner} /> : null}
       {jobs.data ? (
         <View style={styles.block} testID="project-jobs">
           <Text variant="title3" accessibilityRole="header">

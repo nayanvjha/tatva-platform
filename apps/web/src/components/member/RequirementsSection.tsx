@@ -57,6 +57,7 @@ export function RequirementsSection({
   if (!list) return null;
   return (
     <section
+      id="requirements"
       className={styles.section}
       aria-labelledby="requirements-title"
       data-testid="requirements"

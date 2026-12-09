@@ -456,6 +456,11 @@ test.describe('A shared plan opened to view or comment on (BF-196)', () => {
     await expect(page.locator('svg[role="application"]')).toBeVisible({ timeout: 30_000 });
     await closeMoveOffer(page);
     await expect(page.getByTestId('view-only-line')).toHaveCount(0);
+    // MVP-T18: the plan belongs to a home project, so the requirement list chip opens it.
+    await expect(page.getByTestId('requirements-chip')).toHaveAttribute(
+      'href',
+      `/projects/${PROJECT}#requirements`,
+    );
     const name = page.getByLabel('Plan name');
     await name.fill('Sharma home, my idea');
     await name.press('Tab');
