@@ -26,7 +26,7 @@ import {
 import { CommentsPanel, type Anchor } from './CommentsPanel';
 import { BoardBriefPanel, COPIED_WARNING, GENERATED_LABEL } from './BoardBriefPanel';
 import { ExportDialog } from './ExportDialog';
-import { ImportPanel } from './ImportPanel';
+import { ImportPanel, importFailureWords, type PlaceFailure } from './ImportPanel';
 import { avatarRow, STATUS_WORDS, useRealtimeCanvas } from './realtime';
 import {
   axisLock,
@@ -1207,9 +1207,9 @@ export function CanvasEditor({
 
   /** The server places an import; its rows join the scene (the server already holds them). */
   const place = useCallback(
-    async (body: CanvasImport): Promise<boolean> => {
+    async (body: CanvasImport): Promise<PlaceFailure> => {
       const r = await importInto(id, body);
-      if (!r.ok) return false;
+      if (!r.ok) return { code: r.code, details: r.details };
       const created = r.data.elements;
       update((s) => {
         const next = new Map(s.scene);
@@ -1237,7 +1237,7 @@ export function CanvasEditor({
           .filter((e) => !e.parent_id || !created.some((o) => o.id === e.parent_id))
           .map((e) => e.id),
       );
-      return true;
+      return null;
     },
     [id, update],
   );
@@ -1455,17 +1455,19 @@ export function CanvasEditor({
           // G-14: 3 to 7 named colours from the picture, placed to its right.
           const el = sel.length === 1 ? d.scene.get(sel[0]!) : undefined;
           if (!write || !el || typeof el.props.file_id !== 'string') return;
-          const ok = await place({
+          const failed = await place({
             source: 'palette',
             file_id: el.props.file_id,
             x: el.x + el.w + 24,
             y: el.y,
           });
-          if (ok) webEvent('canvas_import_used', { tab: 'uploads' });
+          if (!failed) webEvent('canvas_import_used', { tab: 'uploads' });
           return setAnnounce(
-            ok
+            !failed
               ? 'Palette added.'
-              : 'Colours are still being read for this picture. Try again later.',
+              : failed.code === 'VALIDATION_FAILED'
+                ? 'Colours are still being read for this picture. Try again later.'
+                : importFailureWords(failed),
           );
         }
         case 'present': {
