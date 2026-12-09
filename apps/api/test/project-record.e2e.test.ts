@@ -22,6 +22,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, webSignIn, webWrite, WEB_ORIGIN } from './web-member';
 
 /**
  * Project record, Part 1 (PR1.2; D-PR1-03 to D-PR1-35). A professional starts a project in an active
@@ -113,6 +114,12 @@ async function sentProject(c = conv): Promise<{ project: Project; v1: Estimate }
   await putDraft(project.id, draftBody([line({ rate_paise: 50_000, quantity: 2 })])).expect(200);
   const v1 = Estimate.parse((await send(project.id).expect(200)).body);
   return { project, v1 };
+}
+
+/** MVP-T16: a web member session for an existing test member (same user, signed in on the web). */
+async function webOf(m: { userId: string }) {
+  const [u] = await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${m.userId}`;
+  return webSignIn(h, u!.phone.slice(3));
 }
 
 async function messages(token: string, c = conv, draws = true) {
@@ -1449,5 +1456,104 @@ describe('estimate staleness after a plan change (Scenario 2 W3.07)', () => {
     const r = EstimateStaleness.parse((await report(s.id, 1).expect(200)).body);
     expect(r.reason).toBe('plan_unavailable');
     expect(r.stale).toBe(false);
+  });
+});
+
+describe('MVP-T16: the homeowner decides an estimate from the web session', () => {
+  it('reads and accepts with the cookie and the CSRF header; the phone sees it accepted', async () => {
+    await setWebSignin(h, true);
+    const { project, v1 } = await sentProject();
+    const web = await webOf(ho);
+    const got = Project.parse(
+      (
+        await request(server())
+          .get(`${API}/projects/${project.id}`)
+          .set('Cookie', web.cookie)
+          .expect(200)
+      ).body,
+    );
+    expect(got.current_estimate).toMatchObject({ version: 1, status: 'sent' });
+    // Without the CSRF header a cookie write is refused and nothing changes.
+    await request(server())
+      .post(`${API}/projects/${project.id}/estimates/1/accept`)
+      .set('Cookie', web.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send({ version: 1, total_paise: v1.total_paise })
+      .expect(403);
+    // A stale total is refused on the web exactly as on the phone.
+    expect(
+      err(
+        await webWrite(h, web, 'post', `${API}/projects/${project.id}/estimates/1/accept`)
+          .send({ version: 1, total_paise: v1.total_paise + 1 })
+          .expect(409),
+      ).code,
+    ).toBe('ESTIMATE_STALE');
+    const active = Project.parse(
+      (
+        await webWrite(h, web, 'post', `${API}/projects/${project.id}/estimates/1/accept`)
+          .send({ version: 1, total_paise: v1.total_paise })
+          .expect(200)
+      ).body,
+    );
+    expect(active).toMatchObject({ status: 'active', accepted_estimate_version: 1 });
+    // The phone (bearer) reads the same record as accepted, and the approvals record has one row.
+    const phone = Project.parse(
+      (await call('get', `/projects/${project.id}`, ho.token).expect(200)).body,
+    );
+    expect(phone.current_estimate).toMatchObject({ version: 1, status: 'accepted' });
+    const rows = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM approvals WHERE subject_kind = 'estimate' AND subject_id = ${project.id}`;
+    expect(rows[0]!.n).toBeGreaterThanOrEqual(1);
+    await setWebSignin(h, false);
+  });
+
+  it('declines from the web; a stranger and the professional on the web are refused', async () => {
+    await setWebSignin(h, true);
+    const { project, v1 } = await sentProject();
+    const stranger = await webOf(strangerHo);
+    expect(
+      err(
+        await webWrite(h, stranger, 'post', `${API}/projects/${project.id}/estimates/1/decline`)
+          .send({ version: 1, total_paise: v1.total_paise })
+          .expect(404),
+      ).code,
+    ).toBe('NOT_FOUND');
+    await request(server())
+      .get(`${API}/projects/${project.id}`)
+      .set('Cookie', stranger.cookie)
+      .expect(404);
+    const proWeb = await webOf(pro);
+    expect(
+      err(
+        await webWrite(h, proWeb, 'post', `${API}/projects/${project.id}/estimates/1/accept`)
+          .send({ version: 1, total_paise: v1.total_paise })
+          .expect(403),
+      ).code,
+    ).toBe('ROLE_REQUIRED');
+    // Drafting stays phone-only: the cookie alone is not a session on that route.
+    await webWrite(h, proWeb, 'put', `${API}/projects/${project.id}/estimates/draft`)
+      .send(draftBody([line()]))
+      .expect(401);
+    const web = await webOf(ho);
+    const declined = Project.parse(
+      (
+        await webWrite(h, web, 'post', `${API}/projects/${project.id}/estimates/1/decline`)
+          .send({ version: 1, total_paise: v1.total_paise })
+          .expect(200)
+      ).body,
+    );
+    expect(declined.current_estimate).toMatchObject({ version: 1, status: 'declined' });
+    await setWebSignin(h, false);
+  });
+
+  it('with the web switch off the cookie reaches nothing', async () => {
+    await setWebSignin(h, true);
+    const { project } = await sentProject();
+    const web = await webOf(ho);
+    await setWebSignin(h, false);
+    await request(server())
+      .get(`${API}/projects/${project.id}`)
+      .set('Cookie', web.cookie)
+      .expect(401);
   });
 });

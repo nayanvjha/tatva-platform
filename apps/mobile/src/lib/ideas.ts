@@ -376,3 +376,18 @@ export function withoutChip(state: IdeasSearchState, chip: Chip): IdeasSearchSta
   }
   return { ...state, q, filters: f, chips };
 }
+
+/**
+ * MVP-T2-4 (MVP-D-132): the maker's verified line shows only on a fresh server answer that the
+ * professional is verified now. The idea read carries `professional.verified` (only ideas of a
+ * professional verified now are served); the profile read then confirms it. A profile that
+ * answers "not found" (verification lapsed since the idea loaded) or one read back from the
+ * offline copy hides the line, so the phone never keeps a stale verified mark.
+ */
+export function makerVerifiedNow(
+  ideaVerified: boolean | undefined,
+  profileStatus: 'loading' | 'ready' | 'failed' | 'not_found',
+  profileFromCache: boolean,
+): boolean {
+  return ideaVerified === true && profileStatus !== 'not_found' && !profileFromCache;
+}

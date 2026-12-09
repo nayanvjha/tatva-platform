@@ -1,0 +1,747 @@
+{
+  "status": "proposed",
+  "prepared": "2026-12-09",
+  "basis": "Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.",
+  "switches": [
+    {
+      "id": "room_upload",
+      "title": "Room photo upload",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "photo_analysis",
+      "title": "Room photo reading",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "ai_redesign",
+      "title": "Tatva AI room redesign",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "redesign_variations",
+      "title": "Several redesign versions",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "catalogue",
+      "title": "Product catalogue",
+      "area": "Products",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off",
+      "reason": "Out of MVP scope per the 8 Dec scope review. Conflicts with the inventory, which lists F-44 Product catalogue browsing as Built and integrated (P2): founder to decide."
+    },
+    {
+      "id": "product_search",
+      "title": "Product search",
+      "area": "Products",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs catalogue, which is off."
+    },
+    {
+      "id": "product_matching",
+      "title": "Products matched to a design",
+      "area": "Products",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs catalogue, which is off."
+    },
+    {
+      "id": "inspiration_feed",
+      "title": "Ideas feed",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "collections",
+      "title": "Boards",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_canvas",
+      "title": "Room designer",
+      "area": "Room design",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "editor_2d",
+      "title": "2D room editor",
+      "area": "Room design",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "editor_3d",
+      "title": "3D editor",
+      "area": "Room design",
+      "own_switch": false,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "furniture_placement",
+      "title": "Placing furniture",
+      "area": "Room design",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "material_editing",
+      "title": "Changing materials",
+      "area": "Room design",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "vastu",
+      "title": "Vastu checks",
+      "area": "House plans",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "cost_estimation",
+      "title": "Cost estimate",
+      "area": "House plans",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_generation",
+      "title": "House plans",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_exports",
+      "title": "Exports",
+      "area": "Room design",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "sharing",
+      "title": "Sharing",
+      "area": "Ideas and boards",
+      "own_switch": false,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "supplier_onboarding",
+      "title": "Supplier accounts",
+      "area": "Products",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Supplier membership and portal are deferred beyond MVP (F-42, F-43)."
+    },
+    {
+      "id": "professional_workflows",
+      "title": "Professional Tatva AI drafts",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "project_management",
+      "title": "Project record",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "web_sign_in",
+      "title": "Web sign-in",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "ai",
+      "title": "Tatva AI area",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_brief",
+      "title": "Brief from words",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "moodboard",
+      "title": "Tatva AI moodboard",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_assistant",
+      "title": "Design assistant",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_ai",
+      "title": "Plan Tatva AI helpers",
+      "area": "Tatva AI helpers",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_generator_v2",
+      "title": "Plan generator version 2",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_prefs",
+      "title": "Ideas preferences",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "licensed_content",
+      "title": "Licensed outside content",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "studio",
+      "title": "Design Studio browse",
+      "area": "Design Studio",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "studio_foryou",
+      "title": "For you feed",
+      "area": "Design Studio",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "studio_web",
+      "title": "Design Studio on the web",
+      "area": "Design Studio",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "studio_facets",
+      "title": "Design Studio filters",
+      "area": "Design Studio",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "community",
+      "title": "Community posts",
+      "area": "Design Studio",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off",
+      "reason": "Member posts are not built (MVP-T2-4); out of MVP scope (F-13, P2)."
+    },
+    {
+      "id": "portfolio_pairing",
+      "title": "Before and after pairs in portfolios",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_app_viewer",
+      "title": "Home plans in the phone app",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "spatial_index",
+      "title": "Spatial Intelligence index",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_capture",
+      "title": "Plan upload and confirm",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_findings",
+      "title": "Findings on the plan",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_recommendations",
+      "title": "Recommendations and rescore",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_report",
+      "title": "Spatial Snapshot report",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_simulation",
+      "title": "Sun-path and heatmaps",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "spatial_ai",
+      "title": "Spatial Tatva AI explanations",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "ai_workspace",
+      "title": "Tatva AI Redesign workspace",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Tatva AI room designer workspace is blocked (F-24, P2) and out of MVP scope."
+    },
+    {
+      "id": "ai_workspace_references",
+      "title": "Workspace reference pictures",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace, which is off."
+    },
+    {
+      "id": "ai_workspace_edits",
+      "title": "Workspace change one part",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace, which is off."
+    },
+    {
+      "id": "ai_workspace_chat",
+      "title": "Workspace chat",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace, which is off."
+    },
+    {
+      "id": "ai_workspace_segmentation",
+      "title": "Workspace tap to select",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace_edits, which is off."
+    },
+    {
+      "id": "ai_workspace_scene",
+      "title": "Workspace approximate room",
+      "area": "Room photo and Tatva AI",
+      "own_switch": false,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace, which is off."
+    },
+    {
+      "id": "ai_project_chat",
+      "title": "Project-aware chat",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "design_spec",
+      "title": "Design specification",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "furniture_spec",
+      "title": "Furniture spec",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "validation_records",
+      "title": "Engineering checks",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "spatial_plan",
+      "title": "Plan a room from its sizes",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "dataset_signals",
+      "title": "Revision reasons and preference pairs",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "studio_ux",
+      "title": "Studio layout",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "dark_theme",
+      "title": "Dark theme on the web",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "web_member_shell",
+      "title": "Member area on the web",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "site_editorial",
+      "title": "Editorial website",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_collections",
+      "title": "Design collections",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_collections_admin",
+      "title": "Collections console",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "design_collections_app",
+      "title": "Collections in the app",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "project_spine",
+      "title": "Projects and library",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "image_edit",
+      "title": "Change one part of a picture",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "image_generate",
+      "title": "New picture from words",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "image_outpaint",
+      "title": "Extend a picture",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "image_enhance",
+      "title": "Improve a picture",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "image_upscale",
+      "title": "Enlarge a picture",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "on"
+    },
+    {
+      "id": "studio_workspace_v2",
+      "title": "Studio workspace tools",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off",
+      "reason": "Off because it needs ai_workspace, which is off."
+    },
+    {
+      "id": "canvas_web",
+      "title": "Creative Canvas",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_interior_tools",
+      "title": "Canvas interior tools",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_export",
+      "title": "Canvas export",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_comments",
+      "title": "Canvas comments",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_sharing",
+      "title": "Canvas sharing and versions",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_realtime",
+      "title": "Canvas live editing",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "canvas_phone",
+      "title": "Canvas on the phone",
+      "area": "Ideas and boards",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_input",
+      "title": "Plans from drawings",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_tape_measure",
+      "title": "Plan wall lengths",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_ceilings",
+      "title": "Plan ceilings and sun in 3D",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_specification",
+      "title": "Plan exact product specification",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "plan_modules",
+      "title": "Plan modular kitchen cabinets",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "plan_panels",
+      "title": "Plan wall panels",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "estimate_fill_from_plan",
+      "title": "Estimate fill from plan",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    },
+    {
+      "id": "plan_saved_cameras",
+      "title": "Plan saved 3D views",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_export_ifc",
+      "title": "Plan IFC4 export",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "plan_export_boq_xlsx",
+      "title": "Plan BOQ spreadsheet",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "credits",
+      "title": "Credits for Tatva AI runs",
+      "area": "Room photo and Tatva AI",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
+      "id": "admin_job_failures",
+      "title": "Failed background jobs in the console",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "on"
+    },
+    {
+      "id": "board_brief",
+      "title": "Board to brief",
+      "area": "Web",
+      "own_switch": true,
+      "staging": "on",
+      "production": "off"
+    }
+  ]
+}

@@ -58,7 +58,7 @@ import {
   type ProjectList,
 } from '@tatva/contracts';
 import { z } from 'zod';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -110,6 +110,11 @@ const CREATE = {
  * Project record, Part 1 (PR1.2; D-PR1-11, D-PR1-17). Every route answers NOT_FOUND while
  * `features.project_record` is off, and to anyone who is not the homeowner or the professional of the
  * project. Routes for one side answer NOT_FOUND to the other side as well.
+ *
+ * MVP-T16: the homeowner's decisions also work from the web member session (`@WebSession()`, per
+ * route): reading the record, accepting or declining an estimate, confirming a milestone and
+ * accepting or reopening a fixed issue. A cookie write must pass the CSRF check. Drafting, sending
+ * and every professional action stay bearer-only (the phone).
  */
 @Controller()
 export class ProjectRecordController {
@@ -134,6 +139,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects')
+  @WebSession()
   @Access(READ)
   list(
     @CurrentUser() actor: UserActor,
@@ -143,6 +149,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects/:id')
+  @WebSession()
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<Project> {
     return this.projects.get(actor, id);
@@ -197,6 +204,7 @@ export class ProjectRecordController {
   // Scenario 2 W4.04 agreed milestones (PR-2).
 
   @Get('projects/:id/milestones')
+  @WebSession()
   @Access(READ)
   listMilestones(
     @CurrentUser() actor: UserActor,
@@ -206,6 +214,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects/:id/milestones/:mid')
+  @WebSession()
   @Access(READ)
   getMilestone(
     @CurrentUser() actor: UserActor,
@@ -252,6 +261,7 @@ export class ProjectRecordController {
   }
 
   @Post('projects/:id/milestones/:mid/confirm')
+  @WebSession()
   @Access(HOMEOWNER)
   @HttpCode(200)
   confirmMilestone(
@@ -276,6 +286,7 @@ export class ProjectRecordController {
   // Scenario 2 W4.01 snag list (PR-3). Either seat; the service checks owner and other-side rules.
 
   @Get('projects/:id/issues')
+  @WebSession()
   @Access(READ)
   listIssues(
     @CurrentUser() actor: UserActor,
@@ -296,6 +307,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects/:id/issues/:iid')
+  @WebSession()
   @Access(READ)
   getIssue(
     @CurrentUser() actor: UserActor,
@@ -340,6 +352,7 @@ export class ProjectRecordController {
   }
 
   @Post('projects/:id/issues/:iid/accept')
+  @WebSession()
   @Access(WRITE)
   @HttpCode(200)
   acceptIssue(
@@ -351,6 +364,7 @@ export class ProjectRecordController {
   }
 
   @Post('projects/:id/issues/:iid/reopen')
+  @WebSession()
   @Access(WRITE)
   @HttpCode(200)
   reopenIssue(
@@ -452,6 +466,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects/:id/estimates')
+  @WebSession()
   @Access(READ)
   listEstimates(
     @CurrentUser() actor: UserActor,
@@ -516,6 +531,7 @@ export class ProjectRecordController {
   }
 
   @Get('projects/:id/estimates/:v')
+  @WebSession()
   @Access(READ)
   getEstimate(
     @CurrentUser() actor: UserActor,
@@ -559,6 +575,7 @@ export class ProjectRecordController {
   }
 
   @Post('projects/:id/estimates/:v/accept')
+  @WebSession()
   @Access(HOMEOWNER)
   @HttpCode(200)
   accept(
@@ -571,6 +588,7 @@ export class ProjectRecordController {
   }
 
   @Post('projects/:id/estimates/:v/decline')
+  @WebSession()
   @Access(HOMEOWNER)
   @HttpCode(200)
   decline(

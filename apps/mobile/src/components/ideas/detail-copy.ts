@@ -16,8 +16,8 @@ export const DETAIL = {
   // Maker card
   makerLine: (business: string | null, trade: string) =>
     business ? `${business}, ${trade}` : trade,
-  makerLabel: (name: string, business: string | null, trade: string) =>
-    `${[name, business, trade].filter(Boolean).join(', ')}, verified`,
+  makerLabel: (name: string, business: string | null, trade: string, verified = true) =>
+    [name, business, trade, verified ? 'verified' : null].filter(Boolean).join(', '),
   verified: 'Verified by Tatva',
   verifiedLabel: 'Verified by Tatva. See what was checked',
   // Find link: "in Gurugram" when the project names no area (C-02 Minimal project).
