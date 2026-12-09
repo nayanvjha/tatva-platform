@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, webSignIn, webWrite, WEB_ORIGIN } from './web-member';
 import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
@@ -129,6 +130,12 @@ async function snag(pid: string, over: object = {}, token = ho.token, owner = ho
 
 const act = (pid: string, iid: string, action: string, token: string, body: object = {}) =>
   call('post', `/projects/${pid}/issues/${iid}/${action}`, token, body);
+
+/** MVP-T16: a web member session for an existing test member (same user, signed in on the web). */
+async function webOf(m: { userId: string }) {
+  const [u] = await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${m.userId}`;
+  return webSignIn(h, u!.phone.slice(3));
+}
 
 async function fixed(pid: string, iid: string) {
   await act(pid, iid, 'start', pro.token).expect(200);
@@ -510,5 +517,43 @@ describe('who can see and act', () => {
     } finally {
       await setting('features.project_record', { enabled: true });
     }
+  });
+});
+
+describe('MVP-T16: the homeowner accepts or reopens a fixed issue from the web session', () => {
+  it('reopens with a reason, then accepts the next fix; a stranger is refused', async () => {
+    await setWebSignin(h, true);
+    const { project } = await active();
+    const raised = await snag(project.id);
+    expect(raised.status).toBe(201);
+    const s = IssueDetail.parse(raised.body);
+    await fixed(project.id, s.id);
+    const base = `/api/v1/projects/${project.id}/issues/${s.id}`;
+    const stranger = await webOf(strangerHo);
+    expect(
+      err(await webWrite(h, stranger, 'post', `${base}/accept`).send({}).expect(404)).code,
+    ).toBe('NOT_FOUND');
+    const web = await webOf(ho);
+    await request(server())
+      .post(`${base}/reopen`)
+      .set('Cookie', web.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send({ reason: 'Still loose' })
+      .expect(403);
+    const reopened = IssueDetail.parse(
+      (await webWrite(h, web, 'post', `${base}/reopen`).send({ reason: 'Still loose' }).expect(200))
+        .body,
+    );
+    expect(reopened).toMatchObject({ status: 'reopened', reopen_count: 1 });
+    await fixed(project.id, s.id);
+    const accepted = IssueDetail.parse(
+      (await webWrite(h, web, 'post', `${base}/accept`).send({}).expect(200)).body,
+    );
+    expect(accepted.status).toBe('accepted');
+    const phone = IssueDetail.parse(
+      (await call('get', `/projects/${project.id}/issues/${s.id}`, ho.token).expect(200)).body,
+    );
+    expect(phone.status).toBe('accepted');
+    await setWebSignin(h, false);
   });
 });

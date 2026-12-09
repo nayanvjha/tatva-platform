@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONV, conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
+import { setWebSignin, webSignIn, webWrite, WEB_ORIGIN } from './web-member';
 
 /**
  * Scenario 2 W4.04 agreed milestones (PR-2). The professional proposes milestones in the estimate
@@ -119,6 +120,12 @@ async function photo(owner: string, purpose = 'project_evidence') {
             2000, 'clean', now())
     RETURNING id`;
   return f!.id;
+}
+
+/** MVP-T16: a web member session for an existing test member (same user, signed in on the web). */
+async function webOf(m: { userId: string }) {
+  const [u] = await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${m.userId}`;
+  return webSignIn(h, u!.phone.slice(3));
 }
 
 async function submitted(pid: string, mid: string) {
@@ -528,5 +535,36 @@ describe('change versions after a date move', () => {
     ).data;
     expect(after[1]!.due_date).toBe(await day(25));
     expect(after[1]!.slip.moves).toBe(1);
+  });
+});
+
+describe('MVP-T16: the homeowner confirms a milestone from the web session', () => {
+  it('confirms with the cookie and the CSRF header; a stranger is refused; the phone sees it', async () => {
+    await setWebSignin(h, true);
+    const { project, ms } = await agreed();
+    const m = ms[0]!;
+    await submitted(project.id, m.id);
+    const body = { wording_version: MILESTONE_CONFIRM_WORDING_VERSION };
+    const path = `/api/v1/projects/${project.id}/milestones/${m.id}/confirm`;
+    const stranger = await webOf(strangerHo);
+    expect(err(await webWrite(h, stranger, 'post', path).send(body).expect(404)).code).toBe(
+      'NOT_FOUND',
+    );
+    const web = await webOf(ho);
+    await request(server())
+      .post(path)
+      .set('Cookie', web.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send(body)
+      .expect(403);
+    const d = MilestoneDetail.parse(
+      (await webWrite(h, web, 'post', path).send(body).expect(200)).body,
+    );
+    expect(d.status).toBe('confirmed');
+    const phone = MilestoneDetail.parse(
+      (await call('get', `/projects/${project.id}/milestones/${m.id}`, ho.token).expect(200)).body,
+    );
+    expect(phone.status).toBe('confirmed');
+    await setWebSignin(h, false);
   });
 });
