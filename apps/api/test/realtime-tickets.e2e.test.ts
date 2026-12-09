@@ -150,6 +150,15 @@ describe('the service routes', () => {
       .get(`/api/v1/internal/realtime/canvas/${doc}`)
       .set('authorization', old)
       .expect(404);
+    // MVP-T32.01: a member's own live edit ticket is signed with the same secret but is not the
+    // service token, so it cannot load a document directly (store shares the same check).
+    const mine = RealtimeTicket.parse(
+      (await as(owner.token).post('/realtime/tickets', { document_id: doc }).expect(201)).body,
+    );
+    await request(server())
+      .get(`/api/v1/internal/realtime/canvas/${doc}`)
+      .set('authorization', `Realtime ${mine.ticket}`)
+      .expect(404);
   });
 
   it('a save goes through the canvas write path as the member and keeps the state; load returns it while it matches', async () => {
