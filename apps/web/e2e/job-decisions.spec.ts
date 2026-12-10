@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoSeriousAxe } from './ai-workspace-helpers';
 
 // MVP-T16: the homeowner decides on a job on the web. The test server runs with SPINE_E2E=on (the
 // project spine is on); the browser's API calls are answered here by a small in-memory job, so each
@@ -185,4 +186,20 @@ test('the homeowner accepts the estimate, confirms a milestone and reopens a sna
   await expect(page.getByRole('status').filter({ hasText: 'Reopened' })).toBeVisible();
   expect(w.s.calls[2]).toBe(`/projects/${JOB}/issues/${IID}/reopen {"reason":"Still loose"}`);
   await expect(page.getByText('Nothing is waiting for you on this job.')).toBeVisible();
+});
+
+// MVP-T51: the project page and the job page (with the approval sheet open) pass axe.
+test('the project and job pages pass axe (MVP-T51)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run');
+  const w = world();
+  await route(page, w);
+  await page.goto(`http://localhost:3000/projects/${PID}`);
+  await expect(page.getByRole('link', { name: 'Kitchen and living room' })).toBeVisible();
+  await expectNoSeriousAxe(page);
+  await page.getByRole('link', { name: 'Kitchen and living room' }).click();
+  await expect(page.getByTestId('decision-estimate')).toContainText('Estimate, version 1');
+  await expectNoSeriousAxe(page);
+  await page.getByRole('button', { name: 'Accept estimate' }).click();
+  await expect(page.getByRole('dialog', { name: 'Accept this estimate?' })).toBeVisible();
+  await expectNoSeriousAxe(page);
 });
