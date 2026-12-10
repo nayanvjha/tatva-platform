@@ -235,7 +235,7 @@ describe('client brief (AI-07, option 2)', () => {
 });
 
 describe('Tatva AI failure messages (MVP-T46)', () => {
-  const draftOnce = async (answer: unknown) => {
+  const draftOnce = async (answer: Error) => {
     routes();
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path: string, opts?: Opts) =>

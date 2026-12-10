@@ -19,6 +19,7 @@ import {
   readAnalysis,
   readMoodboard,
   aiErrorView,
+  formatDay,
   runOutcome,
   sectionValue,
   usageLevel,
@@ -699,7 +700,7 @@ describe('MVP-T46: Tatva AI failure messages (shared with the phone)', () => {
         { status: 429, code: 'AI_LIMIT_REACHED', details: { reset_at: '2027-01-01T06:00:00Z' } },
         'x',
       ),
-    ).toEqual({ state: 'limit_reached', resetDate: expect.stringContaining('2027') });
+    ).toMatchObject({ state: 'limit_reached', resetDate: formatDay('2027-01-01T06:00:00Z') });
     expect(aiErrorView({ code: 'AI_LIMIT_REACHED', details: {} }, 'x')).toEqual({
       state: 'limit_reached',
     });
