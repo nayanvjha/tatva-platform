@@ -309,7 +309,7 @@ describe('P-05 First portfolio project', () => {
     expect(await screen.findByText('Photos that work well')).toBeTruthy();
     expect(screen.getByText(/Start with at least 3 photos from one project\./)).toBeTruthy();
     expect(screen.getByText(/A project can have up to 20 photos\./)).toBeTruthy();
-    expect(screen.getByText(/after our team checks them\./)).toBeTruthy();
+    expect(screen.getByText(/appear on your profile after they are checked\./)).toBeTruthy();
     expect(mockRequest.mock.calls.length).toBe(before);
   });
 

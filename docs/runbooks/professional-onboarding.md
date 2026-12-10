@@ -37,10 +37,10 @@ The **Photo tips** sheet under the photo grid (P-05, and the project editor late
 - use photos of finished work they did themselves;
 - start with at least 3 photos from one project; a project can have up to 20;
 - show the whole space, from a corner or the doorway, in good light;
-- leave out people, client names, addresses and documents;
+- leave out client names, addresses and documents;
 - only add photos they have the right to publish, and ask anyone shown first;
 - location data is removed from every photo;
-- new photos appear on their profile after the team checks them.
+- new photos appear on their profile after they are checked.
 
 Common problems on the call:
 

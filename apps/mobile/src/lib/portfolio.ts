@@ -304,10 +304,11 @@ export const PORTFOLIO_HELP = {
     'Start with at least 3 photos from one project.',
     `A project can have up to ${PORTFOLIO_LIMITS.images_per_project_max} photos. Choose your best.`,
     'Show the whole space: stand in a corner or the doorway, in daylight or with all the lights on.', // PROPOSED
-    'Leave out people, client names, addresses and documents.', // PROPOSED
+    'Leave out client names, addresses and documents.', // PROPOSED
     'Only add photos you have the right to publish. Ask anyone shown in them first.',
     'Location data is removed from every photo.',
-    'New photos appear on your profile after our team checks them.',
+    // The same words as PORTFOLIO_COPY.waitingForReview.
+    'New photos appear on your profile after they are checked.',
   ],
   close: 'Done',
 } as const;
