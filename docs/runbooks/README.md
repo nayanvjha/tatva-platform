@@ -6,6 +6,7 @@ These are for the person running Tatva day to day, not for a developer. Each ste
 
 | Runbook | Covers | Owner |
 |---|---|---|
+| [release.md](release.md) | Releasing to production: go or no-go list, release steps, rollback, the first 48 hours (draft, MVP-T56, 10 Dec 2026; backup steps wait on MVP-T31 and G4; staging dry run not done) | Developer, founder |
 | [professional-onboarding.md](professional-onboarding.md) | Bringing one professional from "agreed to join" to verified: the app steps, portfolio photo help, the console steps (added MVP-T27, 10 Dec 2026; documents section waits on G3) | Ops |
 | [verification.md](verification.md) | Checking a professional's documents and deciding the case | Ops |
 | [moderation.md](moderation.md) | The reports queue, held images, copyright, possibly illegal content | Ops, Support |
