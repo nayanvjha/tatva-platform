@@ -571,7 +571,7 @@ describe('the assistant screen', () => {
     expect(screen.queryByTestId('start-over')).toBeNull();
   });
 
-  it('says when the limit resets, calms a switched-off assistant, and asks for consent', async () => {
+  it('says when the limit resets, names paused, provider down and refused, and asks for consent', async () => {
     let answer: InstanceType<typeof ApiError> = new ApiError('AI_LIMIT_REACHED', 429, 'r', {
       reset_at: '2026-11-09T00:00:00.000Z',
     });
@@ -591,9 +591,22 @@ describe('the assistant screen', () => {
     expect(screen.getByText(DS.limitReached)).toBeTruthy();
     expect(screen.getByText(/You can send more from/)).toBeTruthy();
 
+    // MVP-T46: the shared Tatva AI words. The kill switch and the monthly spend cap are paused,
+    // the outside service failing is "can't be reached", neither is the general "not sent".
     answer = new ApiError('AI_DISABLED', 503, 'r');
     await sendOnce();
-    expect(screen.getByText(DS.disabled)).toBeTruthy();
+    expect(screen.getByText('Tatva AI is paused for now')).toBeTruthy();
+    expect(screen.getByText('Your work is safe. Try again later.')).toBeTruthy();
+
+    answer = new ApiError('AI_DISABLED', 503, 'r', { reason: 'provider_unavailable' });
+    await sendOnce();
+    expect(screen.getByText("Tatva AI can't be reached right now")).toBeTruthy();
+
+    answer = new ApiError('AI_POLICY_BLOCKED', 422, 'r');
+    await sendOnce();
+    expect(
+      screen.getByText("We can't work with this. Try a different photo or description."),
+    ).toBeTruthy();
 
     answer = new ApiError('AI_CONSENT_REQUIRED', 403, 'r');
     await sendOnce();

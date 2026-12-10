@@ -1,5 +1,7 @@
 import {
   AI_TERMINAL_STATUSES,
+  aiFailureOfError,
+  type AiFailureKind,
   DesignBrief,
   DesignBriefVersion,
   Moodboard,
@@ -172,6 +174,35 @@ export function formatDay(iso: string): string {
   });
 }
 
+/**
+ * MVP-T46: what an error answer shows. A Tatva AI failure (cap reached, paused, refused, provider
+ * down, not set up) becomes the same state panel the phone shows, from the one shared table in
+ * contracts; anything else stays the screen's own line of words.
+ */
+export type AiErrorView = string | { state: AiStateName; resetDate?: string };
+
+const FAILURE_STATE: Record<AiFailureKind, AiStateName> = {
+  limit_reached: 'limit_reached',
+  paused: 'service_paused',
+  refused: 'content_policy',
+  timed_out: 'timed_out',
+  provider_down: 'provider_down',
+  not_set_up: 'not_set_up',
+};
+
+export function aiErrorView(
+  r: { status?: number; code: string; details?: Record<string, unknown> | null },
+  fallback: string,
+): AiErrorView {
+  const f = aiFailureOfError(r);
+  if (!f) return fallback;
+  if (f.kind === 'limit_reached')
+    return f.resetAt
+      ? { state: 'limit_reached', resetDate: formatDay(f.resetAt) }
+      : { state: 'limit_reached' };
+  return { state: FAILURE_STATE[f.kind] };
+}
+
 // Runs -------------------------------------------------------------------------------------------
 
 export const isTerminal = (status: AiRunStatus) =>
@@ -199,6 +230,10 @@ export function runOutcome(run: AiRun): RunOutcome {
       return 'blocked';
     case 'NO_ADAPTER':
       return 'not_set_up';
+    // MVP-T46: the outside service failed; not the general "That didn't work".
+    case 'PROVIDER_UNAVAILABLE':
+    case 'PROVIDER_RATE_LIMITED':
+      return 'provider_down';
     // ARD 03B (debt 6): a bad request or a rejected photo is not "not set up".
     case 'PROVIDER_BAD_REQUEST':
       return 'bad_request';

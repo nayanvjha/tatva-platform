@@ -9,6 +9,7 @@ import { ToastProvider } from '@/components/Overlays';
 import { DOC_CARD, PRO, REVIEW, TOOLS_MENU } from '@/components/pro-tools/copy';
 import { DocumentMessageCard } from '@/components/pro-tools/DocumentMessageCard';
 import { ProToolScreen } from '@/components/pro-tools/ProToolScreen';
+import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 
 /**
@@ -230,6 +231,48 @@ describe('client brief (AI-07, option 2)', () => {
     expect(create?.[1]?.body).toEqual({ tool: 'client_brief', run_id: RUN });
     expect(screen.getByTestId('pro-editing')).toBeTruthy();
     expect(screen.getByText(PRO.figuresRemoved)).toBeTruthy();
+  });
+});
+
+describe('Tatva AI failure messages (MVP-T46)', () => {
+  const draftOnce = async (answer: unknown) => {
+    routes();
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path: string, opts?: Opts) =>
+      path.endsWith('/client_brief/drafts') ? Promise.reject(answer) : base(path, opts),
+    );
+    wrap(<ProToolScreen conversationId={CONV} tool="client_brief" />);
+    await flush();
+    fireEvent.changeText(screen.getByTestId('pro-notes'), 'Arjun wants tall storage.');
+    fireEvent.press(screen.getByTestId('pro-draft'));
+    await flush();
+  };
+
+  it('names provider down instead of the general failure', async () => {
+    await draftOnce(new ApiError('AI_DISABLED', 503, 'r', { reason: 'provider_unavailable' }));
+    expect(
+      screen.getByText(
+        "Tatva AI can't be reached right now. Your choices are kept. Try again in a few minutes.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(PRO.failed)).toBeNull();
+  });
+
+  it('names paused (kill switch or monthly spend cap) and a refusal', async () => {
+    await draftOnce(new ApiError('AI_DISABLED', 503, 'r', { reason: 'paused' }));
+    expect(
+      screen.getByText('Tatva AI is paused for now. Your work is safe. Try again later.'),
+    ).toBeTruthy();
+  });
+
+  it('keeps the policy words for a refusal, and the general words for anything else', async () => {
+    await draftOnce(new ApiError('AI_POLICY_BLOCKED', 422, 'r'));
+    expect(screen.getByText(PRO.policy)).toBeTruthy();
+  });
+
+  it('negative: an unknown error keeps the general failure', async () => {
+    await draftOnce(new ApiError('UNEXPECTED_RESPONSE', 500, 'r'));
+    expect(screen.getByText(PRO.failed)).toBeTruthy();
   });
 });
 

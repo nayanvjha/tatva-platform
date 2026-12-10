@@ -17,6 +17,8 @@ import {
 } from './ai-client';
 import {
   AI_INTAKE_MIME,
+  type AiErrorView,
+  aiErrorView,
   browserCheck,
   featureState,
   isRefusal,
@@ -26,7 +28,7 @@ import {
 } from './ai-model';
 import { AiFrame, type AiContext } from './AiFrame';
 import { HELPER, PHOTO, RESULT, type PhotoResult } from './copy';
-import { StatePanel, UsageLine } from './parts';
+import { ErrorView, StatePanel, UsageLine } from './parts';
 import { AI_ROOM_PATH, aiReadingPath } from './paths';
 import styles from './ai.module.css';
 
@@ -87,7 +89,7 @@ export function RoomReader({ ctx }: { ctx: AiContext }) {
   const alive = useRef(true);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [reading, setReading] = useState<'idle' | 'reading' | 'long' | 'saved'>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiErrorView | null>(null);
   const [notSetUpRun, setNotSetUpRun] = useState(false);
 
   useEffect(() => {
@@ -184,7 +186,7 @@ export function RoomReader({ ctx }: { ctx: AiContext }) {
   async function save() {
     setError(null);
     const r = await createPhotoSet(ready.map((p) => p.fileId!));
-    if (!r.ok) return setError(aiError(r));
+    if (!r.ok) return setError(aiErrorView(r, aiError(r)));
     setReading('saved');
   }
 
@@ -207,7 +209,7 @@ export function RoomReader({ ctx }: { ctx: AiContext }) {
         setNotSetUpRun(true);
         return;
       }
-      return setError(aiError(started));
+      return setError(aiErrorView(started, aiError(started)));
     }
     const run = await pollRun(started.data, {
       alive: () => alive.current,
@@ -272,7 +274,7 @@ export function RoomReader({ ctx }: { ctx: AiContext }) {
         </ul>
       ) : null}
 
-      {error ? <Banner tone="danger" urgent title={error} /> : null}
+      <ErrorView error={error} />
       {reading === 'reading' || reading === 'long' ? (
         <p role="status">{reading === 'long' ? PHOTO.longReading : PHOTO.reading}</p>
       ) : null}
