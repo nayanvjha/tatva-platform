@@ -676,6 +676,7 @@ describe('pages', () => {
     );
     expect(host.textContent).toContain("You've used this month's Tatva AI designs");
     expect(host.textContent).toContain('You can make more after Fri 1 Jan 2027.');
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
     act(() => root.render(<ErrorView error={{ state: 'service_paused' }} />));
     expect(host.textContent).toContain('Tatva AI is paused for now');
     expect(host.textContent).toContain('Your work is safe. Try again later.');

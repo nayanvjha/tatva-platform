@@ -7,6 +7,7 @@ import {
   PROVIDER_DOWN_TITLE,
   STALE_RUN_TEXT,
   aiFailureOfError,
+  aiFailureOfRun,
   type AiCapability,
   type AiFailureKind,
 } from '@tatva/contracts';
@@ -20,11 +21,10 @@ export function runErrorText(code: string | null | undefined): string | null {
   if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
   if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
   if (code === 'CHECK_FAILED') return CHECK_FAILED_TEXT;
-  // MVP-T46: the outside service failed, or nothing came back in time; never the general words.
-  if (code === 'PROVIDER_UNAVAILABLE' || code === 'PROVIDER_RATE_LIMITED')
-    return `${PROVIDER_DOWN_TITLE}. ${PROVIDER_DOWN_TEXT}`;
-  if (code === 'TIMED_OUT')
-    return 'No response from Tatva AI. Your choices are kept. Try again in a few minutes.';
+  // MVP-T46: the shared table decides provider down and timed out; never the general words.
+  const kind = aiFailureOfRun(code);
+  if (kind === 'provider_down') return aiStateLine('provider_down');
+  if (kind === 'timed_out') return aiStateLine('timed_out');
   return null;
 }
 
@@ -518,6 +518,15 @@ export function aiStateForError(
     state: FAILURE_STATE[f.kind],
     resetAt: f.kind === 'limit_reached' ? f.resetAt : null,
   };
+}
+
+/**
+ * MVP-T46: a request error's shared Tatva AI words as one line, or null when the error is not a
+ * Tatva AI failure (the screen keeps its own words).
+ */
+export function aiFailureLine(err: unknown, role: AiRole = 'homeowner'): string | null {
+  const s = aiStateForError(err);
+  return s ? aiStateLine(s.state, role) : null;
 }
 
 /** MVP-T46: a state's words as one line, for screens that show an error as a single banner. */

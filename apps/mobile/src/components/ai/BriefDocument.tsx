@@ -25,6 +25,7 @@ import { inboxApi } from '@/lib/inbox';
 import { color, radius, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { BRIEF, BRIEF_SECTIONS } from './brief-copy';
+import { runErrorText } from './copy';
 import { TEST_ANSWER } from './room-copy';
 
 type SectionKey = (typeof BRIEF_SECTIONS)[number]['key'];
@@ -173,6 +174,8 @@ export function BriefDocument({ id }: { id: string }) {
       <Banner
         tone="danger"
         title={BRIEF.failed}
+        // MVP-T46: provider down or timed out says so.
+        message={runErrorText(run?.error_code) ?? undefined}
         action={
           <Button
             label={BRIEF.tryAgain}

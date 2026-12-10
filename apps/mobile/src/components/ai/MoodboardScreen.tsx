@@ -14,6 +14,7 @@ import { useIsOffline } from '@/lib/connection';
 import { color, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { MOODBOARD } from './brief-copy';
+import { runErrorText } from './copy';
 import { RelatedIdeasRail } from './RelatedIdeasRail';
 import { slugName, TEST_ANSWER } from './room-copy';
 
@@ -125,6 +126,8 @@ export function MoodboardScreen({ id, room = null }: { id: string; room?: RoomTy
       <Banner
         tone="danger"
         title={MOODBOARD.failed}
+        // MVP-T46: provider down or timed out says so.
+        message={runErrorText(run?.error_code) ?? undefined}
         action={
           <Button
             label={MOODBOARD.tryAgain}

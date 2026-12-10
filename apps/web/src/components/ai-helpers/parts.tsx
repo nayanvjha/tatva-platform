@@ -24,10 +24,13 @@ export function StatePanel({
   state,
   resetDate,
   action,
+  urgent = false,
 }: {
   state: AiStateName;
   resetDate?: string;
   action?: ReactNode;
+  /** MVP-T46: an error answer announces as an alert, like the line it replaces. */
+  urgent?: boolean;
 }) {
   const c = stateCopy(state, { resetDate });
   return (
@@ -35,6 +38,7 @@ export function StatePanel({
       tone={c.tone === 'danger' ? 'danger' : c.tone === 'warning' ? 'warning' : c.tone}
       title={c.title ?? c.body}
       message={c.title ? c.body : undefined}
+      urgent={urgent}
       action={action ? <div className={styles.actions}>{action}</div> : undefined}
     />
   );
@@ -47,7 +51,7 @@ export function StatePanel({
 export function ErrorView({ error }: { error: AiErrorView | null }) {
   if (!error) return null;
   if (typeof error === 'string') return <Banner tone="danger" urgent title={error} />;
-  return <StatePanel state={error.state} resetDate={error.resetDate} />;
+  return <StatePanel state={error.state} resetDate={error.resetDate} urgent />;
 }
 
 /**

@@ -1,6 +1,7 @@
 import {
   AI_TERMINAL_STATUSES,
   aiFailureOfError,
+  aiFailureOfRun,
   type AiFailureKind,
   DesignBrief,
   DesignBriefVersion,
@@ -219,6 +220,8 @@ export function runOutcome(run: AiRun): RunOutcome {
   if (run.status === 'blocked_policy') return 'blocked';
   if (run.status === 'unclear_photo') return 'unclear';
   if (run.status === 'cancelled') return 'cancelled';
+  // MVP-T46: the shared table (contracts) decides provider down, the same as the phone.
+  if (aiFailureOfRun(run.error_code) === 'provider_down') return 'provider_down';
   switch (run.error_code) {
     case 'TIMED_OUT':
       return 'timed_out';
@@ -230,10 +233,6 @@ export function runOutcome(run: AiRun): RunOutcome {
       return 'blocked';
     case 'NO_ADAPTER':
       return 'not_set_up';
-    // MVP-T46: the outside service failed; not the general "That didn't work".
-    case 'PROVIDER_UNAVAILABLE':
-    case 'PROVIDER_RATE_LIMITED':
-      return 'provider_down';
     // ARD 03B (debt 6): a bad request or a rejected photo is not "not set up".
     case 'PROVIDER_BAD_REQUEST':
       return 'bad_request';
