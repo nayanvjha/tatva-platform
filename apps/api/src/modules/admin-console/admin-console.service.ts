@@ -8,6 +8,7 @@ import type {
   AdminJobFailureQuery,
   AdminProviderHealth,
   AdminQueues,
+  AdminWeeklyKpi,
   AiCapability,
 } from '@tatva/contracts';
 import { ApiError } from '../../common/errors/api-error';
@@ -100,6 +101,59 @@ export class AdminConsoleService {
       }),
     );
     return out;
+  }
+
+  /**
+   * MVP-T34: the funnel by India week (Monday start), oldest first, the week in progress last.
+   * One count per stage: members with a new app sign-in, accounts created, home projects and
+   * plans created (deleted ones left out), enquiries sent, estimate versions sent and accepted.
+   * Each week's bounds are India midnights turned back into instants, so the columns are compared
+   * as stored. Counts only; no name or id leaves this query.
+   */
+  async weeklyKpi(weeks = 8): Promise<AdminWeeklyKpi> {
+    const rows = await this.db.sql<
+      {
+        week_start: string;
+        signed_in: number;
+        new_members: number;
+        home_projects: number;
+        plans: number;
+        enquiries: number;
+        estimates_sent: number;
+        estimates_accepted: number;
+      }[]
+    >`
+      WITH w AS (
+        SELECT ws::date AS week_start,
+               ws AT TIME ZONE 'Asia/Kolkata' AS lo,
+               (ws + interval '1 week') AT TIME ZONE 'Asia/Kolkata' AS hi
+          FROM generate_series(
+                 date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') - make_interval(weeks => ${weeks - 1}::int),
+                 date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata'),
+                 interval '1 week') AS ws
+      )
+      SELECT to_char(w.week_start, 'YYYY-MM-DD') AS week_start,
+             (SELECT count(DISTINCT s.user_id) FROM sessions s
+               WHERE s.created_at >= w.lo AND s.created_at < w.hi)::int AS signed_in,
+             (SELECT count(*) FROM users u
+               WHERE u.created_at >= w.lo AND u.created_at < w.hi)::int AS new_members,
+             (SELECT count(*) FROM home_projects p
+               WHERE p.deleted_at IS NULL AND p.created_at >= w.lo AND p.created_at < w.hi)::int AS home_projects,
+             (SELECT count(*) FROM home_plans p
+               WHERE p.deleted_at IS NULL AND p.created_at >= w.lo AND p.created_at < w.hi)::int AS plans,
+             (SELECT count(*) FROM conversations c
+               WHERE c.origin = 'enquiry' AND c.created_at >= w.lo AND c.created_at < w.hi)::int AS enquiries,
+             (SELECT count(*) FROM project_estimates e
+               WHERE e.sent_at >= w.lo AND e.sent_at < w.hi)::int AS estimates_sent,
+             (SELECT count(*) FROM project_estimates e
+               WHERE e.status = 'accepted' AND e.decided_at >= w.lo AND e.decided_at < w.hi)::int AS estimates_accepted
+        FROM w
+       ORDER BY w.week_start`;
+    return {
+      weeks: rows.map((r) => ({ ...r })),
+      timezone: 'Asia/Kolkata',
+      generated_at: new Date().toISOString(),
+    };
   }
 
   async spend(): Promise<AdminAiSpend> {

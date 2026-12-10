@@ -340,6 +340,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops'],
       },
       {
+        href: '/ops/kpi',
+        label: 'Weekly funnel',
+        icon: 'score',
+        screen: 'ADM-T34-1',
+        phase: 'MVP-T34',
+        roles: ['ops'],
+      },
+      {
         href: '/ops/queues',
         label: 'Queues',
         icon: 'layers',

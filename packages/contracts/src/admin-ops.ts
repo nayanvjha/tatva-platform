@@ -713,3 +713,44 @@ export const ReportDecidedDetails = z
   })
   .strict();
 export type ReportDecidedDetails = z.infer<typeof ReportDecidedDetails>;
+
+// ---------------------------------------------------------------------------------------------
+// MVP-T34: the weekly funnel and KPI export (7 Dec plan, doc 06). Counts only; no names, no ids.
+
+/** How many weeks back, this week included (India weeks start on Monday). */
+export const AdminWeeklyKpiQuery = z
+  .object({ weeks: z.coerce.number().int().min(1).max(26).optional() })
+  .strict();
+export type AdminWeeklyKpiQuery = z.infer<typeof AdminWeeklyKpiQuery>;
+
+export const AdminWeeklyKpiWeek = z
+  .object({
+    /** Monday of the week, India time (YYYY-MM-DD). */
+    week_start: z.iso.date(),
+    /** Members with at least one new app sign-in this week. */
+    signed_in: count,
+    /** Accounts created this week. */
+    new_members: count,
+    /** Home projects created this week (deleted ones left out). */
+    home_projects: count,
+    /** Home plans created this week (deleted ones left out). */
+    plans: count,
+    /** Enquiries sent to professionals this week. */
+    enquiries: count,
+    /** Estimate versions sent to a homeowner this week. */
+    estimates_sent: count,
+    /** Estimate versions a homeowner accepted this week. */
+    estimates_accepted: count,
+  })
+  .strict();
+export type AdminWeeklyKpiWeek = z.infer<typeof AdminWeeklyKpiWeek>;
+
+export const AdminWeeklyKpi = z
+  .object({
+    /** Oldest week first; the last row is the week in progress. */
+    weeks: z.array(AdminWeeklyKpiWeek),
+    timezone: z.literal('Asia/Kolkata'),
+    generated_at: isoInstant,
+  })
+  .strict();
+export type AdminWeeklyKpi = z.infer<typeof AdminWeeklyKpi>;

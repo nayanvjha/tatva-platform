@@ -251,6 +251,17 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'AR',
     audit: ['project.overdue_issues_view'],
   },
+  // MVP-T34: the weekly funnel and KPI counts (signed in, project, plan, enquiry, estimate,
+  // accepted). Counts only, no names; an Ops read like Tatva AI spend, so not audited. Row 116 sits
+  // outside the 08 §5 numbering, like 101 to 115.
+  {
+    row: 116,
+    method: 'GET',
+    path: '/admin/kpi/weekly',
+    grants: { ops: 'A', support: 'D', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the
