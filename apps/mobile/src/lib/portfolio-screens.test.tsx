@@ -299,6 +299,20 @@ describe('P-05 First portfolio project', () => {
     expect(calls(`POST ${BASE}`)).toHaveLength(0);
   });
 
+  it('MVP-T27: "Photo tips" opens the upload help in plain words, and sends nothing', async () => {
+    serve({ [BASE]: ok({ data: [] }) });
+    show(<PortfolioStep />);
+    expect(await screen.findByText('Show your work')).toBeTruthy();
+    expect(screen.queryByTestId('portfolio-photo-tips-list')).toBeNull();
+    const before = mockRequest.mock.calls.length;
+    fireEvent.press(screen.getByRole('button', { name: 'Photo tips' }));
+    expect(await screen.findByText('Photos that work well')).toBeTruthy();
+    expect(screen.getByText(/Start with at least 3 photos from one project\./)).toBeTruthy();
+    expect(screen.getByText(/A project can have up to 20 photos\./)).toBeTruthy();
+    expect(screen.getByText(/after our team checks them\./)).toBeTruthy();
+    expect(mockRequest.mock.calls.length).toBe(before);
+  });
+
   it('a valid name: the photo reason, and the draft is created once on blur with its key', async () => {
     serve({ [BASE]: ok({ data: [] }), [`POST ${BASE}`]: ok(detail()), [P]: ok(detail()) });
     show(<PortfolioStep />);

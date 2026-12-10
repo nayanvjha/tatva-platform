@@ -34,6 +34,7 @@ import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { CropSheet } from '@/components/pro/CropSheet';
 import { Bone, Bones, LinkAction } from '@/components/pro/parts';
 import { PhotoAccessNotice, PhotoSourceSheet } from '@/components/pro/PhotoSource';
+import { PortfolioPhotoTips } from '@/components/pro/PortfolioPhotoTips';
 import { ProScreen, StepAction } from '@/components/pro/ProScreen';
 import { ProgressSteps } from '@/components/ProgressSteps';
 import { IdeasTagging } from '@/components/ideas/IdeasTagging';
@@ -965,6 +966,7 @@ export default function ProjectEditor() {
           <Text variant="caption" tone="tertiary">
             {PORTFOLIO_COPY.locationRemoved}
           </Text>
+          <PortfolioPhotoTips />
         </Stack>
       </>
     );

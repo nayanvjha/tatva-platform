@@ -290,6 +290,28 @@ export const RIGHTS_CONFIRMATION =
 
 const MAX = PORTFOLIO_LIMITS.images_per_project_max;
 
+/**
+ * MVP-T27: the in-app help for portfolio upload (onboarding P-05 and the project editor P-14). Each
+ * line restates a rule the app or the server already applies (3 photos to start, the per-project
+ * limit, location removal, the staff check, the rights tick); the composition tips are PROPOSED.
+ * The staff side of the same steps is `docs/runbooks/professional-onboarding.md`.
+ */
+export const PORTFOLIO_HELP = {
+  open: 'Photo tips',
+  title: 'Photos that work well',
+  tips: [
+    'Use photos of finished work you did yourself.',
+    'Start with at least 3 photos from one project.',
+    `A project can have up to ${PORTFOLIO_LIMITS.images_per_project_max} photos. Choose your best.`,
+    'Show the whole space: stand in a corner or the doorway, in daylight or with all the lights on.', // PROPOSED
+    'Leave out people, client names, addresses and documents.', // PROPOSED
+    'Only add photos you have the right to publish. Ask anyone shown in them first.',
+    'Location data is removed from every photo.',
+    'New photos appear on your profile after our team checks them.',
+  ],
+  close: 'Done',
+} as const;
+
 /** Fixed lines from the pro-portfolio and media-upload sheets. */
 export const PORTFOLIO_COPY = {
   /** P-14 "8 Limit", SRS §13.8 `LIMIT_REACHED`. */

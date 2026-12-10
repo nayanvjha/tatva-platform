@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   CannotPublishReason,
+  PORTFOLIO_LIMITS,
   RoomType,
   type PortfolioImage,
   type PortfolioProjectDetail,
@@ -17,6 +18,7 @@ import {
   onlyWaitingForPhotos,
   pickerDropped,
   PORTFOLIO_COPY,
+  PORTFOLIO_HELP,
   portfolioApi,
   portfolioErrorCopy,
   portfolioFieldErrors,
@@ -508,5 +510,21 @@ describe('useProjects and useProject', () => {
       act(() => result.current.dropImage(image('waiting_for_review').id));
       expect(result.current.project?.images).toHaveLength(0);
     });
+  });
+});
+
+describe('MVP-T27: portfolio upload help', () => {
+  it('restates the limits the app enforces, from the shared contract', () => {
+    const help = PORTFOLIO_HELP;
+    expect(help.tips).toContain(
+      `A project can have up to ${PORTFOLIO_LIMITS.images_per_project_max} photos. Choose your best.`,
+    );
+    expect(help.tips).toContain('Location data is removed from every photo.');
+    expect(help.tips.length).toBeLessThanOrEqual(8);
+    // No promise the app cannot keep: no prices, no verification badge, no bare "AI".
+    for (const tip of help.tips) {
+      expect(tip).not.toMatch(/\bAI\b|verified|price|₹|Rs/);
+      expect(tip).not.toMatch(/—/);
+    }
   });
 });
