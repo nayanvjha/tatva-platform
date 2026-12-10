@@ -45,6 +45,11 @@ vi.mock('three', async (orig) => {
   return { ...real, WebGLRenderer: FakeRenderer };
 });
 
+// MVP-T52: the editor and the compare view load the 3D view lazily (View3DLazy). These tests are
+// about the 3D view itself, so the lazy wrapper is the view, rendered at once; the lazy loading has
+// its own test (view3d-lazy.test.tsx).
+vi.mock('./View3DLazy', async () => ({ View3D: (await import('./View3D')).View3D }));
+
 const flushFrames = () => act(() => runFrames());
 
 let root: Root | null = null;

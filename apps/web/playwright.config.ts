@@ -203,6 +203,11 @@ export default defineConfig({
                   deviceScaleFactor: 1,
                 },
               },
+              // MVP-T52: Plan Studio first usable frame (the spec sets its own devices).
+              {
+                name: 'plan-load',
+                testMatch: /plan-load\.spec\.ts$/,
+              },
               {
                 name: 'plan-behaviour',
                 testMatch: /plan-behaviour\.spec\.ts$/,

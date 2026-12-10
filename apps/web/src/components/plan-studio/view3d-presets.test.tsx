@@ -30,6 +30,11 @@ vi.mock('./View3D', async (orig) => {
   };
 });
 
+// MVP-T52: the editor and the compare view load the 3D view lazily (View3DLazy). These tests are
+// about the 3D view itself, so the lazy wrapper is the view, rendered at once; the lazy loading has
+// its own test (view3d-lazy.test.tsx).
+vi.mock('./View3DLazy', async () => ({ View3D: (await import('./View3D')).View3D }));
+
 function polyfillDialog() {
   const proto = window.HTMLDialogElement.prototype as unknown as Record<string, unknown>;
   proto.showModal = function (this: HTMLDialogElement) {

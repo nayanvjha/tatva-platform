@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CODE_FINISHES, type FinishInfo } from '@tatva/design';
 import { loadCatalogueFinishes, loadRealProducts, type RealProducts } from '@/lib/catalogue';
-import { readVariantModels } from './3d/furniture-models';
+import { readVariantModels } from './3d/variant-models';
 
 /**
  * Scenario 2 W0.06 (AS-3): the plan finishes read from the catalogue once per page load; the code

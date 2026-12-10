@@ -1,10 +1,17 @@
-import { type VariantModel, VariantModelList } from '@tatva/contracts';
+import type { VariantModel } from '@tatva/contracts';
 import { modelPlacement, type ModelBounds, type ModelPlacement } from '@tatva/design';
 
 export { planVariantIds } from '@tatva/design';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { memberFetch } from '../../../lib/member-api';
+import { MODEL_COPY } from './variant-models';
+
+export {
+  MODEL_COPY,
+  NO_VARIANT_MODELS,
+  readVariantModels,
+  type VariantModels,
+} from './variant-models';
 
 /**
  * Scenario 2 W2.09: real 3D models of catalogue variants in the plan's 3D view. The box of every
@@ -14,48 +21,11 @@ import { memberFetch } from '../../../lib/member-api';
  * cached geometry is never disposed with a scene rebuild.
  */
 
-export const MODEL_COPY = {
-  real: 'Real model',
-  failed: '3D model could not load',
-  timeout: '3D model took too long',
-  budget: 'Shown as a box to keep 3D smooth on this device',
-  sizeOff: '3D model does not match the listed size',
-} as const;
-
 /** Real models drawn per room before the rest stay boxes (ESTIMATES, to tune on the phone). */
 export const MODELS_PER_ROOM = 8;
 export const MODELS_PER_ROOM_LOW_END = 3;
 /** A model that has not loaded by then stays a box. */
 export const MODEL_TIMEOUT_MS = 15_000;
-
-export interface VariantModels {
-  models: ReadonlyMap<string, VariantModel>;
-  /** Variant id to the reason its model is not shown (size check). */
-  refused: ReadonlyMap<string, string>;
-}
-
-export const NO_VARIANT_MODELS: VariantModels = { models: new Map(), refused: new Map() };
-
-/** One read for the plan's variants (at most 50 at a time). A failed read means boxes only. */
-export async function readVariantModels(
-  ids: readonly string[],
-  fetcher?: typeof fetch,
-): Promise<VariantModels> {
-  const models = new Map<string, VariantModel>();
-  const refused = new Map<string, string>();
-  for (let i = 0; i < ids.length; i += 50) {
-    const res = await memberFetch(
-      `/catalogue/variants/models?ids=${ids.slice(i, i + 50).join(',')}`,
-      VariantModelList,
-      {},
-      fetcher,
-    );
-    if (!res.ok) continue;
-    for (const m of res.data.data) models.set(m.variant_id, m);
-    for (const r of res.data.refused) refused.set(r.variant_id, MODEL_COPY.sizeOff);
-  }
-  return { models, refused };
-}
 
 /**
  * Which pieces may show a real model: those with a model, in plan order, at most `perRoom` per
