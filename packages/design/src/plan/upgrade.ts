@@ -14,6 +14,7 @@ import {
   SYSTEM_LAYER_NAME,
   systemLayers,
 } from './model';
+import { upgradePlanPartSpecs } from './parts/upgrade-part-spec';
 
 /**
  * Plan versions (DS-006, D-DS-014, D-DS-021). `upgradePlan` turns a `plan-1` into the `plan-2`
@@ -24,9 +25,12 @@ import {
  * Both are pure: no clock, no randomness, and the input is never changed.
  */
 
-/** The plan as plan-2. A plan-2 comes back as the same object. */
+/**
+ * The plan as plan-2. A plan-2 comes back as the same object unless a part spec needs a newer
+ * schema (AHS-P02.2; none does today).
+ */
 export function upgradePlan(scene: PlanSceneAny): PlanScene {
-  if (scene.schema === PLAN_SCHEMA) return scene;
+  if (scene.schema === PLAN_SCHEMA) return upgradePlanPartSpecs(scene);
   const used = new Set<string>(
     [...scene.nodes, ...scene.walls, ...scene.openings, ...scene.rooms].map((x) => x.id),
   );

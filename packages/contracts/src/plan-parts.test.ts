@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PART_SPEC_SCHEMA,
+  PartSpec,
+  type PartSpecPart,
+  PartSpecProposalInput,
+  partBoxMm,
+  PlanFurniture,
+} from './index';
+
+// AHS-P02.2: the part spec on PlanFurniture, layer-1 rules PS-01, PS-02, PS-04, PS-05.
+
+const leg = (id: string, x: number, y: number): PartSpecPart => ({
+  id,
+  role: 'leg',
+  frame: { at: [x, y, 0], rot_z_deg: 0 },
+  ops: [{ op: 'box', size: [50, 50, 708] }],
+  finish_id: null,
+  board_mm: null,
+  grain: 'length',
+});
+
+/** A 1200 x 600 x 750 table: a 42 mm top on four 50 mm legs. */
+const table = () => ({
+  schema: PART_SPEC_SCHEMA,
+  family: 'table' as const,
+  family_version: 'table@1',
+  params: { overall_width: 1200, overall_depth: 600, table_height: 750, top_thickness: 42 },
+  parts: [
+    {
+      id: 'top',
+      role: 'top' as const,
+      frame: { at: [0, 0, 708] as [number, number, number], rot_z_deg: 0 as const },
+      ops: [
+        { op: 'box' as const, size: [1200, 600, 42] as [number, number, number] },
+        { op: 'bevel' as const, edges: 'top_rim' as const, r: 3 },
+      ],
+      finish_id: 'oak-natural',
+      board_mm: 42,
+      grain: 'length' as const,
+    },
+    leg('leg_fl', 0, 0),
+    leg('leg_fr', 1150, 0),
+    leg('leg_bl', 0, 550),
+    leg('leg_br', 1150, 550),
+  ],
+  envelope: [1200, 600, 750] as [number, number, number],
+});
+
+const messages = (v: unknown) => {
+  const r = PartSpec.safeParse(v);
+  return r.success ? [] : r.error.issues.map((i) => i.message);
+};
+const rule = (v: unknown, id: string) =>
+  expect(messages(v).some((m) => m.startsWith(id))).toBe(true);
+
+describe('PartSpec', () => {
+  it('a valid spec parses and its envelope is the union of the parts', () => {
+    expect(messages(table())).toEqual([]);
+    expect(partBoxMm(table().parts[0]!)).toEqual({ min: [0, 0, 708], max: [1200, 600, 750] });
+  });
+
+  it('PS-02: a repeated part id is refused', () => {
+    const s = table();
+    s.parts[2] = { ...s.parts[2]!, id: 'leg_fl' };
+    rule(s, 'PS-02');
+  });
+
+  it('PS-01: a size that is not whole millimetres is refused', () => {
+    const s = table();
+    s.parts[0]!.ops[0] = { op: 'box', size: [1200.5, 600, 42] };
+    rule(s, 'PS-01');
+  });
+
+  it('PS-05: a part outside the envelope is refused', () => {
+    const s = table();
+    s.parts[1] = leg('leg_fl', 1200, 0);
+    rule(s, 'PS-05');
+  });
+
+  it('PS-04: a wrong envelope is refused', () => {
+    rule({ ...table(), envelope: [1200, 600, 760] }, 'PS-04');
+    rule({ ...table(), envelope: [1300, 600, 750] }, 'PS-04');
+  });
+
+  it('PS-01: an unknown key is refused, at every level', () => {
+    rule({ ...table(), colour: 'red' }, 'PS-01');
+    const s = table();
+    (s.parts[0] as Record<string, unknown>).sculta = 'box(1,1,1)';
+    rule(s, 'PS-01');
+  });
+
+  it('PS-01: more than 120 parts is refused; 120 parse', () => {
+    const many = (n: number) => ({
+      ...table(),
+      parts: Array.from({ length: n }, (_, i) =>
+        leg(`p${i}`, (i % 20) * 50, Math.floor(i / 20) * 50),
+      ),
+      envelope: [1000, Math.ceil(n / 20) * 50, 708] as [number, number, number],
+    });
+    expect(messages(many(120))).toEqual([]);
+    rule(many(121), 'PS-01');
+    // Size of a 120-part spec in a stored plan (target under 64 KB per piece, estimate).
+    expect(JSON.stringify(many(120)).length).toBeLessThan(64 * 1024);
+  });
+
+  it('PS-01: family_version must name the same family', () => {
+    rule({ ...table(), family_version: 'chair@1' }, 'PS-01');
+  });
+
+  it('turned parts swap width and depth; arrays and cylinders grow the box; cuts do not', () => {
+    const p = (ops: PartSpecPart['ops'], rot: 0 | 90 = 0): PartSpecPart => ({
+      ...leg('x', 10, 20),
+      frame: { at: [10, 20, 0], rot_z_deg: rot },
+      ops,
+    });
+    expect(partBoxMm(p([{ op: 'box', size: [300, 40, 18] }], 90))!.max).toEqual([50, 320, 18]);
+    expect(
+      partBoxMm(
+        p([
+          { op: 'box', size: [40, 40, 18] },
+          { op: 'array', n: 3, step: [100, 0, 0] },
+        ]),
+      )!.max,
+    ).toEqual([250, 60, 18]);
+    expect(partBoxMm(p([{ op: 'cyl', r: 20, h: 700, axis: 'z', segments: 24 }]))!.max).toEqual([
+      50, 60, 700,
+    ]);
+    expect(
+      partBoxMm(
+        p([
+          { op: 'box', size: [100, 100, 18] },
+          { op: 'cut_box', at: [-5, 40, -5], size: [110, 20, 28] },
+        ]),
+      )!.max,
+    ).toEqual([110, 120, 18]);
+  });
+
+  it('sits on PlanFurniture as an optional field', () => {
+    const f = {
+      id: 'f1',
+      level_id: 'l1',
+      item: { kind: 'generic', ref: 'table', variant_ref: null, label: 'Table' },
+      category: 'dining_table',
+      x_mm: 2000,
+      y_mm: 1500,
+      rotation_deg: 0,
+      size: {
+        width_mm: 1200,
+        depth_mm: 600,
+        height_mm: 750,
+        source: 'generic_standard',
+        note: null,
+      },
+      elevation_mm: 0,
+      front_access: 'none',
+      floor_layer: false,
+      layer_id: null,
+      locked: false,
+    };
+    expect(PlanFurniture.safeParse(f).success).toBe(true);
+    expect(PlanFurniture.safeParse({ ...f, part_spec: table() }).success).toBe(true);
+    expect(
+      PlanFurniture.safeParse({ ...f, part_spec: { ...table(), envelope: [1, 1, 1] } }).success,
+    ).toBe(false);
+  });
+});
+
+describe('PartSpecProposalInput', () => {
+  it('carries a family and params only; parts are refused', () => {
+    const { family, params } = table();
+    expect(PartSpecProposalInput.safeParse({ family, params }).success).toBe(true);
+    expect(PartSpecProposalInput.safeParse({ family, params, parts: table().parts }).success).toBe(
+      false,
+    );
+  });
+});

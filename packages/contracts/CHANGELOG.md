@@ -2,6 +2,20 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.1 and AHS-P02.2, geometry port and part spec; version bump at merge)
+
+- Additive. `geometry.ts` (AHS-P02.1): the engine-agnostic `GeometryExecutor` port. It holds:
+  - `GeometryJobInput`, `ExecutorLimits` with defaults, `InspectionReport`, `GeometryResult`, `GeometryErrorCode` and `GeometryCapabilities`;
+  - `executorAllowedIn`, which refuses the fake executor in staging and production.
+  - No route and no runtime caller.
+- Additive. `plan.ts` (AHS-P02.2, D-AHS-03): `PART_SPEC_SCHEMA` `part-spec-1`, `PartSpec`, `PartSpecPart`, `PartOp`, `PartFrame`, `PartId`, `PartRole`, `PartFamily`, `PartSpecParams`, `partBoxMm` and `partSpecUnionMm`.
+  - `PlanFurniture` gains an optional `part_spec`. Plan-2 keeps its schema, following the precedent of `cabinet_runs`.
+  - Part ids are not in the plan-wide id set.
+  - Rules PS-01, PS-02, PS-04 and PS-05 are enforced, and every message starts with its rule id.
+- Additive. `plan-parts.ts`: `PartSpecProposalInput` (family and params only, so `parts` is refused), `PartDiffRow`, `PartSpecProposal`, `GeometryJob`, `GeometryJobStatus`, `PartCheckFinding` and `PartCheckReport`. No route yet.
+- Feature switch `part_model`: not built and off everywhere.
+- Deploy order: no stored plan version holds `part_spec` while `part_model` is off, so an older client never meets the key.
+
 ## Unreleased (8 December 2026, MVP-T11, server version; version bump at merge)
 
 - Additive. `platform.ts`: `ServerVersion` (`commit`, a 7 to 40 character lower-case hex id or null;

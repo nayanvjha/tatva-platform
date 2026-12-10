@@ -102,3 +102,4 @@ export * from './requirement-status';
 export * from './board-brief';
 export * from './ai-workflows';
 export * from './geometry';
+export * from './plan-parts';

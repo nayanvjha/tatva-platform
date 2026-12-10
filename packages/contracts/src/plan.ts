@@ -932,6 +932,284 @@ export const PLAN_KNOWN_FURNITURE_CATEGORIES: readonly string[] = FurnitureCateg
 export const PlanFurnitureCategory = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);
 export type PlanFurnitureCategory = z.infer<typeof PlanFurnitureCategory>;
 
+/**
+ * AHS-P02.2 (D-AHS-03): a typed, versioned geometry definition for one furniture piece, kept as an
+ * optional field on `PlanFurniture` (no second furniture model). Written only by code (a family
+ * generator or a plan command); a Tatva AI proposal carries a family and params, never parts
+ * (`PartSpecProposalInput`, `plan-parts.ts`). Cabinet and wardrobe runs keep their own spec in
+ * `cabinet_runs` and never carry a part spec. Overall size stays in `PlanFurniture.size`, set from
+ * `envelope`; materials stay ids; construction words stay in `furniture_specs`.
+ *
+ * Local frame: integer mm, origin at the piece's back-left-bottom corner, x width, y depth, z up.
+ * Every error message starts with the rule id of the part-spec checks (PS-01 to PS-05).
+ */
+export const PART_SPEC_SCHEMA = 'part-spec-1' as const;
+/** Solid parts lie inside 0 to 6,000 mm on each local axis (the furniture resize cap, estimate). */
+export const PART_SPEC_MAX_MM = 6_000;
+/** Cutters may reach this far outside the solid they cut (overshoot, doc 20 PS-06). */
+export const PART_SPEC_CUTTER_OVERSHOOT_MM = 50;
+export const PART_SPEC_MAX_PARTS = 120;
+
+const psMm = z.number().int({ error: 'PS-01 sizes are whole millimetres' });
+const psLen = psMm.min(1, { error: 'PS-05 a part extent must be positive' }).max(PART_SPEC_MAX_MM, {
+  error: `PS-05 a part extent must be at most ${PART_SPEC_MAX_MM} mm`,
+});
+const psAt = psMm
+  .min(-PART_SPEC_CUTTER_OVERSHOOT_MM, { error: 'PS-05 a position is outside the local frame' })
+  .max(PART_SPEC_MAX_MM + PART_SPEC_CUTTER_OVERSHOOT_MM, {
+    error: 'PS-05 a position is outside the local frame',
+  });
+const psXyz = z.tuple([psAt, psAt, psAt]);
+const psSize = z.tuple([psLen, psLen, psLen]);
+const psStrict = {
+  error: (iss: { code?: string }) =>
+    iss.code === 'unrecognized_keys' ? 'PS-01 unknown key' : undefined,
+};
+
+/** A part id, stable inside one spec; never added to the plan-wide id set. */
+export const PartId = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, { error: 'PS-01 part id' });
+export type PartId = z.infer<typeof PartId>;
+
+/** Where a part sits: the min corner of its own (turned) box, and a quarter turn about z. */
+export const PartFrame = z
+  .object(
+    {
+      at: psXyz,
+      rot_z_deg: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
+    },
+    psStrict,
+  )
+  .strict();
+export type PartFrame = z.infer<typeof PartFrame>;
+
+const axis = z.enum(['x', 'y', 'z']);
+/**
+ * One operation on a part, in the part's own frame (before `frame`). Primitives start at the
+ * origin: `box` spans 0..size; `cyl` spans 0..2r across its axis and 0..h along it; `tube` is a
+ * swept circle of radius `r` along `path`. `array` repeats everything before it `n` times by
+ * `step`. `cut_*` remove material and never count towards a box; `bevel` rounds edges in place.
+ */
+export const PartOp = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('box'), size: psSize }, psStrict).strict(),
+  z
+    .object(
+      {
+        op: z.literal('cyl'),
+        r: psLen,
+        h: psLen,
+        axis,
+        segments: z.number().int().min(8).max(128),
+      },
+      psStrict,
+    )
+    .strict(),
+  z
+    .object({ op: z.literal('tube'), path: z.array(psXyz).min(2).max(8), r: psLen }, psStrict)
+    .strict(),
+  z.object({ op: z.literal('cut_box'), at: psXyz, size: psSize }, psStrict).strict(),
+  z.object({ op: z.literal('cut_cyl'), at: psXyz, r: psLen, h: psLen, axis }, psStrict).strict(),
+  z
+    .object(
+      {
+        op: z.literal('bevel'),
+        edges: z.enum(['top_rim', 'vertical', 'all']),
+        r: psMm.min(1).max(50),
+      },
+      psStrict,
+    )
+    .strict(),
+  z
+    .object(
+      {
+        op: z.literal('array'),
+        n: z.number().int().min(1).max(64),
+        step: z.tuple([psMm, psMm, psMm]),
+      },
+      psStrict,
+    )
+    .strict(),
+]);
+export type PartOp = z.infer<typeof PartOp>;
+
+/** Hardware roles (hinge, slide, dowel, handle, hanging_rod) are visual only. */
+export const PartRole = z.enum([
+  'top',
+  'leg',
+  'side',
+  'bottom',
+  'back',
+  'shelf',
+  'rail',
+  'front',
+  'drawer_box',
+  'handle',
+  'plinth',
+  'door',
+  'hanging_rod',
+  'hinge',
+  'slide',
+  'dowel',
+  'glass',
+  'other',
+]);
+export type PartRole = z.infer<typeof PartRole>;
+
+export const PartSpecPart = z
+  .object(
+    {
+      id: PartId,
+      role: PartRole,
+      frame: PartFrame,
+      ops: z.array(PartOp).min(1).max(12),
+      /** A finish id or W3.01 code text; never a colour and never emitted into a program. */
+      finish_id: z.string().trim().min(1).max(80).nullable(),
+      board_mm: psMm.min(3).max(60).nullable(),
+      grain: z.enum(['length', 'width', 'none']),
+    },
+    psStrict,
+  )
+  .strict();
+export type PartSpecPart = z.infer<typeof PartSpecPart>;
+
+/** Run cabinets and wardrobes stay in `cabinet_runs`; `free_cabinet` is a free-standing piece. */
+export const PartFamily = z.enum([
+  'table',
+  'desk',
+  'chair',
+  'shelf_unit',
+  'storage',
+  'free_cabinet',
+]);
+export type PartFamily = z.infer<typeof PartFamily>;
+
+/** Generator params: integers (mm, counts) or enum words. Keys reuse `FURNITURE_PARAMETERS`. */
+export const PartSpecParams = z
+  .record(
+    z.string().regex(/^[a-z_]{1,40}$/, { error: 'PS-01 param key' }),
+    z.union([z.number().int(), z.string().regex(/^[a-z_0-9]{1,24}$/)]),
+  )
+  .refine((o) => Object.keys(o).length <= 40, { error: 'PS-01 at most 40 params' });
+export type PartSpecParams = z.infer<typeof PartSpecParams>;
+
+type Box3 = { min: [number, number, number]; max: [number, number, number] };
+
+function unionBox(a: Box3 | null, b: Box3): Box3 {
+  if (!a) return { min: [...b.min], max: [...b.max] };
+  return {
+    min: [0, 1, 2].map((i) => Math.min(a.min[i]!, b.min[i]!)) as Box3['min'],
+    max: [0, 1, 2].map((i) => Math.max(a.max[i]!, b.max[i]!)) as Box3['max'],
+  };
+}
+
+function opBox(op: PartOp): Box3 | null {
+  switch (op.op) {
+    case 'box':
+      return { min: [0, 0, 0], max: [...op.size] };
+    case 'cyl': {
+      const d = 2 * op.r;
+      const max: Box3['max'] = [d, d, d];
+      max[{ x: 0, y: 1, z: 2 }[op.axis]] = op.h;
+      return { min: [0, 0, 0], max };
+    }
+    case 'tube': {
+      const min = [0, 1, 2].map((i) => Math.min(...op.path.map((p) => p[i]!)) - op.r);
+      const max = [0, 1, 2].map((i) => Math.max(...op.path.map((p) => p[i]!)) + op.r);
+      return { min: min as Box3['min'], max: max as Box3['max'] };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The solid box of one part in the piece's local frame, in integer mm: the union of its solid
+ * operations (cuts and bevels never grow it), repeated by each `array`, turned by `rot_z_deg`
+ * about its own origin and placed with its min corner at `frame.at`. Null when it has no solid.
+ */
+export function partBoxMm(part: PartSpecPart): Box3 | null {
+  let box: Box3 | null = null;
+  for (const op of part.ops) {
+    if (op.op === 'array') {
+      if (!box) continue;
+      const last: Box3 = {
+        min: [0, 1, 2].map((i) => box!.min[i]! + (op.n - 1) * op.step[i]!) as Box3['min'],
+        max: [0, 1, 2].map((i) => box!.max[i]! + (op.n - 1) * op.step[i]!) as Box3['max'],
+      };
+      box = unionBox(box, last);
+      continue;
+    }
+    const b = opBox(op);
+    if (b) box = unionBox(box, b);
+  }
+  if (!box) return null;
+  const sx = box.max[0] - box.min[0];
+  const sy = box.max[1] - box.min[1];
+  const sz = box.max[2] - box.min[2];
+  const [w, d] = part.frame.rot_z_deg % 180 === 0 ? [sx, sy] : [sy, sx];
+  const [ax, ay, az] = part.frame.at;
+  return { min: [ax, ay, az], max: [ax + w, ay + d, az + sz] };
+}
+
+/** The union of every part's solid box, or null when no part has a solid. */
+export function partSpecUnionMm(parts: readonly PartSpecPart[]): Box3 | null {
+  let u: Box3 | null = null;
+  for (const p of parts) {
+    const b = partBoxMm(p);
+    if (b) u = unionBox(u, b);
+  }
+  return u;
+}
+
+export const PartSpec = z
+  .object(
+    {
+      schema: z.literal(PART_SPEC_SCHEMA),
+      family: PartFamily,
+      /** The generator that wrote it, for example `table@1`. */
+      family_version: z.string().regex(/^[a-z_]+@\d+$/, { error: 'PS-01 family_version' }),
+      params: PartSpecParams,
+      parts: z
+        .array(PartSpecPart)
+        .min(1, { error: 'PS-01 a part spec needs at least one part' })
+        .max(PART_SPEC_MAX_PARTS, { error: `PS-01 at most ${PART_SPEC_MAX_PARTS} parts` }),
+      /** Width, depth, height: the union of the part boxes, computed by code, never typed. */
+      envelope: psSize,
+    },
+    psStrict,
+  )
+  .strict()
+  .superRefine((spec, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: 'custom', message, path });
+    if (!spec.family_version.startsWith(`${spec.family}@`))
+      issue(`PS-01 family_version ${spec.family_version} is not a ${spec.family} generator`, [
+        'family_version',
+      ]);
+    const seen = new Set<string>();
+    spec.parts.forEach((p, i) => {
+      if (seen.has(p.id)) issue(`PS-02 part id ${p.id} repeats`, ['parts', i, 'id']);
+      seen.add(p.id);
+    });
+    const [ew, ed, eh] = spec.envelope;
+    spec.parts.forEach((p, i) => {
+      const b = partBoxMm(p);
+      if (!b) return issue(`PS-05 part ${p.id} has no solid`, ['parts', i, 'ops']);
+      const size = [0, 1, 2].map((k) => b.max[k]! - b.min[k]!);
+      if (size.some((s) => s <= 0))
+        issue(`PS-05 part ${p.id} has a zero or negative extent`, ['parts', i]);
+      if (b.min.some((v) => v < 0) || b.max[0] > ew || b.max[1] > ed || b.max[2] > eh)
+        issue(`PS-05 part ${p.id} lies outside the envelope`, ['parts', i, 'frame']);
+    });
+    const u = partSpecUnionMm(spec.parts);
+    if (u && (u.min.some((v) => v !== 0) || u.max[0] !== ew || u.max[1] !== ed || u.max[2] !== eh))
+      issue(
+        `PS-04 envelope ${ew} x ${ed} x ${eh} is not the union of the parts ` +
+          `(${u.min.join(', ')} to ${u.max.join(', ')})`,
+        ['envelope'],
+      );
+  });
+export type PartSpec = z.infer<typeof PartSpec>;
+
 /** A furniture placement (DS-035, DS-036). Its room is derived from its position. */
 export const PlanFurniture = z
   .object({
@@ -963,6 +1241,8 @@ export const PlanFurniture = z
     floor_layer: z.boolean(),
     layer_id: PlanId.nullable(),
     locked: z.boolean(),
+    /** AHS-P02.2: the piece's parts, written by code only; absent on every older plan. */
+    part_spec: PartSpec.optional(),
   })
   .strict();
 export type PlanFurniture = z.infer<typeof PlanFurniture>;
