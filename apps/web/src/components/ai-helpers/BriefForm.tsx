@@ -8,16 +8,18 @@ import { CheckboxField, Field } from '@/components/ui/Field';
 import { Banner } from '@/components/ui/Status';
 import { aiError, createBrief, readRun, readStyles } from './ai-client';
 import {
-  EMPTY_ANSWERS,
+  aiErrorView,
+  type AiErrorView,
+  type BriefAnswers,
   briefBody,
   briefMissing,
+  EMPTY_ANSWERS,
   featureState,
   readAnalysis,
-  type BriefAnswers,
 } from './ai-model';
 import { AiFrame, type AiContext } from './AiFrame';
 import { BRIEF, BRIEF_NEEDS, BRIEF_TIMES, HELPER, ROOMS, slugName } from './copy';
-import { StatePanel, UsageLine } from './parts';
+import { ErrorView, StatePanel, UsageLine } from './parts';
 import { AI_NEW_BRIEF_PATH, aiBriefPath, newBriefFromReading } from './paths';
 import styles from './ai.module.css';
 
@@ -44,7 +46,7 @@ export function BriefForm({ ctx, from }: { ctx: AiContext; from: string | null }
   const [keepChoices, setKeepChoices] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiErrorView | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -81,7 +83,7 @@ export function BriefForm({ ctx, from }: { ctx: AiContext; from: string | null }
     setError(null);
     const r = await createBrief(briefBody(a, from));
     setBusy(false);
-    if (!r.ok) return setError(aiError(r));
+    if (!r.ok) return setError(aiErrorView(r, aiError(r)));
     router.push(aiBriefPath(r.data.id));
   }
 
@@ -225,7 +227,7 @@ export function BriefForm({ ctx, from }: { ctx: AiContext; from: string | null }
         </fieldset>
 
         {missing ? <Banner tone="warning" urgent title={missing} /> : null}
-        {error ? <Banner tone="danger" urgent title={error} /> : null}
+        <ErrorView error={error} />
         <div className={styles.actions}>
           <Button
             type="submit"

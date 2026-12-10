@@ -130,7 +130,8 @@ const EXPECTED: Record<
   },
   service_paused: {
     title: 'Tatva AI is paused for now',
-    body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
+    // MVP-T46: true for the kill switch and the monthly spend cap alike.
+    body: 'Your work is safe. Try again later.',
     actions: ['Continue without Tatva AI'],
     tone: 'info',
   },
@@ -152,6 +153,12 @@ const EXPECTED: Record<
     actions: ['See details'],
     tone: 'neutral',
   },
+  provider_down: {
+    title: "Tatva AI can't be reached right now",
+    body: 'Your choices are kept. Try again in a few minutes.',
+    actions: ['Try again'],
+    tone: 'danger',
+  },
   consent_withdrawn: {
     title: 'Tatva AI processing is off',
     body: 'Your past Tatva AI designs stay until you delete them.',
@@ -161,10 +168,10 @@ const EXPECTED: Record<
 };
 
 describe('AI-11 AIStatePanel (prompt 68.2)', () => {
-  it('names all 23 states in the table order plus stale_run (ARD 03A), then not_set_up (EC-003)', () => {
-    expect(AI_STATE_NAMES).toHaveLength(25);
-    expect(new Set(AI_STATE_NAMES).size).toBe(25);
-    expect(AI_STATE_NAMES.at(-1)).toBe('not_set_up');
+  it('names all 23 states in the table order plus stale_run (ARD 03A), not_set_up (EC-003) and provider_down (MVP-T46)', () => {
+    expect(AI_STATE_NAMES).toHaveLength(26);
+    expect(new Set(AI_STATE_NAMES).size).toBe(26);
+    expect(AI_STATE_NAMES.slice(-2)).toEqual(['not_set_up', 'provider_down']);
     expect(Object.keys(EXPECTED).sort()).toEqual([...AI_STATE_NAMES].sort());
   });
 

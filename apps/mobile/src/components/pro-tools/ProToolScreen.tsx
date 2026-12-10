@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
 import { AITag } from '@/components/ai/AITag';
+import { aiStateForError, aiStateLine, runErrorText } from '@/components/ai/copy';
 import { GenerationProgress } from '@/components/ai/GenerationProgress';
 import { UsageMeter } from '@/components/ai/UsageMeter';
 import { useAiConsent } from '@/components/ai/useAiConsent';
@@ -113,7 +114,9 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
             ? tool === 'client_update'
               ? PRO.notesShort
               : PRO.nothingChosen
-            : PRO.failed,
+            : err instanceof ApiError && err.code === 'AI_POLICY_BLOCKED'
+              ? PRO.policy
+              : (proFailureLine(err) ?? PRO.failed),
       );
     } finally {
       setBusy(false);
@@ -233,7 +236,7 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
             runId={stage.runId}
             onDone={(run) => void fromRun(run)}
             onFailed={(code) => {
-              setError(code === 'POLICY_BLOCKED' ? PRO.policy : PRO.failed);
+              setError(code === 'POLICY_BLOCKED' ? PRO.policy : (runErrorText(code) ?? PRO.failed));
               setStage({ k: 'input' });
             }}
           />
@@ -547,3 +550,9 @@ const styles = StyleSheet.create({
   stack: { gap: space[16] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
 });
+
+/** MVP-T46: paused, provider down or not set up, in the shared Tatva AI words (professional role). */
+function proFailureLine(err: unknown): string | null {
+  const s = aiStateForError(err);
+  return s ? aiStateLine(s.state, 'professional') : null;
+}

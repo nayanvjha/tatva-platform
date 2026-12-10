@@ -18,6 +18,8 @@ import {
   photoResultFrom,
   readAnalysis,
   readMoodboard,
+  aiErrorView,
+  formatDay,
   runOutcome,
   sectionValue,
   usageLevel,
@@ -26,9 +28,9 @@ import type { AiContext } from './AiFrame';
 import { AiFrame } from './AiFrame';
 import { HubBody } from './AiHub';
 import { BriefView } from './BriefView';
-import { AI_TAG, BRIEF, FRAME, HELPER, MOODBOARD, READING } from './copy';
+import { AI_TAG, BRIEF, FRAME, HELPER, MOODBOARD, READING, stateCopy } from './copy';
 import { MoodboardView } from './MoodboardView';
-import { UsageLine } from './parts';
+import { ErrorView, UsageLine } from './parts';
 import { AI_HUB_PATH, newBriefFromReading, routeId } from './paths';
 import { pollRun } from './RoomReader';
 import { BriefForm } from './BriefForm';
@@ -648,10 +650,95 @@ describe('pages', () => {
     expect(host.textContent).toContain('Photograph one room');
   });
 
+  it('MVP-T46: a failed brief run says provider down or timed out, not the general words', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        json(200, run({ status: 'failed', output: null, error_code: 'PROVIDER_UNAVAILABLE' })),
+      ),
+    );
+    act(() => root.render(<BriefView ctx={ctxOf()} id={RUN_ID} />));
+    await flush();
+    expect(host.textContent).toContain("Tatva AI can't be reached right now");
+    expect(host.textContent).not.toContain("That didn't work");
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json(200, run({ status: 'failed', output: null, error_code: 'TIMED_OUT' }))),
+    );
+    act(() => root.render(<BriefView ctx={ctxOf()} id={`${RUN_ID}x`} />));
+    await flush();
+    expect(host.textContent).toContain('No response from Tatva AI');
+  });
+
+  it('MVP-T46: an error answer shows the state panel for a Tatva AI failure, else one line', () => {
+    act(() =>
+      root.render(<ErrorView error={{ state: 'limit_reached', resetDate: 'Fri 1 Jan 2027' }} />),
+    );
+    expect(host.textContent).toContain("You've used this month's Tatva AI designs");
+    expect(host.textContent).toContain('You can make more after Fri 1 Jan 2027.');
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    act(() => root.render(<ErrorView error={{ state: 'service_paused' }} />));
+    expect(host.textContent).toContain('Tatva AI is paused for now');
+    expect(host.textContent).toContain('Your work is safe. Try again later.');
+    act(() => root.render(<ErrorView error="Something went wrong. Try again in a moment." />));
+    expect(host.textContent).toBe('Something went wrong. Try again in a moment.');
+    act(() => root.render(<ErrorView error={null} />));
+    expect(host.textContent).toBe('');
+  });
+
   it('usage line draws nothing without a number', () => {
     act(() => root.render(<UsageLine status={{ enabled: true }} />));
     expect(host.textContent).toBe('');
     act(() => root.render(<UsageLine status={{ enabled: true, remaining: 1, warn_at: 2 }} />));
     expect(host.textContent).toContain('1 left this month');
+  });
+});
+
+describe('MVP-T46: Tatva AI failure messages (shared with the phone)', () => {
+  it('maps error answers to the four failure states, paused and not set up', () => {
+    expect(
+      aiErrorView(
+        { status: 429, code: 'AI_LIMIT_REACHED', details: { reset_at: '2027-01-01T06:00:00Z' } },
+        'x',
+      ),
+    ).toMatchObject({ state: 'limit_reached', resetDate: formatDay('2027-01-01T06:00:00Z') });
+    expect(aiErrorView({ code: 'AI_LIMIT_REACHED', details: {} }, 'x')).toEqual({
+      state: 'limit_reached',
+    });
+    expect(aiErrorView({ code: 'AI_DISABLED', details: { reason: 'paused' } }, 'x')).toEqual({
+      state: 'service_paused',
+    });
+    expect(aiErrorView({ code: 'AI_POLICY_BLOCKED', details: {} }, 'x')).toEqual({
+      state: 'content_policy',
+    });
+    expect(
+      aiErrorView({ code: 'AI_DISABLED', details: { reason: 'provider_unavailable' } }, 'x'),
+    ).toEqual({ state: 'provider_down' });
+    expect(aiErrorView({ code: 'AI_DISABLED', details: { reason: 'no_adapter' } }, 'x')).toEqual({
+      state: 'not_set_up',
+    });
+  });
+
+  it('negative: anything else keeps the screen words', () => {
+    expect(aiErrorView({ status: 0, code: 'NETWORK', details: {} }, 'offline words')).toBe(
+      'offline words',
+    );
+    expect(aiErrorView({ status: 422, code: 'VALIDATION_FAILED', details: {} }, 'fix')).toBe('fix');
+  });
+
+  it('a run the provider failed is provider down; a rate limit too', () => {
+    const r = (error_code: string) => ({ status: 'failed', error_code }) as unknown as AiRun;
+    expect(runOutcome(r('PROVIDER_UNAVAILABLE'))).toBe('provider_down');
+    expect(runOutcome(r('PROVIDER_RATE_LIMITED'))).toBe('provider_down');
+    expect(runOutcome(r('INTERNAL'))).toBe('failed');
+  });
+
+  it('says the same words as the phone', () => {
+    expect(stateCopy('provider_down')).toEqual({
+      title: "Tatva AI can't be reached right now",
+      body: 'Your choices are kept. Try again in a few minutes.',
+      tone: 'danger',
+    });
+    expect(stateCopy('service_paused').body).toBe('Your work is safe. Try again later.');
   });
 });

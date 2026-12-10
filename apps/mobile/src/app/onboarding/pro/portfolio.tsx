@@ -16,6 +16,7 @@ import { ImageGrid } from '@/components/ImageGrid';
 import { Stack } from '@/components/Layout';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { Bone, Bones, RoleCard } from '@/components/pro/parts';
+import { PortfolioPhotoTips } from '@/components/pro/PortfolioPhotoTips';
 import { ProScreen, StepAction } from '@/components/pro/ProScreen';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -388,6 +389,7 @@ export default function PortfolioStep() {
       <Text variant="caption" tone="tertiary">
         {PORTFOLIO_COPY.locationRemoved}
       </Text>
+      <PortfolioPhotoTips />
     </Stack>
   );
 

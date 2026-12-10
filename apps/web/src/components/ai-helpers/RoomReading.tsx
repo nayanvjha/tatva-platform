@@ -8,10 +8,17 @@ import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Field';
 import { Banner } from '@/components/ui/Status';
 import { aiError, correctRoom, createMoodboard, readFindings } from './ai-client';
-import { featureState, isTestAnswer, readAnalysis, runOutcome } from './ai-model';
+import {
+  aiErrorView,
+  type AiErrorView,
+  featureState,
+  isTestAnswer,
+  readAnalysis,
+  runOutcome,
+} from './ai-model';
 import { AiFrame, type AiContext } from './AiFrame';
 import { FINDINGS, PHOTO, READING, ROOMS, TEST_ANSWER, roomName, slugName } from './copy';
-import { AiTag, StatePanel, Swatch, useRun } from './parts';
+import { AiTag, ErrorView, StatePanel, Swatch, useRun } from './parts';
 import { AI_ROOM_PATH, aiMoodboardPath, aiReadingPath, newBriefFromReading } from './paths';
 import styles from './ai.module.css';
 
@@ -34,7 +41,7 @@ export function RoomReading({ ctx, id }: { ctx: AiContext; id: string }) {
   const [findings, setFindings] = useState<RoomReadingFindings | null>(null);
   const [room, setRoom] = useState<RoomType | ''>('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiErrorView | null>(null);
   const [starting, setStarting] = useState(false);
 
   const run = load.k === 'ready' ? load.run : null;
@@ -104,7 +111,7 @@ export function RoomReading({ ctx, id }: { ctx: AiContext; id: string }) {
     setError(null);
     const r = await createMoodboard({ from: { analysis_run_id: id } });
     setStarting(false);
-    if (!r.ok) return setError(aiError(r));
+    if (!r.ok) return setError(aiErrorView(r, aiError(r)));
     router.push(aiMoodboardPath(r.data.id));
   }
 
@@ -206,7 +213,7 @@ export function RoomReading({ ctx, id }: { ctx: AiContext; id: string }) {
 
       {findings?.details ? <Findings findings={findings} /> : null}
 
-      {error ? <Banner tone="danger" urgent title={error} /> : null}
+      <ErrorView error={error} />
 
       <section className={styles.section} aria-labelledby="reading-next">
         <h2 id="reading-next" className="t-title-3">

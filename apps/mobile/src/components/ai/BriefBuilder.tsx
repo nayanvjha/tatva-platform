@@ -17,6 +17,7 @@ import { ideasApi } from '@/lib/ideas';
 import { space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { BRIEF, BRIEF_NEEDS, BRIEF_ROOMS, BRIEF_TIMES } from './brief-copy';
+import { aiFailureLine } from './copy';
 import { useAiConsent } from './useAiConsent';
 
 export interface BriefAnswers {
@@ -80,7 +81,7 @@ export function BriefBuilder({
   const [styles, setStyles] = useState<Style[]>([]);
   const [boards, setBoards] = useState<BoardCard[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [a, setA] = useState<BriefAnswers>({
     room: room ?? null,
     styleIds: [],
@@ -130,12 +131,13 @@ export function BriefBuilder({
       return;
     }
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       const run = await aiApi.createBrief(briefBody(a, analysisRunId));
       router.replace(`/ai/brief/${run.id}`);
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      // MVP-T46: cap reached, paused, refused or provider down in the shared words.
+      setFailed(aiFailureLine(err) ?? BRIEF.failed);
     } finally {
       setBusy(false);
     }
@@ -320,7 +322,7 @@ export function BriefBuilder({
         {rows.map(([label, value, s]) => (
           <ListRow key={label} title={label} supporting={value} onPress={() => setStep(s)} />
         ))}
-        {failed ? <Banner tone="danger" title={BRIEF.failed} /> : null}
+        {failed ? <Banner tone="danger" title={failed} /> : null}
       </View>
     );
   }

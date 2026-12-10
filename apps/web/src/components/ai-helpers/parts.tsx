@@ -5,7 +5,7 @@ import { Icon } from '@tatva/icons/web';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Banner } from '@/components/ui/Status';
 import { readRun } from './ai-client';
-import { formatDay, isTerminal, stageIndex, usageLevel } from './ai-model';
+import { formatDay, isTerminal, stageIndex, usageLevel, type AiErrorView } from './ai-model';
 import { AI_TAG, PROGRESS, USAGE, stateCopy, type AiStateName } from './copy';
 import styles from './ai.module.css';
 
@@ -24,10 +24,13 @@ export function StatePanel({
   state,
   resetDate,
   action,
+  urgent = false,
 }: {
   state: AiStateName;
   resetDate?: string;
   action?: ReactNode;
+  /** MVP-T46: an error answer announces as an alert, like the line it replaces. */
+  urgent?: boolean;
 }) {
   const c = stateCopy(state, { resetDate });
   return (
@@ -35,9 +38,20 @@ export function StatePanel({
       tone={c.tone === 'danger' ? 'danger' : c.tone === 'warning' ? 'warning' : c.tone}
       title={c.title ?? c.body}
       message={c.title ? c.body : undefined}
+      urgent={urgent}
       action={action ? <div className={styles.actions}>{action}</div> : undefined}
     />
   );
+}
+
+/**
+ * MVP-T46: an error answer on a page. A Tatva AI failure is its state panel (the phone's words);
+ * any other error stays one urgent line.
+ */
+export function ErrorView({ error }: { error: AiErrorView | null }) {
+  if (!error) return null;
+  if (typeof error === 'string') return <Banner tone="danger" urgent title={error} />;
+  return <StatePanel state={error.state} resetDate={error.resetDate} urgent />;
 }
 
 /**

@@ -1,9 +1,15 @@
 import {
+  AI_PAUSED_TEXT,
   CHECK_FAILED_TEXT,
   INPUT_REJECTED_TEXT,
   PROVIDER_BAD_REQUEST_TEXT,
+  PROVIDER_DOWN_TEXT,
+  PROVIDER_DOWN_TITLE,
   STALE_RUN_TEXT,
+  aiFailureOfError,
+  aiFailureOfRun,
   type AiCapability,
+  type AiFailureKind,
 } from '@tatva/contracts';
 
 /**
@@ -15,6 +21,10 @@ export function runErrorText(code: string | null | undefined): string | null {
   if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
   if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
   if (code === 'CHECK_FAILED') return CHECK_FAILED_TEXT;
+  // MVP-T46: the shared table decides provider down and timed out; never the general words.
+  const kind = aiFailureOfRun(code);
+  if (kind === 'provider_down') return aiStateLine('provider_down');
+  if (kind === 'timed_out') return aiStateLine('timed_out');
   return null;
 }
 
@@ -62,7 +72,9 @@ export type AiStateName =
   | 'account_restricted'
   | 'consent_withdrawn'
   /** EC-003 (D-EC-02, spec 7.5): ON, but no real AI provider is configured; never a made-up answer. */
-  | 'not_set_up';
+  | 'not_set_up'
+  /** MVP-T46: the outside service failed (`PROVIDER_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`). */
+  | 'provider_down';
 
 export type AiStateAction =
   | 'agree'
@@ -215,6 +227,7 @@ export const AI_STATE_NAMES: readonly AiStateName[] = [
   'account_restricted',
   'consent_withdrawn',
   'not_set_up',
+  'provider_down',
 ];
 
 /** The 68.2 table, exact copy; `{...}` parts are filled by `aiStateCopy`. */
@@ -418,7 +431,8 @@ export function aiStateCopy(
         icon: 'pause-circle',
         tone: 'info',
         title: 'Tatva AI is paused for now',
-        body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
+        // MVP-T46: true for the kill switch and the monthly spend cap alike.
+        body: AI_PAUSED_TEXT,
         actions: ['continue_without_ai'],
       };
     case 'input_too_long':
@@ -457,6 +471,15 @@ export function aiStateCopy(
         body: "Tatva AI designs aren't switched on for this test version yet. Your photo and choices are saved, and you can continue as soon as it's ready.",
         actions: ['continue_without_ai'],
       };
+    case 'provider_down':
+      return {
+        trigger: 'The outside service failed',
+        icon: 'wifi-off',
+        tone: 'danger',
+        title: PROVIDER_DOWN_TITLE,
+        body: PROVIDER_DOWN_TEXT,
+        actions: ['try_again'],
+      };
     case 'consent_withdrawn':
       return {
         trigger: 'Turned off in Account',
@@ -467,6 +490,49 @@ export function aiStateCopy(
         actions: ['turn_on_again'],
       };
   }
+}
+
+/**
+ * MVP-T46: an error answer from any Tatva AI capability as its AI-11 state, from the one shared table
+ * in contracts (`aiFailureOfError`), so every screen and the web say the same thing. Null when the
+ * error is not a Tatva AI failure (the screen keeps its own words).
+ */
+const FAILURE_STATE: Record<AiFailureKind, AiStateName> = {
+  limit_reached: 'limit_reached',
+  paused: 'service_paused',
+  refused: 'content_policy',
+  timed_out: 'timed_out',
+  provider_down: 'provider_down',
+  not_set_up: 'not_set_up',
+};
+
+export function aiStateForError(
+  err: unknown,
+): { state: AiStateName; resetAt: string | null } | null {
+  if (!err || typeof err !== 'object' || typeof (err as { code?: unknown }).code !== 'string')
+    return null;
+  const e = err as { status?: number; code: string; details?: Record<string, unknown> | null };
+  const f = aiFailureOfError(e);
+  if (!f) return null;
+  return {
+    state: FAILURE_STATE[f.kind],
+    resetAt: f.kind === 'limit_reached' ? f.resetAt : null,
+  };
+}
+
+/**
+ * MVP-T46: a request error's shared Tatva AI words as one line, or null when the error is not a
+ * Tatva AI failure (the screen keeps its own words).
+ */
+export function aiFailureLine(err: unknown, role: AiRole = 'homeowner'): string | null {
+  const s = aiStateForError(err);
+  return s ? aiStateLine(s.state, role) : null;
+}
+
+/** MVP-T46: a state's words as one line, for screens that show an error as a single banner. */
+export function aiStateLine(state: AiStateName, role: AiRole = 'homeowner'): string {
+  const c = aiStateCopy(state, {}, role);
+  return [c.title, c.body].filter(Boolean).join('. ');
 }
 
 // ---------------------------------------------------------------------------------------------
