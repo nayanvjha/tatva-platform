@@ -157,7 +157,8 @@ import { AskReviewDialog, OpenRequests, ReviewLine, useReviews } from './review/
 import { ReportDialog } from './review/ReportDialog';
 import { SitePanel } from './review/SitePanel';
 import { SHARE_COPY } from './share/share-copy';
-import { type Mode3D, View3D, type View3DPreset } from './View3D';
+import type { Mode3D, View3DPreset } from './View3D';
+import { View3D } from './View3DLazy';
 import { type PresetChoice, VIEW3D_COPY, View3DPresets } from './View3DPresets';
 
 type ViewMode = '2d' | Mode3D;

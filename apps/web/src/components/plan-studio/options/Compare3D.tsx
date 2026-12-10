@@ -13,7 +13,8 @@ import {
 import { Icon } from '@tatva/icons/web';
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { HONESTY_LABELS } from '../honesty';
-import { type LinkedCamera, View3D, type View3DPreset } from '../View3D';
+import type { LinkedCamera, View3DPreset } from '../View3D';
+import { View3D } from '../View3DLazy';
 import { type PresetChoice, View3DPresets } from '../View3DPresets';
 import { OPTIONS_COPY as C, fill } from './copy';
 import type { StoredOption } from './options-state';
