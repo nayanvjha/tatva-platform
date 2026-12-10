@@ -44,8 +44,8 @@ export function createFakeExecutor(script: ReadonlyMap<string, GeometryResult>):
         metrics: none,
       };
     },
-    async health() {
-      return { ok: true };
+    health() {
+      return Promise.resolve({ ok: true });
     },
   };
 }

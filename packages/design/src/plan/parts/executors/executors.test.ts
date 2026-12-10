@@ -47,18 +47,24 @@ function readGlb(bytes: Uint8Array) {
   expect(dv.getUint32(0, true)).toBe(0x46546c67);
   expect(dv.getUint32(8, true)).toBe(bytes.byteLength);
   const jsonLen = dv.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
+  interface GltfJson {
+    accessors: { bufferView: number; componentType: number }[];
+    bufferViews: { byteOffset: number; byteLength: number }[];
+    nodes: { name: string; mesh: number }[];
+    meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[];
+  }
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as GltfJson;
   const binAt = 20 + jsonLen + 8;
   const view = (acc: number) => {
-    const a = json.accessors[acc];
-    const v = json.bufferViews[a.bufferView];
+    const a = json.accessors[acc]!;
+    const v = json.bufferViews[a.bufferView]!;
     const start = bytes.byteOffset + binAt + v.byteOffset;
     return a.componentType === 5126
       ? new Float32Array(bytes.buffer.slice(start, start + v.byteLength))
       : new Uint32Array(bytes.buffer.slice(start, start + v.byteLength));
   };
-  return json.nodes.map((n: { name: string; mesh: number }) => {
-    const prim = json.meshes[n.mesh].primitives[0];
+  return json.nodes.map((n) => {
+    const prim = json.meshes[n.mesh]!.primitives[0]!;
     return { name: n.name, pos: view(prim.attributes.POSITION), idx: view(prim.indices) };
   });
 }
@@ -112,7 +118,7 @@ describe('ts-box executor (AHS-P02.1)', () => {
         if (name === 'c table') expect(p.volume_mm3).toBe(TABLE_S[p.part_id]![2]);
       }
       const nodes = readGlb(res.outputs.glb!);
-      expect(nodes.map((n: { name: string }) => n.name)).toEqual(Object.keys(expected).sort());
+      expect(nodes.map((n) => n.name)).toEqual(Object.keys(expected).sort());
       for (const n of nodes) {
         const e = expected[n.name]!;
         const analytic_m3 = ((e[1][0] - e[0][0]) * (e[1][1] - e[0][1]) * (e[1][2] - e[0][2])) / 1e9;

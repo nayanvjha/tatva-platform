@@ -76,60 +76,64 @@ export function inspectBoxes(
   };
 }
 
+function evaluateBoxes(job: GeometryJobInput, signal?: AbortSignal): GeometryResult {
+  const t0 = performance.now();
+  const metrics = () => ({ wall_ms: performance.now() - t0, cpu_ms: null, peak_rss_kb: null });
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      exit_code: null,
+      error_code: 'CANCELLED',
+      outputs: {},
+      inspection: null,
+      metrics: metrics(),
+    };
+  }
+  if (job.want.png || job.want.step) {
+    return {
+      ok: false,
+      exit_code: null,
+      error_code: 'GEOMETRY_FAILED',
+      error_message: 'ts-box writes GLB only',
+      outputs: {},
+      inspection: null,
+      metrics: metrics(),
+    };
+  }
+  const ids = Object.keys(job.expected).sort();
+  const glb = boxesToGlb(
+    ids.map((id) => ({ id, label: job.name_map[id] ?? id, bbox: job.expected[id]! })),
+  );
+  if (glb.byteLength > job.limits.file_mb * 1024 * 1024) {
+    return {
+      ok: false,
+      exit_code: null,
+      error_code: 'LIMIT_EXCEEDED',
+      outputs: {},
+      inspection: null,
+      metrics: metrics(),
+    };
+  }
+  return {
+    ok: true,
+    exit_code: 0,
+    error_code: null,
+    outputs: { glb },
+    inspection: inspectBoxes(job.expected, { id: 'ts-box', version: TS_BOX_VERSION }),
+    metrics: metrics(),
+  };
+}
+
 export function createTsBoxExecutor(): GeometryExecutor {
   return {
     id: 'ts-box',
     version: TS_BOX_VERSION,
     capabilities: { step: false, png: false, booleans: false, bevel: false },
-    async evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
-      const t0 = performance.now();
-      const metrics = () => ({ wall_ms: performance.now() - t0, cpu_ms: null, peak_rss_kb: null });
-      if (signal?.aborted) {
-        return {
-          ok: false,
-          exit_code: null,
-          error_code: 'CANCELLED',
-          outputs: {},
-          inspection: null,
-          metrics: metrics(),
-        };
-      }
-      if (job.want.png || job.want.step) {
-        return {
-          ok: false,
-          exit_code: null,
-          error_code: 'GEOMETRY_FAILED',
-          error_message: 'ts-box writes GLB only',
-          outputs: {},
-          inspection: null,
-          metrics: metrics(),
-        };
-      }
-      const ids = Object.keys(job.expected).sort();
-      const glb = boxesToGlb(
-        ids.map((id) => ({ id, label: job.name_map[id] ?? id, bbox: job.expected[id]! })),
-      );
-      if (glb.byteLength > job.limits.file_mb * 1024 * 1024) {
-        return {
-          ok: false,
-          exit_code: null,
-          error_code: 'LIMIT_EXCEEDED',
-          outputs: {},
-          inspection: null,
-          metrics: metrics(),
-        };
-      }
-      return {
-        ok: true,
-        exit_code: 0,
-        error_code: null,
-        outputs: { glb },
-        inspection: inspectBoxes(job.expected, { id: 'ts-box', version: TS_BOX_VERSION }),
-        metrics: metrics(),
-      };
+    evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
+      return Promise.resolve(evaluateBoxes(job, signal));
     },
-    async health() {
-      return { ok: true };
+    health() {
+      return Promise.resolve({ ok: true });
     },
   };
 }
