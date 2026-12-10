@@ -18,20 +18,20 @@ This is the one page that says how to release Tatva to production, how to undo a
 
 ## 1. Go or no-go
 
-Answer every line with evidence (a link, a command result, a screenshot). Any "no" on a mandatory line means **No-go**, whatever the date. Record the answers in the release record (section 6).
+Checks C1 to C10 below are this runbook's own numbers, not the founder gates G1 to G8. Answer every line with evidence (a link, a command result, a screenshot). Any "no" on a mandatory line means **No-go**, whatever the date. Record the answers in the release record (section 6).
 
 | # | Mandatory check | How to check |
 |---|---|---|
-| G1 | The founder has said yes to this release, in writing | Message or note with the date |
-| G2 | Every pull request in the release has all CI checks green (`ci` and `images`) | The PR pages |
-| G3 | Staging runs the exact commit being released, and staging and production differ only by that release | `/api/v1/version` on both hosts |
-| G4 | The staging smoke passed on that commit: sign-in, home, a project, a message, the console Today page | [PROPOSED] the steps in section 2.3, run on staging |
-| G5 | The migration list is reviewed: every new migration is additive and states its reverse steps in a comment | `git diff --stat <production commit>..<release commit> -- packages/db/migrations` |
-| G6 | **Backup taken and confirmed before the release** | **PENDING MVP-T31 and G4.** Production has no backups today (Supabase Free). Until G4 is recorded, a release with a migration is **No-go** unless the founder accepts the risk in writing for that release |
-| G7 | No open severity-1 defect; any severity-2 has a written workaround | The defect list |
-| G8 | Switch changes in this release are listed, each with its owner and its "off" step | `docs/feature-switches.md` and the console Feature status page |
-| G9 | Keys used by the release are present and not about to expire | The console Tatva AI settings page (shows "Set up" or "Not set up", never a value); [key-rotation.md](key-rotation.md) for dates |
-| G10 | Someone can watch production for the next 2 hours, and the founder is reachable | Named person and phone |
+| C1 | The founder has said yes to this release, in writing | Message or note with the date |
+| C2 | Every pull request in the release has all CI checks green (`ci` and `images`) | The PR pages |
+| C3 | Staging runs the exact commit being released, and staging and production differ only by that release | `/api/v1/version` on both hosts |
+| C4 | The staging smoke passed on that commit: sign-in, home, a project, a message, the console Today page | [PROPOSED] the steps in section 2.3, run on staging |
+| C5 | The migration list is reviewed: every new migration is additive and states its reverse steps in a comment | `git diff --stat <production commit>..<release commit> -- packages/db/migrations` |
+| C6 | **Backup taken and confirmed before the release** | **PENDING MVP-T31 and gate G4** (the production backup plan). Until G4 is recorded, a release with a migration is **No-go**. **[PROPOSED]** The founder may accept the risk in writing for one named release |
+| C7 | No open severity-1 defect; any severity-2 has a written workaround | The defect list |
+| C8 | Switch changes in this release are listed, each with its owner and its "off" step | `docs/feature-switches.md` and the console Feature status page |
+| C9 | Keys used by the release are present and not about to expire | The console Tatva AI settings page (shows "Set up" or "Not set up", never a value); [key-rotation.md](key-rotation.md) for dates |
+| C10 | Someone can watch production for the next 2 hours, and the founder is reachable | Named person and phone |
 
 Phone releases add: the store build or OTA update was installed and walked on the founder's iPhone (TestFlight) and the low-end Android phone. Never on a laptop simulator.
 
@@ -40,7 +40,7 @@ Phone releases add: the store build or OTA update was installed and walked on th
 ### 2.1 Before
 
 1. Read `/api/v1/version` on production and write the commit and migration down. This is the **rollback target**.
-2. Take and confirm the backup. **PENDING MVP-T31 and G4**: the steps go here once the production database has a backup plan. Until then see G6.
+2. Take and confirm the backup. **PENDING MVP-T31 and G4**: the steps go here once the production database has a backup plan. Until then see C6.
 3. Tell the team the release window. **[PROPOSED]** Release between 10:00 and 16:00 IST on a working day, never on a Friday evening or before a holiday.
 
 ### 2.2 Deploy
@@ -96,7 +96,7 @@ Turn on maintenance mode ([maintenance.md](maintenance.md)). Both apps show the 
 
 | When | Look at | Act when |
 |---|---|---|
-| First 2 hours, every 15 minutes | Sentry (api, worker, web, phone) new issues; Railway service health and restarts; `/api/v1/health/ready` | A new error type repeats, a service restarts, or health fails: section 3 |
+| First 2 hours, every 15 minutes | Sentry new issues (api and worker today; web and phone once MVP-T30 is done); Railway service health and restarts; `/api/v1/health/ready` | A new error type repeats, a service restarts, or health fails: section 3 |
 | First 2 hours | Console **Queues** and the failed-jobs list | Failed jobs grow: [queue-failure.md](queue-failure.md) |
 | Hours 2 to 24, every 2 hours in working hours | Same as above, plus the support inbox and the console Reports | Members report the same problem twice: open a defect, decide on rollback |
 | Day 1 and day 2, once each | The console Tatva AI spend and Feature status pages; verification queue age on **Today** | Tatva AI spend jumps or a provider fails: [provider-outage.md](provider-outage.md) |
