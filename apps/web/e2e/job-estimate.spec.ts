@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoSeriousAxe } from './ai-workspace-helpers';
 
 // MVP-T28: the homeowner reads an estimate on the web (lines by room, GST, total, payment terms,
 // earlier versions) and accepts or declines it. The test server runs with SPINE_E2E=on; the browser's
@@ -280,4 +281,14 @@ test('a version whose plan changed cannot be accepted', async ({ page }, info) =
   // As on the phone, neither accept nor decline is offered until a new version is sent.
   await expect(page.getByRole('button', { name: 'Decline this version' })).toBeDisabled();
   expect(w.s.calls).toEqual([]);
+});
+
+// MVP-T51: the estimate on the job page passes axe.
+test('the estimate page passes axe (MVP-T51)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one run');
+  const w = world();
+  await route(page, w);
+  await page.goto(jobUrl);
+  await expect(page.getByTestId('estimate')).toHaveAttribute('data-version', '2');
+  await expectNoSeriousAxe(page);
 });
