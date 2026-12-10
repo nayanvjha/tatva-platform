@@ -111,6 +111,8 @@ describe('Console shell', () => {
       'Feature status',
       'Suppliers',
       'Vastu rules',
+      // MVP-T17: support reads the console project list as it reads ADM-PR-01.
+      'Projects',
       // W4.01 ADM-PR-02: support reads the overdue snags as it reads ADM-PR-01.
       'Overdue snags',
     ]);

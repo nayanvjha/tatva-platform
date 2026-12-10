@@ -129,6 +129,7 @@ describe('route coverage', () => {
       'GET /api/v1/admin/ops/queues staff',
       'GET /api/v1/admin/projects staff',
       'GET /api/v1/admin/projects/:id staff',
+      'GET /api/v1/admin/projects/browse staff',
       'GET /api/v1/admin/projects/home-links staff',
       'GET /api/v1/admin/projects/integrity staff',
       'GET /api/v1/admin/projects/overdue-issues staff',

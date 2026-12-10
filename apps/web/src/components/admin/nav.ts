@@ -364,6 +364,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         phase: 'W0.03',
         roles: ['ops'],
       },
+      // MVP-T17: every job with status, area and date filters (support reads it, as ADM-PR-01).
+      {
+        href: '/projects',
+        label: 'Projects',
+        icon: 'checklist',
+        screen: 'ADM-T17-1',
+        phase: 'MVP-T17',
+        roles: ['ops', 'support'],
+      },
       // W4.01: snags and issues past their due date on every job (read only; support reads it too).
       {
         href: '/projects/overdue-issues',

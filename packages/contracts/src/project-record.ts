@@ -758,6 +758,46 @@ export const AdminOverdueIssueList = z
 export type AdminOverdueIssueList = z.infer<typeof AdminOverdueIssueList>;
 
 // ---------------------------------------------------------------------------------------------
+// MVP-T17: the console project list (`GET /admin/projects/browse`), every job, newest first
+// ---------------------------------------------------------------------------------------------
+
+export const ADMIN_PROJECT_BROWSE_MAX = 50;
+
+/** Filters by status, area (the enquiry's locality) and the India date the job was created. */
+export const AdminProjectBrowseQuery = z
+  .object({
+    status: ProjectStatus.optional(),
+    locality_id: id.optional(),
+    created_from: isoDate.optional(),
+    created_to: isoDate.optional(),
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(ADMIN_PROJECT_BROWSE_MAX).optional(),
+  })
+  .strict();
+export type AdminProjectBrowseQuery = z.infer<typeof AdminProjectBrowseQuery>;
+
+export const AdminProjectBrowseItem = z
+  .object({
+    id,
+    title: z.string().max(PROJECT_TITLE_MAX),
+    status: ProjectStatus,
+    /** The locality named on the enquiry; null when none was given. */
+    area: z.string().nullable(),
+    created_at: isoInstant,
+    updated_at: isoInstant,
+  })
+  .strict();
+export type AdminProjectBrowseItem = z.infer<typeof AdminProjectBrowseItem>;
+
+export const AdminProjectBrowse = z
+  .object({
+    data: z.array(AdminProjectBrowseItem).max(ADMIN_PROJECT_BROWSE_MAX),
+    next_cursor: z.string().nullable(),
+  })
+  .strict();
+export type AdminProjectBrowse = z.infer<typeof AdminProjectBrowse>;
+
+// ---------------------------------------------------------------------------------------------
 // Structured handover and the handover pack (Scenario 2 W4.02, PR-3; migrations 0120, 0121)
 // ---------------------------------------------------------------------------------------------
 
