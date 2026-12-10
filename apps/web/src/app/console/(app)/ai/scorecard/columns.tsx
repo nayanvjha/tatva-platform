@@ -4,6 +4,7 @@ import {
   SCORECARD_CATEGORY_LABELS,
   type ScorecardRun,
 } from '@tatva/contracts';
+import Link from 'next/link';
 import type { Column } from '@/components/ui/DataTable';
 import { shortDate, timeOfDay } from '@/lib/admin-list';
 
@@ -35,7 +36,11 @@ export function scorecardColumns(): Column<ScorecardRun>[] {
       label: 'Created',
       render: (r) => `${shortDate(r.created_at)}, ${timeOfDay(r.created_at)}`,
     },
-    { key: 'release', label: 'Release', render: (r) => r.release },
+    {
+      key: 'release',
+      label: 'Release',
+      render: (r) => <Link href={`/ai/scorecard/${r.id}`}>{r.release}</Link>,
+    },
     { key: 'adapter', label: 'Adapter', render: (r) => r.adapter },
     { key: 'scores', label: 'Scores', wide: true, wrap: true, render: scoreText },
     {
