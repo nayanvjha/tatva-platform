@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { AIConsentSheet } from '@/components/ai/AIConsentSheet';
+import { aiStateCopy, aiStateForError } from '@/components/ai/copy';
 import { TEST_ANSWER } from '@/components/ai/room-copy';
 import { useAiConsent } from '@/components/ai/useAiConsent';
 import { Button } from '@/components/Button';
@@ -108,7 +109,17 @@ export function AssistantScreen({ id }: { id: string }) {
         ...(at ? { message: DS.limitResets(formatDay(at)) } : {}),
       };
     }
-    if (code === 'AI_DISABLED') return { tone: 'neutral', title: DS.disabled };
+    // MVP-T46: paused (kill switch or monthly spend cap), refused, provider down or not set up, in
+    // the shared Tatva AI words; never the general "not sent".
+    const ai = aiStateForError(err);
+    if (ai) {
+      const c = aiStateCopy(ai.state);
+      return {
+        tone: c.tone,
+        title: c.title ?? c.body ?? DS.disabled,
+        ...(c.title && c.body ? { message: c.body } : {}),
+      };
+    }
     if (code === 'DESIGN_ROOM_REQUIRED') return { tone: 'warning', title: DS.roomRequired };
     if (code === 'NOT_FOUND' || code === 'DESIGN_PROJECT_NOT_FOUND')
       return { tone: 'neutral', title: DS.unavailable };

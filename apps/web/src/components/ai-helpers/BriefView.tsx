@@ -8,20 +8,22 @@ import { TextAreaField } from '@/components/ui/Field';
 import { Banner } from '@/components/ui/Status';
 import { aiError, createMoodboard, editBrief } from './ai-client';
 import {
-  PHONE_RE,
   aiDraft,
+  type AiErrorView,
+  aiErrorView,
+  type EditableSection,
   featureState,
   formatDay,
   isTestAnswer,
   latestVersion,
+  PHONE_RE,
   runOutcome,
   sectionText,
   sectionValue,
-  type EditableSection,
 } from './ai-model';
 import { AiFrame, type AiContext } from './AiFrame';
 import { BRIEF, BRIEF_SECTIONS, PROGRESS, TEST_ANSWER } from './copy';
-import { AiTag, StatePanel, Stages, useRun } from './parts';
+import { AiTag, ErrorView, Stages, StatePanel, useRun } from './parts';
 import { AI_NEW_BRIEF_PATH, aiBriefPath, aiMoodboardPath } from './paths';
 import styles from './ai.module.css';
 
@@ -49,7 +51,7 @@ export function BriefView({ ctx, id }: { ctx: AiContext; id: string }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AiErrorView | null>(null);
   const [starting, setStarting] = useState(false);
 
   if (load.k === 'loading') return <p role="status">{BRIEF.readingAnswers}</p>;
@@ -114,7 +116,7 @@ export function BriefView({ ctx, id }: { ctx: AiContext; id: string }) {
     setError(null);
     const r = await createMoodboard({ from: { brief_run_id: id } });
     setStarting(false);
-    if (!r.ok) return setError(aiError(r));
+    if (!r.ok) return setError(aiErrorView(r, aiError(r)));
     router.push(aiMoodboardPath(r.data.id));
   }
 
@@ -230,7 +232,7 @@ export function BriefView({ ctx, id }: { ctx: AiContext; id: string }) {
         })}
       </article>
 
-      {error ? <Banner tone="danger" urgent title={error} /> : null}
+      <ErrorView error={error} />
       <div className={styles.actions}>
         {moodOn ? (
           <Button loading={starting} onClick={() => void moodboard()}>

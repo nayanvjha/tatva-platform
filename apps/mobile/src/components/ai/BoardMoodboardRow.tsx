@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ListRow } from '@/components/Display';
 import { aiApi, useAiStatus } from '@/lib/ai';
+import { aiFailureLine } from './copy';
 
 export const BOARD_MOODBOARD = {
   title: 'Make a moodboard from this board',
@@ -25,16 +26,16 @@ export function BoardMoodboardRow({
   disabled?: boolean;
 }) {
   const { status } = useAiStatus();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   if (!status?.capabilities.moodboard?.enabled) return null;
   return (
     <ListRow
       icon="palette"
       title={BOARD_MOODBOARD.title}
-      supporting={failed ? BOARD_MOODBOARD.failed : BOARD_MOODBOARD.sub}
+      supporting={failed ?? BOARD_MOODBOARD.sub}
       disabled={disabled}
       onPress={() => {
-        setFailed(false);
+        setFailed(null);
         void aiApi
           .createMoodboard({ from: { board_id: boardId } })
           .then((m) =>
@@ -43,7 +44,7 @@ export function BoardMoodboardRow({
               params: { id: m.id, ...(room ? { room } : {}) },
             }),
           )
-          .catch(() => setFailed(true));
+          .catch((err: unknown) => setFailed(aiFailureLine(err) ?? BOARD_MOODBOARD.failed));
       }}
     />
   );

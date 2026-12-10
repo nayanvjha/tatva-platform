@@ -1,6 +1,9 @@
 import {
+  AI_PAUSED_TEXT,
   CHECK_FAILED_TEXT,
   INPUT_REJECTED_TEXT,
+  PROVIDER_DOWN_TEXT,
+  PROVIDER_DOWN_TITLE,
   PROVIDER_BAD_REQUEST_TEXT,
   STALE_RUN_TEXT,
   type RoomPhotoRefusal,
@@ -112,7 +115,9 @@ export type AiStateName =
   | 'check_failed'
   | 'validation_removed'
   | 'empty_output'
-  | 'content_policy';
+  | 'content_policy'
+  /** MVP-T46: the outside service failed (`PROVIDER_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`). */
+  | 'provider_down';
 
 /** The phone's AI-11 states (prompt 68.2) the web shows, exact copy. */
 export function stateCopy(
@@ -131,7 +136,8 @@ export function stateCopy(
     case 'service_paused':
       return {
         title: 'Tatva AI is paused for now',
-        body: "We've paused Tatva AI while we fix a problem. Your work is safe. Try again later.",
+        // MVP-T46: true for the kill switch and the monthly spend cap alike.
+        body: AI_PAUSED_TEXT,
         tone: 'info',
       };
     case 'limit_reached':
@@ -195,6 +201,8 @@ export function stateCopy(
         body: "We can't work with this. Try a different photo or description.",
         tone: 'neutral',
       };
+    case 'provider_down':
+      return { title: PROVIDER_DOWN_TITLE, body: PROVIDER_DOWN_TEXT, tone: 'danger' };
   }
 }
 
@@ -527,7 +535,7 @@ export const ERRORS = {
   AI_BRIEF_LOCKED: 'This version was sent. Edit it as a new version.',
   AI_RUN_NOT_FOUND: 'This is no longer available.',
   AI_POLICY_BLOCKED: "We can't work with this. Try a different photo or description.",
-  AI_DISABLED: 'Tatva AI is paused for now. Your work is safe. Try again later.',
+  AI_DISABLED: `Tatva AI is paused for now. ${AI_PAUSED_TEXT}`,
   CSRF_REJECTED: 'Your sign-in needs refreshing. Reload the page and try again.',
   SESSION_EXPIRED: 'You were signed out. Sign in again to continue.',
   UNAUTHENTICATED: 'You were signed out. Sign in again to continue.',

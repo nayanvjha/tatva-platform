@@ -29,6 +29,7 @@ export * from './studio';
 export * from './canvas-feed';
 export * from './content';
 export * from './ai';
+export * from './ai-failure';
 export * from './pro-tools';
 export * from './admin-ops';
 export * from './home';

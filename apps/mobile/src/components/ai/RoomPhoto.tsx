@@ -21,7 +21,7 @@ import type { PickedImage } from '@/lib/upload';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
 import { RoomExtraViews, type ExtraView } from './RoomExtraViews';
-import { runErrorText } from './copy';
+import { aiFailureLine, runErrorText } from './copy';
 import { REDESIGN } from './redesign-copy';
 import { GONE, PHOTO, RESULT, VIEWS, type PhotoResult } from './room-copy';
 import { useAiConsent } from './useAiConsent';
@@ -384,8 +384,9 @@ export function RoomPhoto({ intent }: { intent?: 'redesign' } = {}) {
           pathname: '/ai/room/[id]',
           params: { id: run.id, file: fileId, uri: picked.uri },
         });
-      } catch {
-        set({ k: 'reading_failed', picked, fileId, accept });
+      } catch (err) {
+        // MVP-T46: cap reached, paused, refused or provider down in the shared words.
+        set({ k: 'reading_failed', picked, fileId, accept, errorText: aiFailureLine(err) });
       }
     },
     [set, room, views],
