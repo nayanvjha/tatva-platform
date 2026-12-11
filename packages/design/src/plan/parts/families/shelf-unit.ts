@@ -53,6 +53,15 @@ export const SHELF_CLEAR_MIN_MM = 50;
 export const DRAWER_TOP_CLEAR_MM = 20;
 export const DRAWER_WALL_MM = 12;
 
+/**
+ * An open-top tray of outer `size` and wall `w`: the inner cutter overshoots the open top by the
+ * wall (PS-06). Shared by `storage@1` drawers and the AHS-P04.2 cabinet drawer shells.
+ */
+export const openTrayOps = (size: [number, number, number], w: number): PartSpecPart['ops'] => [
+  { op: 'box', size },
+  { op: 'cut_box', at: [w, w, w], size: [size[0] - 2 * w, size[1] - 2 * w, size[2]] },
+];
+
 const BACK = CABINET_FIGURES.back_mm.value;
 const GAP = CABINET_FIGURES.shutter_gap_mm.value;
 const SPAN = CABINET_FIGURES.shelf_span_review_mm;
@@ -221,16 +230,12 @@ function makeParts(shelvesOf: (p: ShelfUnitParams) => number | undefined) {
       const dd = D - t - BACK - 2 * GAP;
       const dh = pitch - GAP - DRAWER_TOP_CLEAR_MM;
       const w = DRAWER_WALL_MM;
-      // An open-top tray: the inner cutter overshoots the open top by the wall (PS-06).
       out.push({
         id: `${id}_box`,
         parent: id,
         role: 'drawer_box',
         frame: { at: [t + GAP, BACK + GAP, z], rot_z_deg: 0 },
-        ops: [
-          { op: 'box', size: [fw, dd, dh] },
-          { op: 'cut_box', at: [w, w, w], size: [fw - 2 * w, dd - 2 * w, dh] },
-        ],
+        ops: openTrayOps([fw, dd, dh], w),
         finish_id: null,
         board_mm: w,
         grain: 'width',

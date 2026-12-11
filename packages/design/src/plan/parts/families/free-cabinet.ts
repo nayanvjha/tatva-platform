@@ -6,6 +6,7 @@ import type {
 } from '@tatva/contracts';
 import { CABINET_FIGURES, MODULE_LIBRARY } from '../../../modules/library';
 import { moduleSolidParts } from '../cabinet';
+import { CABINET_JOINS } from '../cabinet-geometry';
 import { finding } from '../errors';
 import type { FamilyGenerator, ParamDrive } from './types';
 
@@ -168,4 +169,7 @@ export const freeCabinetFamily: FamilyGenerator<FreeCabinetParams> = {
   parts,
   contains: { shelf: 'error' },
   drives: DRIVES,
+  // AHS-P04.2: the run cabinet's own contacts (the part ids are the same), closing the AHS-P02.8
+  // gap where free_cabinet declared none.
+  joins: CABINET_JOINS,
 };
