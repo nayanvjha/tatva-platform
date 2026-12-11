@@ -718,18 +718,63 @@ describe('AI-03 Your room', () => {
     expect(screen.queryByText('Room designs are not switched on yet.')).toBeNull();
   });
 
-  it('T46 follow-up: a failed moodboard start says so, not nothing, and can be tried again', async () => {
-    serve({ 'POST /ai/moodboards': () => Promise.reject(new Error('network')) }, () =>
-      status({
-        capabilities: { room_analysis: { enabled: true }, moodboard: { enabled: true } },
-      }),
-    );
+  const moodboardStatus = () =>
+    status({
+      capabilities: { room_analysis: { enabled: true }, moodboard: { enabled: true } },
+    });
+
+  it('T46 follow-up: a failed moodboard start says so, not nothing', async () => {
+    serve({ 'POST /ai/moodboards': () => Promise.reject(new Error('network')) }, moodboardStatus);
     show(<RoomReading id={RUN} />);
     await flush(20);
     fireEvent.press(screen.getByText('Make a moodboard from this room'));
     await flush();
     expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('T46 follow-up: a known Tatva AI refusal reads its own line, not the generic fallback', async () => {
+    serve(
+      {
+        'POST /ai/moodboards': () =>
+          Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'paused' })),
+      },
+      moodboardStatus,
+    );
+    show(<RoomReading id={RUN} />);
+    await flush(20);
+    fireEvent.press(screen.getByText('Make a moodboard from this room'));
+    await flush();
+    expect(screen.getByText(/Tatva AI is paused for now/)).toBeTruthy();
+    expect(screen.queryByText("The moodboard didn't start. Try again.")).toBeNull();
+  });
+
+  it('T46 follow-up: trying again after a failed start sends a fresh request and opens it', async () => {
+    let first = true;
+    serve(
+      {
+        'POST /ai/moodboards': () => {
+          if (first) {
+            first = false;
+            return Promise.reject(new Error('network'));
+          }
+          return Promise.resolve(aiRun({ capability: 'moodboard' }));
+        },
+      },
+      moodboardStatus,
+    );
+    show(<RoomReading id={RUN} />);
+    await flush(20);
+    fireEvent.press(screen.getByText('Make a moodboard from this room'));
+    await flush();
+    expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
+    fireEvent.press(screen.getByText('Make a moodboard from this room'));
+    await flush();
+    expect(calls('POST', '/ai/moodboards')).toHaveLength(2);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ai/moodboard/[id]',
+      params: { id: RUN, room: 'living' },
+    });
   });
 
   it('loading: skeleton rows while the reading runs, no AITag', async () => {

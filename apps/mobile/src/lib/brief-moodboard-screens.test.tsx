@@ -10,6 +10,7 @@ import { MoodboardScreen } from '@/components/ai/MoodboardScreen';
 import { RelatedIdeasRail } from '@/components/ai/RelatedIdeasRail';
 import { renderMessage, type RenderContext } from '@/components/messaging/MessageRenderer';
 import type * as ApiModule from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { baseMe, show } from '@/lib/testing/fixtures';
 
 // TB3.5: AI-01 "Start from a brief", AI-05 design brief, AI-06 AI moodboard and the brief card in
@@ -371,7 +372,7 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
     expect(screen.queryByText('Send to a professional')).toBeNull();
   });
 
-  it('T46 follow-up: a failed moodboard start says so, not nothing, and can be tried again', async () => {
+  it('T46 follow-up: a failed moodboard start says so, not nothing', async () => {
     serve({ 'POST /ai/moodboards': () => Promise.reject(new Error('network')) });
     show(<BriefDocument id={RUN} />);
     await flush();
@@ -379,6 +380,41 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
     await flush();
     expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('T46 follow-up: a known Tatva AI refusal reads its own line, not the generic fallback', async () => {
+    serve({
+      'POST /ai/moodboards': () =>
+        Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'paused' })),
+    });
+    show(<BriefDocument id={RUN} />);
+    await flush();
+    fireEvent.press(screen.getByText('Make a moodboard from this brief'));
+    await flush();
+    expect(screen.getByText(/Tatva AI is paused for now/)).toBeTruthy();
+    expect(screen.queryByText("The moodboard didn't start. Try again.")).toBeNull();
+  });
+
+  it('T46 follow-up: trying again after a failed start sends a fresh request and opens it', async () => {
+    let first = true;
+    serve({
+      'POST /ai/moodboards': () => {
+        if (first) {
+          first = false;
+          return Promise.reject(new Error('network'));
+        }
+        return Promise.resolve(run({ capability: 'moodboard' }, MOOD));
+      },
+    });
+    show(<BriefDocument id={RUN} />);
+    await flush();
+    fireEvent.press(screen.getByText('Make a moodboard from this brief'));
+    await flush();
+    expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
+    fireEvent.press(screen.getByText('Make a moodboard from this brief'));
+    await flush();
+    expect(calls('POST', '/ai/moodboards')).toHaveLength(2);
+    expect(mockPush).toHaveBeenCalledWith(`/ai/moodboard/${RUN}`);
   });
 });
 
