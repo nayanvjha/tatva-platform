@@ -48,10 +48,11 @@ export function parseGlb(bytes: Uint8Array): ParsedGlb | string {
   return { json, bin };
 }
 
-type Mat4 = number[];
-const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** A column-major 4 x 4 matrix. */
+export type Mat4 = number[];
+export const MAT4_IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-function mul(a: Mat4, b: Mat4): Mat4 {
+export function mulMat4(a: Mat4, b: Mat4): Mat4 {
   const o = new Array<number>(16).fill(0);
   for (let c = 0; c < 4; c++)
     for (let r = 0; r < 4; r++)
@@ -60,7 +61,7 @@ function mul(a: Mat4, b: Mat4): Mat4 {
 }
 
 /** A node's local matrix (column-major), from `matrix` or translation, rotation and scale. */
-function nodeMatrix(n: Json): Mat4 {
+export function nodeMatrix(n: Json): Mat4 {
   if (Array.isArray(n.matrix) && n.matrix.length === 16) return n.matrix as number[];
   const [tx, ty, tz] = (n.translation as number[] | undefined) ?? [0, 0, 0];
   const [x, y, z, w] = (n.rotation as number[] | undefined) ?? [0, 0, 0, 1];
@@ -112,7 +113,7 @@ export function glbBounds(
     if (seen.has(i) || !nodes[i]) return;
     seen.add(i);
     const n = nodes[i];
-    const m = mul(parent, nodeMatrix(n));
+    const m = mulMat4(parent, nodeMatrix(n));
     const mesh = typeof n.mesh === 'number' ? meshes[n.mesh] : undefined;
     for (const p of (mesh?.primitives as Json[] | undefined) ?? []) {
       const a = accessors[(p.attributes as Json)?.POSITION as number];
@@ -134,7 +135,7 @@ export function glbBounds(
     }
     for (const c of (n.children as number[] | undefined) ?? []) walk(c, m);
   };
-  for (const r of rootNodes(json)) walk(r, IDENTITY);
+  for (const r of rootNodes(json)) walk(r, MAT4_IDENTITY);
   if (!Number.isFinite(lo[0]!)) return null;
   return { min: { x: lo[0]!, y: lo[1]!, z: lo[2]! }, max: { x: hi[0]!, y: hi[1]!, z: hi[2]! } };
 }
@@ -157,10 +158,17 @@ const TEXTURE_SLOTS = ['normalTexture', 'occlusionTexture', 'emissiveTexture'] a
 const PBR_SLOTS = ['baseColorTexture', 'metallicRoughnessTexture'] as const;
 
 /**
- * Copies a parsed model into the target and returns the indices of its root nodes there. Skins,
- * animations and cameras are left out (a still model only).
+ * What a copied node is called and which extras it carries (AHS-P03.4). Null keeps the source
+ * name and writes no extras, which is what every copy did before.
  */
-export function copyGlb(src: ParsedGlb, t: GlbTarget): number[] {
+export type GlbNodeMeta = (node: Json) => { name: string; extras?: Json } | null;
+
+/**
+ * Copies a parsed model into the target and returns the indices of its root nodes there. Skins,
+ * animations and cameras are left out (a still model only). Node extras are dropped, except what
+ * `meta` writes for a node (AHS-P03.4: the part assembly allow-list, `assembly-merge.ts`).
+ */
+export function copyGlb(src: ParsedGlb, t: GlbTarget, meta?: GlbNodeMeta): number[] {
   const j = src.json;
   const list = (k: string) => (j[k] as Json[] | undefined) ?? [];
   const base = {
@@ -230,12 +238,15 @@ export function copyGlb(src: ParsedGlb, t: GlbTarget): number[] {
   }
   for (const n of list('nodes')) {
     const out: Json = {};
-    if (n.name !== undefined) out.name = n.name;
+    const m = meta?.(n) ?? null;
+    if (m) out.name = m.name;
+    else if (n.name !== undefined) out.name = n.name;
     for (const k of ['matrix', 'translation', 'rotation', 'scale'] as const)
       if (n[k] !== undefined) out[k] = n[k];
     if (typeof n.mesh === 'number') out.mesh = n.mesh + base.mesh;
     const kids = (n.children as number[] | undefined) ?? [];
     if (kids.length) out.children = kids.map((c) => c + base.node);
+    if (m?.extras) out.extras = m.extras;
     t.nodes.push(out);
   }
   return rootNodes(j).map((r) => r + base.node);

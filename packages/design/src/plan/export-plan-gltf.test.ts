@@ -7,6 +7,7 @@ import { parseGlb } from './glb-merge';
 import { analysePlan } from './analyse';
 import { furnitureBoxes } from './furniture/boxes';
 import { wallSolids } from './outputs';
+import { checkSolid, DEGENERATE_M2, worldMeshNodes } from './parts/winding';
 
 const VARIANT = '11111111-1111-4111-8111-111111111111';
 const ASSET = '22222222-2222-4222-8222-222222222222';
@@ -200,63 +201,6 @@ describe('W2.09 plan GLB export (AC-07, AC-08)', () => {
   });
 });
 
-/** Every mesh node's triangles as plan-space vertex triples, with the stored normal of each. */
-function meshTriangles(glb: Uint8Array) {
-  const p = parseGlb(glb);
-  if (typeof p === 'string') throw new Error(p);
-  const j = p.json as {
-    nodes: { name?: string; mesh?: number; extras?: Record<string, unknown> }[];
-    meshes: {
-      primitives: { attributes: { POSITION: number; NORMAL: number }; indices: number }[];
-    }[];
-    accessors: { bufferView: number; count: number }[];
-    bufferViews: { byteOffset: number; byteLength: number }[];
-  };
-  const dv = new DataView(p.bin.buffer, p.bin.byteOffset, p.bin.byteLength);
-  const floats = (a: number) => {
-    const v = j.bufferViews[j.accessors[a]!.bufferView]!;
-    return Array.from({ length: v.byteLength / 4 }, (_, i) =>
-      dv.getFloat32(v.byteOffset + i * 4, true),
-    );
-  };
-  const uints = (a: number) => {
-    const v = j.bufferViews[j.accessors[a]!.bufferView]!;
-    return Array.from({ length: v.byteLength / 4 }, (_, i) =>
-      dv.getUint32(v.byteOffset + i * 4, true),
-    );
-  };
-  type V = [number, number, number];
-  return j.nodes
-    .filter((n) => n.mesh !== undefined)
-    .map((n) => {
-      const prim = j.meshes[n.mesh!]!.primitives[0]!;
-      const pos = floats(prim.attributes.POSITION);
-      const nor = floats(prim.attributes.NORMAL);
-      const idx = uints(prim.indices);
-      const at = (arr: number[], i: number): V => [arr[i * 3]!, arr[i * 3 + 1]!, arr[i * 3 + 2]!];
-      const tris: { v: [V, V, V]; n: V }[] = [];
-      for (let t = 0; t < idx.length; t += 3)
-        tris.push({
-          v: [at(pos, idx[t]!), at(pos, idx[t + 1]!), at(pos, idx[t + 2]!)],
-          n: at(nor, idx[t]!),
-        });
-      return { name: n.name ?? '', extras: n.extras ?? {}, tris };
-    });
-}
-
-type V3 = [number, number, number];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross3 = (a: V3, b: V3): V3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-/**
- * Twice a triangle's area (m2) below which it is a zero-area mitre sliver (collinear mitre points,
- * out of scope here): float32 noise gives its normal a random sign. Real triangles are far larger.
- */
-const DEGENERATE = 1e-6;
 const shoelace = (poly: readonly { x: number; y: number }[]) =>
   poly.reduce((s, p, i) => {
     const q = poly[(i + 1) % poly.length]!;
@@ -265,7 +209,8 @@ const shoelace = (poly: readonly { x: number; y: number }[]) =>
 
 describe('plan GLB winding: closed solids face outward, floors face up', () => {
   const { glb } = planToGlb(BENCHMARK_HOME);
-  const nodes = meshTriangles(glb);
+  // World-space triangles of every mesh node (AHS-P03.4 helper `parts/winding.ts`).
+  const nodes = worldMeshNodes(glb);
   // The analytic volume (outline area x height) of each wall piece and furniture box, in node order
   // (the exporter walks the same lists). It is taken on the outline as written, metres rounded to
   // 1e-6 and stored as float32, so the 1e-6 check tests the winding, not the file's precision; the
@@ -303,28 +248,7 @@ describe('plan GLB winding: closed solids face outward, floors face up', () => {
   it('every closed solid is consistently wound, outward, and holds its true volume', () => {
     const bad: string[] = [];
     for (const n of solids) {
-      // Directed edges keyed by rounded position: each must appear once, with its reverse once.
-      const key = (v: V3) => v.map((c) => Math.round(c * 1e5)).join(',');
-      const edges = new Map<string, number>();
-      let volume = 0;
-      let flipped = 0;
-      // Volume about the solid's first vertex, so metres of offset do not swamp a thin wall.
-      const o = n.tris[0]!.v[0];
-      for (const { v, n: stored } of n.tris) {
-        const g = cross3(sub(v[1], v[0]), sub(v[2], v[0]));
-        if (Math.hypot(...g) > DEGENERATE && dot3(g, stored) <= 0) flipped++;
-        volume += dot3(sub(v[0], o), cross3(sub(v[1], o), sub(v[2], o))) / 6;
-        for (let e = 0; e < 3; e++) {
-          const k = `${key(v[e]!)}>${key(v[(e + 1) % 3]!)}`;
-          edges.set(k, (edges.get(k) ?? 0) + 1);
-        }
-      }
-      let unpaired = 0;
-      for (const [k, c] of edges) {
-        const [a, b] = k.split('>');
-        if (a === b) continue;
-        if (c !== 1 || edges.get(`${b}>${a}`) !== 1) unpaired++;
-      }
+      const { unpaired, flipped, volume } = checkSolid(n.tris);
       const truth = expected.get(n.name)?.shift();
       const volOk =
         truth !== undefined &&
@@ -346,8 +270,11 @@ describe('plan GLB winding: closed solids face outward, floors face up', () => {
     for (const f of floors)
       for (const { v, n } of f.tris) {
         expect(n).toEqual([0, 1, 0]);
-        const g = cross3(sub(v[1], v[0]), sub(v[2], v[0]));
-        if (Math.hypot(...g) > DEGENERATE) expect(g[1]).toBeGreaterThan(0);
+        // The y component of the winding's normal: (v1 - v0) x (v2 - v0).
+        const gy =
+          (v[1][2] - v[0][2]) * (v[2][0] - v[0][0]) - (v[1][0] - v[0][0]) * (v[2][2] - v[0][2]);
+        const g = Math.abs(gy);
+        if (g > DEGENERATE_M2) expect(gy).toBeGreaterThan(0);
       }
   });
 });

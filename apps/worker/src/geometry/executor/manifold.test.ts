@@ -16,10 +16,16 @@ import {
   type InspectionReport,
 } from '@tatva/contracts';
 import {
+  applyPlanCommands,
+  BENCHMARK_HOME,
+  checkSolid,
   compilePart,
   createTsBoxExecutor,
   MANIFOLD_EXECUTOR_VERSION,
   MANIFOLD_PACKAGE_VERSION,
+  planToGlb,
+  specHash,
+  worldMeshNodes,
 } from '@tatva/design';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseProgram, partIdOf } from '../child/manifold-child.mjs';
@@ -194,6 +200,37 @@ describe('the runner on the compiler goldens', () => {
       expect(am[id]!.volume_mm3).toBeCloseTo(bm[id]!.volume_mm3, 3);
       // The promised box of the spec (frame L, integer mm) is what was built.
       expect(am[id]!.bbox_mm.flat().map((v) => Math.round(v))).toEqual(m.expected[id]!.flat());
+    }
+  });
+});
+
+describe('the runner output merged into the plan GLB (AHS-P03.4)', () => {
+  it('merges at scale 1, every part wound outward with its measured volume', async () => {
+    const scene = applyPlanCommands(BENCHMARK_HOME, [
+      {
+        type: 'set_part_spec',
+        furniture_id: 'bm_tv_unit',
+        family: 'table',
+        params: { overall_width: 1200, overall_depth: 600, table_height: 750 },
+      },
+    ]);
+    const spec = scene.furniture.find((f) => f.id === 'bm_tv_unit')!.part_spec!;
+    const r = await executor.evaluate(compilePart({ kind: 'spec', spec }, 'manifold').job!);
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    const assembly = { spec_hash: await specHash(spec), bytes: r.outputs.glb!, reason: null };
+    const { glb } = planToGlb(scene, new Map(), new Map([['bm_tv_unit', assembly]]));
+    const parts = worldMeshNodes(glb).filter((n) => typeof n.extras.tatva_part === 'string');
+    // Merged, not refused: the real Manifold bounds equal the envelope, so the scale is 1.
+    expect(parts.map((n) => n.extras.tatva_part).sort()).toEqual(
+      spec.parts.map((p) => p.id).sort(),
+    );
+    const volume = new Map(r.inspection!.parts.map((p) => [p.part_id, p.volume_mm3 / 1e9]));
+    for (const n of parts) {
+      const c = checkSolid(n.tris);
+      const want = volume.get(n.extras.tatva_part as string)!;
+      expect(c.unpaired, n.name).toBe(0);
+      // Positive and equal to Manifold's own volume (float32 positions: within 1e-5).
+      expect(Math.abs(c.volume / want - 1), n.name).toBeLessThan(1e-5);
     }
   });
 });
