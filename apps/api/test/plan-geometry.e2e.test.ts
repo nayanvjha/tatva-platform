@@ -717,10 +717,13 @@ describe('job lifecycle switches at enqueue (AHS-P02.9)', () => {
 
 describe('piece exports (AHS-P03.5)', () => {
   // The suites above spent most of the owner's per-minute plan write budget and nearly all of the
-  // 20 plans a person may keep (`limits.plans`): start each case with both free again.
+  // plans and projects a person may keep (each new plan makes a project): start each case with
+  // all three free again.
   beforeEach(async () => {
     await h.valkey.flushdb();
     await h.db.sql`UPDATE home_plans SET deleted_at = now()
+                    WHERE owner_user_id = ${owner.userId} AND deleted_at IS NULL`;
+    await h.db.sql`UPDATE home_projects SET deleted_at = now()
                     WHERE owner_user_id = ${owner.userId} AND deleted_at IS NULL`;
   });
 
