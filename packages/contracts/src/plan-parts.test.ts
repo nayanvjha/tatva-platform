@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PART_SPEC_MAX_DEPTH,
   PART_SPEC_SCHEMA,
   PartSpec,
   type PartSpecPart,
@@ -173,5 +174,44 @@ describe('PartSpecProposalInput', () => {
     expect(PartSpecProposalInput.safeParse({ family, params, parts: table().parts }).success).toBe(
       false,
     );
+  });
+});
+
+// AHS-P03.1: the part hierarchy (PS-13). `parent` is optional and read as null when absent.
+describe('PartSpec part hierarchy (PS-13)', () => {
+  const withParents = (parents: Record<string, string | null>) => {
+    const t = table();
+    return { ...t, parts: t.parts.map((p) => ({ ...p, parent: parents[p.id] ?? null })) };
+  };
+
+  it('a spec without parent parses unchanged: no key is added', () => {
+    const r = PartSpec.parse(table());
+    expect(r.parts.every((p) => !('parent' in p))).toBe(true);
+    expect(r).toEqual(table());
+  });
+
+  it('legs under the top parse; several roots are allowed', () => {
+    expect(messages(withParents({ leg_fl: 'top', leg_fr: 'top' }))).toEqual([]);
+  });
+
+  it('refuses a missing parent, a forward reference and a self parent', () => {
+    rule(withParents({ leg_fl: 'shelf' }), 'PS-13');
+    rule(withParents({ top: 'leg_fl' }), 'PS-13');
+    rule(withParents({ leg_fl: 'leg_fl' }), 'PS-13');
+  });
+
+  it('refuses a cycle (it is always a forward reference somewhere)', () => {
+    rule(withParents({ top: 'leg_br', leg_br: 'top' }), 'PS-13');
+  });
+
+  it('allows depth 4 and refuses depth 5', () => {
+    rule(
+      withParents({ leg_fl: 'top', leg_fr: 'leg_fl', leg_bl: 'leg_fr', leg_br: 'leg_bl' }),
+      'PS-13',
+    );
+    expect(messages(withParents({ leg_fl: 'top', leg_fr: 'leg_fl', leg_bl: 'leg_fr' }))).toEqual(
+      [],
+    );
+    expect(PART_SPEC_MAX_DEPTH).toBe(4);
   });
 });

@@ -1,11 +1,9 @@
 import {
   PART_COMMAND_TYPES,
-  PART_SPEC_SCHEMA,
   type PartCheckFinding,
   type PartFamily,
-  PartSpec,
+  type PartSpec,
   type PartSpecParams,
-  partSpecUnionMm as partSpecUnion,
   type PlanFurniture,
   type PlanScene,
 } from '@tatva/contracts';
@@ -17,6 +15,7 @@ import {
   fitChangedPiece,
   isFixedSize,
 } from '../furniture/commands';
+import { buildWithGenerator, refusePart, regenerate } from './build';
 import { PartSpecError, finding } from './errors';
 import { tableFamily } from './families/table';
 import type { FamilyGenerator } from './families/types';
@@ -90,20 +89,6 @@ function piece(plan: PlanScene, id: string): PlanFurniture {
   return f;
 }
 
-function refuse(findings: readonly PartCheckFinding[]): never {
-  const first = findings.find((x) => x.severity === 'error')!;
-  throw new PartSpecError(
-    first.rule,
-    findings
-      .filter((x) => x.severity === 'error')
-      .map((x) => x.message)
-      .join('; '),
-    paramOf(first.message),
-    findings,
-  );
-}
-const paramOf = (m: string) => /^([a-z_]+) /.exec(m)?.[1] ?? null;
-
 /** Builds and checks a spec; refuses with the findings when any is an error. */
 export function buildPartSpec(
   family: PartFamily,
@@ -111,40 +96,19 @@ export function buildPartSpec(
   version?: string,
   finishes: ReadonlyMap<string, string | null> = new Map(),
 ): { spec: PartSpec; warnings: PartCheckFinding[] } {
-  const gen = PART_FAMILIES.get(family);
-  if (!gen) refuse([finding('PS-01', `family ${family} has no generator yet`)]);
-  if (version !== undefined && version !== gen.version)
-    refuse([
-      finding('PS-01', `family_version ${version} is not available (current ${gen.version})`),
-    ]);
-  const { params: resolved, findings } = gen.resolve(params);
-  if (!resolved) refuse(findings);
-  const parts = gen
-    .parts(resolved)
-    .map((p) => ({ ...p, finish_id: finishes.get(p.id) ?? p.finish_id }));
-  // The envelope is the union of the part boxes, computed once, by the contract's own rule.
-  const union = partUnion(parts);
-  const draft = {
-    schema: PART_SPEC_SCHEMA,
-    family,
-    family_version: gen.version,
-    params,
-    parts,
-    envelope: union,
-  };
-  const parsed = PartSpec.safeParse(draft);
-  if (!parsed.success)
-    refuse(
-      parsed.error.issues.map((i) =>
-        finding(/^PS-\d\d/.exec(i.message)?.[0] ?? 'PS-01', i.message),
-      ),
-    );
-  return { spec: parsed.data, warnings: findings.filter((x) => x.severity === 'warning') };
+  const gen = generatorFor(family, version);
+  return buildWithGenerator(gen, params, finishes);
 }
 
-function partUnion(parts: PartSpec['parts']): [number, number, number] {
-  const u = partSpecUnion(parts);
-  return u ? [u.max[0], u.max[1], u.max[2]] : [1, 1, 1];
+/** The generator for a family, refusing a family without one or a version that is not current. */
+export function generatorFor(family: PartFamily, version?: string): FamilyGenerator {
+  const gen = PART_FAMILIES.get(family);
+  if (!gen) refusePart([finding('PS-01', `family ${family} has no generator yet`)]);
+  if (version !== undefined && version !== gen.version)
+    refusePart([
+      finding('PS-01', `family_version ${version} is not available (current ${gen.version})`),
+    ]);
+  return gen;
 }
 
 function withSpec(plan: PlanScene, f: PlanFurniture, spec: PartSpec | undefined): PlanScene {
@@ -184,9 +148,9 @@ export function applyPartCommand(plan: PlanScene, c: PartCommand): PlanScene {
     case 'edit_part_params': {
       const was = f.part_spec;
       if (!was) throw new PartSpecError('part.no_spec', `Piece ${f.id} has no parts to edit.`);
-      const finishes = new Map(was.parts.map((p) => [p.id, p.finish_id]));
-      const version = c.upgrade ? undefined : was.family_version;
-      const { spec } = buildPartSpec(was.family, { ...was.params, ...c.params }, version, finishes);
+      // AHS-P03.1: finishes move by part id; the generator keeps ids stable across params.
+      const gen = generatorFor(was.family, c.upgrade ? undefined : was.family_version);
+      const { spec } = regenerate(was, c.params, gen);
       const broken = preserveViolations(was, spec, c.preserve ?? []);
       if (broken.length)
         throw new PartSpecError(

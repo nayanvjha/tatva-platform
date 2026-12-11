@@ -941,7 +941,7 @@ export type PlanFurnitureCategory = z.infer<typeof PlanFurnitureCategory>;
  * `envelope`; materials stay ids; construction words stay in `furniture_specs`.
  *
  * Local frame: integer mm, origin at the piece's back-left-bottom corner, x width, y depth, z up.
- * Every error message starts with the rule id of the part-spec checks (PS-01 to PS-05).
+ * Every error message starts with the rule id of the part-spec checks (PS-01 to PS-05, PS-13).
  */
 export const PART_SPEC_SCHEMA = 'part-spec-1' as const;
 /** Solid parts lie inside 0 to 6,000 mm on each local axis (the furniture resize cap, estimate). */
@@ -949,6 +949,8 @@ export const PART_SPEC_MAX_MM = 6_000;
 /** Cutters may reach this far outside the solid they cut (overshoot, doc 20 PS-06). */
 export const PART_SPEC_CUTTER_OVERSHOOT_MM = 50;
 export const PART_SPEC_MAX_PARTS = 120;
+/** AHS-P03.1 (PS-13): a root is depth 1; a chain of parents is at most this deep (estimate). */
+export const PART_SPEC_MAX_DEPTH = 4;
 
 const psMm = z.number().int({ error: 'PS-01 sizes are whole millimetres' });
 const psLen = psMm.min(1, { error: 'PS-05 a part extent must be positive' }).max(PART_SPEC_MAX_MM, {
@@ -1058,6 +1060,13 @@ export const PartSpecPart = z
   .object(
     {
       id: PartId,
+      /**
+       * AHS-P03.1: the part this one hangs from, or null for a root. Optional, and read as null
+       * when absent, so every `part-spec-1` written before it parses and hashes unchanged (the key
+       * is omitted, never written as `undefined`). PS-13: it names an earlier part of the same
+       * spec, and the chain from a root is at most `PART_SPEC_MAX_DEPTH` parts long.
+       */
+      parent: PartId.nullable().optional(),
       role: PartRole,
       frame: PartFrame,
       ops: z.array(PartOp).min(1).max(12),
@@ -1189,6 +1198,27 @@ export const PartSpec = z
     spec.parts.forEach((p, i) => {
       if (seen.has(p.id)) issue(`PS-02 part id ${p.id} repeats`, ['parts', i, 'id']);
       seen.add(p.id);
+    });
+    // PS-13, one forward pass: a parent must already be seen, so a missing, self, forward or
+    // cyclic parent all fail the same test, and no recursion is needed.
+    const depth = new Map<string, number>();
+    spec.parts.forEach((p, i) => {
+      const parent = p.parent ?? null;
+      if (parent === null) return void depth.set(p.id, 1);
+      const d = depth.get(parent);
+      if (d === undefined)
+        return issue(`PS-13 part ${p.id} names parent ${parent}, which is not an earlier part`, [
+          'parts',
+          i,
+          'parent',
+        ]);
+      if (d + 1 > PART_SPEC_MAX_DEPTH)
+        issue(`PS-13 part ${p.id} is more than ${PART_SPEC_MAX_DEPTH} levels deep`, [
+          'parts',
+          i,
+          'parent',
+        ]);
+      if (!depth.has(p.id)) depth.set(p.id, d + 1);
     });
     const [ew, ed, eh] = spec.envelope;
     spec.parts.forEach((p, i) => {
