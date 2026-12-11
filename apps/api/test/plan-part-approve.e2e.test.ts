@@ -302,7 +302,8 @@ describe('part proposal approve and reject (AHS-P02.6)', () => {
       (r.output.part_proposal as { proposal: unknown }).proposal,
     );
     const job = compilePart({ kind: 'spec', spec: proposal.spec }, 'manifold').job!;
-    const good = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    // As the ts-box executor reports it (plain boxes, so the volume rule G-05 is not run).
+    const good = inspectBoxes(job.expected, { id: 'ts-box', version: 'test' });
     // The preview of this exact spec was built, and its top has too many faces (G-09).
     const bad = {
       ...good,

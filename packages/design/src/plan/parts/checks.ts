@@ -23,7 +23,7 @@ import { containmentFindings } from './hierarchy';
  * the spec rules (the family's own `resolve`, the compiler's PS-06 to PS-10 and the contract
  * rules, PS-14 containment); layer 2 reads the executor inspection of a built preview (G-02 to
  * G-09); layer 3 is the plan's own checks on the piece (`validatePlan`, whose furniture findings
- * use `clearanceZones` on the piece's size, which is the spec envelope) and PL-PART-01, which
+ * use `clearanceZones` on the piece's size, which is the spec envelope) and PART-PLAN-01, which
  * checks that size against the envelope.
  *
  * Every tolerance is a proposal from doc 20 section 8b, not a calibrated gate (D-AHS-10, AHS-P04.7
@@ -416,7 +416,7 @@ export const CLEARANCE_RULE_RE = /^PL-FURN-/;
 
 /**
  * Layer 3 on one piece: the plan findings that name it (from one `validatePlan` run the caller
- * passes, so a report over many pieces runs it once) and PL-PART-01, the piece's plan size against
+ * passes, so a report over many pieces runs it once) and PART-PLAN-01, the piece's plan size against
  * its spec envelope (the size `clearanceZones` reads).
  */
 export function planCheckFindings(
@@ -425,9 +425,9 @@ export function planCheckFindings(
   plan: readonly PlanFinding[] = validatePlan(scene),
 ): PartFinding[] {
   const d: Draft[] = plan
-    .filter((f) => f.element_ids.includes(objectId))
+    .filter((f) => f.element_ids.includes(objectId) && RULE_ID_RE.test(f.rule_id))
     .map((f) => ({
-      rule_id: RULE_ID_RE.test(f.rule_id) ? f.rule_id : 'PL-UNKNOWN',
+      rule_id: f.rule_id,
       layer: 3 as const,
       severity: f.severity,
       object_id: objectId,
@@ -443,7 +443,7 @@ export function planCheckFindings(
     const dev = Math.max(...size.map((v, i) => Math.abs(v - env[i]!)));
     if (dev > PART_CHECK_TOLERANCES.envelope_mm)
       d.push({
-        rule_id: 'PL-PART-01',
+        rule_id: 'PART-PLAN-01',
         layer: 3,
         severity: 'error',
         object_id: objectId,

@@ -263,6 +263,8 @@ export const PLAN_ROUTE_NEEDS: Record<
   // AHS-P02.5: furniture part model (apply loads with read and refuses a viewer).
   'GET /plans/:id/parts': 'read',
   'POST /plans/:id/parts/apply': 'write',
+  // AHS-P02.8: the part checks of one version (any reader, nothing written).
+  'POST /plans/:id/parts/checks': 'read',
   // AHS-P02.6: approve and reject a stored Tatva AI part proposal (load with read, refuse a viewer).
   'POST /plans/:id/parts/proposals/:pid/approve': 'write',
   'POST /plans/:id/parts/proposals/:pid/reject': 'write',

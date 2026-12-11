@@ -298,9 +298,9 @@ describe('layer 3 and the whole report', () => {
       params: { overall_width: 1200, overall_depth: 600, table_height: 750 },
     });
 
-  it('PL-PART-01: the plan size must equal the spec envelope', () => {
+  it('PART-PLAN-01: the plan size must equal the spec envelope', () => {
     const scene = withSpec();
-    expect(planCheckFindings(scene, 'table_1').filter((f) => f.rule_id === 'PL-PART-01')).toEqual(
+    expect(planCheckFindings(scene, 'table_1').filter((f) => f.rule_id === 'PART-PLAN-01')).toEqual(
       [],
     );
     const off = {
@@ -309,7 +309,7 @@ describe('layer 3 and the whole report', () => {
     };
     expect(planCheckFindings(off, 'table_1')).toContainEqual(
       expect.objectContaining({
-        rule_id: 'PL-PART-01',
+        rule_id: 'PART-PLAN-01',
         layer: 3,
         severity: 'error',
         measured: 100,
