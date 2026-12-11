@@ -173,10 +173,10 @@ export class PlanPartsService {
             body: { version: saved.current_version, validation_record_ids: [] },
           };
         },
-        async (resourceType) => {
+        (resourceType) => {
           const m = RESOURCE.exec(resourceType);
-          if (!m) throw new ApiError('IDEMPOTENCY_IN_PROGRESS');
-          return { version: Number(m[1]), validation_record_ids: [] };
+          if (!m) return Promise.reject(new ApiError('IDEMPOTENCY_IN_PROGRESS'));
+          return Promise.resolve({ version: Number(m[1]), validation_record_ids: [] });
         },
       ),
     );
