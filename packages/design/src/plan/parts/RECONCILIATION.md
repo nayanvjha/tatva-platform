@@ -48,3 +48,11 @@ What a furniture part spec needs, and which existing record already expresses it
 - **Run frame R:** module k uses the id prefix `m<k>_`; raw module ids never reach a program. Compile input `cabinet_run`; the `cabinet` input is unchanged.
 - **Unchanged by construction:** `cabinet-pin.test.ts` pins the cut list, hardware, schedule, 2D footprints, the plan GLB and every kitchen module's compiled program to hashes taken on main 4dd9aa94 before this layer existed.
 - **Not wired yet:** the API and worker still key geometry jobs on a furniture piece's part spec, so a run id is not yet accepted as `object_id`.
+
+## Wardrobe geometry layer (AHS-P04.3, 12 Dec 2026)
+
+- **No new wardrobe spec and no new part size.** `wardrobe-geometry.ts` wraps `cabinetModuleGeometry` for W3.04 sections, through a `layer` option on `cabinetRunGeometry` (the run placement is written once). It changes placement only: a long-hanging shelf at the top of its hanging zone and a double-hanging divider between two equal zones (both from `wardrobeInner`), a drawers section's shelves spaced over its inner drawers, and alternate sliding shutters on a front track (one shutter and the 3 mm gap in front).
+- **Visual items:** a hanging rail (`cyl`, 32 segments, role `hanging_rod`) across each hanging zone, `wardrobeInner` width long, and an open drawer box behind each inner drawer front, runner deep (`drawerRunnerLengthMm`). The rail drop (50 mm) and size (24 mm round) are estimates with a PS-12 warning.
+- **Sliding overlap:** no rule exists in the code, so shutters stay edge to edge and the run carries a PS-11 "Size needed" warning. No number is invented.
+- **Family rules (G-12 errors):** a drawer box deeper than the carcass, a shelf above the top, a rail outside its hanging zone. They guard the placement; within the run limits they never fire.
+- **Compile input `wardrobe_run`;** `cabinet` and `cabinet_run` are unchanged for wardrobes, pinned in `wardrobe-pin.test.ts` (hashes taken on main ec5a7996).

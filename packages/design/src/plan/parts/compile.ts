@@ -22,6 +22,7 @@ import { emitManifold } from './backends/manifold';
 import { emitTsBox } from './backends/ts-box';
 import { moduleSolidParts } from './cabinet';
 import { cabinetRunGeometry, type CounterCutoutTemplate } from './cabinet-geometry';
+import { wardrobeRunGeometry } from './wardrobe-geometry';
 import { buildPartSpec } from './commands';
 import { PartSpecError, finding } from './errors';
 import { partDisplayName } from './name-map';
@@ -52,7 +53,13 @@ export type CompileInput =
       run_id: string;
       visual?: boolean;
       cutouts?: readonly CounterCutoutTemplate[];
-    };
+    }
+  /**
+   * AHS-P04.3: a whole wardrobe run (W3.04) in its run frame (`wardrobeRunGeometry`): the inside
+   * placed by fitting and sliding shutters on two lines, plus rails and inner drawer boxes unless
+   * `visual` is false. A kitchen run is refused.
+   */
+  | { kind: 'wardrobe_run'; scene: PlanScene; run_id: string; visual?: boolean };
 
 export interface CompileOptions {
   limits?: ExecutorLimits;
@@ -111,7 +118,8 @@ function partsOf(input: CompileInput): {
       return { parts: parsed.data.parts, findings: [] };
     }
     case 'cabinet':
-    case 'cabinet_run': {
+    case 'cabinet_run':
+    case 'wardrobe_run': {
       const raw = (input.scene.cabinet_runs ?? []).find((r) => r.id === input.run_id);
       if (!raw)
         return { parts: null, findings: [finding('PS-01', 'the cabinet run is not in this plan')] };
@@ -131,6 +139,10 @@ function partsOf(input: CompileInput): {
       );
       if (blocking.length)
         return { parts: null, findings: blocking.map((f) => finding(f.rule_id, f.message)) };
+      if (input.kind === 'wardrobe_run') {
+        const g = wardrobeRunGeometry(run.data, { visual: input.visual });
+        return { parts: g.parts, findings: g.findings };
+      }
       if (input.kind === 'cabinet_run') {
         const g = cabinetRunGeometry(run.data, { visual: input.visual, cutouts: input.cutouts });
         return { parts: g.parts, findings: g.findings };

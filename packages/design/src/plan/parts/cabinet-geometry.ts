@@ -85,6 +85,21 @@ export interface CabinetGeometryOptions {
 
 const FRONT_ROLES = new Set(['door', 'front']);
 
+/** One module's placed parts, with any findings its layer adds (part ids in the module frame). */
+export type CabinetModuleParts = ReturnType<typeof moduleSolidParts> & {
+  findings?: PartCheckFinding[];
+};
+
+/**
+ * AHS-P04.3: the per-module layer `cabinetRunGeometry` places, and the contacts each module
+ * declares. The default is `cabinetModuleGeometry` with `CABINET_JOINS`; the wardrobe layer
+ * (`wardrobe-geometry.ts`) wraps it, so the run placement is written once.
+ */
+export interface CabinetModuleLayer {
+  geometry(run: PlanCabinetRun, moduleId: string, opts: CabinetGeometryOptions): CabinetModuleParts;
+  joins: readonly PartJoin[];
+}
+
 /**
  * One module's parts in its local frame L (the frame `moduleSolidParts` documents), the cut-list
  * rows they came from, and the visual items when asked. With `visual: false` the parts are exactly
@@ -193,7 +208,10 @@ const exact = (ids: readonly string[]) => `^(${ids.join('|')})$`;
  */
 export function cabinetRunGeometry(
   run: PlanCabinetRun,
-  opts: CabinetGeometryOptions & { cutouts?: readonly CounterCutoutTemplate[] } = {},
+  opts: CabinetGeometryOptions & {
+    cutouts?: readonly CounterCutoutTemplate[];
+    layer?: CabinetModuleLayer;
+  } = {},
 ): CabinetRunGeometry | { parts: null; findings: PartCheckFinding[] } {
   if (run.length_mm > PART_SPEC_MAX_MM)
     return {
@@ -215,7 +233,11 @@ export function cabinetRunGeometry(
       start_mm: pm.start_mm,
       width_mm: pm.module.width_mm,
     });
-    const g = cabinetModuleGeometry(run, pm.module.id, opts);
+    const g: CabinetModuleParts = opts.layer
+      ? opts.layer.geometry(run, pm.module.id, opts)
+      : cabinetModuleGeometry(run, pm.module.id, opts);
+    for (const f of g.findings ?? [])
+      findings.push({ ...f, part_id: f.part_id === null ? null : prefix + f.part_id });
     if (!g.parts) continue;
     for (const p of g.parts)
       parts.push({
@@ -227,7 +249,7 @@ export function cabinetRunGeometry(
           at: [p.frame.at[0] + pm.start_mm, p.frame.at[1], p.frame.at[2] + pm.bottom_mm],
         },
       });
-    for (const j of CABINET_JOINS)
+    for (const j of opts.layer?.joins ?? CABINET_JOINS)
       joins.push({ ...j, a: `^${prefix}${j.a.slice(1)}`, b: `^${prefix}${j.b.slice(1)}` });
   }
   const ids = new Set(parts.map((p) => p.id));
