@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { PART_PREVIEW_LABEL, PlanScene, type PlanFurniture } from '@tatva/contracts';
+import {
+  PART_PREVIEW_LABEL,
+  type PartInspectionView,
+  PlanScene,
+  type PlanFurniture,
+} from '@tatva/contracts';
 import { applyPlanCommands, createBlankPlan } from '@tatva/design';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -146,14 +151,14 @@ describe('PartChecks (AHS-P03.3)', () => {
   });
 
   it('words: no em dash, no bare AI, no strength or safety claim', () => {
-    const view = {
+    const view: PartInspectionView = {
       object_id: 'table_1',
-      summary: 'pass' as const,
+      summary: 'pass',
       summary_text: 'No problems found in the shape checks of this piece.',
       label: PART_PREVIEW_LABEL,
       checks_version: 'part-checks-1',
-      measured_from: 'preview' as const,
-      layers: [1, 2, 3] as (1 | 2 | 3)[],
+      measured_from: 'preview',
+      layers: [1, 2, 3],
       parts: [],
       findings: [],
     };
