@@ -336,7 +336,9 @@ describe('AHS-P02.8 part checks and the repair loop (doc 20 section 7)', () => {
     expect(out.result.checks).toMatchObject({ status: 'incomplete', pieces: [{ layers: [1, 3] }] });
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0]!.hint).toMatch(/^Repair 1 of 2\. /);
-    expect(h.calls[0]!.hint).toContain('- PS-03, a parameter is outside the family range');
+    expect(h.calls[0]!.hint).toContain(
+      '- [PS-03:table_1:-] PS-03, a parameter is outside the family range',
+    );
     expect(h.events).toEqual([
       {
         attempt: 1,
@@ -488,7 +490,7 @@ describe('AHS-P02.8 part checks and the repair loop (doc 20 section 7)', () => {
     });
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0]!.hint).toContain(
-      '- PL-GEO-09, a plan rule on this piece (measured 120 mm, allowed 0)',
+      '- [PL-GEO-09:table_1] PL-GEO-09, a plan rule on this piece (measured 120 mm, allowed 0)',
     );
     expect(h.calls[0]!.hint).not.toMatch(/Ravi|bedroom|packages\//);
     expect(out).toMatchObject({ repairs: 1, result: { kind: 'proposal' } });

@@ -256,7 +256,7 @@ function findingLine(f: PartFinding, cls: RepairClass): string {
       : '';
   // A layer 1 refusal's own text is written by code from the values (no plan label in it).
   const detail = cls === 'spec' ? `: ${line(f.message.replace(/[\\/]/g, ' '), 160)}` : '';
-  return `- ${f.rule_id}${f.part_id ? ` on ${f.part_id}` : ''}, ${text}${nums}${detail}`;
+  return `- [${f.id}] ${f.rule_id}${f.part_id ? ` on ${f.part_id}` : ''}, ${text}${nums}${detail}`;
 }
 
 /**
