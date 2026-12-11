@@ -134,6 +134,8 @@ describe('outside-mask change (09 definitions)', () => {
 });
 
 describe('qualityMetrics', () => {
+  // Pure CPU work over synthetic images; under the full parallel check it ran past the 5 s
+  // default twice (AHS-P02.4 check, 11 Dec 2026), so it gets the same 30 s as the slow suites.
   it('assembles every metric with its method version and only fact failures', () => {
     const a = grey();
     const m = qualityMetrics({
@@ -159,5 +161,5 @@ describe('qualityMetrics', () => {
     });
     expect(noHash.phash_distance.value).toBe(-1);
     expect(factFailures(noHash)).toEqual([]);
-  });
+  }, 30_000);
 });

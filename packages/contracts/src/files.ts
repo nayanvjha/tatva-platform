@@ -68,6 +68,10 @@ export const FilePurpose = z.enum([
   // Scenario 2 W4.02 (0120): the handover pack PDF of a job, made by the worker; server-only, private,
   // downloaded by the job's two people through the export's short signed link, kept while the job exists.
   'project_export',
+  // AHS-P02.4 (0128, 0129): the 3D preview (GLB) of one furniture piece, built by the worker's
+  // geometry job from the piece's part spec; server-only, private, never served by `GET /files/{id}`
+  // (read through the plan's preview route), keyed by spec hash.
+  'geometry_preview',
 ]);
 export type FilePurpose = z.infer<typeof FilePurpose>;
 
@@ -90,10 +94,15 @@ export const SERVER_ONLY_PURPOSES = [
   'design_asset',
   'drawing_issue',
   'project_export',
+  'geometry_preview',
 ] as const;
 
-/** ARD 03A (D-ARD-07): purposes `GET /files/{id}` never serves, whoever asks. */
-export const NEVER_SERVED_PURPOSES = ['ai_master'] as const;
+/**
+ * ARD 03A (D-ARD-07): purposes `GET /files/{id}` never serves, whoever asks. AHS-P02.4: a
+ * `geometry_preview` is shared by every plan whose piece has the same spec hash, so it is read only
+ * through `GET /plans/{id}/parts/{object_id}/preview.glb`, after the asking plan's access check.
+ */
+export const NEVER_SERVED_PURPOSES = ['ai_master', 'geometry_preview'] as const;
 
 /**
  * Stored derivatives (MB-2, 21/04 section 3.3): the three JPEG rungs from P5 and the two WebP

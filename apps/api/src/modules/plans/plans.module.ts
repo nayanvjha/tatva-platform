@@ -5,6 +5,8 @@ import {
 import { PlanSpecificationService } from './plan-specification.service';
 import { PlanCabinetsController } from './plan-cabinets.controller';
 import { PlanCabinetsService } from './plan-cabinets.service';
+import { PlanGeometryController } from './plan-geometry.controller';
+import { PlanGeometryService } from './plan-geometry.service';
 import { PlanPartsController } from './plan-parts.controller';
 import { PlanPartsService } from './plan-parts.service';
 import { PlanPanelsController } from './plan-panels.controller';
@@ -74,6 +76,7 @@ import { RoomLinksService } from './room-links.service';
     PlanSpecificationController,
     PlanCabinetsController,
     PlanPartsController,
+    PlanGeometryController,
     PlanPanelsController,
     SpecColoursAdminController,
     PlanSharesController,
@@ -91,6 +94,7 @@ import { RoomLinksService } from './room-links.service';
     PlanSpecificationService,
     PlanCabinetsService,
     PlanPartsService,
+    PlanGeometryService,
     PlanPanelsService,
     PlanSamplesService,
     PlanVersionsService,

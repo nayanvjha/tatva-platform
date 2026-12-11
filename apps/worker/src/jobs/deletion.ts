@@ -450,6 +450,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE project_milestone_date_changes SET changed_by_user_id = NULL
      WHERE changed_by_user_id = ${userId}`;
+  // AHS-P02.4 (0129): geometry previews the person asked for, on any plan, go (derived and rebuilt
+  // on demand from the plan's own spec); the rest go with their plans just below.
+  await tx`DELETE FROM geometry_jobs WHERE requested_by = ${userId}`;
   await tx`DELETE FROM home_plans WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): checklist steps they wrote go, and a step they ticked keeps its tick with no
   // person named (steps also cascade with the home projects just below).
@@ -467,7 +470,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     UPDATE files SET deleted_at = coalesce(deleted_at, now())
      WHERE owner_user_id = ${userId}
        AND purpose IN ('ai_input', 'ai_output', 'board_export', 'plan_export', 'redesign_export',
-                       'ai_master', 'ai_mask', 'ai_reference', 'plan_input')`;
+                       'ai_master', 'ai_mask', 'ai_reference', 'plan_input', 'geometry_preview')`;
   // EC-008: the person's saved rooms go (their photos were marked deleted just above); room
   // findings cascade with the runs.
   await tx`DELETE FROM room_photo_sets WHERE user_id = ${userId}`;

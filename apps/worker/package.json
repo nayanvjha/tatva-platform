@@ -32,6 +32,7 @@
     "@tatva/tokens": "workspace:*",
     "bullmq": "^5.81.5",
     "ioredis": "^5.11.1",
+    "manifold-3d": "4.0.0",
     "node-vibrant": "4.0.4",
     "pdf-lib": "1.17.1",
     "pino": "^10.3.1",

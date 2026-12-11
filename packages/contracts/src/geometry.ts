@@ -35,6 +35,18 @@ export const DEFAULT_EXECUTOR_LIMITS: ExecutorLimits = {
   max_faces_per_part: 200_000,
 };
 
+/**
+ * AHS-P02.4 (seed 119): `geometry.eval`. `concurrency` is how many `geom-eval` jobs may run at once
+ * across the workers (2, an estimate from AHS research doc 28), inside the `ai` queue's total of 4
+ * per worker, so image runs are not starved. A separate key from `ai.concurrency`, whose keys are
+ * Tatva AI capabilities only.
+ */
+export const GeometryEvalSetting = z
+  .object({ concurrency: z.number().int().min(1).max(8) })
+  .strict();
+export type GeometryEvalSetting = z.infer<typeof GeometryEvalSetting>;
+export const DEFAULT_GEOMETRY_EVAL: GeometryEvalSetting = { concurrency: 2 };
+
 export const MAX_GEOMETRY_PARTS = 120;
 export const MAX_GEOMETRY_CONTACTS = 2_000;
 

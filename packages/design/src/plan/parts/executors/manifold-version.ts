@@ -1,0 +1,14 @@
+/**
+ * AHS-P02.4: the identity of the Manifold executor (D-AHS-02: manifold-3d 4.0.0, Apache-2.0). The
+ * executor runs only in the worker (`apps/worker/src/geometry`), but the API needs the same
+ * version to look up a cached preview and to name its storage key, so it lives here.
+ *
+ * The worker checks at start that the installed `manifold.wasm` has this SHA-256 and refuses to
+ * run otherwise; bump `MANIFOLD_RUNNER_VERSION` whenever the runner's output for the same program
+ * can change. Either change gives a new version, so no stale preview is ever served.
+ */
+export const MANIFOLD_PACKAGE_VERSION = '4.0.0';
+export const MANIFOLD_WASM_SHA256 =
+  '9d749c9e04e6c2af502f2748b4f2fc667e10ecb10ed04ecd63148d8a8f001695';
+export const MANIFOLD_RUNNER_VERSION = 1;
+export const MANIFOLD_EXECUTOR_VERSION = `manifold-3d@${MANIFOLD_PACKAGE_VERSION}+wasm.${MANIFOLD_WASM_SHA256.slice(0, 12)}+runner.${MANIFOLD_RUNNER_VERSION}`;

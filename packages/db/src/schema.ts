@@ -652,6 +652,8 @@ export const filePurpose = pgEnum('file_purpose', [
   'project_evidence',
   // 0120 (Scenario 2 W4.02): the handover pack PDF of a job, private to the job's two people.
   'project_export',
+  // 0128 (AHS-P02.4): the 3D preview of one furniture piece, private, keyed by spec hash.
+  'geometry_preview',
 ]);
 export const fileVisibility = pgEnum('file_visibility', ['public', 'private']);
 export const scanStatus = pgEnum('scan_status', ['pending', 'clean', 'blocked']);
@@ -1915,6 +1917,9 @@ export const W4_01_ISSUE_TABLES = ['project_issues'] as const;
 /** Scenario 2 W4.02 (0121): the handover line checks and the handover pack exports. */
 export const W4_02_HANDOVER_TABLES = ['project_handover_lines', 'project_exports'] as const;
 
+/** AHS-P02.4 (0129): one geometry evaluation of a furniture piece's part spec. */
+export const AHS_GEOMETRY_TABLES = ['geometry_jobs'] as const;
+
 export const ALL_TABLES = [
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -1990,6 +1995,7 @@ export const ALL_TABLES = [
   ...W4_04_MILESTONE_TABLES,
   ...W4_01_ISSUE_TABLES,
   ...W4_02_HANDOVER_TABLES,
+  ...AHS_GEOMETRY_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5015,4 +5021,39 @@ export const projectEvidence = pgTable('project_evidence', {
   }),
   caption: text('caption'),
   createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/**
+ * AHS-P02.4 (0129): one geometry evaluation of one furniture piece's part spec at one plan version,
+ * run by the worker's `geom-eval` job. `(plan_id, plan_version)` references `home_plan_versions`.
+ */
+export const geometryJobs = pgTable('geometry_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  planId: uuid('plan_id')
+    .notNull()
+    .references(() => homePlans.id, { onDelete: 'cascade' }),
+  planVersion: integer('plan_version').notNull(),
+  objectId: text('object_id').notNull(),
+  requestedBy: uuid('requested_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  specHash: text('spec_hash').notNull(),
+  executorId: text('executor_id').notNull(),
+  executorVersion: text('executor_version').notNull(),
+  compilerVersion: text('compiler_version').notNull(),
+  status: text('status').notNull().default('queued'),
+  limits: jsonb('limits').notNull(),
+  inspection: jsonb('inspection'),
+  glbFileId: uuid('glb_file_id').references(() => files.id, { onDelete: 'set null' }),
+  pngFileId: uuid('png_file_id').references(() => files.id, { onDelete: 'set null' }),
+  cpuMs: integer('cpu_ms'),
+  wallMs: integer('wall_ms'),
+  peakRssKb: integer('peak_rss_kb'),
+  exitCode: smallint('exit_code'),
+  errorCode: text('error_code'),
+  cancelRequestedAt: tstz('cancel_requested_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  startedAt: tstz('started_at'),
+  finishedAt: tstz('finished_at'),
 });

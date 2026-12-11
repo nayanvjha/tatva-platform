@@ -20,6 +20,8 @@ const NOT_MODERATED = new Set([
   'project_export',
   'drawing_issue',
   'ai_master',
+  // AHS-P02.4 (0129): a 3D preview made by the worker from the plan itself, always private.
+  'geometry_preview',
 ]);
 /** Purposes that stay moderated: public ones, library and design assets, undecided member pictures. */
 const MODERATED = new Set([
