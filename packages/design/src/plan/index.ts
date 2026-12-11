@@ -118,6 +118,7 @@ export * from './parts/checks';
 export * from './parts/contacts';
 export * from './parts/inspection-view';
 export * from './parts/cabinet';
+export * from './parts/cabinet-geometry';
 export * from './parts/name-map';
 export * from './parts/glb-guard';
 export * from './parts/assembly-merge';

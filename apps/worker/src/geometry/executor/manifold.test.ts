@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DEFAULT_EXECUTOR_LIMITS,
+  PlanScene,
+  type CabinetModuleKind,
   type ExecutorLimits,
   type GeometryJobInput,
   type InspectionReport,
@@ -23,6 +25,8 @@ import {
   createTsBoxExecutor,
   MANIFOLD_EXECUTOR_VERSION,
   MANIFOLD_PACKAGE_VERSION,
+  MODULE_LIBRARY,
+  moduleParts,
   planToGlb,
   specHash,
   worldMeshNodes,
@@ -260,6 +264,47 @@ function hundredCuts(): string {
     units: 'mm',
   });
 }
+
+describe('AHS-P04.2 RT-9: cabinet panels measured on the built geometry', () => {
+  // Doc 19 RT-9: the cut list's panel area equals the panel face area of the built parts within
+  // 0.01 per cent. Measured here as each part's built volume over its built thickness (the
+  // smallest side of its measured box), on the plain panels: the visual bevel and handle recess
+  // are left out because they change a front's volume by design.
+  const kinds = (Object.keys(MODULE_LIBRARY) as CabinetModuleKind[]).filter(
+    (k) => k !== 'wardrobe' && k !== 'open',
+  );
+  it.each(kinds)('%s at its default width', async (kind) => {
+    const width = MODULE_LIBRARY[kind].widths_mm[0] ?? 600;
+    const run = {
+      id: 'rt9',
+      level_id: BENCHMARK_HOME.levels[0]!.id,
+      wall_id: 'no-wall',
+      side: 'left' as const,
+      tier: MODULE_LIBRARY[kind].tier,
+      start_mm: 0,
+      length_mm: width,
+      modules: [{ id: 'm1', kind, width_mm: width }],
+      carcass: 'bwp_ply' as const,
+      board_mm: 18,
+      shutter_finish: null,
+      hardware: 'standard' as const,
+    };
+    const scene = PlanScene.parse({ ...BENCHMARK_HOME, cabinet_runs: [run] });
+    const c = compilePart({ kind: 'cabinet_run', scene, run_id: 'rt9', visual: false }, 'manifold');
+    expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+    const r = await executor.evaluate({ ...c.job!, limits: { ...c.job!.limits, wall_ms: 15_000 } });
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    const area = moduleParts(run, run.modules[0]!).reduce(
+      (t, p) => t + p.length_mm * p.width_mm * p.quantity,
+      0,
+    );
+    const measured = r.inspection!.parts.reduce((t, p) => {
+      const thick = Math.min(...[0, 1, 2].map((i) => p.bbox_mm[1][i]! - p.bbox_mm[0][i]!));
+      return t + p.volume_mm3 / thick;
+    }, 0);
+    expect(Math.abs(measured - area) / area).toBeLessThan(1e-4);
+  });
+});
 
 describe('limits', () => {
   it('runs the 100-cut plate inside the default limits', async () => {

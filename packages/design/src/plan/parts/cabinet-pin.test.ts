@@ -61,7 +61,10 @@ describe('AHS-P04.2 existing cabinet output is unchanged (part model off)', () =
         modules: [{ id: 'm1', kind, width_mm: width }],
       };
       const s = PlanScene.parse({ ...scene, cabinet_runs: [run] });
-      const j = compilePart({ kind: 'cabinet', scene: s, run_id: 'pin', module_id: 'm1' }, 'manifold');
+      const j = compilePart(
+        { kind: 'cabinet', scene: s, run_id: 'pin', module_id: 'm1' },
+        'manifold',
+      );
       got[kind] = j.job ? sha(j.job.program) : `refused ${j.findings.map((f) => f.rule).join(',')}`;
     }
     expect(got).toEqual(PINNED_PROGRAMS);

@@ -21,6 +21,7 @@ import { finishById } from '../finishes';
 import { emitManifold } from './backends/manifold';
 import { emitTsBox } from './backends/ts-box';
 import { moduleSolidParts } from './cabinet';
+import { cabinetRunGeometry, type CounterCutoutTemplate } from './cabinet-geometry';
 import { buildPartSpec } from './commands';
 import { PartSpecError, finding } from './errors';
 import { partDisplayName } from './name-map';
@@ -40,7 +41,18 @@ export type CompileBackEnd = 'manifold' | 'ts-box';
 export type CompileInput =
   | { kind: 'family'; family: PartFamily; params: unknown }
   | { kind: 'spec'; spec: unknown }
-  | { kind: 'cabinet'; scene: PlanScene; run_id: string; module_id: string };
+  | { kind: 'cabinet'; scene: PlanScene; run_id: string; module_id: string }
+  /**
+   * AHS-P04.2: a whole cabinet run in its run frame, with the visual items unless `visual` is
+   * false (`cabinetRunGeometry`). The `cabinet` input above is unchanged.
+   */
+  | {
+      kind: 'cabinet_run';
+      scene: PlanScene;
+      run_id: string;
+      visual?: boolean;
+      cutouts?: readonly CounterCutoutTemplate[];
+    };
 
 export interface CompileOptions {
   limits?: ExecutorLimits;
@@ -98,7 +110,8 @@ function partsOf(input: CompileInput): {
         };
       return { parts: parsed.data.parts, findings: [] };
     }
-    case 'cabinet': {
+    case 'cabinet':
+    case 'cabinet_run': {
       const raw = (input.scene.cabinet_runs ?? []).find((r) => r.id === input.run_id);
       if (!raw)
         return { parts: null, findings: [finding('PS-01', 'the cabinet run is not in this plan')] };
@@ -118,6 +131,10 @@ function partsOf(input: CompileInput): {
       );
       if (blocking.length)
         return { parts: null, findings: blocking.map((f) => finding(f.rule_id, f.message)) };
+      if (input.kind === 'cabinet_run') {
+        const g = cabinetRunGeometry(run.data, { visual: input.visual, cutouts: input.cutouts });
+        return { parts: g.parts, findings: g.findings };
+      }
       const placed = moduleSolidParts(run.data, input.module_id);
       if (!placed.parts) return { parts: null, findings: [finding('PS-01', placed.reason)] };
       return { parts: placed.parts, findings: [] };
