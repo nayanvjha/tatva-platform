@@ -13,7 +13,9 @@ import {
 import {
   ApplyPartCommands,
   PartProposalRequest,
+  ApprovePartProposal,
   PartsQuery,
+  RejectPartProposal,
   type ApplyPartCommandsResult,
   type PartProposalResult,
   type PartsView,
@@ -123,5 +125,40 @@ export class PlanPartsController {
     @Param('pid', uuid) pid: string,
   ): Promise<PartProposalResult> {
     return this.partAi.get(actor, id, pid);
+  }
+
+  /**
+   * AHS-P02.6: accept the caller's own stored Tatva AI part proposal as one new version
+   * (`Idempotency-Key` required). Recorded on the run and its events, never in `approvals`.
+   */
+  @Post(':id/parts/proposals/:pid/approve')
+  @HttpCode(200)
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async approve(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('pid', uuid) pid: string,
+    @Body(new ZodPipe(ApprovePartProposal)) body: ApprovePartProposal,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApplyPartCommandsResult> {
+    const result = await this.parts.approve(actor, id, pid, body, key);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
+  }
+
+  /** AHS-P02.6: turn down the caller's own stored proposal (204), the reason kept for AHS-P10.3. */
+  @Post(':id/parts/proposals/:pid/reject')
+  @HttpCode(204)
+  @Access(WRITE)
+  @RateLimit(L_PLAN)
+  async reject(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('pid', uuid) pid: string,
+    @Body(new ZodPipe(RejectPartProposal)) body: RejectPartProposal,
+  ): Promise<void> {
+    await this.parts.reject(actor, id, pid, body);
   }
 }

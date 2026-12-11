@@ -288,6 +288,9 @@ export const ERROR_STATUS = {
   PART_SPEC_INVALID: 422,
   // AHS-P02.4: a geometry preview could not be built (the run failed, timed out or passed a limit).
   GEOMETRY_FAILED: 422,
+  // AHS-P02.6: a Tatva AI part proposal that expired, was already reviewed, or no longer builds to
+  // the spec it showed (its spec hash differs on the current version).
+  PART_PROPOSAL_EXPIRED: 409,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
   SAMPLE_ALREADY_RECORDED: 409,
@@ -440,6 +443,8 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   PART_SPEC_INVALID: 'This change to the piece cannot be made. Check the measurement it names.',
   GEOMETRY_FAILED:
     'The 3D preview of this piece could not be made. Try again, or change the piece.',
+  PART_PROPOSAL_EXPIRED:
+    'This Tatva AI suggestion is out of date. Ask Tatva AI again for a fresh suggestion.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

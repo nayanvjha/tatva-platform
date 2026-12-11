@@ -3,13 +3,19 @@ import {
   PartApplyCommandInput,
   type ApplyPartCommands,
   type ApplyPartCommandsResult,
+  type ApprovePartProposal,
+  type GeometryJobRequest,
+  type PartSpecProposal,
   type PartsView,
   type PlanScene,
+  type RejectPartProposal,
 } from '@tatva/contracts';
+import { planWorkflowById, runEngineSteps, type RunStepsResult } from '@tatva/ai';
 import {
   assertPartApplyCommandType,
   commandObjectId,
   FurnitureCommandError,
+  MANIFOLD_EXECUTOR_VERSION,
   PartSpecError,
   type PartApplyCommand,
   planPartCommandsWithDiff,
@@ -28,11 +34,20 @@ import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
+import { PlanGeometryService, PREVIEW_EXECUTOR } from './plan-geometry.service';
+import {
+  aiRunEventSink,
+  applyStoredProposal,
+  partEngineHandlers,
+  storedProposal,
+  type PreviewStep,
+} from './plan-part-steps';
 import { readStoredPlan } from './plan-store';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
 
 const SCOPE = 'POST /plans/:id/parts/apply';
+const APPROVE_SCOPE = 'POST /plans/:id/parts/proposals/:pid/approve';
 /** The idempotency row names the version it made (version rows have no id of their own). */
 const RESOURCE = /^home_plan_version\.(\d+)$/;
 
@@ -56,6 +71,7 @@ export class PlanPartsService {
     private readonly versions: PlanVersionsService,
     private readonly flags: FeatureFlagsService,
     private readonly idempotency: IdempotencyService,
+    private readonly geometry: PlanGeometryService,
   ) {}
 
   private get db() {
@@ -235,5 +251,289 @@ export class PlanPartsService {
       diff: planPartDiff(before, after, body.object_id),
       piece: pieceChange(before, after, body.object_id),
     };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // AHS-P02.6: accepting or turning down a stored Tatva AI part proposal, and the engine steps.
+
+  /**
+   * The caller's own `part_model` run for this plan, row-locked when asked (the run AHS-P02.7
+   * part B stores the proposal on). Anyone else's run, another plan's, or a run that holds no
+   * proposal is 404.
+   */
+  private static async proposalRun(
+    tx: Parameters<typeof planAccess>[0],
+    userId: string,
+    planId: string,
+    runId: string,
+    lock: boolean,
+  ): Promise<{ proposal: PartSpecProposal; reviewed: boolean }> {
+    const [row] = (await tx.execute(sql`
+      SELECT output, reviewed_at FROM ai_runs
+       WHERE id = ${runId} AND user_id = ${userId} AND capability = 'part_model'
+         AND params->>'plan_id' = ${planId} AND deleted_at IS NULL
+       ${lock ? sql`FOR UPDATE` : sql``}`)) as unknown as {
+      output: unknown;
+      reviewed_at: unknown;
+    }[];
+    const proposal = row ? storedProposal(row.output) : null;
+    if (!row || !proposal || proposal.plan_id !== planId) throw new ApiError('NOT_FOUND');
+    return { proposal, reviewed: row.reviewed_at !== null };
+  }
+
+  /** The approve or reject record: on the run and its events, never in `approvals` (D-AHS-13). */
+  private static async review(
+    tx: Parameters<typeof planAccess>[0],
+    runId: string,
+    review: Record<string, unknown>,
+    detail: Record<string, unknown>,
+  ) {
+    await tx.execute(sql`
+      UPDATE ai_runs
+         SET reviewed_at = now(),
+             output = COALESCE(output, '{}'::jsonb)
+                      || jsonb_build_object('part_review', ${JSON.stringify(review)}::jsonb)
+       WHERE id = ${runId}`);
+    await tx.execute(sql`
+      INSERT INTO ai_run_events (run_id, step, started_at, finished_at, outcome, latency_ms, detail)
+      VALUES (${runId}, 'approve', now(), now(), 'ok', 0, ${JSON.stringify(detail)}::jsonb)`);
+  }
+
+  /**
+   * `POST /plans/{id}/parts/proposals/{pid}/approve` (doc 25 section 8). One transaction with its
+   * `Idempotency-Key`: lock the plan, check the base version (409 DESIGN_VERSION_CONFLICT), load the
+   * caller's own proposal from its run, refuse it when expired, already reviewed, made on another
+   * version or no longer the spec it showed (409 PART_PROPOSAL_EXPIRED), apply `set_part_spec` or
+   * `edit_part_params` on a copy, save one new version through the plan store, then set
+   * `ai_runs.reviewed_at` and write an `approve` event. The approver is the session user.
+   */
+  async approve(
+    actor: UserActor,
+    planId: string,
+    proposalId: string,
+    body: ApprovePartProposal,
+    key: string | undefined,
+  ): Promise<IdempotentResult<ApplyPartCommandsResult>> {
+    await this.on();
+    const me = actor.userId;
+    return this.db.transaction((tx) =>
+      this.idempotency.run(
+        tx,
+        { userId: me, scope: APPROVE_SCOPE, key, body: { planId, proposalId, ...body } },
+        async () => {
+          const { plan, role } = await planAccess(tx, me, planId, 'read', true);
+          if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
+          if (plan.current_version !== body.base_version)
+            throw new ApiError('DESIGN_VERSION_CONFLICT', {
+              current_version: plan.current_version,
+            });
+          const { proposal, reviewed } = await PlanPartsService.proposalRun(
+            tx,
+            me,
+            planId,
+            proposalId,
+            true,
+          );
+          if (reviewed) throw new ApiError('PART_PROPOSAL_EXPIRED');
+          const stored = readStoredPlan(planId, plan.scene);
+          let next: PlanScene;
+          try {
+            next = (await applyStoredProposal(stored, proposal, plan.current_version, new Date()))
+              .scene;
+          } catch (err) {
+            throw PlanPartsService.refusal(err);
+          }
+          const saved = await this.plans.saveIn(
+            tx,
+            actor,
+            planId,
+            {
+              base_version: body.base_version,
+              scene: next,
+              note: 'Tatva AI suggestion accepted',
+            },
+            { partSpecs: 'as_given' },
+          );
+          const version = saved.current_version;
+          await PlanPartsService.review(
+            tx,
+            proposalId,
+            { decision: 'approved', version },
+            {
+              decision: 'approved',
+              approver_user_id: me,
+              spec_hash: proposal.spec_hash,
+              new_version: version,
+            },
+          );
+          return {
+            status: 200,
+            resourceType: `home_plan_version.${version}`,
+            resourceId: planId,
+            body: {
+              version,
+              validation_record_ids: [],
+              diff: planPartDiff(stored, next, proposal.object_id),
+              piece: pieceChange(stored, next, proposal.object_id),
+            },
+          };
+        },
+        async (resourceType) => {
+          const m = RESOURCE.exec(resourceType);
+          if (!m) throw new ApiError('IDEMPOTENCY_IN_PROGRESS');
+          // The same answer again, worked out from the two stored versions (as `/parts/apply`).
+          const { proposal } = await PlanPartsService.proposalRun(
+            tx,
+            me,
+            planId,
+            proposalId,
+            false,
+          );
+          return PlanPartsService.replayed(
+            tx,
+            planId,
+            { base_version: body.base_version, object_id: proposal.object_id, commands: [] },
+            Number(m[1]),
+          );
+        },
+      ),
+    );
+  }
+
+  /**
+   * `POST /plans/{id}/parts/proposals/{pid}/reject` (204): the caller's own proposal is turned
+   * down with an optional reason kept on the run for evaluation (AHS-P10.3). No plan change. A
+   * proposal already reviewed answers 409 PART_PROPOSAL_EXPIRED.
+   */
+  async reject(
+    actor: UserActor,
+    planId: string,
+    proposalId: string,
+    body: RejectPartProposal,
+  ): Promise<void> {
+    await this.on();
+    const me = actor.userId;
+    await this.db.transaction(async (tx) => {
+      const { role } = await planAccess(tx, me, planId, 'read');
+      if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
+      const { proposal, reviewed } = await PlanPartsService.proposalRun(
+        tx,
+        me,
+        planId,
+        proposalId,
+        true,
+      );
+      if (reviewed) throw new ApiError('PART_PROPOSAL_EXPIRED');
+      const reason = body.reason?.trim() || null;
+      await PlanPartsService.review(
+        tx,
+        proposalId,
+        { decision: 'rejected', reason },
+        {
+          decision: 'rejected',
+          approver_user_id: me,
+          spec_hash: proposal.spec_hash,
+          new_version: null,
+          reason_given: reason !== null,
+        },
+      );
+    });
+  }
+
+  /**
+   * AHS-P02.6: the engine steps of `furniture_model_edit` for the caller's own stored proposal,
+   * up to the approve step. Events go under the proposal's run. The proposal step is the stored
+   * output (no model call here). The preview step waits for AHS-P02.7 part B: AHS-P02.4 refuses a
+   * proposal preview (`run_id`) until then, so `preview` is passed in (refused by default).
+   * Called by the proposal route once part B joins it; no route of its own.
+   */
+  async runProposalSteps(
+    actor: UserActor,
+    planId: string,
+    proposalId: string,
+    preview: PreviewStep = () =>
+      Promise.resolve({ outcome: 'refused', reason: 'proposal_preview_waits' }),
+  ): Promise<RunStepsResult> {
+    await this.on();
+    const { plan } = await planAccess(this.db, actor.userId, planId, 'read');
+    const { proposal } = await PlanPartsService.proposalRun(
+      this.db,
+      actor.userId,
+      planId,
+      proposalId,
+      false,
+    );
+    const stored = readStoredPlan(planId, plan.scene);
+    let scene: PlanScene;
+    try {
+      scene = (await applyStoredProposal(stored, proposal, plan.current_version, new Date())).scene;
+    } catch (err) {
+      throw PlanPartsService.refusal(err);
+    }
+    const handlers = partEngineHandlers({
+      spec: proposal.spec,
+      scene,
+      objectId: proposal.object_id,
+      preview,
+    });
+    return runEngineSteps(
+      planWorkflowById('furniture_model_edit', { inputHash: proposal.spec_hash }),
+      handlers,
+      {
+        sink: aiRunEventSink(this.db, proposalId),
+        provided: { proposal },
+        facts: { spec_hash: proposal.spec_hash, plan_version: proposal.base_version },
+      },
+    );
+  }
+
+  /**
+   * AHS-P02.6: `geometry_preview` for one stored piece: compile, the AHS-P02.4 job (enqueued or
+   * reused through `PlanGeometryService`, so its access rules hold), and the placeholder checks.
+   * With a parent run the steps are written as its events; without one the `geometry_jobs` row is
+   * the audit.
+   */
+  async runPreviewSteps(
+    actor: UserActor,
+    planId: string,
+    body: GeometryJobRequest,
+    parentRunId: string | null = null,
+  ): Promise<RunStepsResult> {
+    await this.on();
+    const v = await this.versions.get(actor, planId, body.version);
+    const piece = v.scene.furniture.find((f) => f.id === body.object_id);
+    if (!piece?.part_spec) throw new ApiError('NOT_FOUND');
+    const handlers = partEngineHandlers({
+      spec: piece.part_spec,
+      scene: v.scene,
+      objectId: piece.id,
+      preview: async () => {
+        const job = await this.geometry.enqueue(actor, planId, body);
+        const outcome =
+          job.body.status === 'failed'
+            ? 'failed'
+            : job.body.status === 'cancelled'
+              ? 'cancelled'
+              : 'ok';
+        return {
+          outcome,
+          output: job.body,
+          facts: {
+            executor_id: PREVIEW_EXECUTOR,
+            executor_version: MANIFOLD_EXECUTOR_VERSION,
+            geometry_job_id: job.body.job_id,
+            job_status: job.body.status,
+          },
+        };
+      },
+    });
+    return runEngineSteps(
+      planWorkflowById('geometry_preview', { inputHash: body.object_id }),
+      handlers,
+      {
+        sink: aiRunEventSink(this.db, parentRunId),
+        facts: { plan_version: body.version },
+      },
+    );
   }
 }

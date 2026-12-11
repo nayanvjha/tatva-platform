@@ -2,6 +2,8 @@ import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-ope
 import {
   ApplyPartCommands,
   ApplyPartCommandsResult,
+  ApprovePartProposal,
+  RejectPartProposal,
   GeometryJob,
   GeometryJobList,
   GeometryJobRequest,
@@ -68,6 +70,46 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       422: error(
         'PART_SPEC_INVALID (details `{ rule, param }`; adding, resizing or removing a piece answers rule `part.route_placement`; a part size with no single driving param answers `part.no_driving_param`)',
       ),
+      ...common,
+    },
+  });
+
+  // AHS-P02.6: approve or reject a stored Tatva AI part proposal (behind `part_model`).
+  const pid = z.object({ id: z.uuid(), pid: z.uuid() });
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/parts/proposals/{pid}/approve',
+    operationId: 'approvePlanPartProposal',
+    summary:
+      "Accept the caller's own Tatva AI part proposal as one new plan version (owner or editor; Idempotency-Key required). Recorded on the run, never as a formal approval",
+    tags,
+    security: session,
+    request: { params: pid, body: { required: true, ...json(ApprovePartProposal) } },
+    responses: {
+      200: ok('The new version', ApplyPartCommandsResult),
+      400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter of the plan)'),
+      409: error(
+        'DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
+      ),
+      422: error('PART_SPEC_INVALID (details `{ rule, param }`)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/parts/proposals/{pid}/reject',
+    operationId: 'rejectPlanPartProposal',
+    summary:
+      "Turn down the caller's own Tatva AI part proposal, with an optional reason kept for evaluation (owner or editor)",
+    tags,
+    security: session,
+    request: { params: pid, body: { required: true, ...json(RejectPartProposal) } },
+    responses: {
+      204: { description: 'Recorded', headers: requestIdHeader },
+      400: error('VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter of the plan)'),
+      409: error('PART_PROPOSAL_EXPIRED (already reviewed)'),
       ...common,
     },
   });
