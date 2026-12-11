@@ -3,11 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   PART_EXPORT_LABELS,
+  partExportFileName,
   type GeometryJobInput,
   type GeometryResult,
   type PartSpecParams,
 } from '@tatva/contracts';
-import { buildPartSpec, checkGlb, compilePart, parseGlb, partBoxesMm } from '@tatva/design';
+import {
+  buildPartSpec,
+  checkGlb,
+  compilePart,
+  parseGlb,
+  partBoxesMm,
+  stepDraftFromGlb,
+} from '@tatva/design';
 import type { Sql } from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createManifoldExecutor } from '../geometry/executor/manifold';
@@ -90,20 +98,28 @@ describe('piece exports from a real Manifold preview', () => {
     }
   }, 60_000);
 
-  it('step_draft: an ISO 10303-21 file labelled a draft, one solid per part', async () => {
+  it('step_draft is refused while STEP is not offered (D-AHS-02)', async () => {
+    const p = await preview('c_table_1200x600x750');
+    expect(() => pieceExportFile(input('step_draft', p))).toThrow(/STEP is not offered/);
+  }, 60_000);
+
+  it('the STEP writer (built, off) makes one draft solid per part from a real Manifold GLB', async () => {
     for (const name of Object.keys(FIXTURES)) {
       const p = await preview(name);
-      const out = pieceExportFile(input('step_draft', p));
-      expect(out.mime).toBe('model/step');
-      const text = new TextDecoder().decode(out.bytes);
+      const fileName = partExportFileName('step_draft', 'desk_1', 3);
+      const text = new TextDecoder().decode(
+        stepDraftFromGlb(p.r.outputs.glb!, {
+          fileName,
+          timestamp: '2026-12-12T10:00:00',
+          productName: 'desk_1',
+          partIds: Object.keys(p.job.name_map),
+          maxBytes: 64 * 1024 * 1024,
+        }),
+      );
       const lines = text.split('\n');
       expect(lines[0]).toBe('ISO-10303-21;');
-      expect(lines[1]).toBe('HEADER;');
       expect(lines[2]).toContain(`FILE_DESCRIPTION(('${PART_EXPORT_LABELS.step_draft}',`);
-      expect(lines[3]).toContain(
-        "FILE_NAME('piece-desk_1-v3 Draft solid, not engineering-approved.step','2026-12-12T10:00:00'",
-      );
-      expect(lines).toContain('DATA;');
+      expect(lines[3]).toContain(`FILE_NAME('${fileName}','2026-12-12T10:00:00'`);
       expect(text.endsWith('ENDSEC;\nEND-ISO-10303-21;\n')).toBe(true);
       const solids = [...text.matchAll(/FACETED_BREP\('([^']+)',#\d+\)/g)].map((m) => m[1]);
       expect(solids.sort(), name).toEqual(Object.keys(p.job.name_map).sort());

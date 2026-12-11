@@ -16,9 +16,8 @@ import styles from './studio.module.css';
 
 /**
  * AHS-P03.5: the selected piece's exports, shown only while `part_model` is on and the piece has a
- * part spec. Two kinds, each with its honest label next to it (the same words are in the file and
- * its name): the 3D preview as a GLB with one node per part, and a STEP draft of the same checked
- * geometry. Both are made on Tatva from the piece's built preview of the last saved version; the
+ * part spec. The 3D preview as a GLB with one node per part, its honest label next to it (the same
+ * words are in the file and its name); the STEP draft is built but not offered (D-AHS-02). Both are made on Tatva from the piece's built preview of the last saved version; the
  * card uses the drawing sheets card's stage words, polling, download and removal after delivery.
  */
 export const PART_EXPORT_COPY = {
@@ -34,8 +33,8 @@ export const PART_EXPORT_COPY = {
     'The 3D preview of this piece is not ready. Open its 3D preview, wait for it, then try again.',
   busy: 'Another piece is exporting. Try again in a moment.',
   failed: 'The 3D preview of this piece did not pass its checks, so it cannot be exported.',
-  noStep: 'A STEP draft cannot be made for this piece yet.',
-  forbidden: 'Only someone who can comment on this plan can make the STEP draft.',
+  noStep: 'A STEP draft is not offered yet. The GLB is available.',
+  forbidden: 'You cannot export this piece from this plan.',
   off: 'Piece exports are not switched on.',
   error: 'The file could not be made. Try again.',
 } as const;
@@ -57,7 +56,12 @@ export interface ExportPiece {
   name: string;
 }
 
-const KINDS: PartExportKind[] = ['part_glb', 'step_draft'];
+/**
+ * The kinds offered. The STEP draft is built but not offered: the recorded founder decision
+ * D-AHS-02 says "STEP is not offered", so only the GLB shows until the founder decides (then add
+ * 'step_draft' here with `MANIFOLD_CAPABILITIES.step`).
+ */
+const KINDS: PartExportKind[] = ['part_glb'];
 
 export function PartExportCard({
   account,

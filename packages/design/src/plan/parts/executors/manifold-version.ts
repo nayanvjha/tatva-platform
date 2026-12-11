@@ -19,11 +19,12 @@ export const MANIFOLD_EXECUTOR_VERSION = `manifold-3d@${MANIFOLD_PACKAGE_VERSION
  * What the Manifold executor can produce (one copy, read by the worker's executor and by the API).
  * `step`: AHS-P03.5 writes a "Draft solid, not engineering-approved" STEP from the executor's own
  * checked mesh (`stepDraftFromGlb`, one triangulated faceted solid per part); it is not a B-rep
- * from a CAD kernel. Setting it false hides the `step_draft` export everywhere (the API refuses it
- * with `INVALID_STATE`).
+ * from a CAD kernel. It is OFF: the recorded founder decision D-AHS-02 says "STEP is not offered",
+ * so the writer is built and tested but nothing can reach it (the API refuses `step_draft` with
+ * `INVALID_STATE` reason `step_not_offered`). Turning it on is this one value plus a decision record.
  */
 export const MANIFOLD_CAPABILITIES = {
-  step: true,
+  step: false,
   png: false,
   booleans: true,
   bevel: false,

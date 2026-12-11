@@ -47,7 +47,7 @@ export function registerPlanExports(
     path: '/plans/{id}/exports/part',
     operationId: 'createPlanPartExport',
     summary:
-      'Queue one piece\'s export: its 3D preview as a GLB with one node per part (part_glb, "Geometry preview, not manufacturing-ready"), or the same checked geometry as a STEP draft (step_draft, "Draft solid, not engineering-approved")',
+      'Queue one piece\'s export: its 3D preview as a GLB with one node per part (part_glb, "Geometry preview, not manufacturing-ready"), or the same checked geometry as a STEP draft (step_draft, "Draft solid, not engineering-approved"), which is built but not offered: refused with INVALID_STATE step_not_offered until the founder decides D-AHS-02',
     tags: ['Plans'],
     security: [{ session: [] }],
     request: {
@@ -63,12 +63,12 @@ export function registerPlanExports(
       201: { description: 'A new piece export', headers: requestIdHeader, ...json(planExport) },
       400: error('VALIDATION_FAILED'),
       401: error('UNAUTHENTICATED'),
-      403: error('FORBIDDEN (a step_draft needs a commenter, editor or owner)'),
+      403: error('FORBIDDEN (a step_draft, once offered, needs a commenter, editor or owner)'),
       404: error(
         'NOT_FOUND (no such plan, version or piece with a part spec, or part_model is off)',
       ),
       409: error(
-        'EXPORT_NOT_READY (no finished 3D preview yet, or another piece is exporting) or INVALID_STATE (the executor cannot write STEP)',
+        'EXPORT_NOT_READY (no finished 3D preview yet, or another piece is exporting) or INVALID_STATE (step_not_offered: a step_draft while STEP is not offered, D-AHS-02)',
       ),
       422: error('GEOMETRY_FAILED (the preview failed its geometry checks)'),
       429: error('RATE_LIMITED'),

@@ -38,23 +38,25 @@ describe('partExportAllowed', () => {
     }
   });
 
-  it('refuses step_draft with INVALID_STATE and plain words when the executor cannot write STEP', () => {
-    let err: unknown;
-    try {
-      partExportAllowed('step_draft', 'owner', { step: false });
-    } catch (e) {
-      err = e;
+  it('refuses step_draft for every role with INVALID_STATE step_not_offered while STEP is off', () => {
+    for (const r of roles) {
+      let err: unknown;
+      try {
+        partExportAllowed('step_draft', r, { step: false });
+      } catch (e) {
+        err = e;
+      }
+      expect(err, r).toBeInstanceOf(ApiError);
+      expect((err as ApiError).code).toBe('INVALID_STATE');
+      expect((err as ApiError).details).toEqual({ reason: 'step_not_offered' });
+      expect((err as ApiError).message).toMatch(/not offered/);
     }
-    expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).code).toBe('INVALID_STATE');
-    expect((err as ApiError).details).toEqual({ reason: 'step_not_supported' });
-    expect((err as ApiError).message).toMatch(/does not write STEP/);
     // The GLB never depends on STEP.
     expect(code(() => partExportAllowed('part_glb', 'owner', { step: false }))).toBeNull();
   });
 
-  it('the recorded engine (Manifold) offers the STEP draft', () => {
-    expect(MANIFOLD_CAPABILITIES.step).toBe(true);
+  it('STEP is off until the founder decides D-AHS-02 ("STEP is not offered")', () => {
+    expect(MANIFOLD_CAPABILITIES.step).toBe(false);
   });
 });
 

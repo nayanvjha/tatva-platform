@@ -85,20 +85,21 @@ const isPartKind = (k: PlanExport['kind']): k is PartExportKind =>
  * AHS-P03.5: who may make, read and remove a piece export. `part_glb` needs read (anyone the plan
  * is shared with); `step_draft` needs comment (commenter, editor or owner; doc 25 section 4
  * proposal, recorded against `ROLE_CAN`): 403 below that. A `step_draft` is refused with
- * `INVALID_STATE` while the preview executor cannot write STEP.
+ * `INVALID_STATE` (`step_not_offered`) while STEP is off (D-AHS-02, "STEP is not offered").
  */
 export function partExportAllowed(
   kind: PartExportKind,
   role: PlanRole,
   caps: Pick<GeometryCapabilities, 'step'>,
 ): void {
-  if (!roleCan(role, kind === 'step_draft' ? 'comment' : 'read')) throw new ApiError('FORBIDDEN');
+  // D-AHS-02 ("STEP is not offered"): while `step` is off nobody can ask for one, whatever the role.
   if (kind === 'step_draft' && !caps.step)
     throw new ApiError(
       'INVALID_STATE',
-      { reason: 'step_not_supported' },
-      'A STEP draft cannot be made for this piece yet: the 3D engine in use does not write STEP.',
+      { reason: 'step_not_offered' },
+      'A STEP draft is not offered yet. The part GLB is available.',
     );
+  if (!roleCan(role, kind === 'step_draft' ? 'comment' : 'read')) throw new ApiError('FORBIDDEN');
 }
 
 /** The newest preview build of a spec for one plan, as the export request reads it. */

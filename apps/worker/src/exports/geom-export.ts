@@ -81,7 +81,8 @@ export function pieceExportFile(i: PieceExportInput): { bytes: Uint8Array; mime:
   const mime = PART_EXPORT_FILES[i.format].mime;
   if (i.format === 'part_glb')
     return { bytes: labelPartGlb(i.glb, { object_id: i.object_id, spec_hash: i.spec_hash }), mime };
-  if (!MANIFOLD_CAPABILITIES.step) throw new ExportRefused('the executor cannot write STEP');
+  // D-AHS-02 ("STEP is not offered"): the writer below is built but off until the founder decides.
+  if (!MANIFOLD_CAPABILITIES.step) throw new ExportRefused('STEP is not offered (D-AHS-02)');
   const bytes = stepDraftFromGlb(i.glb, {
     fileName: partExportFileName('step_draft', i.object_id, i.version),
     timestamp: i.at.toISOString().slice(0, 19),

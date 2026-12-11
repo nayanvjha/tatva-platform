@@ -97,35 +97,34 @@ const account = (client: SheetsClient): SheetsAccount => ({
 });
 
 describe('piece export card (AHS-P03.5)', () => {
-  it('shows each kind with its label next to the option, not only in the file', async () => {
+  it('offers the GLB with its label next to it, and no STEP draft (D-AHS-02)', async () => {
     const { client } = fakeClient(exp());
     await render(account(client));
     expect(host.querySelector('[data-testid="part-export-label-part_glb"]')?.textContent).toBe(
       ' (Geometry preview, not manufacturing-ready)',
     );
-    expect(host.querySelector('[data-testid="part-export-label-step_draft"]')?.textContent).toBe(
-      ' (Draft solid, not engineering-approved)',
-    );
+    expect(host.querySelector('[data-testid="part-export-label-step_draft"]')).toBeNull();
+    expect(host.querySelector('input[value="step_draft"]')).toBeNull();
   });
 
   it('asks for the chosen kind of the saved version and piece, polls, downloads, removes', async () => {
     const url = 'https://files.example.test/signed';
     const ready = exp({
-      kind: 'step_draft',
+      kind: 'part_glb',
       status: 'ready',
       stage: 'ready',
       url,
-      label: PART_EXPORT_LABELS.step_draft,
-      file_name: `piece-desk_1-v3 ${PART_EXPORT_LABELS.step_draft}.step`,
+      label: PART_EXPORT_LABELS.part_glb,
+      file_name: `piece-desk_1-v3 ${PART_EXPORT_LABELS.part_glb}.glb`,
     });
-    const { client, calls } = fakeClient(exp({ kind: 'step_draft' }), [
-      exp({ kind: 'step_draft', status: 'preparing', stage: 'reading_plan' }),
+    const { client, calls } = fakeClient(exp({ kind: 'part_glb' }), [
+      exp({ kind: 'part_glb', status: 'preparing', stage: 'reading_plan' }),
       ready,
     ]);
     await render(account(client));
-    await click(host.querySelector('input[value="step_draft"]'));
-    await click(button(PART_EXPORT_COPY.options.step_draft.start));
-    expect(calls.create).toEqual([{ kind: 'step_draft', version: 3, object_id: 'desk_1' }]);
+    await click(host.querySelector('input[value="part_glb"]'));
+    await click(button(PART_EXPORT_COPY.options.part_glb.start));
+    expect(calls.create).toEqual([{ kind: 'part_glb', version: 3, object_id: 'desk_1' }]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SHEETS_POLL_MS);
     });
@@ -136,7 +135,7 @@ describe('piece export card (AHS-P03.5)', () => {
     const link = host.querySelector('a')!;
     expect(link.getAttribute('href')).toBe(url);
     expect(link.getAttribute('download')).toBe(ready.file_name);
-    expect(link.textContent).toBe('Download (Draft solid, not engineering-approved)');
+    expect(link.textContent).toBe('Download (Geometry preview, not manufacturing-ready)');
     link.addEventListener('click', (e) => e.preventDefault());
     await click(link);
     await act(async () => {

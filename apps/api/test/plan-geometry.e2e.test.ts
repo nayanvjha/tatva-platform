@@ -769,7 +769,12 @@ describe('piece exports (AHS-P03.5)', () => {
     fails(await ask(owner.token, id, 'part_glb'), 404, 'NOT_FOUND');
     await setSwitch('features.part_model', { enabled: true });
     fails(await ask(owner.token, id, 'part_glb'), 409, 'EXPORT_NOT_READY');
-    fails(await ask(viewer.token, id, 'step_draft'), 403, 'FORBIDDEN');
+    // D-AHS-02 ("STEP is not offered"): nobody can ask for the STEP draft, whatever the role.
+    for (const who of [owner, viewer]) {
+      const r = await ask(who.token, id, 'step_draft');
+      fails(r, 409, 'INVALID_STATE');
+      expect(errorOf(r.body).details).toEqual({ reason: 'step_not_offered' });
+    }
     fails(await ask(stranger.token, id, 'part_glb'), 404, 'NOT_FOUND');
     fails(
       await request(server())
@@ -809,9 +814,8 @@ describe('piece exports (AHS-P03.5)', () => {
       'plan_id',
       'plan_version',
     ]);
-    const step = PlanExport.parse((await ask(owner.token, id, 'step_draft').expect(201)).body);
-    expect(step.label).toBe(PART_EXPORT_LABELS.step_draft);
-    expect(step.file_name.endsWith('Draft solid, not engineering-approved.step')).toBe(true);
+    // Even with a built preview, the STEP draft stays refused and queues nothing (D-AHS-02).
+    fails(await ask(owner.token, id, 'step_draft'), 409, 'INVALID_STATE');
     // The viewer who asked may read and remove the GLB export (the web removes it after delivery).
     await request(server())
       .get(`/api/v1/plans/${id}/exports/${e.id}`)

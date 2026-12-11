@@ -168,6 +168,11 @@ export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): Geom
       if (signal?.aborted) return failed('CANCELLED', 'cancelled before start');
       if (job.want.png)
         return failed('GEOMETRY_FAILED', 'manifold writes no PNG (capabilities.png is false)');
+      if (job.want.step && !MANIFOLD_CAPABILITIES.step)
+        return failed(
+          'GEOMETRY_FAILED',
+          'STEP is not offered (capabilities.step is false, D-AHS-02)',
+        );
       if (!(await manifoldWasmVerified()))
         return failed('INTERNAL', 'manifold.wasm is not the pinned build');
       // The real path: the permission model compares real paths (macOS /var is /private/var).

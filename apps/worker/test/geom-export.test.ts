@@ -206,20 +206,19 @@ describe('geom-export (AHS-P03.5)', () => {
     expect(after!.n).toBe(before!.n);
   }, 60_000);
 
-  it('step_draft: an ISO 10303-21 file whose header says it is a draft', async () => {
+  it('step_draft: a queued row fails without a file while STEP is not offered (D-AHS-02)', async () => {
     const s = scene(735);
     const planId = await planWith(s);
     await build(planId, s);
     const id = await exportRow(planId, 'step_draft');
     expect(await runGeomExport({ sql: temp.sql, storage }, data(id, planId, 'step_draft'))).toBe(
-      'ready',
+      'failed',
     );
-    const r = await stored(id);
-    expect(r.mime).toBe('model/step');
-    const text = (await storage.read(r.storage_key!, 64 * 1024 * 1024)).toString('utf8');
-    expect(text.startsWith('ISO-10303-21;\nHEADER;\n')).toBe(true);
-    expect(text).toContain(`FILE_DESCRIPTION(('${PART_EXPORT_LABELS.step_draft}',`);
-    expect(text.endsWith('END-ISO-10303-21;\n')).toBe(true);
+    expect(await stored(id)).toMatchObject({
+      status: 'failed',
+      failure_reason: 'render',
+      storage_key: null,
+    });
   }, 60_000);
 
   it('fails without a finished preview, and skips a payload that does not match its row', async () => {
