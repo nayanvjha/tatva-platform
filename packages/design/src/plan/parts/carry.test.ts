@@ -75,6 +75,19 @@ describe('carryPartSpecs', () => {
     expect(out.x_mm).toBe(1_800);
   });
 
+  it('does not hand a spec to a different piece that reuses the id', () => {
+    const stored = withSpec(plan());
+    const sent: PlanScene = {
+      ...stored,
+      furniture: stored.furniture.map((f) => ({
+        ...f,
+        category: 'sofa',
+        item: { ...f.item, ref: 'sofa_3_seat' },
+      })),
+    };
+    expect(carryPartSpecs(stored, sent).furniture[0]!.part_spec).toBeUndefined();
+  });
+
   it('returns the scene unchanged when no piece has a spec', () => {
     const p = plan();
     expect(carryPartSpecs(p, p)).toBe(p);

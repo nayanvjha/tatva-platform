@@ -222,6 +222,35 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(await head(id)).toBe(1);
   });
 
+  it('a locked piece is PLAN_LOCKED; clearing a piece with no parts writes no version', async () => {
+    const id = await plan();
+    const none = await apply(owner.token, id, {
+      base_version: 1,
+      object_id: 'table_1',
+      commands: [{ type: 'clear_part_spec', furniture_id: 'table_1' }],
+    });
+    expect(none.status).toBe(200);
+    expect(none.body).toEqual({ version: 1, validation_record_ids: [] });
+    expect(await head(id)).toBe(1);
+    const locked = {
+      ...scene(),
+      furniture: scene().furniture.map((f) => ({ ...f, locked: true })),
+    };
+    await request(server())
+      .put(`/api/v1/plans/${id}`)
+      .set(bearer(owner.token))
+      .send({ base_version: 1, scene: locked })
+      .expect(200);
+    const res = await apply(owner.token, id, {
+      base_version: 2,
+      object_id: 'table_1',
+      commands: [SET],
+    });
+    expect(res.status).toBe(409);
+    expect(errorOf(res.body).code).toBe('PLAN_LOCKED');
+    expect(await head(id)).toBe(2);
+  });
+
   it('a plain save cannot write a part spec, and keeps the stored one', async () => {
     const id = await plan();
     // A crafted save carrying a spec the server never made.

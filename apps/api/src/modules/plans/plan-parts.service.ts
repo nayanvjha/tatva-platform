@@ -151,6 +151,14 @@ export class PlanPartsService {
           } catch (err) {
             throw PlanPartsService.refusal(err);
           }
+          // Nothing changed (for example clearing a piece with no parts): no new version.
+          if (next === stored)
+            return {
+              status: 200,
+              resourceType: `home_plan_version.${plan.current_version}`,
+              resourceId: planId,
+              body: { version: plan.current_version, validation_record_ids: [] },
+            };
           const saved = await this.plans.saveIn(
             tx,
             actor,
