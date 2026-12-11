@@ -4,9 +4,14 @@ import {
   type AdminAiRouteChange,
   type AdminAiSettings,
   type AdminAiSettingsView,
+  type AiPauseTarget,
   type AiRoute,
 } from '@tatva/contracts';
 import { CAPABILITY_LABEL, costText } from './ai-model';
+
+/** AHS-P02.9: `geom_eval` (geometry previews) is a pause target, not a Tatva AI capability. */
+const pauseLabel = (c: AiPauseTarget): string =>
+  c === 'geom_eval' ? '3D previews' : CAPABILITY_LABEL[c];
 
 /**
  * ARD 13 staff AI controls (prompt 13 E "Staff console"): the words and pure helpers behind the run
@@ -119,8 +124,8 @@ export function settingsDiff(view: AdminAiSettingsView, patch: AdminAiSettings):
   if (patch.paused_capabilities !== undefined)
     push(
       'Paused features',
-      show(view.paused_capabilities.map((c) => CAPABILITY_LABEL[c])),
-      show(patch.paused_capabilities.map((c) => CAPABILITY_LABEL[c])),
+      show(view.paused_capabilities.map(pauseLabel)),
+      show(patch.paused_capabilities.map(pauseLabel)),
     );
   if (patch.envelope_paise_month !== undefined)
     push(
