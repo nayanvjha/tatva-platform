@@ -129,13 +129,32 @@ describe('chat model', () => {
   });
 
   it('reads the error table', () => {
-    expect(chatRefusalOf(fail(503, 'AI_DISABLED'))).toEqual({ kind: 'not_set_up' });
+    expect(chatRefusalOf(fail(503, 'AI_DISABLED', { reason: 'not_set_up' }))).toEqual({
+      kind: 'not_set_up',
+    });
     expect(chatRefusalOf(fail(403, 'AI_CONSENT_REQUIRED'))).toEqual({ kind: 'consent' });
     expect(
       chatRefusalOf(fail(429, 'AI_LIMIT_REACHED', { reset_at: '2026-12-01T00:00:00.000Z' })),
     ).toEqual({ kind: 'limit', resetAt: '2026-12-01T00:00:00.000Z' });
     expect(chatRefusalOf(fail(0, 'NETWORK'))).toEqual({ kind: 'network' });
     expect(chatRefusalOf(fail(400, 'VALIDATION_FAILED'))).toEqual({ kind: 'failed' });
+  });
+
+  it('MVP-T46 follow-up: a 503 that is not "not set up" reads as paused, with its own line, and keeps the composer open', () => {
+    // No reason given (the kill switch and the spend cap today): the general paused line.
+    expect(chatRefusalOf(fail(503, 'AI_DISABLED'))).toEqual({
+      kind: 'paused',
+      text: 'Tatva AI is not available right now.',
+    });
+    // A provider outage reads as its own line, not the blanket "not available".
+    expect(chatRefusalOf(fail(503, 'AI_DISABLED', { reason: 'provider_unavailable' }))).toEqual({
+      kind: 'paused',
+      text: "Tatva AI can't be reached right now. Your choices are kept. Try again in a few minutes.",
+    });
+    expect(chatRefusalOf(fail(503, 'AI_DISABLED', { reason: 'paused' }))).toEqual({
+      kind: 'paused',
+      text: 'Paused for now. Please try again later.',
+    });
   });
 
   // RR-6: the original photo has no number, so after one design the next edit is version 2.
@@ -312,7 +331,7 @@ describe('ChatPanel', () => {
     render(
       <Harness
         start={project()}
-        send={() => Promise.resolve(fail(503, 'AI_DISABLED', { reason: 'no_key' }))}
+        send={() => Promise.resolve(fail(503, 'AI_DISABLED', { reason: 'not_set_up' }))}
       />,
     );
     fireEvent.changeText(screen.getByTestId('ws-chat-input'), 'warmer light');

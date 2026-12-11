@@ -142,6 +142,14 @@ describe('uses and refusals', () => {
     expect(refusalOf({ code: 'AI_DISABLED', details: { reason: 'capability_paused' } }).kind).toBe(
       'paused',
     );
+    // MVP-T46 follow-up: a provider outage reads as its own message, not the plain "not available".
+    expect(
+      refusalOf({ code: 'AI_DISABLED', details: { reason: 'provider_unavailable' } }).text,
+    ).toMatch(/can't be reached/);
+    expect(refusalOf({ code: 'AI_DISABLED', details: { reason: 'unavailable' } }).text).toMatch(
+      /can't be reached/,
+    );
+    expect(refusalOf({ code: 'AI_DISABLED', details: {} }).text).toBe(WS['ws.err.ai_disabled']);
     expect(
       refusalOf({ code: 'AI_LIMIT_REACHED', details: { reset_at: '2026-11-30T00:00:00.000Z' } }),
     ).toMatchObject({ kind: 'limit', resetAt: '2026-11-30T00:00:00.000Z' });

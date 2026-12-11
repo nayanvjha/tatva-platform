@@ -1,5 +1,7 @@
 import {
   AI_ACTIVE_STATUSES,
+  PROVIDER_DOWN_TEXT,
+  PROVIDER_DOWN_TITLE,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
   type AppFeatures,
@@ -244,6 +246,10 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       if (reason === 'paused') return { kind: 'paused', text: t('ws.err.ai_disabled_paused') };
       if (reason === 'capability_paused')
         return { kind: 'paused', text: t('ws.err.ai_disabled_capability_paused') };
+      // MVP-T46 follow-up: the outside service failed, not Tatva's own pause or switch; told apart
+      // from the rest so Generate (and the chat) can say it is worth trying again soon.
+      if (reason === 'provider_unavailable' || reason === 'unavailable')
+        return { kind: 'message', text: `${PROVIDER_DOWN_TITLE}. ${PROVIDER_DOWN_TEXT}` };
       return { kind: 'message', text: t('ws.err.ai_disabled') };
     case 'AI_LIMIT_REACHED': {
       const at = typeof r.details.reset_at === 'string' ? r.details.reset_at : null;

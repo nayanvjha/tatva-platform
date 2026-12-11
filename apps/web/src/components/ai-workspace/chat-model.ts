@@ -6,7 +6,7 @@ import {
   type WorkspaceRun,
   type WorkspaceTurn,
 } from '@tatva/contracts';
-import { isActiveRun, runView, shortDate } from './workspace-model';
+import { isActiveRun, refusalOf, runView, shortDate } from './workspace-model';
 import { t } from './workspace-copy';
 
 /**
@@ -128,6 +128,10 @@ export function askOptions(turn: WorkspaceTurn): string[] {
 
 export type ChatRefusal =
   | { kind: 'not_set_up' }
+  /** MVP-T46 follow-up: anything else behind `AI_DISABLED` (paused, a provider outage, an unknown
+   * reason) reads as its own honest line instead of the chat's blanket "not set up," and the
+   * composer stays usable, since it is worth trying again rather than permanently off. */
+  | { kind: 'paused'; line: string }
   | { kind: 'consent' }
   | { kind: 'limit'; line: string }
   | { kind: 'send_failed'; network: boolean };
@@ -138,7 +142,11 @@ export function chatRefusalOf(r: {
   code: string;
   details: Record<string, unknown>;
 }): ChatRefusal {
-  if (r.code === 'AI_DISABLED') return { kind: 'not_set_up' };
+  if (r.code === 'AI_DISABLED') {
+    const refusal = refusalOf(r);
+    if (refusal.kind === 'not_set_up') return { kind: 'not_set_up' };
+    return { kind: 'paused', line: refusal.text };
+  }
   if (r.code === 'AI_CONSENT_REQUIRED') return { kind: 'consent' };
   if (r.code === 'AI_LIMIT_REACHED') {
     const at = typeof r.details.reset_at === 'string' ? r.details.reset_at : null;

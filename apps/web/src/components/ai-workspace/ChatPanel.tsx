@@ -237,7 +237,21 @@ export function ChatPanel({
             {refusal.line}
           </p>
         ) : null}
+        {refusal?.kind === 'paused' ? (
+          <p className={styles.help} data-chat-state="paused">
+            {refusal.line}
+          </p>
+        ) : null}
       </div>
+      {refusal?.kind === 'paused' ? (
+        <div className={styles.dialogFields} data-chat-state="paused">
+          <div>
+            <button type="button" className={styles.iconButton} onClick={retry}>
+              {t('ws.chat.retry')}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {refusal?.kind === 'consent' ? (
         <div className={styles.dialogFields} data-chat-state="consent">
           <p className={styles.help}>{t('ws.chat.consent')}</p>

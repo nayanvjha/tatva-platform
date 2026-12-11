@@ -325,6 +325,22 @@ export function ChatThread({
       {refusal?.kind === 'limit' ? (
         <WsNote testID="ws-chat-limit" title={chatLimitLine(refusal.resetAt)} />
       ) : null}
+      {refusal?.kind === 'paused' ? (
+        <WsNote
+          testID="ws-chat-paused"
+          title={refusal.text}
+          action={
+            <WsButton
+              testID="ws-chat-retry"
+              label={t('ws.chat.retry')}
+              variant="secondary"
+              small
+              disabled={offline}
+              onPress={() => void chat.submit(chat.text, target)}
+            />
+          }
+        />
+      ) : null}
       {refusal?.kind === 'consent' ? (
         <WsNote
           testID="ws-chat-consent"
