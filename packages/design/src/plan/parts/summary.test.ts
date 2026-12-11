@@ -1,4 +1,4 @@
-import { PlanScene } from '@tatva/contracts';
+import type { PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyPlanCommands } from '../commands';
 import { pieceLength } from '../display-units';
