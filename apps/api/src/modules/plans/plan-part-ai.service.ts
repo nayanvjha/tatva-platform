@@ -38,7 +38,8 @@ const RESOURCE = 'ai_run.part_model';
  * Idempotency without a long transaction: the key is checked first, the model is called outside
  * any transaction, then one short transaction records the key with the stored answer. A retry with
  * the same key replays the stored answer; a retry after the first finished also replays the model
- * step (dedupe) with no second provider call. No preview job yet: it attaches after AHS-P02.4.
+ * step (dedupe) with no second provider call. A refused or failed run records no key, so a retry
+ * runs again. No preview job yet: it attaches after AHS-P02.4.
  */
 @Injectable()
 export class PlanPartAiService {
@@ -106,14 +107,16 @@ export class PlanPartAiService {
       now,
     });
 
+    // A refused or failed run does not record the key, so a retry with the same key runs again
+    // (a failed run is never replayed by dedupe either); its run still answers the question on read.
+    if (!res.ok) return { status: 201, body: result, replayed: false };
+
     return this.db.transaction((tx) =>
       this.idempotency.run(
         tx,
         { userId: actor.userId, scope: SCOPE, key, body: { planId, ...body } },
         async () => {
-          // Only a finished run holds an output; a refused one answers the fixed question on read.
-          if (res.ok)
-            await tx.execute(sql`
+          await tx.execute(sql`
               UPDATE ai_runs
                  SET output = COALESCE(output, '{}'::jsonb)
                               || jsonb_build_object('part_proposal', ${JSON.stringify(result)}::jsonb),
