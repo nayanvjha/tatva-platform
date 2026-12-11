@@ -262,4 +262,42 @@ describe('POST /plans/:id/parts/proposals (AHS-P02.7 part B)', () => {
     });
     expect(extra.status).toBe(400);
   });
+  it('AHS-P02.8: a refused value is repaired at most twice, then answers checks_failed with the findings', async () => {
+    const id = await plan();
+    const n = await runs();
+    // The fake adapter quotes the member's own words on every attempt, so the refused height
+    // (above the table family's range) comes back on both repairs.
+    const res = await propose(owner.token, id, {
+      base_version: 1,
+      object_id: 'table_1',
+      message: 'Make it 1500 mm tall',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const r = PartProposalResult.parse(res.body);
+    expect(r).toMatchObject({ kind: 'question', reason: 'checks_failed', repairs: 2 });
+    if (r.kind !== 'question') return;
+    expect(r.findings?.[0]).toMatchObject({ layer: 1, severity: 'error', object_id: 'table_1' });
+    // The first call and two repairs, each its own run; never a third repair.
+    expect((await runs()) - n).toBe(3);
+    // The answer is stored on the last run; the attempts and the stop are events on the first.
+    const [last] = await h.db.sql<{ output: Record<string, unknown> }[]>`
+      SELECT output FROM ai_runs WHERE id = ${r.run_id}`;
+    expect(last!.output.part_proposal).toEqual(r);
+    const ev = await h.db.sql<{ outcome: string; detail: Record<string, unknown> }[]>`
+      SELECT e.outcome, e.detail FROM ai_run_events e
+        JOIN ai_runs a ON a.id = e.run_id
+       WHERE e.step = 'repair' AND a.params->>'plan_id' = ${id}
+       ORDER BY e.created_at, e.id`;
+    expect(ev.map((e) => e.outcome).sort()).toEqual(['ok', 'ok', 'stopped']);
+    expect(ev.find((e) => e.outcome === 'stopped')!.detail).toMatchObject({
+      stop: 'cap',
+      failure_class: 'spec',
+      attempt: 2,
+    });
+    // Nothing applied.
+    const [p] = await h.db.sql<
+      { v: number }[]
+    >`SELECT current_version AS v FROM home_plans WHERE id = ${id}`;
+    expect(Number(p!.v)).toBe(1);
+  });
 });
