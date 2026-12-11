@@ -3,6 +3,7 @@ import { bounds, overlaps, type Point, pointInPolygon, rotatePoint } from '../..
 import { analysePlan, type PlanAnalysis, signedArea } from '../analyse';
 import { PlanCommandError } from '../errors';
 import { nextPlanId } from '../model';
+import { PartSpecError } from '../parts/errors';
 import {
   furnitureBlocksFloor,
   doorSweeps,
@@ -367,6 +368,23 @@ function keepInside(plan: PlanScene, before: PlanFurniture, after: PlanFurniture
  * (along x and y, against the room's outer box), so a bed turned beside a wall stays in the room.
  * Returns the piece unchanged when there is no room or the slide does not help.
  */
+/**
+ * AHS-P02.5: a piece whose footprint changed, nudged back inside its room as `resize_furniture`
+ * does, or refused when it cannot fit. Shared so part commands place pieces the same way.
+ */
+export function fitChangedPiece(
+  plan: PlanScene,
+  before: PlanFurniture,
+  after: PlanFurniture,
+): PlanFurniture {
+  const fitted = nudgeInside(plan, before, after);
+  keepInside(plan, before, fitted);
+  return fitted;
+}
+
+/** True when a piece's size is a maker's or a measured size that edits must keep. */
+export const isFixedSize = (f: PlanFurniture) => FIXED_SIZE_SOURCES.has(f.size.source);
+
 function nudgeInside(plan: PlanScene, before: PlanFurniture, after: PlanFurniture): PlanFurniture {
   const an = analysePlan(plan, before.level_id);
   const room = roomAt(an, { x: before.x_mm, y: before.y_mm });
@@ -449,6 +467,12 @@ export function applyFurnitureCommand(plan: PlanScene, c: FurnitureCommand): Pla
         );
       if (FIXED_SIZE_SOURCES.has(f.size.source))
         throw new FurnitureCommandError('unknown', FURNITURE_FIXED_SIZE_MESSAGE);
+      // AHS-P02.5: a piece with a part spec changes size through its params, never a stretch.
+      if (f.part_spec)
+        throw new PartSpecError(
+          'part.use_edit_params',
+          'This piece is made of parts. Change its sizes with edit_part_params.',
+        );
       if (f.size.width_mm === c.width_mm && f.size.depth_mm === c.depth_mm) return plan;
       const sized: PlanFurniture = {
         ...f,
