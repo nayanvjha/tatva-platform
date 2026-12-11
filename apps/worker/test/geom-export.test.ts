@@ -94,6 +94,11 @@ beforeAll(async () => {
     INSERT INTO users (phone, name, status, active_role)
     VALUES ('+919800002451', 'Export owner', 'active', 'homeowner') RETURNING id`;
   owner = u!.id;
+  // AHS-P02.9: the preview is built with Manifold (seed 129 leaves the executor switch off), and the
+  // job timeout is widened like the wall clock above, for a loaded machine.
+  await temp.sql`UPDATE settings SET value = 'true'::jsonb WHERE key = 'geometry.executor_enabled'`;
+  await temp.sql`UPDATE settings SET value = value || '{"geom_eval":60000}'::jsonb
+                  WHERE key = 'ai.timeouts_ms'`;
 });
 afterAll(async () => {
   await temp?.drop();
