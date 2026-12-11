@@ -6,7 +6,8 @@ import { PartFamily, PartId, PartSpec, PartSpecParams, PlanId } from './plan';
  * AHS-P02.2: the API shapes around the part spec (doc 25 section 3). `PartSpec` itself lives on
  * `PlanFurniture` in `plan.ts` and is never redefined here. AHS-P02.5 serves the read and the
  * person's own edit (`GET /plans/{id}/parts`, `POST /plans/{id}/parts/apply`) behind the
- * `part_model` switch (404 while off); the proposal and job shapes have no route yet.
+ * `part_model` switch (404 while off). AHS-P02.4 serves the geometry job shapes
+ * (`/plans/{id}/geometry-jobs`); the proposal shapes have no route yet.
  */
 
 /**
@@ -105,7 +106,10 @@ export type PartSpecProposal = z.infer<typeof PartSpecProposal>;
 export const GeometryJobStatus = z.enum(['queued', 'running', 'done', 'failed', 'cancelled']);
 export type GeometryJobStatus = z.infer<typeof GeometryJobStatus>;
 
-/** The API view of one geometry evaluation (AHS-P02.4 runs it). */
+/**
+ * The API view of one geometry evaluation (AHS-P02.4 runs it). `artefacts` are file ids the member
+ * never opens directly: the GLB is read through the plan's preview route.
+ */
 export const GeometryJob = z
   .object({
     job_id: z.string().uuid(),
@@ -122,6 +126,40 @@ export const GeometryJob = z
   })
   .strict();
 export type GeometryJob = z.infer<typeof GeometryJob>;
+
+/**
+ * AHS-P02.4: `POST /plans/{id}/geometry-jobs`. The piece's stored spec at `version` is built by the
+ * worker; the body names it and never carries a spec or a program.
+ */
+export const GeometryJobRequest = z
+  .object({
+    version: z.number().int().min(1),
+    object_id: PlanId,
+  })
+  .strict();
+export type GeometryJobRequest = z.infer<typeof GeometryJobRequest>;
+
+/** `GET /plans/{id}/geometry-jobs?cursor=`: newest first, 20 a page; the cursor is opaque. */
+export const GeometryJobsQuery = z
+  .object({
+    cursor: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,120}$/)
+      .optional(),
+  })
+  .strict();
+export type GeometryJobsQuery = z.infer<typeof GeometryJobsQuery>;
+
+export const GeometryJobList = z
+  .object({ items: z.array(GeometryJob).max(20), next_cursor: z.string().nullable() })
+  .strict();
+export type GeometryJobList = z.infer<typeof GeometryJobList>;
+
+/** `GET /plans/{id}/parts/{object_id}/preview.glb?version=` (the current version when absent). */
+export const PartPreviewQuery = z
+  .object({ version: z.coerce.number().int().min(1).optional() })
+  .strict();
+export type PartPreviewQuery = z.infer<typeof PartPreviewQuery>;
 
 /** One part-spec check finding (doc 20 layer 1). A stub until the compiler adds PS-03 and PS-06+. */
 export const PartCheckFinding = z

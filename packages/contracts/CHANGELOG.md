@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.4, geometry previews; version bump at merge)
+
+- Additive, behind `features.part_model`. Routes `POST /plans/{id}/geometry-jobs` (202 queued, or 200 when a built preview of the same spec answers; body `GeometryJobRequest` `{ version, object_id }`, strict, never a spec or a program), `GET /plans/{id}/geometry-jobs` (`GeometryJobsQuery`, `GeometryJobList`, 20 a page), `GET /plans/{id}/geometry-jobs/{jid}`, `DELETE /plans/{id}/geometry-jobs/{jid}` (202; 409 `AI_RUN_NOT_CANCELLABLE` once ended) and `GET /plans/{id}/parts/{objectId}/preview.glb` (`PartPreviewQuery`; 302 to a 5-minute signed link).
+- Error `GEOMETRY_FAILED` (422).
+- `FilePurpose` gains `geometry_preview`: server-only and never served by `/files` (`NEVER_SERVED_PURPOSES`).
+- `GeometryEvalSetting` and `DEFAULT_GEOMETRY_EVAL` (`geometry.eval`, `{ concurrency: 2 }`, seed 119).
+
 ## Unreleased (11 December 2026, AHS-P03.2, part dimension and transform edits with diffs; version bump at merge)
 
 - Additive. `PartDiffRow` keeps `part_id`, `change` and `fields` and gains `bbox_before` and `bbox_after` (`PartBoxMm`, the part's box in the piece's local frame from `partBoxMm`, null for an added or removed part), `params_changed` (the changed family params declared as driving that part) and `finish_before` and `finish_after`. No route returned or stored `PartDiffRow` before this change.

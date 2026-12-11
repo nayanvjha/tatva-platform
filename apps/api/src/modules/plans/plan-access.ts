@@ -263,6 +263,14 @@ export const PLAN_ROUTE_NEEDS: Record<
   // AHS-P02.5: furniture part model (apply loads with read and refuses a viewer).
   'GET /plans/:id/parts': 'read',
   'POST /plans/:id/parts/apply': 'write',
+  // AHS-P02.4: geometry previews. Reads with read (an older version needs history); starting a
+  // build loads with read and refuses a viewer (403) unless this piece's own preview already
+  // answers it; cancelling loads with read and refuses a viewer (403).
+  'POST /plans/:id/geometry-jobs': 'write',
+  'GET /plans/:id/geometry-jobs': 'read',
+  'GET /plans/:id/geometry-jobs/:jid': 'read',
+  'DELETE /plans/:id/geometry-jobs/:jid': 'write',
+  'GET /plans/:id/parts/:objectId/preview.glb': 'read',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.

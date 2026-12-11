@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { ExecutorLimits } from '@tatva/contracts';
+import { z } from 'zod';
 
 /** Queue and job names shared by the API (producer) and the worker (consumer). */
 export const MEDIA_QUEUE = 'media';
@@ -298,3 +300,51 @@ export interface EmailVerifyData {
 }
 export const emailVerifyJobId = (userId: string, marker: string) =>
   `email-verify-${userId}-${marker.slice(0, 16)}`;
+
+/**
+ * AHS-P02.4: geometry evaluation, one more job name on the existing `ai` queue (AD-S2-13: no new
+ * service). The payload names a `geometry_jobs` row and the spec it promises (by hash); it never
+ * carries the spec or a program, so a tampered queue entry cannot inject geometry code (AHS
+ * research doc 27). The worker reads the spec from `home_plan_versions.scene`, recomputes its hash
+ * and compiles it itself. Fields and ranges: AHS research doc 26 section 6.
+ */
+export const GEOM_EVAL_JOB = 'geom-eval';
+export const GeomEvalData = z
+  .object({
+    geometry_job_id: z.string().uuid(),
+    /** A Tatva AI proposal preview. Refused until the proposal routes exist (AHS-P02.7 part B). */
+    run_id: z.string().uuid().nullable(),
+    plan_id: z.string().uuid(),
+    plan_version: z.number().int().min(1),
+    object_id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+    spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
+    outputs: z
+      .array(z.enum(['glb', 'png', 'inspection']))
+      .min(1)
+      .max(3),
+    limits: ExecutorLimits,
+  })
+  .strict();
+export type GeomEvalData = z.infer<typeof GeomEvalData>;
+
+/**
+ * The content address of one built preview (doc 19 section 8, doc 25 section 5): the spec hash
+ * already covers the family, compiler and finish table versions; the executor id and version are
+ * added so an engine upgrade never serves stale geometry.
+ */
+export const geomArtefactKey = (specHash: string, executorId: string, executorVersion: string) =>
+  createHash('sha256').update(`${specHash}\n${executorId}\n${executorVersion}`).digest('hex');
+
+/** One BullMQ job per artefact (doc 25 section 5). */
+export const geomEvalJobId = (artefactKey: string) => `geom-${artefactKey.slice(0, 24)}`;
+
+/** An executor version as one storage key segment (only `A-Z a-z 0-9 . _ + @ -`). */
+export const geomKeySegment = (v: string) => v.replace(/[^A-Za-z0-9._+@-]+/g, '-').slice(0, 64);
+
+/** Doc 25 section 6: `geom/{executor_id}/{executor_version}/{spec_hash}/{name}`. */
+export const geomStorageKey = (
+  executorId: string,
+  executorVersion: string,
+  specHash: string,
+  name: 'model.glb' | `model-${string}.glb` | 'inspection.json' | `view-${string}.png`,
+) => `geom/${executorId}/${geomKeySegment(executorVersion)}/${specHash}/${name}`;

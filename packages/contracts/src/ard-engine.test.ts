@@ -67,6 +67,7 @@ describe('ARD 03A contracts', () => {
     // G-11 opened `ai_mask` for member upload (masked edits; J-12 keeps it PNG and 0/255).
     expect(FilePurpose.options).toContain('ai_mask');
     expect(SERVER_ONLY_PURPOSES as readonly string[]).not.toContain('ai_mask');
-    expect([...NEVER_SERVED_PURPOSES]).toEqual(['ai_master']);
+    // AHS-P02.4 adds the geometry preview, reached only through its plan route.
+    expect([...NEVER_SERVED_PURPOSES]).toEqual(['ai_master', 'geometry_preview']);
   });
 });

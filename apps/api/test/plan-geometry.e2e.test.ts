@@ -1,0 +1,293 @@
+import { randomUUID } from 'node:crypto';
+import {
+  GeometryJob,
+  GeometryJobList,
+  PlanDetail,
+  type PlanFurniture,
+  PlanScene,
+} from '@tatva/contracts';
+import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { GEOM_EVAL_JOB } from '@tatva/storage';
+import type { Queue } from 'bullmq';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AI_JOBS } from '../src/infra/infra.module';
+import { conversationKit, errorOf } from './conversations';
+import { createHarness, type Harness } from './harness';
+import { bearer } from './member';
+
+/**
+ * AHS-P02.4: the geometry preview routes against the real database and queue. 404 with the switch
+ * off, FORBIDDEN for a viewer, NOT_FOUND for a stranger, one row and one queued job for concurrent
+ * requests, a cache hit answered 200, cancel, and the preview redirect. The worker side is
+ * `apps/worker/test/geom-eval.test.ts`.
+ */
+let h: Harness;
+let k: ReturnType<typeof conversationKit>;
+let owner: { token: string; userId: string };
+let viewer: { token: string; userId: string };
+let stranger: { token: string; userId: string };
+let queue: Queue;
+
+const server = () => k.server();
+function fails(res: request.Response, status: number, code: string) {
+  expect(res.status, JSON.stringify(res.body)).toBe(status);
+  expect(errorOf(res.body).code).toBe(code);
+}
+const setSwitch = (key: string, value: object) =>
+  h.db.sql`UPDATE settings SET value = value || ${JSON.stringify(value)}::jsonb WHERE key = ${key}`;
+
+function scene(): PlanScene {
+  const p = applyPlanCommands(createBlankPlan('Dining flat'), [
+    {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 5_000,
+      h_mm: 4_000,
+      name: 'Dining',
+      room_type: 'living',
+    },
+  ]);
+  const table: PlanFurniture = {
+    id: 'table_1',
+    level_id: p.levels[0]!.id,
+    item: { kind: 'generic', ref: 'dining_table', variant_ref: null, label: 'Table' },
+    category: 'dining_table',
+    x_mm: 2_500,
+    y_mm: 2_000,
+    rotation_deg: 0,
+    size: {
+      width_mm: 1_200,
+      depth_mm: 600,
+      height_mm: 750,
+      source: 'generic_standard',
+      note: null,
+    },
+    elevation_mm: 0,
+    front_access: 'none',
+    floor_layer: false,
+    layer_id: null,
+    locked: false,
+  };
+  return PlanScene.parse({ ...p, furniture: [table] });
+}
+
+/** A plan whose table has a part spec at version 2 (set through the part route). */
+async function plan(height: number): Promise<string> {
+  const p = PlanDetail.parse(
+    (
+      await request(server())
+        .post('/api/v1/plans')
+        .set(bearer(owner.token))
+        .send({ scene: scene() })
+        .expect(201)
+    ).body,
+  );
+  await h.db.sql`INSERT INTO plan_members (plan_id, user_id, role, status, invited_by)
+                 VALUES (${p.id}, ${viewer.userId}, 'viewer', 'active', ${owner.userId})`;
+  await request(server())
+    .post(`/api/v1/plans/${p.id}/parts/apply`)
+    .set(bearer(owner.token))
+    .set('Idempotency-Key', randomUUID())
+    .send({
+      base_version: 1,
+      object_id: 'table_1',
+      commands: [
+        {
+          type: 'set_part_spec',
+          furniture_id: 'table_1',
+          family: 'table',
+          params: { overall_width: 1200, overall_depth: 600, table_height: height },
+        },
+      ],
+    })
+    .expect(200);
+  return p.id;
+}
+
+const post = (token: string, planId: string, body: object = { version: 2, object_id: 'table_1' }) =>
+  request(server()).post(`/api/v1/plans/${planId}/geometry-jobs`).set(bearer(token)).send(body);
+const geomJobs = async () =>
+  (await queue.getJobs(['waiting', 'delayed', 'active', 'prioritized'])).filter(
+    (j) => j.name === GEOM_EVAL_JOB,
+  );
+
+beforeAll(async () => {
+  h = await createHarness({ valkeyDb: 13 });
+  k = conversationKit(h, '98135');
+  queue = h.app.get<Queue>(AI_JOBS);
+  await setSwitch('features.plan_studio', { enabled: true });
+  owner = await k.homeowner('Asha Rao', 'homeowner');
+  viewer = await k.homeowner('Kabir Shah', 'homeowner');
+  stranger = await k.homeowner('Ravi Kumar', 'homeowner');
+});
+afterAll(async () => {
+  await setSwitch('features.part_model', { enabled: false });
+  await h?.close();
+});
+
+describe('geometry previews (AHS-P02.4)', () => {
+  it('answers 404 on every route with part_model off, and queues nothing', async () => {
+    await setSwitch('features.part_model', { enabled: true });
+    const id = await plan(750);
+    await setSwitch('features.part_model', { enabled: false });
+    const jid = randomUUID();
+    fails(await post(owner.token, id), 404, 'NOT_FOUND');
+    fails(
+      await request(server()).get(`/api/v1/plans/${id}/geometry-jobs`).set(bearer(owner.token)),
+      404,
+      'NOT_FOUND',
+    );
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/geometry-jobs/${jid}`)
+        .set(bearer(owner.token)),
+      404,
+      'NOT_FOUND',
+    );
+    fails(
+      await request(server())
+        .delete(`/api/v1/plans/${id}/geometry-jobs/${jid}`)
+        .set(bearer(owner.token)),
+      404,
+      'NOT_FOUND',
+    );
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/parts/table_1/preview.glb`)
+        .set(bearer(owner.token)),
+      404,
+      'NOT_FOUND',
+    );
+    const [n] = await h.db.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM geometry_jobs`;
+    expect(n!.n).toBe(0);
+    expect(await geomJobs()).toEqual([]);
+    await setSwitch('features.part_model', { enabled: true });
+  });
+
+  it('queues one job for concurrent requests and never carries a program', async () => {
+    const id = await plan(740);
+    const answers = await Promise.all([1, 2, 3].map(() => post(owner.token, id)));
+    for (const a of answers) expect(a.status).toBe(202);
+    const ids = new Set(answers.map((a) => GeometryJob.parse(a.body).job_id));
+    expect(ids.size).toBe(1);
+    const jobs = await geomJobs();
+    expect(jobs).toHaveLength(1);
+    expect(Object.keys(jobs[0]!.data as object).sort()).toEqual([
+      'geometry_job_id',
+      'limits',
+      'object_id',
+      'outputs',
+      'plan_id',
+      'plan_version',
+      'run_id',
+      'spec_hash',
+    ]);
+    expect(answers[0]!.headers['cache-control']).toContain('no-store');
+    await queue.drain(true);
+  });
+
+  it('refuses a viewer, hides the plan from a stranger, and refuses a body with a spec', async () => {
+    const id = await plan(730);
+    fails(await post(viewer.token, id), 403, 'FORBIDDEN');
+    fails(await post(stranger.token, id), 404, 'NOT_FOUND');
+    fails(
+      await post(owner.token, id, { version: 2, object_id: 'table_1', program: '{}' }),
+      400,
+      'VALIDATION_FAILED',
+    );
+    fails(await post(owner.token, id, { version: 1, object_id: 'table_1' }), 404, 'NOT_FOUND');
+    fails(await post(owner.token, id, { version: 2, object_id: 'sofa_9' }), 404, 'NOT_FOUND');
+  });
+
+  it('answers a built preview 200, lets a viewer read it, cancels only a live job, and redirects to the GLB', async () => {
+    const id = await plan(720);
+    const queued = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    await queue.drain(true);
+    // Stand in for the worker: a stored file and a done row.
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                         scan_status, exif_stripped, moderation_status, upload_completed_at)
+      VALUES (${owner.userId}, 'geometry_preview', 'private', ${`geom/test/${queued.spec_hash}/model.glb`},
+              'model/gltf-binary', 100, ${'0'.repeat(64)}, 'clean', true, 'not_applicable', now())
+      RETURNING id`;
+    await h.db
+      .sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${f!.id}, finished_at = now()
+                   WHERE id = ${queued.job_id}`;
+
+    const again = GeometryJob.parse((await post(owner.token, id).expect(200)).body);
+    expect(again).toMatchObject({ job_id: queued.job_id, status: 'done' });
+    expect(GeometryJob.parse((await post(viewer.token, id).expect(200)).body).job_id).toBe(
+      queued.job_id,
+    );
+    // A stranger asking for the built preview of the same spec still learns nothing.
+    fails(await post(stranger.token, id), 404, 'NOT_FOUND');
+
+    // The same spec on another of the owner's plans reuses the file without a new run.
+    const other = await plan(720);
+    const reused = GeometryJob.parse((await post(owner.token, other).expect(200)).body);
+    expect(reused.artefacts.glb_file_id).toBe(f!.id);
+    expect(reused.job_id).not.toBe(queued.job_id);
+    expect(await geomJobs()).toEqual([]);
+
+    fails(
+      await request(server())
+        .delete(`/api/v1/plans/${id}/geometry-jobs/${queued.job_id}`)
+        .set(bearer(owner.token)),
+      409,
+      'AI_RUN_NOT_CANCELLABLE',
+    );
+    const list = GeometryJobList.parse(
+      (
+        await request(server())
+          .get(`/api/v1/plans/${id}/geometry-jobs`)
+          .set(bearer(viewer.token))
+          .expect(200)
+      ).body,
+    );
+    expect(list.items.map((j) => j.job_id)).toEqual([queued.job_id]);
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/geometry-jobs/${queued.job_id}`)
+        .set(bearer(stranger.token)),
+      404,
+      'NOT_FOUND',
+    );
+    const r = await request(server())
+      .get(`/api/v1/plans/${id}/parts/table_1/preview.glb`)
+      .set(bearer(viewer.token))
+      .expect(302);
+    expect(r.headers.location).toContain(`geom/test/${queued.spec_hash}/model.glb`);
+    expect(r.headers['cache-control']).toContain('no-store');
+
+    // Once the file is gone (its requester erased), the piece builds again.
+    await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${f!.id}`;
+    const rebuilt = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    expect(rebuilt.job_id).not.toBe(queued.job_id);
+    await queue.drain(true);
+  });
+
+  it('cancels a queued job for the owner and refuses a viewer', async () => {
+    const id = await plan(710);
+    const queued = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    fails(
+      await request(server())
+        .delete(`/api/v1/plans/${id}/geometry-jobs/${queued.job_id}`)
+        .set(bearer(viewer.token)),
+      403,
+      'FORBIDDEN',
+    );
+    await request(server())
+      .delete(`/api/v1/plans/${id}/geometry-jobs/${queued.job_id}`)
+      .set(bearer(owner.token))
+      .expect(202);
+    const [row] = await h.db.sql<{ c: boolean }[]>`
+      SELECT cancel_requested_at IS NOT NULL AS c FROM geometry_jobs WHERE id = ${queued.job_id}`;
+    expect(row!.c).toBe(true);
+    // A cancelled request does not answer the next one: a new row is queued.
+    const next = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    expect(next.job_id).not.toBe(queued.job_id);
+    await queue.drain(true);
+  });
+});

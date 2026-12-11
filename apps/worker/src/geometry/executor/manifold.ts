@@ -1,0 +1,200 @@
+import { createHash } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
+import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import type {
+  GeometryErrorCode,
+  GeometryExecutor,
+  GeometryJobInput,
+  GeometryResult,
+} from '@tatva/contracts';
+import { InspectionReport } from '@tatva/contracts';
+import { MANIFOLD_EXECUTOR_VERSION, MANIFOLD_WASM_SHA256 } from '@tatva/design';
+import { runSandboxed, type SandboxResult } from '../sandbox';
+
+/**
+ * AHS-P02.4: the `manifold` executor (D-AHS-02, D-AHS-09). It writes the compiled program into a
+ * fresh temp directory, runs `child/manifold-child` in the sandbox with the worker's own Node,
+ * reads the outputs back only after a clean exit, and removes the directory whatever happens.
+ *
+ * The child runs from `dist/geometry/child/manifold-child.mjs` in the built worker; when the
+ * worker itself runs from source (tests), the `.mts` source is run with Node's type stripping.
+ */
+export const MAX_INSPECTION_BYTES = 1024 * 1024;
+const CHILD = 'manifold-child';
+
+/** Child exit codes (see `child/manifold-child.mts`). */
+const EXIT_LIMIT = 3;
+
+export interface ManifoldExecutorOptions {
+  /** Node binary for the child (default: the worker's own). */
+  nodeBin?: string;
+  /** Parent folder of the per-job temp directories (default: the OS temp folder). */
+  tmpRoot?: string;
+}
+
+function childFile(): { file: string; strip: boolean } {
+  const built = join(__dirname, '..', 'child', `${CHILD}.mjs`);
+  if (existsSync(built)) return { file: realpathSync(built), strip: false };
+  return { file: realpathSync(join(__dirname, '..', 'child', `${CHILD}.mts`)), strip: true };
+}
+
+/** The installed manifold-3d package folder (read-only to the child). */
+export function manifoldDir(): string {
+  return realpathSync(dirname(createRequire(__filename).resolve('manifold-3d/manifold.js')));
+}
+
+let wasmOk: Promise<boolean> | undefined;
+/** Whether the installed `manifold.wasm` is the pinned build (checked once per process). */
+export function manifoldWasmVerified(): Promise<boolean> {
+  wasmOk ??= readFile(join(manifoldDir(), 'manifold.wasm')).then(
+    (b) => createHash('sha256').update(b).digest('hex') === MANIFOLD_WASM_SHA256,
+    () => false,
+  );
+  return wasmOk;
+}
+
+/** The child's argv: fixed by this code; the only number in it comes from the validated limits. */
+export function childArgv(dir: string, job: Pick<GeometryJobInput, 'limits'>): string[] {
+  const { file, strip } = childFile();
+  return [
+    `--max-old-space-size=${Math.max(32, Math.floor(job.limits.mem_mb / 2))}`,
+    '--permission',
+    `--allow-fs-read=${file}`,
+    `--allow-fs-read=${manifoldDir()}`,
+    `--allow-fs-read=${dir}`,
+    `--allow-fs-write=${dir}`,
+    '--disallow-code-generation-from-strings',
+    '--no-addons',
+    ...(strip ? ['--experimental-strip-types', '--no-warnings'] : []),
+    file,
+    `--max-faces=${job.limits.max_faces_per_part}`,
+  ];
+}
+
+const SIGNAL_CODE: Partial<Record<NodeJS.Signals, GeometryErrorCode>> = {
+  // CPU seconds passed (RLIMIT_CPU).
+  SIGXCPU: 'TIMED_OUT',
+  // File size passed (RLIMIT_FSIZE).
+  SIGXFSZ: 'LIMIT_EXCEEDED',
+  // V8 aborts when the data limit stops an allocation it cannot fail softly.
+  SIGABRT: 'LIMIT_EXCEEDED',
+  SIGTRAP: 'LIMIT_EXCEEDED',
+  // Not ours (ours is `killed`): the kernel's out-of-memory killer.
+  SIGKILL: 'LIMIT_EXCEEDED',
+};
+
+/** The error code for a finished child, or null when it succeeded. */
+export function exitCode(r: SandboxResult): GeometryErrorCode | null {
+  if (r.killed === 'abort') return 'CANCELLED';
+  if (r.killed === 'wall') return 'TIMED_OUT';
+  if (r.signal) return SIGNAL_CODE[r.signal] ?? 'GEOMETRY_FAILED';
+  if (r.exit_code === 0) return null;
+  if (r.exit_code === EXIT_LIMIT) return 'LIMIT_EXCEEDED';
+  return 'GEOMETRY_FAILED';
+}
+
+function parseMetrics(stdout: string): { cpu_ms: number | null; peak_rss_kb: number | null } {
+  const line = stdout.trim().split('\n').at(-1) ?? '';
+  try {
+    const m = JSON.parse(line) as { cpu_ms?: unknown; peak_rss_kb?: unknown };
+    const ok = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : null);
+    return { cpu_ms: ok(m.cpu_ms), peak_rss_kb: ok(m.peak_rss_kb) };
+  } catch {
+    return { cpu_ms: null, peak_rss_kb: null };
+  }
+}
+
+/** Reads a fixed output name, refusing anything larger than `max` bytes before reading it. */
+async function readCapped(path: string, max: number): Promise<Buffer | 'too_big' | 'missing'> {
+  const s = await stat(path).catch(() => null);
+  if (!s?.isFile()) return 'missing';
+  if (s.size > max) return 'too_big';
+  return readFile(path);
+}
+
+export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): GeometryExecutor {
+  const version = MANIFOLD_EXECUTOR_VERSION;
+  const failed = (
+    error_code: GeometryErrorCode,
+    error_message: string,
+    extra: Partial<GeometryResult> = {},
+  ): GeometryResult => ({
+    ok: false,
+    exit_code: null,
+    error_code,
+    error_message,
+    outputs: {},
+    inspection: null,
+    metrics: { wall_ms: 0, cpu_ms: null, peak_rss_kb: null },
+    ...extra,
+  });
+  return {
+    id: 'manifold',
+    version,
+    capabilities: { step: false, png: false, booleans: true, bevel: false },
+    async health() {
+      return { ok: await manifoldWasmVerified() };
+    },
+    async evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
+      if (signal?.aborted) return failed('CANCELLED', 'cancelled before start');
+      if (job.want.png || job.want.step)
+        return failed('GEOMETRY_FAILED', 'manifold writes a GLB and an inspection report only');
+      if (!(await manifoldWasmVerified()))
+        return failed('INTERNAL', 'manifold.wasm is not the pinned build');
+      // The real path: the permission model compares real paths (macOS /var is /private/var).
+      const dir = await realpath(await mkdtemp(join(opts.tmpRoot ?? tmpdir(), 'geom-')));
+      try {
+        await writeFile(join(dir, 'program.json'), job.program, { mode: 0o600 });
+        await writeFile(join(dir, 'names.json'), JSON.stringify(job.name_map), { mode: 0o600 });
+        const r = await runSandboxed({
+          bin: opts.nodeBin ?? process.execPath,
+          argv: childArgv(dir, job),
+          cwd: dir,
+          limits: job.limits,
+          ...(signal ? { signal } : {}),
+        });
+        const code = exitCode(r);
+        const metrics = { wall_ms: r.wall_ms, ...parseMetrics(r.stdout) };
+        if (code)
+          return failed(code, r.stderr.split('\n')[0]!.slice(0, 200) || 'the child failed', {
+            exit_code: r.exit_code,
+            metrics: { wall_ms: r.wall_ms, cpu_ms: null, peak_rss_kb: null },
+          });
+        const glb = await readCapped(join(dir, 'model.glb'), job.limits.file_mb * 1024 * 1024);
+        const insp = await readCapped(join(dir, 'inspection.json'), MAX_INSPECTION_BYTES);
+        if (glb === 'too_big' || insp === 'too_big')
+          return failed('LIMIT_EXCEEDED', 'an output is over its size cap', { exit_code: 0 });
+        if (glb === 'missing' || insp === 'missing')
+          return failed('GEOMETRY_FAILED', 'an output is missing', { exit_code: 0 });
+        let raw: unknown;
+        try {
+          raw = JSON.parse(insp.toString('utf8'));
+        } catch {
+          return failed('GEOMETRY_FAILED', 'the inspection report is not JSON', { exit_code: 0 });
+        }
+        const report = InspectionReport.safeParse({
+          executor_id: 'manifold',
+          executor_version: version,
+          ...(typeof raw === 'object' && raw !== null ? raw : {}),
+        });
+        if (!report.success)
+          return failed('GEOMETRY_FAILED', 'the inspection report does not parse', {
+            exit_code: 0,
+          });
+        return {
+          ok: true,
+          exit_code: 0,
+          error_code: null,
+          outputs: { glb: new Uint8Array(glb) },
+          inspection: report.data,
+          metrics,
+        };
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}

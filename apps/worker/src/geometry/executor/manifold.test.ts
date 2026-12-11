@@ -1,0 +1,317 @@
+import { createHash } from 'node:crypto';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  DEFAULT_EXECUTOR_LIMITS,
+  type ExecutorLimits,
+  type GeometryJobInput,
+  type InspectionReport,
+} from '@tatva/contracts';
+import {
+  compilePart,
+  createTsBoxExecutor,
+  MANIFOLD_EXECUTOR_VERSION,
+  MANIFOLD_PACKAGE_VERSION,
+} from '@tatva/design';
+import { afterAll, describe, expect, it } from 'vitest';
+import { parseProgram, partIdOf } from '../child/manifold-child.mjs';
+import { checkGlb } from '../glb-guard';
+import { createManifoldExecutor, manifoldDir, manifoldWasmVerified } from './manifold';
+
+/**
+ * AHS-P02.4: the Manifold runner end to end (a real child process each time). The goldens are the
+ * AHS-P02.3 compiler's own programs (`packages/design/src/plan/parts/__golden__`). The determinism
+ * golden holds quantised numbers (bbox to 0.001 mm, volume to 1 mm3, exact face counts), so it is
+ * the same on an arm64 Mac and on x86 Linux CI; the GLB bytes are compared run to run on one machine.
+ */
+const GOLDEN_DIR = join(__dirname, '../../../../../packages/design/src/plan/parts/__golden__');
+const SUMMARY = join(__dirname, '__golden__', 'manifold-runner.summary.json');
+const programs = readdirSync(GOLDEN_DIR)
+  .filter((f) => f.endsWith('.solid-ops.json'))
+  .sort()
+  .map((f) => ({
+    name: f.replace('.solid-ops.json', ''),
+    text: readFileSync(join(GOLDEN_DIR, f), 'utf8').trim(),
+  }));
+
+const tmpRoot = realpathSync(mkdtempSync(join(tmpdir(), 'geom-runner-')));
+afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }));
+const executor = createManifoldExecutor({ tmpRoot });
+const left = () => readdirSync(tmpRoot);
+
+function jobOf(program: string, limits: Partial<ExecutorLimits> = {}): GeometryJobInput {
+  const parsed = JSON.parse(program) as { parts: { name: string }[] };
+  const name_map: Record<string, string> = {};
+  for (const p of parsed.parts) {
+    const id = partIdOf(p.name);
+    if (id) name_map[id] = id;
+  }
+  return {
+    program,
+    name_map,
+    expected: {},
+    // A generous wall clock unless a test is about the wall clock: the full check runs suites in
+    // parallel on a loaded machine.
+    limits: { ...DEFAULT_EXECUTOR_LIMITS, wall_ms: 15_000, ...limits },
+    want: { png: false, step: false },
+  };
+}
+
+const q = (v: number, step: number) => Math.round(v / step) * step || 0;
+function summary(r: InspectionReport) {
+  return r.parts.map((p) => ({
+    part: p.part_id,
+    bbox: p.bbox_mm.map((c) => c.map((v) => Number(q(v, 0.001).toFixed(3)))),
+    volume: Math.round(p.volume_mm3),
+    faces: p.faces,
+  }));
+}
+
+/** Signed volume of every triangle in the GLB, in glTF units (m3): positive when wound outward. */
+function signedVolume(glb: Uint8Array): number {
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen))) as {
+    meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[];
+    accessors: { bufferView: number; count: number }[];
+    bufferViews: { byteOffset: number; byteLength: number }[];
+  };
+  const bin = 20 + jsonLen + 8;
+  let total = 0;
+  for (const m of json.meshes)
+    for (const p of m.primitives) {
+      const pa = json.accessors[p.attributes.POSITION]!;
+      const ia = json.accessors[p.indices]!;
+      const pv = json.bufferViews[pa.bufferView]!;
+      const iv = json.bufferViews[ia.bufferView]!;
+      const pos = new Float32Array(
+        glb.buffer.slice(
+          glb.byteOffset + bin + pv.byteOffset,
+          glb.byteOffset + bin + pv.byteOffset + pv.byteLength,
+        ),
+      );
+      const idx = new Uint32Array(
+        glb.buffer.slice(
+          glb.byteOffset + bin + iv.byteOffset,
+          glb.byteOffset + bin + iv.byteOffset + iv.byteLength,
+        ),
+      );
+      for (let t = 0; t < idx.length; t += 3) {
+        const [a, b, c] = [idx[t]!, idx[t + 1]!, idx[t + 2]!].map((i) => [
+          pos[3 * i]!,
+          pos[3 * i + 1]!,
+          pos[3 * i + 2]!,
+        ]);
+        total +=
+          (a![0]! * (b![1]! * c![2]! - b![2]! * c![1]!) -
+            a![1]! * (b![0]! * c![2]! - b![2]! * c![0]!) +
+            a![2]! * (b![0]! * c![1]! - b![1]! * c![0]!)) /
+          6;
+      }
+    }
+  return total;
+}
+
+describe('the pinned engine', () => {
+  it('is manifold-3d 4.0.0 with the pinned wasm, Apache-2.0', async () => {
+    const pkg = JSON.parse(readFileSync(join(manifoldDir(), 'package.json'), 'utf8')) as {
+      version: string;
+      license: string;
+    };
+    expect(pkg.version).toBe(MANIFOLD_PACKAGE_VERSION);
+    expect(pkg.license).toBe('Apache-2.0');
+    expect(await manifoldWasmVerified()).toBe(true);
+    expect(executor.version).toBe(MANIFOLD_EXECUTOR_VERSION);
+    expect(await executor.health()).toEqual({ ok: true });
+  });
+});
+
+describe('the runner on the compiler goldens', () => {
+  it('builds every golden program, deterministically, with outward winding', async () => {
+    const got: Record<string, unknown> = {};
+    for (const p of programs) {
+      const r = await executor.evaluate(jobOf(p.text));
+      expect(r.ok, `${p.name}: ${r.error_code} ${r.error_message}`).toBe(true);
+      const glb = r.outputs.glb!;
+      const facts = checkGlb(glb);
+      expect(facts.node_names.sort()).toEqual(Object.keys(jobOf(p.text).name_map).sort());
+      const volume = r.inspection!.parts.reduce((t, x) => t + x.volume_mm3, 0);
+      // GLB in metres: mm3 / 1e9, positive (outward). Float32 positions: within 0.1 per cent.
+      expect(signedVolume(glb) * 1e9).toBeCloseTo(volume, -Math.log10(volume * 1e-3));
+      expect(r.metrics.cpu_ms).not.toBeNull();
+      expect(r.metrics.peak_rss_kb).not.toBeNull();
+      got[p.name] = summary(r.inspection!);
+      const again = await executor.evaluate(jobOf(p.text));
+      expect(createHash('sha256').update(again.outputs.glb!).digest('hex')).toBe(
+        createHash('sha256').update(glb).digest('hex'),
+      );
+    }
+    if (process.env.UPDATE_GOLDEN === '1')
+      writeFileSync(SUMMARY, `${JSON.stringify(got, null, 1)}\n`);
+    // Faces and part names exactly; coordinates within 0.002 mm and volumes within one part in a
+    // million, so a last-digit float difference between machines never fails the golden.
+    type Row = ReturnType<typeof summary>[number];
+    const want = JSON.parse(readFileSync(SUMMARY, 'utf8')) as Record<string, Row[]>;
+    expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort());
+    for (const [name, rows] of Object.entries(got as Record<string, Row[]>)) {
+      const exp = want[name]!;
+      expect(rows.map((r) => [r.part, r.faces])).toEqual(exp.map((r) => [r.part, r.faces]));
+      rows.forEach((r, i) => {
+        r.bbox
+          .flat()
+          .forEach((v, j) => expect(Math.abs(v - exp[i]!.bbox.flat()[j]!)).toBeLessThan(0.002));
+        expect(Math.abs(r.volume - exp[i]!.volume)).toBeLessThanOrEqual(
+          Math.max(1, exp[i]!.volume * 1e-6),
+        );
+      });
+    }
+    expect(left()).toEqual([]);
+  }, 120_000);
+
+  it('agrees with ts-box on a cut-free piece: same boxes and volumes, in frame L', async () => {
+    const params = { overall_width: 1200, overall_depth: 600, table_height: 750 };
+    const m = compilePart({ kind: 'family', family: 'table', params }, 'manifold').job!;
+    const t = compilePart({ kind: 'family', family: 'table', params }, 'ts-box').job!;
+    const a = await executor.evaluate(m);
+    const b = await createTsBoxExecutor().evaluate(t);
+    expect(a.ok && b.ok).toBe(true);
+    const byId = (r: InspectionReport) => Object.fromEntries(r.parts.map((p) => [p.part_id, p]));
+    const am = byId(a.inspection!);
+    const bm = byId(b.inspection!);
+    expect(Object.keys(am).sort()).toEqual(Object.keys(bm).sort());
+    for (const id of Object.keys(am)) {
+      am[id]!.bbox_mm.flat().forEach((v, i) =>
+        expect(v).toBeCloseTo(bm[id]!.bbox_mm.flat()[i]!, 6),
+      );
+      expect(am[id]!.volume_mm3).toBeCloseTo(bm[id]!.volume_mm3, 3);
+      // The promised box of the spec (frame L, integer mm) is what was built.
+      expect(am[id]!.bbox_mm.flat().map((v) => Math.round(v))).toEqual(m.expected[id]!.flat());
+    }
+  });
+});
+
+/** A 2000 x 1000 x 18 plate with a 10 x 10 grid of 30 mm holes (AHS-P01.3 `f_repeat_100_cuts`). */
+function hundredCuts(): string {
+  const ops: unknown[] = [{ op: 'box', min: [0, -1000, 0], max: [2000, 0, 18] }];
+  for (let i = 0; i < 10; i++)
+    for (let j = 0; j < 10; j++) {
+      const x = 100 + 200 * i;
+      const y = -50 - 100 * j;
+      ops.push({
+        op: 'cut_cylinder',
+        axis: 'z',
+        min: [x - 15, y - 15, -11],
+        max: [x + 15, y + 15, 29],
+        segs: 32,
+      });
+    }
+  return JSON.stringify({
+    compiler: 'parts-compiler@1',
+    format: 'tatva-solid-ops@1',
+    frame: 'S',
+    materials: [{ name: 'm1', rgb: [189, 181, 166] }],
+    parts: [{ material: 'm1', name: 'p_plate', ops }],
+    segments: { arc: 8, rail: 32 },
+    units: 'mm',
+  });
+}
+
+describe('limits', () => {
+  it('runs the 100-cut plate inside the default limits', async () => {
+    const r = await executor.evaluate(
+      jobOf(hundredCuts(), { wall_ms: DEFAULT_EXECUTOR_LIMITS.wall_ms }),
+    );
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    const plate = r.inspection!.parts[0]!;
+    // 2000 x 1000 x 18 less 100 holes of a 32-gon of radius 15 (area 32/2 r^2 sin(2 pi / 32)).
+    const hole = 16 * 15 * 15 * Math.sin((2 * Math.PI) / 32) * 18;
+    expect(plate.volume_mm3).toBeCloseTo(2000 * 1000 * 18 - 100 * hole, 0);
+    expect(r.metrics.wall_ms).toBeLessThan(DEFAULT_EXECUTOR_LIMITS.wall_ms);
+  });
+
+  it('stops at the wall clock and leaves no temp directory', async () => {
+    const r = await executor.evaluate(jobOf(hundredCuts(), { wall_ms: 100 }));
+    expect(r.error_code).toBe('TIMED_OUT');
+    expect(left()).toEqual([]);
+  });
+
+  it('refuses a part over the face cap', async () => {
+    const r = await executor.evaluate(jobOf(hundredCuts(), { max_faces_per_part: 12 }));
+    expect(r.error_code).toBe('LIMIT_EXCEEDED');
+    expect(left()).toEqual([]);
+  });
+
+  it('stops when the job is cancelled', async () => {
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 50);
+    const r = await executor.evaluate(jobOf(hundredCuts()), ac.signal);
+    expect(r.error_code).toBe('CANCELLED');
+    expect(left()).toEqual([]);
+  });
+});
+
+describe('malformed programs are refused', () => {
+  const base = JSON.parse(programs.find((p) => p.name.startsWith('table'))!.text) as Record<
+    string,
+    unknown
+  > & { parts: Record<string, unknown>[] };
+  const bad: Array<[string, unknown]> = [
+    ['an extra top-level key', { ...base, script: 'require("child_process")' }],
+    ['another format', { ...base, format: 'sculta@1' }],
+    [
+      'a fractional number',
+      {
+        ...base,
+        parts: [{ ...base.parts[0], ops: [{ op: 'box', min: [0, 0, 0.5], max: [1, 1, 1] }] }],
+      },
+    ],
+    ['an unknown op', { ...base, parts: [{ ...base.parts[0], ops: [{ op: 'eval', code: '1' }] }] }],
+    [
+      'an op with an extra key',
+      {
+        ...base,
+        parts: [
+          { ...base.parts[0], ops: [{ op: 'box', min: [0, 0, 0], max: [1, 1, 1], uri: 'x' }] },
+        ],
+      },
+    ],
+    [
+      'a name that is not an engine name',
+      { ...base, parts: [{ ...base.parts[0], name: '../etc' }] },
+    ],
+    ['an unlisted material', { ...base, parts: [{ ...base.parts[0], material: 'm9' }] }],
+    [
+      'a coordinate past 100 m',
+      {
+        ...base,
+        parts: [{ ...base.parts[0], ops: [{ op: 'box', min: [0, 0, 0], max: [100_001, 1, 1] }] }],
+      },
+    ],
+  ];
+  it.each(bad)('refuses %s in the parser', (_why, program) => {
+    expect(() => parseProgram(JSON.stringify(program))).toThrow();
+  });
+
+  it('refuses it in the child too, with exit code 2 and no outputs', async () => {
+    const r = await executor.evaluate(jobOf(JSON.stringify(bad[0]![1])));
+    expect(r).toMatchObject({ ok: false, exit_code: 2, error_code: 'GEOMETRY_FAILED' });
+    expect(r.outputs).toEqual({});
+    expect(left()).toEqual([]);
+  });
+
+  it('refuses a PNG or STEP request (Manifold writes a GLB and a report only)', async () => {
+    const r = await executor.evaluate({
+      ...jobOf(programs[0]!.text),
+      want: { png: true, step: false },
+    });
+    expect(r.error_code).toBe('GEOMETRY_FAILED');
+  });
+});

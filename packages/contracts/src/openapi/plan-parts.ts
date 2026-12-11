@@ -1,5 +1,15 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { ApplyPartCommands, ApplyPartCommandsResult, PartsQuery, PartsView } from '../plan-parts';
+import {
+  ApplyPartCommands,
+  ApplyPartCommandsResult,
+  GeometryJob,
+  GeometryJobList,
+  GeometryJobRequest,
+  GeometryJobsQuery,
+  PartPreviewQuery,
+  PartsQuery,
+  PartsView,
+} from '../plan-parts';
 import { z } from '../zod';
 
 interface Helpers {
@@ -56,6 +66,83 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       422: error(
         'PART_SPEC_INVALID (details `{ rule, param }`; adding, resizing or removing a piece answers rule `part.route_placement`; a part size with no single driving param answers `part.no_driving_param`)',
       ),
+      ...common,
+    },
+  });
+
+  // AHS-P02.4: geometry previews (behind `part_model`).
+  const job = registry.register('GeometryJob', GeometryJob);
+  const jid = z.object({ id: z.uuid(), jid: z.uuid() });
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/geometry-jobs',
+    operationId: 'createPlanGeometryJob',
+    summary:
+      "Build the 3D preview of one piece's stored part spec at a version (202 queued; 200 when a built preview of the same spec answers). The body never carries a spec or a program",
+    tags,
+    security: session,
+    request: { params: id, body: { required: true, ...json(GeometryJobRequest) } },
+    responses: {
+      200: ok('A built preview of the same spec', job),
+      202: ok('Queued, or attached to a run already queued', job),
+      400: error('VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter, unless this piece already has the preview)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/geometry-jobs',
+    operationId: 'listPlanGeometryJobs',
+    summary: "A plan's geometry jobs, newest first, 20 a page (any reader)",
+    tags,
+    security: session,
+    request: { params: id, query: GeometryJobsQuery },
+    responses: {
+      200: ok('One page', GeometryJobList),
+      400: error('VALIDATION_FAILED (a cursor that does not parse)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/geometry-jobs/{jid}',
+    operationId: 'getPlanGeometryJob',
+    summary: 'One geometry job (poll target, any reader)',
+    tags,
+    security: session,
+    request: { params: jid },
+    responses: { 200: ok('The job', job), ...common },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/plans/{id}/geometry-jobs/{jid}',
+    operationId: 'cancelPlanGeometryJob',
+    summary: 'Ask the worker to stop a queued or running job (owner or editor)',
+    tags,
+    security: session,
+    request: { params: jid },
+    responses: {
+      202: ok('The cancel is requested', job),
+      403: error('FORBIDDEN (a viewer or commenter)'),
+      409: error('AI_RUN_NOT_CANCELLABLE (the job has ended)'),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/parts/{objectId}/preview.glb',
+    operationId: 'getPlanPartPreview',
+    summary:
+      'The newest built 3D preview (GLB) of one piece at a version: a 302 to a 5-minute signed link (any reader)',
+    tags,
+    security: session,
+    request: {
+      params: z.object({ id: z.uuid(), objectId: z.string().regex(/^[a-z0-9_-]{1,40}$/) }),
+      query: PartPreviewQuery,
+    },
+    responses: {
+      302: { description: 'Redirect to a 5-minute signed link to the GLB' },
       ...common,
     },
   });

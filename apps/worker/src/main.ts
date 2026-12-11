@@ -134,6 +134,8 @@ import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio'
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
+import { createWorkerExecutors } from './geometry/executor/registry';
+import { runGeomEval } from './geometry/geom-eval';
 import {
   AI_QUALITY_CHECK_JOB,
   AI_OUTPUT_MODERATION_BACKFILL_JOB,
@@ -144,6 +146,8 @@ import {
   AI_TAG_SUGGEST_JOB,
   AI_USAGE_RESET_JOB,
   BOARD_EXPORT_JOB,
+  GEOM_EVAL_JOB,
+  type GeomEvalData,
   CANVAS_EXPORT_JOB,
   CANVAS_EXPORT_QUEUE,
   CANVAS_EXPORT_SWEEP_JOB,
@@ -665,12 +669,16 @@ async function main(): Promise<void> {
       log.warn({ run_id: runId, err: { type: (err as Error).name } }, 'j43 not queued');
     }
   };
+  // AHS-P02.4: geometry executors (Manifold in a sandboxed child process; `fake` never outside
+  // local and test). Nothing queues `geom-eval` while `features.part_model` is off.
+  const geometryExecutors = createWorkerExecutors(env.APP_ENV);
   const ai = new Worker<
     | AiRunData
     | AiRetentionData
     | AiTagSuggestData
     | AiQualityCheckData
     | AiOutputModerationBackfillData
+    | GeomEvalData
   >(
     AI_QUEUE,
     async (job, token) => {
@@ -734,6 +742,21 @@ async function main(): Promise<void> {
         const result = await runAiUsageReset(db.sql);
         log.info({ job: job.name, ...result }, 'ai usage reset done');
         return result;
+      }
+      if (job.name === GEOM_EVAL_JOB) {
+        return runGeomEval(
+          {
+            sql: db.sql,
+            storage,
+            executors: geometryExecutors,
+            log,
+            delay: async (ms: number): Promise<never> => {
+              await job.moveToDelayed(Date.now() + ms, token);
+              throw new DelayedError();
+            },
+          },
+          job.data,
+        );
       }
       if (job.name === AI_TAG_SUGGEST_JOB) {
         const { fileId } = job.data as AiTagSuggestData;

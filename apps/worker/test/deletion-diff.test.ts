@@ -454,6 +454,11 @@ async function seedEverything(): Promise<void> {
                    (${otherPlan!.id}, 2, '{}'::jsonb, '[]'::jsonb, 0, 0, 'user_edited', ${erased})`;
   await sql`INSERT INTO plan_members (plan_id, user_id, role, status, invited_by)
             VALUES (${otherPlan!.id}, ${erased}, 'editor', 'active', ${other})`;
+  // AHS-P02.4 (0129): a geometry preview the person asked for on the other member's plan.
+  await sql`INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, spec_hash,
+                                       executor_id, executor_version, compiler_version, limits)
+            VALUES (${otherPlan!.id}, 2, 'table_1', ${erased}, ${hex64()}, 'manifold', 'v1',
+                    'parts-compiler@1', '{}'::jsonb)`;
   await sql`INSERT INTO plan_members (plan_id, invited_phone_hash, invited_phone_last4, role, invited_by)
             VALUES (${plan!.id}, ${hex64()}, '1234', 'viewer', ${erased})`;
   await sql`INSERT INTO plan_shares (plan_id, kind, token_hash, created_by)

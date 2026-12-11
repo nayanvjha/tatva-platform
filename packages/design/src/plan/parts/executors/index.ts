@@ -5,14 +5,16 @@ import { createTsBoxExecutor } from './ts-box';
 
 export * from './box-glb';
 export * from './fake';
+export * from './manifold-version';
 export * from './ts-box';
 
 export type GeometryEnv = 'local' | 'test' | 'staging' | 'production';
 
 /**
- * The executor registry for AHS-P02.1. Only `ts-box` and `fake` exist yet. The `manifold` back end
- * (D-AHS-02, recorded 11 Dec 2026) compiles programs since AHS-P02.3 (`../backends/manifold.ts`);
- * its executor arrives with the runner in AHS-P02.4. `sculta-cli` is not adopted.
+ * The in-process executor registry (AHS-P02.1): `ts-box` and `fake`. The `manifold` executor
+ * (D-AHS-02, recorded 11 Dec 2026) runs a child process, so it lives in the worker
+ * (`apps/worker/src/geometry`, AHS-P02.4); only its version is here (`manifold-version.ts`).
+ * `sculta-cli` is not adopted.
  */
 export function createGeometryExecutor(
   id: GeometryExecutorId,
