@@ -176,6 +176,11 @@ export const chairFamily: FamilyGenerator<ChairParams> = {
   frontSwing: () => noFrontSwing('doc 21 section 8: chair pull-back to be sourced'),
   // AHS-P02.8: the legs carry the seat; the posts stand on it and the rail spans their tops. A
   // declared contact is geometry only, never a claim the joint holds.
+  // AHS-P04.6 (AS-04): a chair@1 is a seat (role top) on four legs; the back posts are legs too.
+  requires: [
+    { role: 'top', min: 1 },
+    { role: 'leg', min: 4 },
+  ],
   joins: [
     { a: '^leg_[bf][lr]$', b: '^seat$', kind: 'contact', load_path: true },
     { a: '^post_[lr]$', b: '^seat$', kind: 'contact', load_path: true },

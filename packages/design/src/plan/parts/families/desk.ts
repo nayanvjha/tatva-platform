@@ -378,6 +378,11 @@ export const deskFamily: FamilyGenerator<DeskParams> = {
   contains: { front: 'error' },
   drives: DESK_DRIVES,
   frontSwing,
+  // AHS-P04.6 (AS-04): a desk@1 is a top on two end panels.
+  requires: [
+    { role: 'top', min: 1 },
+    { role: 'side', min: 2 },
+  ],
   // AHS-P02.8: the end and pedestal panels carry the top, the return top rests on its end panel
   // and meets the main top along its back edge. Drawer fronts and boxes hang on runners the
   // spec does not model, so they declare no contact.

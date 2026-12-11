@@ -8,7 +8,7 @@ import { CABINET_FIGURES, MODULE_LIBRARY } from '../../../modules/library';
 import { moduleSolidParts } from '../cabinet';
 import { CABINET_JOINS } from '../cabinet-geometry';
 import { finding } from '../errors';
-import type { FamilyGenerator, ParamDrive } from './types';
+import type { FamilyGenerator, FrontSwing, ParamDrive } from './types';
 
 /**
  * AHS-P04.4: `free_cabinet@1`, a free-standing cabinet (doc 21 section 3.4: "free-standing
@@ -161,6 +161,29 @@ const DRIVES: Readonly<Record<string, readonly ParamDrive[]>> = {
   ],
 };
 
+/**
+ * AHS-P04.6 (doc 21 section 8, AS-08): a hinged door sweeps a quarter circle as wide as its leaf, so
+ * the room needed in front is the widest door's width. A Tatva assumption (estimate), not a sourced
+ * clearance; the room designer's WRD-01 figure is unchanged and still applies through the plan.
+ */
+function frontSwing(c: FreeCabinetParams): FrontSwing {
+  const doors = parts(c).filter((p) => p.role === 'door');
+  const widest = Math.max(
+    0,
+    ...doors.map((d) => {
+      const box = d.ops[0];
+      // The leaf is its larger plan extent; the smaller is its thickness.
+      return box?.op === 'box' ? Math.max(box.size[0], box.size[1]) : 0;
+    }),
+  );
+  return {
+    mm: widest,
+    basis:
+      'doc 21 section 8: a hinged door sweeps its own width (the widest leaf; Tatva assumption, estimate)',
+    findings: [],
+  };
+}
+
 export const freeCabinetFamily: FamilyGenerator<FreeCabinetParams> = {
   family: 'free_cabinet',
   version: 'free_cabinet@1',
@@ -169,6 +192,12 @@ export const freeCabinetFamily: FamilyGenerator<FreeCabinetParams> = {
   parts,
   contains: { shelf: 'error' },
   drives: DRIVES,
+  // AHS-P04.6 (AS-04): a bottom and two sides make the carcass (the rails close the top).
+  requires: [
+    { role: 'bottom', min: 1 },
+    { role: 'side', min: 2 },
+  ],
+  frontSwing,
   // AHS-P04.2: the run cabinet's own contacts (the part ids are the same), closing the AHS-P02.8
   // gap where free_cabinet declared none.
   joins: CABINET_JOINS,

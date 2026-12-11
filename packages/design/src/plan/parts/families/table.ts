@@ -289,6 +289,11 @@ export const tableFamily: FamilyGenerator<TableParams> = {
   // AHS-P04.1: a table has no doors; chair pull-back is not sourced, so nothing is added.
   frontSwing: () => noFrontSwing('doc 21 section 8: chair pull-back to be sourced'),
   // AHS-P02.8: each leg carries the top (a load path); the drawer hangs under the top.
+  // AHS-P04.6 (AS-04): a table@1 is a top on four legs.
+  requires: [
+    { role: 'top', min: 1 },
+    { role: 'leg', min: 4 },
+  ],
   joins: [
     { a: '^leg_(bl|br|fl|fr)$', b: '^top$', kind: 'contact', load_path: true },
     { a: '^drawer$', b: '^top$', kind: 'contact' },

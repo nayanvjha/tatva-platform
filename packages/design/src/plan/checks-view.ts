@@ -829,10 +829,46 @@ function inspectionSentence(f: PartFinding, a: string, b: string): string {
   }
 }
 
+/**
+ * AHS-P04.6: the assembly rules (AS-01 to AS-07 on the parts list, AS-08 in the room), from the
+ * computed numbers. AS-07 and AS-08 are proposals and estimates, so they say so.
+ */
+function assemblySentence(f: PartFinding, a: string, b: string): string {
+  const m = f.measured;
+  const len = (v: number | null) => (v === null ? 'some distance' : partLength(v));
+  switch (f.rule_id) {
+    case 'AS-01':
+      return `${a} and ${b} overlap by ${m === null ? 'some amount' : pieceVolume(m)} in the parts list.`;
+    case 'AS-02':
+      return m !== null && f.allowed !== null && m <= f.allowed
+        ? `${a} meets ${b} only at an edge or a corner, not along a face.`
+        : `${a} should rest on ${b} but the parts list puts it ${len(m)} away.`;
+    case 'AS-03':
+      return `${a} does not touch the rest of the piece.`;
+    case 'AS-04':
+      return f.part_id
+        ? `${a} is a drawer front with no drawer box behind it.`
+        : `This piece is missing parts it needs${m !== null && f.allowed !== null ? ` (it has ${m} of the ${f.allowed} it needs)` : ''}.`;
+    case 'AS-05':
+      return `${a} runs ${len(m)} past the cabinet it slides into.`;
+    case 'AS-06':
+      return `${a} sits ${len(m)} outside the cabinet that holds it.`;
+    case 'AS-07':
+      return `${a} is ${len(m)} wide. A door this wide usually takes one more hinge, so ask a professional (650 mm is a proposed figure).`;
+    case 'AS-08':
+      return `The drawers or doors need about ${len(f.allowed)} in front to open; ${len(m)} is clear (an estimate).`;
+    default:
+      return PART_SPEC_FALLBACK;
+  }
+}
+
+const ASSEMBLY_RULE = /^AS-0[1-8]$/;
+
 /** One part finding as a plain sentence. Part names come from `name`; no engine text is copied. */
 export function partFindingSentence(f: PartFinding, name: PartNamer): string {
   const a = f.part_id ? name(f.part_id) : 'This piece';
   const b = f.other_part_id ? name(f.other_part_id) : 'another part';
+  if (ASSEMBLY_RULE.test(f.rule_id)) return assemblySentence(f, a, b);
   if (f.layer === 1) {
     const w =
       (f.severity === 'error' ? undefined : PART_SPEC_WARNING_WORDS[f.rule_id]) ??
