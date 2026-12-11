@@ -21,7 +21,7 @@ import {
 import { GEOM_EVAL_JOB, GEOM_EXPORT_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AI_JOBS, EXPORT_JOBS, STORAGE } from '../src/infra/infra.module';
 import { conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
@@ -716,6 +716,11 @@ describe('job lifecycle switches at enqueue (AHS-P02.9)', () => {
 });
 
 describe('piece exports (AHS-P03.5)', () => {
+  // The owner has spent most of the per-minute plan write budget in the suites above.
+  beforeEach(async () => {
+    await h.valkey.flushdb();
+  });
+
   const ask = (token: string, planId: string, kind: 'part_glb' | 'step_draft', version = 2) =>
     request(server())
       .post(`/api/v1/plans/${planId}/exports/part`)

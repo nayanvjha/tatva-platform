@@ -186,6 +186,8 @@ describe('migrations', () => {
       '0130',
       // AHS-P02.8 uses its reserved 0137 (0131 to 0136 were reserved by other parts and not used).
       '0137',
+      // AHS-P03.5 uses its reserved 0139 (0131 to 0138 belong to steps built in parallel).
+      '0139',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
