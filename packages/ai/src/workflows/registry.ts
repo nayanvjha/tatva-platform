@@ -2,7 +2,8 @@ import type { AiCapability } from '@tatva/contracts';
 import type { WorkflowDefinition, WorkflowId, WorkflowStep } from './types';
 
 /**
- * AI3-05: the six Tatva workflows (AI3-07 adds three "Start from an idea" workflows) (TATVA-AI-3-IMPLEMENTATION-PROMPTS.md, AI3-05). Steps run in the
+ * AI3-05: the six Tatva workflows (AI3-07 adds three "Start from an idea" workflows, AHS-P02.6 the
+ * two part model workflows) (TATVA-AI-3-IMPLEMENTATION-PROMPTS.md, AI3-05). Steps run in the
  * order listed. Capabilities named here exist today (AI3-09 added `furniture_spec` to the
  * furniture spec step).
  *
@@ -44,6 +45,37 @@ function ideaSteps(): readonly WorkflowStep[] {
       produces: 'concept_image',
     },
     { id: 'review', executor: 'human', optional: false, produces: 'review_decision' },
+  ];
+}
+
+/**
+ * AHS-P02.6: the three engine steps of a part model, in order (doc 18 section 8). The executor runs
+ * them through a closed tool map (`ENGINE_TOOLS` in `run-steps.ts`); `part_checks` is
+ * `validatePlan` plus the part-spec checks until AHS-P02.8 adds the full checks.
+ */
+function partEngineSteps(): readonly WorkflowStep[] {
+  return [
+    {
+      id: 'compile',
+      executor: 'engine',
+      tool: 'compile_part_spec',
+      optional: false,
+      produces: 'geometry_program',
+    },
+    {
+      id: 'preview',
+      executor: 'engine',
+      tool: 'geom_eval',
+      optional: false,
+      produces: 'preview_artefacts',
+    },
+    {
+      id: 'checks',
+      executor: 'engine',
+      tool: 'part_checks',
+      optional: false,
+      produces: 'check_report',
+    },
   ];
 }
 
@@ -280,6 +312,33 @@ export const WORKFLOWS: Readonly<Record<WorkflowId, WorkflowDefinition>> = {
     domains: ['exterior', 'architecture', 'materials'],
     knowledgeKinds: DESIGN_KINDS,
     steps: ideaSteps(),
+  },
+  // AHS-P02.6. The proposal step is filled by the `part_model` run of AHS-P02.7 part B (its output
+  // is stored on that run); this executor never calls a model, it reads the stored proposal.
+  furniture_model_edit: {
+    id: 'furniture_model_edit',
+    title: 'Model or change a piece of furniture',
+    domains: ['furniture', 'materials', 'manufacturing', 'engineering'],
+    knowledgeKinds: [...DESIGN_KINDS, 'furniture_size'],
+    steps: [
+      {
+        id: 'proposal',
+        executor: 'claude',
+        capability: 'part_model',
+        optional: false,
+        produces: 'part_spec_proposal',
+      },
+      ...partEngineSteps(),
+      { id: 'approve', executor: 'human', optional: false, produces: 'approval' },
+    ],
+  },
+  // AHS-P02.6: a stored piece's preview and checks; no model step and no human step.
+  geometry_preview: {
+    id: 'geometry_preview',
+    title: 'Preview a piece of furniture in 3D',
+    domains: ['furniture', 'engineering'],
+    knowledgeKinds: [],
+    steps: partEngineSteps(),
   },
 };
 

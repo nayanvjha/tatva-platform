@@ -249,6 +249,7 @@
                   "PANELS_INVALID",
                   "PART_SPEC_INVALID",
                   "GEOMETRY_FAILED",
+                  "PART_PROPOSAL_EXPIRED",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -153888,6 +153889,708 @@
           },
           "422": {
             "description": "PART_SPEC_INVALID (details `{ rule, param }`; adding, resizing or removing a piece answers rule `part.route_placement`; a part size with no single driving param answers `part.no_driving_param`)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/parts/proposals/{pid}/approve": {
+      "post": {
+        "operationId": "approvePlanPartProposal",
+        "summary": "Accept the caller's own Tatva AI part proposal as one new plan version (owner or editor; Idempotency-Key required). Recorded on the run, never as a formal approval",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "pid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "base_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "validation_record_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "maxItems": 50
+                    },
+                    "diff": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part_id": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "removed",
+                              "changed"
+                            ]
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z_]{1,40}$"
+                            },
+                            "maxItems": 12
+                          },
+                          "bbox_before": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "min": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              },
+                              "max": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "min",
+                              "max"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bbox_after": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "min": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              },
+                              "max": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "min",
+                              "max"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "params_changed": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z_]{1,40}$"
+                            },
+                            "maxItems": 40
+                          },
+                          "finish_before": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "finish_after": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "part_id",
+                          "change",
+                          "fields",
+                          "bbox_before",
+                          "bbox_after",
+                          "params_changed",
+                          "finish_before",
+                          "finish_after"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 240
+                    },
+                    "piece": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "object_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "envelope_before": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            }
+                          ]
+                        },
+                        "envelope_after": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            }
+                          ]
+                        },
+                        "at_before": {
+                          "type": "object",
+                          "properties": {
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            }
+                          },
+                          "required": [
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "at_after": {
+                          "type": "object",
+                          "properties": {
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            }
+                          },
+                          "required": [
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "spec_changed": {
+                          "type": "boolean"
+                        },
+                        "footprint_changed": {
+                          "type": "boolean"
+                        },
+                        "clearance_shortfall": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object_id",
+                        "envelope_before",
+                        "envelope_after",
+                        "at_before",
+                        "at_after",
+                        "spec_changed",
+                        "footprint_changed",
+                        "clearance_shortfall"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "validation_record_ids",
+                    "diff",
+                    "piece"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PART_SPEC_INVALID (details `{ rule, param }`)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans/{id}/parts/proposals/{pid}/reject": {
+      "post": {
+        "operationId": "rejectPlanPartProposal",
+        "summary": "Turn down the caller's own Tatva AI part proposal, with an optional reason kept for evaluation (owner or editor)",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "pid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a viewer or commenter of the plan)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PART_PROPOSAL_EXPIRED (already reviewed)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

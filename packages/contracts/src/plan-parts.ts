@@ -7,7 +7,7 @@ import { PartFamily, PartId, PartSpec, PartSpecParams, PlanId } from './plan';
  * `PlanFurniture` in `plan.ts` and is never redefined here. AHS-P02.5 serves the read and the
  * person's own edit (`GET /plans/{id}/parts`, `POST /plans/{id}/parts/apply`) behind the
  * `part_model` switch (404 while off). AHS-P02.4 serves the geometry job shapes
- * (`/plans/{id}/geometry-jobs`); the proposal shapes have no route yet.
+ * (`/plans/{id}/geometry-jobs`). AHS-P02.6 serves approve and reject of a stored proposal.
  */
 
 /**
@@ -102,6 +102,21 @@ export const PartSpecProposal = z
   })
   .strict();
 export type PartSpecProposal = z.infer<typeof PartSpecProposal>;
+
+/**
+ * AHS-P02.6: `POST /plans/{id}/parts/proposals/{pid}/approve` (`Idempotency-Key` required). The
+ * proposal is read from its run on the server; the body names only the version it was shown on.
+ * The answer is `ApplyPartCommandsResult` (the new version). Acceptance is recorded on the run and
+ * the version, never in `approvals` (D-AHS-13).
+ */
+export const ApprovePartProposal = z.object({ base_version: z.number().int().min(1) }).strict();
+export type ApprovePartProposal = z.infer<typeof ApprovePartProposal>;
+
+/** AHS-P02.6: `POST /plans/{id}/parts/proposals/{pid}/reject` (204). Kept for AHS-P10.3. */
+export const RejectPartProposal = z
+  .object({ reason: z.string().trim().max(200).nullable() })
+  .strict();
+export type RejectPartProposal = z.infer<typeof RejectPartProposal>;
 
 export const GeometryJobStatus = z.enum(['queued', 'running', 'done', 'failed', 'cancelled']);
 export type GeometryJobStatus = z.infer<typeof GeometryJobStatus>;
