@@ -155,6 +155,9 @@ describe('chat model', () => {
       kind: 'paused',
       text: 'Paused for now. Please try again later.',
     });
+    // A 503 that is not AI_DISABLED (a plain server error) is still the generic send-failed
+    // banner, not "paused" with made-up words.
+    expect(chatRefusalOf(fail(503, 'SERVICE_UNAVAILABLE'))).toEqual({ kind: 'failed' });
   });
 
   // RR-6: the original photo has no number, so after one design the next edit is version 2.
@@ -339,6 +342,23 @@ describe('ChatPanel', () => {
     await flush();
     expect(screen.getByTestId('ws-chat-not-set-up')).toBeTruthy();
     expect(screen.getByTestId('ws-chat-input').props.value).toBe('warmer light');
+  });
+
+  it('MVP-T46 follow-up: paused (not "not set up") keeps the box open, and Try again resends', async () => {
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce(fail(503, 'AI_DISABLED', { reason: 'provider_unavailable' }))
+      .mockResolvedValueOnce(ok(answer('warmer light')));
+    render(<Harness start={project()} send={send} />);
+    fireEvent.changeText(screen.getByTestId('ws-chat-input'), 'warmer light');
+    fireEvent.press(screen.getByTestId('ws-chat-send'));
+    await flush();
+    expect(screen.getByTestId('ws-chat-paused')).toHaveTextContent(/Tatva AI can't be reached/);
+    expect(screen.queryByTestId('ws-chat-not-set-up')).toBeNull();
+    expect(screen.getByTestId('ws-chat-input').props.editable).toBe(true);
+    fireEvent.press(screen.getByTestId('ws-chat-retry'));
+    await flush();
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('limit reached: the line with the reset date and Send off', async () => {
