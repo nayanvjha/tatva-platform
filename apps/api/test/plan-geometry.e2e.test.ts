@@ -33,6 +33,10 @@ import { bearer } from './member';
  *
  * AHS-P03.4: the plan GLB export uses a finished build of the piece's current spec, and draws the
  * box with "Updating 3D" or "3D check failed" otherwise; with the switch off it never looks.
+ *
+ * AHS-P02.9: these cases run with `geometry.executor_enabled` on (Manifold rows), as before the
+ * switch existed; seed 129 leaves it off. The last block covers the switch itself, the kill
+ * switch, the pauses and the envelope at enqueue.
  */
 let h: Harness;
 let k: ReturnType<typeof conversationKit>;
@@ -48,6 +52,11 @@ function fails(res: request.Response, status: number, code: string) {
 }
 const setSwitch = (key: string, value: object) =>
   h.db.sql`UPDATE settings SET value = value || ${JSON.stringify(value)}::jsonb WHERE key = ${key}`;
+/** Writes a whole settings value (a boolean, a list or a number), adding the row if absent. */
+const setValue = (key: string, value: unknown) =>
+  h.db.sql`INSERT INTO settings (key, value, description)
+           VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
 
 function scene(): PlanScene {
   const p = applyPlanCommands(createBlankPlan('Dining flat'), [
@@ -179,6 +188,9 @@ beforeAll(async () => {
   k = conversationKit(h, '98135');
   queue = h.app.get<Queue>(AI_JOBS);
   await setSwitch('features.plan_studio', { enabled: true });
+  await setValue('geometry.executor_enabled', true);
+  // AHS-P02.9 adds cases: room above the L-PLAN bucket (60 a minute) for this file's requests.
+  await setSwitch('limits.rate', { design_write_per_min: 600 });
   owner = await k.homeowner('Asha Rao', 'homeowner');
   viewer = await k.homeowner('Kabir Shah', 'homeowner');
   stranger = await k.homeowner('Ravi Kumar', 'homeowner');
@@ -582,5 +594,121 @@ describe('Tatva AI proposal previews (AHS-P02.7)', () => {
       SELECT count(*)::int AS n FROM geometry_jobs WHERE run_id = ${pid}`;
     expect(n!.n).toBe(0);
     expect(await geomJobs()).toEqual([]);
+  });
+});
+
+describe('job lifecycle switches at enqueue (AHS-P02.9)', () => {
+  const executorOf = async (jobId: string) =>
+    (
+      await h.db.sql<{ executor_id: string }[]>`
+        SELECT executor_id FROM geometry_jobs WHERE id = ${jobId}`
+    )[0]!.executor_id;
+  const count = async (planId: string) =>
+    (
+      await h.db.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM geometry_jobs WHERE plan_id = ${planId}`
+    )[0]!.n;
+
+  it('builds with ts-box, labelled simplified, while geometry.executor_enabled is off', async () => {
+    const id = await plan(545);
+    await setValue('geometry.executor_enabled', false);
+    try {
+      const simple = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+      expect(simple.simplified).toBe(true);
+      expect(await executorOf(simple.job_id)).toBe('ts-box');
+      await queue.drain(true);
+    } finally {
+      await setValue('geometry.executor_enabled', true);
+    }
+    // The executor is part of the artefact: a ts-box row never answers for Manifold.
+    const full = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    expect(full.simplified).toBe(false);
+    expect(await executorOf(full.job_id)).toBe('manifold');
+    await queue.drain(true);
+  });
+
+  it('refuses a new run with the kill switch on, and still answers a built preview', async () => {
+    const id = await plan(535);
+    const queued = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    await queue.drain(true);
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                         scan_status, exif_stripped, moderation_status, upload_completed_at)
+      VALUES (${owner.userId}, 'geometry_preview', 'private', ${`geom/test/${queued.spec_hash}/k.glb`},
+              'model/gltf-binary', 100, ${'0'.repeat(64)}, 'clean', true, 'not_applicable', now())
+      RETURNING id`;
+    await h.db
+      .sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${f!.id}, finished_at = now()
+                   WHERE id = ${queued.job_id}`;
+    const other = await plan(525);
+    await setValue('ai.kill_switch', true);
+    try {
+      const res = await post(owner.token, other);
+      fails(res, 503, 'AI_DISABLED');
+      expect(errorOf(res.body)).toMatchObject({ details: { reason: 'paused' } });
+      expect(await count(other)).toBe(0);
+      expect(await geomJobs()).toEqual([]);
+      // Nothing new runs for a built preview, so it is still answered.
+      expect(GeometryJob.parse((await post(owner.token, id).expect(200)).body).job_id).toBe(
+        queued.job_id,
+      );
+    } finally {
+      await setValue('ai.kill_switch', false);
+    }
+  });
+
+  it('refuses a new run while geom_eval is paused, not while another capability is', async () => {
+    const id = await plan(515);
+    await setValue('ai.paused_capabilities', ['geom_eval']);
+    try {
+      const res = await post(owner.token, id);
+      fails(res, 503, 'AI_DISABLED');
+      expect(errorOf(res.body)).toMatchObject({ details: { reason: 'capability_paused' } });
+      expect(await count(id)).toBe(0);
+      await setValue('ai.paused_capabilities', ['room_redesign']);
+      await post(owner.token, id).expect(202);
+      await queue.drain(true);
+    } finally {
+      await setValue('ai.paused_capabilities', []);
+    }
+  });
+
+  it("pauses a Tatva AI proposal's preview with part_model, never the piece's own", async () => {
+    const id = await plan(505);
+    const pid = await proposal(id, 495);
+    await setValue('ai.paused_capabilities', ['part_model']);
+    try {
+      const res = await post(owner.token, id, {
+        version: 2,
+        object_id: 'table_1',
+        proposal_id: pid,
+      });
+      fails(res, 503, 'AI_DISABLED');
+      expect(errorOf(res.body)).toMatchObject({ details: { reason: 'capability_paused' } });
+      await post(owner.token, id).expect(202);
+      await queue.drain(true);
+    } finally {
+      await setValue('ai.paused_capabilities', []);
+    }
+  });
+
+  it('refuses a new run once the monthly envelope is reached', async () => {
+    const id = await plan(485);
+    const [was] = await h.db.sql<{ value: unknown }[]>`
+      SELECT value FROM settings WHERE key = 'ai.envelope_paise_month'`;
+    await setValue('ai.envelope_paise_month', 0);
+    try {
+      const res = await post(owner.token, id);
+      fails(res, 503, 'AI_DISABLED');
+      expect(errorOf(res.body)).toMatchObject({ details: { reason: 'paused' } });
+      expect(await count(id)).toBe(0);
+    } finally {
+      if (was)
+        await setValue(
+          'ai.envelope_paise_month',
+          typeof was.value === 'string' ? JSON.parse(was.value) : was.value,
+        );
+      else await h.db.sql`DELETE FROM settings WHERE key = 'ai.envelope_paise_month'`;
+    }
   });
 });

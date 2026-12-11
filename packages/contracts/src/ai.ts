@@ -81,6 +81,15 @@ export const AiCapability = z.enum([
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
+/**
+ * AHS-P02.9: the names `ai.paused_capabilities` and `ai.timeouts_ms` accept. Every Tatva AI
+ * capability, plus `geom_eval`, the geometry preview job (AHS-P02.4). `geom_eval` is not a
+ * capability: it makes no provider call and has no `ai_runs` row of its own, so it stays out of
+ * `AiCapability` (and the database enum).
+ */
+export const AiPauseTarget = z.enum([...AiCapability.options, 'geom_eval']);
+export type AiPauseTarget = z.infer<typeof AiPauseTarget>;
+
 /** The four homeowner capabilities OD-02 recommends; the professional three are reserved (A10). */
 export const AiCapabilityLive = z.enum([
   'room_analysis',
@@ -430,7 +439,7 @@ export const AdminAiSettings = z
   .object({
     kill_switch: z.boolean().optional(),
     /** DS-042 (D-DS-206): room for every capability, so staff can pause all of them. */
-    paused_capabilities: z.array(AiCapability).max(AiCapability.options.length).optional(),
+    paused_capabilities: z.array(AiPauseTarget).max(AiPauseTarget.options.length).optional(),
     envelope_paise_month: z.number().int().min(0).nullable().optional(),
     /**
      * ARD 13 (D-ARD-20): per-capability route changes, merged into `ai.routes` (capabilities not
@@ -469,7 +478,7 @@ export type AdminAiAdapterState = z.infer<typeof AdminAiAdapterState>;
 export const AdminAiSettingsView = z
   .object({
     kill_switch: z.boolean(),
-    paused_capabilities: z.array(AiCapability),
+    paused_capabilities: z.array(AiPauseTarget),
     envelope_paise_month: z.number().int().nullable(),
     month_spend_paise: z.number().int().min(0),
     // Declared further down (provider port section); read lazily.
@@ -1069,7 +1078,7 @@ export type AiLimitsSetting = z.infer<typeof AiLimitsSetting>;
 
 export const AiEnvelopeSetting = z.number().int().min(0);
 export const AiKillSwitchSetting = z.boolean();
-export const AiPausedCapabilitiesSetting = z.array(AiCapability);
+export const AiPausedCapabilitiesSetting = z.array(AiPauseTarget);
 export const AiProvidersSetting = z.record(z.string(), z.object({ enabled: z.boolean() }).strict());
 export type AiProvidersSetting = z.infer<typeof AiProvidersSetting>;
 
@@ -1083,8 +1092,9 @@ export type AiRetentionSetting = z.infer<typeof AiRetentionSetting>;
 
 export const AiRunHistorySetting = z.number().int().min(30).max(3650);
 
+/** AHS-P02.9: `geom_eval` is the whole geometry preview job (10,000 ms when absent, an estimate). */
 export const AiTimeoutsSetting = z.partialRecord(
-  AiCapability,
+  AiPauseTarget,
   z.number().int().min(1000).max(900000),
 );
 export type AiTimeoutsSetting = z.infer<typeof AiTimeoutsSetting>;

@@ -21,6 +21,7 @@ import {
   planPartCommandsWithDiff,
   planPartDiff,
   pieceChange,
+  TS_BOX_VERSION,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -34,7 +35,11 @@ import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
-import { PlanGeometryService, PREVIEW_EXECUTOR } from './plan-geometry.service';
+import {
+  PlanGeometryService,
+  PREVIEW_EXECUTOR,
+  SIMPLIFIED_EXECUTOR,
+} from './plan-geometry.service';
 import {
   aiRunEventSink,
   applyStoredProposal,
@@ -461,8 +466,9 @@ export class PlanPartsService {
         outcome: status === 'failed' ? 'failed' : status === 'cancelled' ? 'cancelled' : 'ok',
         output: job.body,
         facts: {
-          executor_id: PREVIEW_EXECUTOR,
-          executor_version: MANIFOLD_EXECUTOR_VERSION,
+          // AHS-P02.9: `ts-box` while `geometry.executor_enabled` is off.
+          executor_id: job.body.simplified ? SIMPLIFIED_EXECUTOR : PREVIEW_EXECUTOR,
+          executor_version: job.body.simplified ? TS_BOX_VERSION : MANIFOLD_EXECUTOR_VERSION,
           geometry_job_id: job.body.job_id,
           job_status: status,
         },

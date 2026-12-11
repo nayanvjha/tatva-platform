@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { AiCapability, AiPausedCapabilitiesSetting, AiPauseTarget, AiTimeoutsSetting } from './ai';
 import {
   DEFAULT_EXECUTOR_LIMITS,
+  DEFAULT_GEOM_EVAL_TIMEOUT_MS,
   ExecutorLimits,
+  GeometryExecutorEnabledSetting,
   GeometryExecutorId,
   GeometryJobInput,
   InspectionReport,
@@ -129,5 +132,29 @@ describe('geometry contracts (AHS-P02.1)', () => {
     for (const id of GeometryExecutorId.options.filter((x) => x !== 'fake')) {
       expect(executorAllowedIn(id, 'production')).toBe(true);
     }
+  });
+});
+
+describe('AHS-P02.9 geometry switches', () => {
+  it('pauses and times geom_eval without making it a capability', () => {
+    expect(AiPauseTarget.options).toContain('geom_eval');
+    expect(AiCapability.options).not.toContain('geom_eval');
+    for (const cap of AiCapability.options) expect(AiPauseTarget.options).toContain(cap);
+    expect(AiPausedCapabilitiesSetting.parse(['geom_eval', 'part_model'])).toEqual([
+      'geom_eval',
+      'part_model',
+    ]);
+    expect(AiPausedCapabilitiesSetting.safeParse(['geometry']).success).toBe(false);
+    expect(AiTimeoutsSetting.parse({ geom_eval: 10_000, room_analysis: 60_000 })).toEqual({
+      geom_eval: 10_000,
+      room_analysis: 60_000,
+    });
+    expect(AiTimeoutsSetting.safeParse({ geom_eval: 500 }).success).toBe(false);
+  });
+
+  it('reads the executor switch as a plain boolean and keeps the timeout an estimate', () => {
+    expect(GeometryExecutorEnabledSetting.parse(false)).toBe(false);
+    expect(GeometryExecutorEnabledSetting.safeParse({ enabled: true }).success).toBe(false);
+    expect(DEFAULT_GEOM_EVAL_TIMEOUT_MS).toBe(10_000);
   });
 });

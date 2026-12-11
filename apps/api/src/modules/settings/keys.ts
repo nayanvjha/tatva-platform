@@ -44,6 +44,7 @@ import {
   DiscoveryTimeoutsSetting,
   FeatureSwitchSetting,
   GeometryEvalSetting,
+  GeometryExecutorEnabledSetting,
   CollectionsSettings,
   ExpiryWarningDaysSetting,
   TrendingSetting,
@@ -395,6 +396,11 @@ export const SETTING = {
   partModelFeatures: { key: 'features.part_model', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
+  // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.
+  geometryExecutorEnabled: {
+    key: 'geometry.executor_enabled',
+    schema: GeometryExecutorEnabledSetting,
+  },
   // Scenario 2 W3.05: wall panels.
   planPanelsFeatures: { key: 'features.plan_panels', schema: FeatureSwitchSetting },
   // Scenario 2 W3.06: estimate fill from plan.

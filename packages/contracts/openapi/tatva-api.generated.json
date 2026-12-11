@@ -72885,6 +72885,9 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "simplified": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -72894,7 +72897,8 @@
           "artefacts",
           "inspection",
           "error_code",
-          "proposal_id"
+          "proposal_id",
+          "simplified"
         ],
         "additionalProperties": false
       },
@@ -154824,6 +154828,24 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "AI_DISABLED (a new run is refused: kill switch, monthly envelope, `geom_eval` paused, or `part_model` paused for a proposal)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       },
@@ -155108,6 +155130,9 @@
                               "null"
                             ],
                             "format": "uuid"
+                          },
+                          "simplified": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -155117,7 +155142,8 @@
                           "artefacts",
                           "inspection",
                           "error_code",
-                          "proposal_id"
+                          "proposal_id",
+                          "simplified"
                         ],
                         "additionalProperties": false
                       },

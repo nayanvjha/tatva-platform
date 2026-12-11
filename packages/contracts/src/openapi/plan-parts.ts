@@ -132,6 +132,9 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       400: error('VALIDATION_FAILED'),
       403: error('FORBIDDEN (a viewer or commenter, unless this piece already has the preview)'),
       409: error('EXPIRED (the proposal can no longer be previewed)'),
+      503: error(
+        'AI_DISABLED (a new run is refused: kill switch, monthly envelope, `geom_eval` paused, or `part_model` paused for a proposal)',
+      ),
       ...common,
     },
   });

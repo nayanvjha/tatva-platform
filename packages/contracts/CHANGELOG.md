@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P02.9, geometry job lifecycle, timeouts and switches; version bump at merge)
+
+- Additive, behind `features.part_model`. No new route. `GeometryJob` gains `simplified` (boolean): true when the pure TypeScript `ts-box` executor built the preview because `geometry.executor_enabled` is off; the app labels it "Simplified 3D".
+- New `AiPauseTarget`: every `AiCapability` plus `geom_eval` (the geometry preview job, which is not a capability and has no `ai_runs` row). `AiPausedCapabilitiesSetting`, the keys of `AiTimeoutsSetting`, `AdminAiSettings.paused_capabilities` and `AdminAiSettingsView.paused_capabilities` take it, so staff can pause geometry previews alone and set their timeout. Every value that parsed before still parses.
+- New `GeometryExecutorEnabledSetting` (boolean, settings key `geometry.executor_enabled`, seed 129, false in every environment) and `DEFAULT_GEOM_EVAL_TIMEOUT_MS` (10,000 ms, an estimate, used while `ai.timeouts_ms.geom_eval` is absent).
+- `POST /plans/{id}/geometry-jobs` answers 503 `AI_DISABLED` (`paused` or `capability_paused`) instead of queuing a new run while the kill switch is on, the monthly envelope is reached, `geom_eval` is paused, or (for a proposal preview) `part_model` is paused. A preview that is already built still answers.
+
 ## Unreleased (11 December 2026, AHS-P02.6, approve and reject a Tatva AI part proposal; version bump at merge)
 
 - Additive, behind `features.part_model`. Routes `POST /plans/{id}/parts/proposals/{pid}/approve` (`ApprovePartProposal` `{ base_version }`, strict; `Idempotency-Key` required; 200 `ApplyPartCommandsResult`, one new plan version) and `POST /plans/{id}/parts/proposals/{pid}/reject` (`RejectPartProposal` `{ reason }`, a string of at most 200 characters or null; 204). Only the caller's own proposal, owner or editor of the plan. The proposal is read from its `part_model` run on the server, never from the body.

@@ -8,8 +8,12 @@ import { createTempDatabase } from '@tatva/db/testing';
 import { applyPlanCommands, COMPILER_VERSION, createBlankPlan, specHash } from '@tatva/design';
 import { geomArtefactKey, geomStorageKey, Storage } from '@tatva/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createWorkerExecutors } from '../src/geometry/executor/registry';
+import type { GeometryExecutor, GeometryExecutorId, GeometryResult } from '@tatva/contracts';
+import { runGeomCacheSweep } from '../src/geometry/cache-sweep';
+import { createWorkerExecutors, type WorkerExecutors } from '../src/geometry/executor/registry';
 import { runGeomEval, type GeomEvalDeps } from '../src/geometry/geom-eval';
+import { BackwardsMove, moveRows } from '../src/geometry/lifecycle';
+import { runGeomReaper } from '../src/geometry/reaper';
 
 /**
  * AHS-P02.4: the `geom-eval` job against a real database and object store, with the real Manifold
@@ -84,6 +88,11 @@ beforeAll(async () => {
     INSERT INTO users (phone, name, status, active_role)
     VALUES ('+919800002401', 'Geometry owner', 'active', 'homeowner') RETURNING id`;
   owner = u!.id;
+  // AHS-P02.9: these cases build with Manifold (seed 129 leaves the executor switch off), and the
+  // job timeout is widened like the wall clock above, for a loaded machine.
+  await temp.sql`UPDATE settings SET value = 'true'::jsonb WHERE key = 'geometry.executor_enabled'`;
+  await temp.sql`UPDATE settings SET value = value || '{"geom_eval":60000}'::jsonb
+                  WHERE key = 'ai.timeouts_ms'`;
 });
 afterAll(async () => {
   await temp?.drop();
@@ -408,5 +417,268 @@ describe('geom-eval', () => {
     const id = await queuedFor(planId, wrong, runId);
     expect(await runGeomEval(deps(), payload(id, planId, wrong, { run_id: runId }))).toBe('failed');
     expect((await row(id)).error_code).toBe('INTERNAL');
+  });
+});
+
+/** AHS-P02.9: the job lifecycle, the switches at pick-up, the timeout, the reaper and the sweep. */
+describe('geom-eval lifecycle (AHS-P02.9)', () => {
+  const setValue = (key: string, value: unknown) =>
+    temp.sql`INSERT INTO settings (key, value, description)
+             VALUES (${key}, ${JSON.stringify(value)}::jsonb, 'test')
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+  /** Wraps the real executors and records which ids were asked for. */
+  const spying = (inner: WorkerExecutors = executors) => {
+    const asked: GeometryExecutorId[] = [];
+    const ex: WorkerExecutors = {
+      get(id) {
+        asked.push(id);
+        return inner.get(id);
+      },
+    };
+    return { asked, deps: (): GeomEvalDeps => ({ ...deps(), executors: ex }) };
+  };
+  const events = (runId: string) =>
+    temp.sql<{ step: string; outcome: string; detail: Record<string, unknown> }[]>`
+      SELECT step, outcome, detail FROM ai_run_events WHERE run_id = ${runId}`;
+
+  it('refuses a backwards move and never rewrites an ended row', async () => {
+    const s = scene(611);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const id = await queued(planId, hash);
+    expect(await runGeomEval(deps(), payload(id, planId, hash))).toBe('done');
+    await expect(moveRows(temp.sql, [id], 'done', 'running')).rejects.toBeInstanceOf(BackwardsMove);
+    // A late write that expects `running` changes nothing on a `done` row.
+    expect(await moveRows(temp.sql, [id], 'running', 'failed', 'TIMED_OUT')).toEqual([]);
+    expect((await row(id)).status).toBe('done');
+  });
+
+  it('kill switch: ends the queued rows at pick-up without starting the child', async () => {
+    const s = scene(612);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const id = await queued(planId, hash);
+    const spy = spying();
+    await setValue('ai.kill_switch', true);
+    try {
+      expect(await runGeomEval(spy.deps(), payload(id, planId, hash))).toBe('cancelled');
+    } finally {
+      await setValue('ai.kill_switch', false);
+    }
+    expect(spy.asked).toEqual([]);
+    expect(await row(id)).toMatchObject({ status: 'cancelled', error_code: 'CANCELLED' });
+  });
+
+  it('pause: geom_eval stops the run, another capability does not', async () => {
+    const s = scene(613);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const first = await queued(planId, hash);
+    await setValue('ai.paused_capabilities', ['geom_eval']);
+    try {
+      expect(await runGeomEval(deps(), payload(first, planId, hash))).toBe('cancelled');
+      expect((await row(first)).error_code).toBe('CANCELLED');
+      await setValue('ai.paused_capabilities', ['room_redesign', 'part_model']);
+      const second = await queued(planId, hash);
+      expect(await runGeomEval(deps(), payload(second, planId, hash))).toBe('done');
+    } finally {
+      await setValue('ai.paused_capabilities', []);
+    }
+  });
+
+  it('pause: part_model ends a proposal preview and writes its preview event', async () => {
+    const planId = await planWith(scene(750));
+    const { id: runId, hash } = await proposalRun(planId, 614);
+    const id = await queuedFor(planId, hash, runId);
+    await setValue('ai.paused_capabilities', ['part_model']);
+    try {
+      expect(await runGeomEval(deps(), payload(id, planId, hash, { run_id: runId }))).toBe(
+        'cancelled',
+      );
+    } finally {
+      await setValue('ai.paused_capabilities', []);
+    }
+    expect(await row(id)).toMatchObject({ status: 'cancelled', error_code: 'CANCELLED' });
+    const ev = await events(runId);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]).toMatchObject({ step: 'preview', outcome: 'cancelled' });
+  });
+
+  it('executor switch off: a Manifold row ends without the child; a ts-box row builds', async () => {
+    const s = scene(615);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const spy = spying();
+    await setValue('geometry.executor_enabled', false);
+    try {
+      const manifoldRow = await queued(planId, hash);
+      expect(await runGeomEval(spy.deps(), payload(manifoldRow, planId, hash))).toBe('cancelled');
+      expect(spy.asked).toEqual([]);
+      expect((await row(manifoldRow)).error_code).toBe('CANCELLED');
+      const boxRow = await queued(planId, hash, 'ts-box');
+      expect(await runGeomEval(spy.deps(), payload(boxRow, planId, hash))).toBe('done');
+      // Only ts-box was asked for: Manifold (and no Sculta binary) was never started.
+      expect(spy.asked).toEqual(['ts-box']);
+      expect((await row(boxRow)).glb_file_id).not.toBeNull();
+    } finally {
+      await setValue('geometry.executor_enabled', true);
+    }
+  });
+
+  it('times out the whole job from ai.timeouts_ms.geom_eval and records the measurements', async () => {
+    const s = scene(616);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const real = executors.get('manifold');
+    // An engine that never answers until it is stopped (a stalled child).
+    const stalled: GeometryExecutor = {
+      id: 'manifold',
+      version: real.version,
+      capabilities: real.capabilities,
+      health: () => Promise.resolve({ ok: true }),
+      evaluate: (_job, signal) =>
+        new Promise<GeometryResult>((resolve) =>
+          signal?.addEventListener('abort', () =>
+            resolve({
+              ok: false,
+              exit_code: null,
+              error_code: 'CANCELLED',
+              outputs: {},
+              inspection: null,
+              metrics: { wall_ms: 1_000, cpu_ms: 0, peak_rss_kb: 1_024 },
+            }),
+          ),
+        ),
+    };
+    const id = await queued(planId, hash);
+    await temp.sql`UPDATE settings SET value = value || '{"geom_eval":1000}'::jsonb
+                    WHERE key = 'ai.timeouts_ms'`;
+    const started = Date.now();
+    try {
+      expect(
+        await runGeomEval(
+          { ...deps(), executors: { get: () => stalled } },
+          payload(id, planId, hash),
+        ),
+      ).toBe('failed');
+    } finally {
+      await temp.sql`UPDATE settings SET value = value || '{"geom_eval":60000}'::jsonb
+                      WHERE key = 'ai.timeouts_ms'`;
+    }
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(await row(id)).toMatchObject({
+      status: 'failed',
+      error_code: 'TIMED_OUT',
+      wall_ms: 1000,
+    });
+  });
+
+  it('writes one preview event per run with the measurements, never the program', async () => {
+    const planId = await planWith(scene(750));
+    const { id: runId, hash } = await proposalRun(planId, 617);
+    const id = await queuedFor(planId, hash, runId);
+    expect(await runGeomEval(deps(), payload(id, planId, hash, { run_id: runId }))).toBe('done');
+    const ev = await events(runId);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.step).toBe('preview');
+    expect(ev[0]!.outcome).toBe('ok');
+    expect(ev[0]!.detail).toMatchObject({ geometry_job_id: id, status: 'done', spec_hash: hash });
+    expect(typeof ev[0]!.detail.wall_ms).toBe('number');
+    expect(JSON.stringify(ev[0]!.detail).length).toBeLessThan(2_048);
+    expect(JSON.stringify(ev[0]!.detail)).not.toContain('program');
+  });
+
+  it('reaper: fails a running row past twice its timeout, leaves a fresh one', async () => {
+    const s = scene(618);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const old = await queued(planId, hash);
+    const fresh = await queued(planId, hash);
+    // A worker died (or its child was stopped with SIGSTOP) 5 minutes ago; another just started.
+    await temp.sql`UPDATE geometry_jobs SET status = 'running', started_at = now() - interval '5 minutes'
+                    WHERE id = ${old}`;
+    await temp.sql`UPDATE geometry_jobs SET status = 'running', started_at = now() WHERE id = ${fresh}`;
+    const removed: string[] = [];
+    const result = await runGeomReaper(temp.sql, {
+      queue: {
+        getJob: (jobId) =>
+          Promise.resolve({
+            getState: () => Promise.resolve('waiting'),
+            remove: () => {
+              removed.push(jobId);
+              return Promise.resolve();
+            },
+          }),
+      },
+    });
+    expect(result.timedOut).toBeGreaterThanOrEqual(1);
+    expect(await row(old)).toMatchObject({ status: 'failed', error_code: 'TIMED_OUT' });
+    expect((await row(fresh)).status).toBe('running');
+    expect(removed.length).toBeGreaterThanOrEqual(1);
+    // The worker finishing late changes nothing: the move expects `running`.
+    expect(await moveRows(temp.sql, [old], 'running', 'done')).toEqual([]);
+    await temp.sql`UPDATE geometry_jobs SET status = 'failed', finished_at = now() WHERE id = ${fresh}`;
+  });
+
+  it('sweep: deletes only old failed or cancelled rows and unused preview files', async () => {
+    const s = scene(619);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const oldFailed = await queued(planId, hash);
+    const newFailed = await queued(planId, hash);
+    const oldDone = await queued(planId, hash);
+    await temp.sql`UPDATE geometry_jobs SET status = 'failed', error_code = 'INTERNAL',
+                     finished_at = now() - interval '200 days' WHERE id = ${oldFailed}`;
+    await temp.sql`UPDATE geometry_jobs SET status = 'cancelled', error_code = 'CANCELLED',
+                     finished_at = now() - interval '10 days' WHERE id = ${newFailed}`;
+    const file = async (key: string, ageDays: number) => {
+      const [f] = await temp.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                           scan_status, exif_stripped, moderation_status, upload_completed_at,
+                           created_at)
+        VALUES (${owner}, 'geometry_preview', 'private', ${key}, 'model/gltf-binary', 4,
+                ${'0'.repeat(64)}, 'clean', true, 'not_applicable', now(),
+                now() - make_interval(days => ${ageDays}))
+        RETURNING id`;
+      await storage.write(key, Buffer.from('glTF'), 'model/gltf-binary');
+      return f!.id;
+    };
+    const unusedKey = `geom/test/${randomUUID()}/model.glb`;
+    const usedKey = `geom/test/${randomUUID()}/model.glb`;
+    const youngKey = `geom/test/${randomUUID()}/model.glb`;
+    const unused = await file(unusedKey, 40);
+    const used = await file(usedKey, 40);
+    const young = await file(youngKey, 5);
+    // The done row points at the unused file and is old; a recent row asks for the used one.
+    await temp.sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${unused},
+                     created_at = now() - interval '40 days', finished_at = now() - interval '40 days'
+                    WHERE id = ${oldDone}`;
+    const recent = await queued(planId, hash);
+    await temp.sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${used}, finished_at = now()
+                    WHERE id = ${recent}`;
+    const removed: string[] = [];
+    const result = await runGeomCacheSweep({
+      sql: temp.sql,
+      storage: {
+        remove: async (key: string) => {
+          removed.push(key);
+          await storage.remove(key);
+        },
+      },
+    });
+    expect(result.rowsDeleted).toBeGreaterThanOrEqual(1);
+    const left = await temp.sql<{ id: string }[]>`
+      SELECT id FROM geometry_jobs WHERE id IN (${oldFailed}, ${newFailed}, ${oldDone})`;
+    expect(left.map((r) => r.id).sort()).toEqual([newFailed, oldDone].sort());
+    const deleted = await temp.sql<{ id: string; gone: boolean }[]>`
+      SELECT id, deleted_at IS NOT NULL AS gone FROM files WHERE id IN (${unused}, ${used}, ${young})`;
+    expect(Object.fromEntries(deleted.map((r) => [r.id, r.gone]))).toEqual({
+      [unused]: true,
+      [used]: false,
+      [young]: false,
+    });
+    expect(removed).toContain(unusedKey);
+    expect(removed).not.toContain(usedKey);
+    expect(removed).not.toContain(youngKey);
   });
 });
