@@ -1,5 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { PartProposalResult, UUID_PATTERN, type PartProposalRequest } from '@tatva/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  PartProposalResult,
+  UUID_PATTERN,
+  type PartProposalRequest,
+  type PartSpecProposal,
+} from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -12,12 +17,9 @@ import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
 import { PlanAiService } from './plan-ai.service';
-import {
-  PART_PROPOSAL_UNAVAILABLE,
-  partModelSaid,
-  partModelUserText,
-  partProposalResult,
-} from './plan-part-ai';
+import { PlanGeometryService } from './plan-geometry.service';
+import { partModelSaid, partModelUserText, partProposalResult } from './plan-part-ai';
+import { storedPartProposal } from './plan-part-proposal-store';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
@@ -39,16 +41,24 @@ const RESOURCE = 'ai_run.part_model';
  * any transaction, then one short transaction records the key with the stored answer. A retry with
  * the same key replays the stored answer; a retry after the first finished also replays the model
  * step (dedupe) with no second provider call. A refused or failed run records no key, so a retry
- * runs again. No preview job yet: it attaches after AHS-P02.4.
+ * runs again.
+ *
+ * AHS-P02.7: a newly stored proposal also asks for its 3D preview through the AHS-P02.4 service
+ * (`PlanGeometryService.enqueue` with the proposal id), best effort: a preview that cannot be
+ * queued is logged and never fails the 201, and the client can ask again on the geometry route
+ * (the same row answers). A replay queues nothing.
  */
 @Injectable()
 export class PlanPartAiService {
+  private readonly log = new Logger(PlanPartAiService.name);
+
   constructor(
     @Inject(DB) private readonly handle: DbHandle,
     private readonly plans: PlansService,
     private readonly flags: FeatureFlagsService,
     private readonly planAi: PlanAiService,
     private readonly idempotency: IdempotencyService,
+    private readonly geometry: PlanGeometryService,
   ) {}
 
   private get db() {
@@ -111,7 +121,7 @@ export class PlanPartAiService {
     // (a failed run is never replayed by dedupe either); its run still answers the question on read.
     if (!res.ok) return { status: 201, body: result, replayed: false };
 
-    return this.db.transaction((tx) =>
+    const out = await this.db.transaction((tx) =>
       this.idempotency.run(
         tx,
         { userId: actor.userId, scope: SCOPE, key, body: { planId, ...body } },
@@ -130,6 +140,21 @@ export class PlanPartAiService {
             : Promise.reject(new ApiError('IDEMPOTENCY_IN_PROGRESS')),
       ),
     );
+    if (!out.replayed && out.body.kind === 'proposal') await this.preview(actor, out.body.proposal);
+    return out;
+  }
+
+  /** Queues the proposal's preview (best effort, after the proposal is stored and committed). */
+  private async preview(actor: UserActor, p: PartSpecProposal): Promise<void> {
+    try {
+      await this.geometry.enqueue(actor, p.plan_id, {
+        version: p.base_version,
+        object_id: p.object_id,
+        proposal_id: p.proposal_id,
+      });
+    } catch (err) {
+      this.log.warn(`proposal preview not queued (run ${p.proposal_id}, ${(err as Error).name})`);
+    }
   }
 
   /** `GET /plans/{id}/parts/proposals/{pid}`: the caller's own stored answer for this plan. */
@@ -139,30 +164,8 @@ export class PlanPartAiService {
     return this.stored(actor.userId, planId, proposalId);
   }
 
-  /**
-   * The stored answer of one `part_model` run: the caller's own, for this plan, not deleted.
-   * Anything else is 404 (another member's run, another plan's, another capability's). A run that
-   * was refused or failed answers the fixed question. An expired proposal is returned as stored:
-   * `expires_at` tells the reader; approving (AHS-P02.6) refuses it.
-   */
-  private async stored(userId: string, planId: string, runId: string): Promise<PartProposalResult> {
-    const [row] = (await this.db.execute(sql`
-      SELECT status::text AS status, output FROM ai_runs
-       WHERE id = ${runId} AND user_id = ${userId} AND capability = 'part_model'
-         AND params->>'plan_id' = ${planId} AND deleted_at IS NULL`)) as unknown as {
-      status: string;
-      output: Record<string, unknown> | null;
-    }[];
-    if (!row) throw new ApiError('NOT_FOUND');
-    const parsed = PartProposalResult.safeParse(row.output?.part_proposal);
-    if (parsed.success) return parsed.data;
-    if (row.status === 'done') throw new ApiError('NOT_FOUND');
-    return {
-      kind: 'question',
-      run_id: runId,
-      reason: 'unavailable',
-      question: PART_PROPOSAL_UNAVAILABLE,
-      rule: null,
-    };
+  /** The stored answer of one `part_model` run (`storedPartProposal`): the caller's own, this plan. */
+  private stored(userId: string, planId: string, runId: string): Promise<PartProposalResult> {
+    return storedPartProposal(this.db, userId, planId, runId);
   }
 }

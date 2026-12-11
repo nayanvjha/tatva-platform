@@ -305,14 +305,17 @@ export const emailVerifyJobId = (userId: string, marker: string) =>
  * AHS-P02.4: geometry evaluation, one more job name on the existing `ai` queue (AD-S2-13: no new
  * service). The payload names a `geometry_jobs` row and the spec it promises (by hash); it never
  * carries the spec or a program, so a tampered queue entry cannot inject geometry code (AHS
- * research doc 27). The worker reads the spec from `home_plan_versions.scene`, recomputes its hash
- * and compiles it itself. Fields and ranges: AHS research doc 26 section 6.
+ * research doc 27). The worker reads the spec from `home_plan_versions.scene` (or a proposal's
+ * `ai_runs` row), recomputes its hash and compiles it itself. Fields and ranges: AHS research doc 26 section 6.
  */
 export const GEOM_EVAL_JOB = 'geom-eval';
 export const GeomEvalData = z
   .object({
     geometry_job_id: z.string().uuid(),
-    /** A Tatva AI proposal preview. Refused until the proposal routes exist (AHS-P02.7 part B). */
+    /**
+     * A Tatva AI proposal preview (AHS-P02.7): the `part_model` run whose stored proposal holds the
+     * spec. It must equal the row's `run_id`; the worker reads the spec from that run, never here.
+     */
     run_id: z.string().uuid().nullable(),
     plan_id: z.string().uuid(),
     plan_version: z.number().int().min(1),

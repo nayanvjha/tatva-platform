@@ -18,6 +18,8 @@ import { bearer, memberFactory } from './member';
  * off; `AI_DISABLED` and no run with `ai.capabilities.part_model` off (acceptance 3); a proposal
  * stored in the run's output (the proposal id is the run id) and never applied; idempotent replay;
  * 403 for a viewer, 404 for a stranger, 409 on an old base; the read is the caller's own run only.
+ * AHS-P02.7: a stored proposal queues its geometry preview (the cases are in
+ * `plan-geometry.e2e.test.ts`).
  */
 let h: Harness;
 let owner: { token: string; userId: string };
@@ -194,6 +196,13 @@ describe('POST /plans/:id/parts/proposals (AHS-P02.7 part B)', () => {
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(again.body).toEqual(res.body);
     expect(await runs()).toBe(n);
+    // AHS-P02.7: the stored proposal asked for its preview once (the replay queued nothing), built
+    // from the proposal's spec through the geometry job, never from the plan.
+    const previews = await h.db.sql<{ run_id: string; spec_hash: string; plan_version: number }[]>`
+      SELECT run_id, spec_hash, plan_version FROM geometry_jobs WHERE plan_id = ${id}`;
+    expect(previews).toEqual([
+      { run_id: r.proposal.proposal_id, spec_hash: r.proposal.spec_hash, plan_version: 1 },
+    ]);
     // The read answers the stored proposal to its owner only.
     const got = await read(owner.token, id, r.proposal.proposal_id);
     expect(got.status).toBe(200);

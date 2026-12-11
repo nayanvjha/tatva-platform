@@ -25,6 +25,7 @@ import { AI_JOBS, DB, STORAGE } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
+import { previewableProposal, proposalExpired } from './plan-part-proposal-store';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
@@ -49,10 +50,16 @@ interface JobRow {
   png_file_id: string | null;
   inspection: unknown;
   error_code: GeometryErrorCode | null;
+  run_id: string | null;
   created_at: Date | string;
 }
 
-const COLS = sql`id, status, spec_hash, glb_file_id, png_file_id, inspection, error_code, created_at`;
+const COLS = sql`id, status, spec_hash, glb_file_id, png_file_id, inspection, error_code, run_id, created_at`;
+/**
+ * AHS-P02.7: a proposal's preview row (`run_id` set) belongs to the proposal's author alone, as the
+ * proposal does; every other reader of the plan sees only the rows of stored specs.
+ */
+const visibleTo = (me: string) => sql`(run_id IS NULL OR requested_by = ${me})`;
 
 /**
  * AHS-P02.4: geometry previews of a plan's furniture pieces (`/plans/{id}/geometry-jobs`, the
@@ -70,6 +77,13 @@ const COLS = sql`id, status, spec_hash, glb_file_id, png_file_id, inspection, er
  * Access: any reader reads jobs and the preview (404 for a stranger, an older version needs
  * history); starting a run and cancelling need write (403 for a viewer or commenter). 404 for
  * everything while `features.part_model` or the plan studio is off, and nothing is queued.
+ *
+ * AHS-P02.7: a request with `proposal_id` previews a Tatva AI proposal instead of the stored spec.
+ * The spec is read from the caller's own `part_model` run for this plan (`previewableProposal`),
+ * at the proposal's base version and piece, and refused once expired (`EXPIRED`); the row and the
+ * job carry the run id, and the worker reads the spec from the same run. The same spec-hash
+ * dedupe and reuse apply (a proposal that matches a built spec reuses its file). Proposal rows are
+ * seen only by their author (`visibleTo`), and the piece's preview link never serves one.
  */
 @Injectable()
 export class PlanGeometryService {
@@ -99,6 +113,7 @@ export class PlanGeometryService {
       artefacts: { glb_file_id: r.glb_file_id, png_file_id: r.png_file_id },
       inspection: inspection?.success ? inspection.data : null,
       error_code: r.error_code,
+      proposal_id: r.run_id,
     };
   }
 
@@ -131,14 +146,26 @@ export class PlanGeometryService {
     const me = actor.userId;
     const out = await this.db.transaction(async (tx) => {
       const { plan, role } = await planAccess(tx, me, planId, 'read', true);
-      const spec = await PlanGeometryService.specAt(
-        tx,
-        planId,
-        plan.current_version,
-        role,
-        body.version,
-        body.object_id,
-      );
+      const runId = body.proposal_id ?? null;
+      let spec;
+      if (runId) {
+        // Only the author's own proposal: a viewer or commenter has none (`propose` needs write).
+        const p = await previewableProposal(tx, me, planId, runId, {
+          version: body.version,
+          objectId: body.object_id,
+        });
+        if (proposalExpired(p)) throw new ApiError('EXPIRED');
+        spec = p.spec;
+      } else
+        spec = await PlanGeometryService.specAt(
+          tx,
+          planId,
+          plan.current_version,
+          role,
+          body.version,
+          body.object_id,
+        );
+      // Recomputed, never the stored proposal's `spec_hash`: the worker checks the same.
       const hash = await specHash(spec);
       const key = geomArtefactKey(hash, PREVIEW_EXECUTOR, MANIFOLD_EXECUTOR_VERSION);
       // Serialise every request for this artefact, whichever plan asks (released at commit).
@@ -150,7 +177,7 @@ export class PlanGeometryService {
       const [own] = (await tx.execute(sql`
         SELECT ${COLS} FROM geometry_jobs
          WHERE plan_id = ${planId} AND plan_version = ${body.version} AND object_id = ${body.object_id}
-           AND ${same}
+           AND run_id IS NOT DISTINCT FROM ${runId}::uuid AND ${same}
            AND ((status = 'done' AND EXISTS (SELECT 1 FROM files f
                                              WHERE f.id = glb_file_id AND f.deleted_at IS NULL))
                 OR (status IN ('queued', 'running') AND cancel_requested_at IS NULL
@@ -174,10 +201,10 @@ export class PlanGeometryService {
       const limits = JSON.stringify(DEFAULT_EXECUTOR_LIMITS);
       if (built) {
         const [row] = (await tx.execute(sql`
-          INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, spec_hash,
+          INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
                                      executor_id, executor_version, compiler_version, status, limits,
                                      inspection, glb_file_id, png_file_id, started_at, finished_at)
-          VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${hash}, ${PREVIEW_EXECUTOR},
+          VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${PREVIEW_EXECUTOR},
                   ${MANIFOLD_EXECUTOR_VERSION}, ${COMPILER_VERSION}, 'done', ${limits}::jsonb,
                   ${built.inspection === null ? null : JSON.stringify(built.inspection)}::jsonb,
                   ${built.glb_file_id}, ${built.png_file_id}, now(), now())
@@ -186,9 +213,9 @@ export class PlanGeometryService {
       }
       // 3. A new run (or another plan's live run of the same artefact, which finishes this row too).
       const [row] = (await tx.execute(sql`
-        INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, spec_hash,
+        INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
                                    executor_id, executor_version, compiler_version, limits)
-        VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${hash}, ${PREVIEW_EXECUTOR},
+        VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${PREVIEW_EXECUTOR},
                 ${MANIFOLD_EXECUTOR_VERSION}, ${COMPILER_VERSION}, ${limits}::jsonb)
         RETURNING ${COLS}`)) as unknown as JobRow[];
       return { row: row!, queue: true, key };
@@ -196,7 +223,7 @@ export class PlanGeometryService {
     if (out.queue && out.key) {
       const data: GeomEvalData = {
         geometry_job_id: out.row.id,
-        run_id: null,
+        run_id: out.row.run_id,
         plan_id: planId,
         plan_version: body.version,
         object_id: body.object_id,
@@ -223,7 +250,8 @@ export class PlanGeometryService {
     await this.on();
     await planAccess(this.db, actor.userId, planId, 'read');
     const [row] = (await this.db.execute(sql`
-      SELECT ${COLS} FROM geometry_jobs WHERE id = ${jobId} AND plan_id = ${planId}`)) as unknown as JobRow[];
+      SELECT ${COLS} FROM geometry_jobs
+       WHERE id = ${jobId} AND plan_id = ${planId} AND ${visibleTo(actor.userId)}`)) as unknown as JobRow[];
     if (!row) throw new ApiError('NOT_FOUND');
     return PlanGeometryService.view(row);
   }
@@ -251,7 +279,7 @@ export class PlanGeometryService {
     const after = cursor ? PlanGeometryService.readCursor(cursor) : null;
     const rows = (await this.db.execute(sql`
       SELECT ${COLS} FROM geometry_jobs
-       WHERE plan_id = ${planId}
+       WHERE plan_id = ${planId} AND ${visibleTo(actor.userId)}
          ${after ? sql`AND (created_at, id) < (${after.at}::timestamptz, ${after.id}::uuid)` : sql``}
        ORDER BY created_at DESC, id DESC LIMIT ${PAGE + 1}`)) as unknown as JobRow[];
     const page = rows.slice(0, PAGE);
@@ -267,7 +295,8 @@ export class PlanGeometryService {
     return this.db.transaction(async (tx) => {
       const { role } = await planAccess(tx, actor.userId, planId, 'read', true);
       const [row] = (await tx.execute(sql`
-        SELECT ${COLS} FROM geometry_jobs WHERE id = ${jobId} AND plan_id = ${planId}
+        SELECT ${COLS} FROM geometry_jobs
+         WHERE id = ${jobId} AND plan_id = ${planId} AND ${visibleTo(actor.userId)}
          FOR UPDATE`)) as unknown as JobRow[];
       if (!row) throw new ApiError('NOT_FOUND');
       if (!roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
@@ -280,23 +309,38 @@ export class PlanGeometryService {
     });
   }
 
-  /** A 5-minute signed link to the newest built preview of one piece at one version. */
+  /**
+   * A 5-minute signed link to the newest built preview of one piece at one version, of its stored
+   * spec only (never a proposal's row). With `proposalId`, the newest built preview of the caller's
+   * own proposal for that piece instead (still readable after the proposal expires).
+   */
   async previewLink(
     actor: UserActor,
     planId: string,
     objectId: string,
     version?: number,
+    proposalId?: string,
   ): Promise<string> {
     await this.on();
     const { plan, role } = await planAccess(this.db, actor.userId, planId, 'read');
-    const at = version ?? plan.current_version;
-    if (at !== plan.current_version && !roleCan(role, 'history')) throw new ApiError('NOT_FOUND');
+    let at: number;
+    if (proposalId) {
+      const p = await previewableProposal(this.db, actor.userId, planId, proposalId, {
+        version,
+        objectId,
+      });
+      at = p.base_version;
+    } else {
+      at = version ?? plan.current_version;
+      if (at !== plan.current_version && !roleCan(role, 'history')) throw new ApiError('NOT_FOUND');
+    }
     const [file] = (await this.db.execute(sql`
       SELECT f.storage_key FROM geometry_jobs g
         JOIN files f ON f.id = g.glb_file_id AND f.deleted_at IS NULL
                     AND f.purpose = 'geometry_preview'
        WHERE g.plan_id = ${planId} AND g.plan_version = ${at} AND g.object_id = ${objectId}
          AND g.status = 'done'
+         AND ${proposalId ? sql`g.run_id = ${proposalId} AND g.requested_by = ${actor.userId}` : sql`g.run_id IS NULL`}
        ORDER BY g.finished_at DESC NULLS LAST, g.created_at DESC LIMIT 1`)) as unknown as {
       storage_key: string;
     }[];

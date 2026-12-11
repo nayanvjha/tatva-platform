@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.7 part C, Tatva AI proposal previews; version bump at merge)
+
+- Additive, behind `features.part_model`. No new route. `GeometryJobRequest` gains optional `proposal_id` (uuid): `POST /plans/{id}/geometry-jobs` then builds the preview of the caller's own stored Tatva AI proposal for this plan (`ai_runs.output.part_proposal`), whose `base_version` and `object_id` must equal `version` and `object_id`. The server reads the spec from the run and recomputes its hash; the body still never carries a spec. Another member's proposal, another plan's, a question or another piece answers 404; an expired proposal answers 409 `EXPIRED` and queues nothing.
+- `GeometryJob` gains `proposal_id` (null for a piece's stored spec). A proposal's rows are seen only by its author in the list, the read and the cancel.
+- `PartPreviewQuery` gains optional `proposal_id`: `GET /plans/{id}/parts/{objectId}/preview.glb` then answers the author's built proposal preview. Without it, the route serves only a stored spec's preview, never a proposal's.
+- `POST /plans/{id}/parts/proposals` now also queues the stored proposal's preview, best effort (a failure is logged and never fails the 201; a replay queues nothing).
+
 ## Unreleased (11 December 2026, AHS-P03.6, part changes in version compare; version bump at merge)
 
 - Additive. `PlanComparison.parts` (optional): one `PlanPartComparison` per modelled piece whose part spec differs by value between the two plans, sorted by `object_id`: `object_id`, `label`, `change` (`added_spec`, `removed_spec` or `changed`), `family_before` and `family_after`, `family_version_before` and `family_version_after`, `spec_hash_before` and `spec_hash_after` (the `specHash` content address, null on the side without a spec) and `rows` (`PartDiffRow[]` from `diffPartSpecs`).

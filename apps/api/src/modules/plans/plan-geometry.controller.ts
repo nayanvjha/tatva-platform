@@ -119,7 +119,7 @@ export class PlanGeometryController {
     @Query(new ZodPipe(PartPreviewQuery)) q: PartPreviewQuery,
     @Res() res: Response,
   ): Promise<void> {
-    const url = await this.geometry.previewLink(actor, id, object, q.version);
+    const url = await this.geometry.previewLink(actor, id, object, q.version, q.proposal_id);
     res.setHeader('Cache-Control', 'private, no-store');
     res.redirect(302, url);
   }

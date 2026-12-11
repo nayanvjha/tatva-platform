@@ -139,6 +139,52 @@ const row = async (id: string) =>
 
 const specOf = (s: PlanScene) => s.furniture[0]!.part_spec!;
 
+/**
+ * AHS-P02.7: a stored `part_model` run holding a proposal for `table_1` at version 1, as
+ * `PlanPartAiService` stores it (`output.part_proposal`, the proposal id is the run id).
+ */
+async function proposalRun(planId: string, height: number, user = owner) {
+  const spec = specOf(scene(height));
+  const [r] = await temp.sql<{ id: string }[]>`
+    INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version,
+                         input_hash, input_file_ids, params, consent_version, data_left_india)
+    VALUES (${user}, 'part_model'::ai_capability, 'done'::ai_run_status, 'fake', 'fake-1', 'local',
+            'p1', ${'b'.repeat(64)}, '{}'::uuid[],
+            ${JSON.stringify({ plan_id: planId, base_version: 1, object_id: 'table_1' })}::jsonb,
+            'ai-processing-0', false)
+    RETURNING id`;
+  const id = r!.id;
+  const result = {
+    kind: 'proposal',
+    proposal: {
+      proposal_id: id,
+      plan_id: planId,
+      base_version: 1,
+      object_id: 'table_1',
+      spec,
+      spec_hash: await specHash(spec),
+      diff: [],
+      missing: [],
+      expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+    },
+    summary: 'A lower table.',
+  };
+  await temp.sql`UPDATE ai_runs SET output = ${JSON.stringify({ part_proposal: result })}::jsonb
+                  WHERE id = ${id}`;
+  return { id, hash: await specHash(spec) };
+}
+
+async function queuedFor(planId: string, hash: string, runId: string) {
+  const [r] = await temp.sql<{ id: string }[]>`
+    INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
+                               executor_id, executor_version, compiler_version, limits)
+    VALUES (${planId}, 1, 'table_1', ${owner}, ${runId}, ${hash}, 'manifold',
+            ${executors.get('manifold').version}, ${COMPILER_VERSION},
+            ${JSON.stringify(DEFAULT_EXECUTOR_LIMITS)}::jsonb)
+    RETURNING id`;
+  return r!.id;
+}
+
 describe('geom-eval', () => {
   it('builds the preview, stores a private GLB once and finishes every row of the artefact', async () => {
     const s = scene();
@@ -263,5 +309,47 @@ describe('geom-eval', () => {
     const planId = await planWith(s);
     const hash = await specHash(specOf(s));
     expect(await runGeomEval(deps(), payload(randomUUID(), planId, hash))).toBe('geometry_gone');
+  });
+
+  it('builds a proposal preview from the run, not from the stored plan (AHS-P02.7)', async () => {
+    // The stored plan says 750 mm; the proposal says 660 mm: the preview is the proposal.
+    const planId = await planWith(scene(750));
+    const { id: runId, hash } = await proposalRun(planId, 660);
+    const id = await queuedFor(planId, hash, runId);
+    expect(await runGeomEval(deps(), payload(id, planId, hash, { run_id: runId }))).toBe('done');
+    const r = await row(id);
+    expect(r.status).toBe('done');
+    const top = r.inspection!.parts.find((p) => p.part_id === 'top')!;
+    expect(top.bbox_mm[1]![2]).toBe(660);
+  });
+
+  it("fails a proposal preview whose run is another member's, another plan's or deleted", async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone, name, status, active_role)
+      VALUES ('+919800002402', 'Someone else', 'active', 'homeowner') RETURNING id`;
+    const planId = await planWith(scene(750));
+    const otherPlan = await planWith(scene(750));
+    const cases = [
+      await proposalRun(planId, 650, u!.id),
+      await proposalRun(otherPlan, 640),
+      await proposalRun(planId, 630),
+    ];
+    await temp.sql`UPDATE ai_runs SET deleted_at = now() WHERE id = ${cases[2]!.id}`;
+    for (const c of cases) {
+      const id = await queuedFor(planId, c.hash, c.id);
+      expect(await runGeomEval(deps(), payload(id, planId, c.hash, { run_id: c.id }))).toBe(
+        'failed',
+      );
+      expect(await row(id)).toMatchObject({ error_code: 'INTERNAL', glb_file_id: null });
+    }
+  });
+
+  it('fails a proposal preview whose spec does not hash to the row', async () => {
+    const planId = await planWith(scene(750));
+    const { id: runId } = await proposalRun(planId, 620);
+    const wrong = 'c'.repeat(64);
+    const id = await queuedFor(planId, wrong, runId);
+    expect(await runGeomEval(deps(), payload(id, planId, wrong, { run_id: runId }))).toBe('failed');
+    expect((await row(id)).error_code).toBe('INTERNAL');
   });
 });
