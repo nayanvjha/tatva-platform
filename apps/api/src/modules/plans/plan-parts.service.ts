@@ -1,19 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PartCommandInput,
+  PartApplyCommandInput,
   type ApplyPartCommands,
   type ApplyPartCommandsResult,
   type PartsView,
   type PlanScene,
 } from '@tatva/contracts';
 import {
-  applyPartCommand,
-  assertPartCommandType,
+  assertPartApplyCommandType,
+  commandObjectId,
   FurnitureCommandError,
   PartSpecError,
-  type PartCommand,
+  type PartApplyCommand,
+  planPartCommandsWithDiff,
+  planPartDiff,
+  pieceChange,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
+import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import {
@@ -21,6 +25,7 @@ import {
   type IdempotentResult,
 } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
 import { readStoredPlan } from './plan-store';
@@ -36,7 +41,9 @@ const RESOURCE = /^home_plan_version\.(\d+)$/;
  * version that carry a part spec (any reader; an older version needs history, as every version
  * read). The apply takes up to 20 of the four part commands for one piece, runs them through the
  * same pure commands the editor uses (`@tatva/design`), and saves one new version through the plan
- * store in the same transaction as its `Idempotency-Key` (locks and server checks kept). A viewer
+ * store in the same transaction as its `Idempotency-Key` (locks and server checks kept). AHS-P03.2:
+ * `set_part_dimension` and the piece transforms `move_furniture` and `rotate_furniture` are
+ * allowed too, and the answer carries the code-computed part diff and piece change. A viewer
  * gets 403, a stranger 404, an old base version 409 DESIGN_VERSION_CONFLICT (the plan-wide stale
  * code), a refused command 422 PART_SPEC_INVALID with `{ rule, param }` and never the value sent.
  * Behind `features.part_model` (404 while off) and the plan studio switch.
@@ -86,15 +93,18 @@ export class PlanPartsService {
     };
   }
 
-  /** The allow-list first (a placement intent is pointed at the plan commands), then the shape. */
-  static commands(body: ApplyPartCommands): PartCommand[] {
+  /**
+   * The allow-list first (the part commands and, AHS-P03.2, `move_furniture` and
+   * `rotate_furniture`; any other placement intent is pointed at the plan commands), then the shape.
+   */
+  static commands(body: ApplyPartCommands): PartApplyCommand[] {
     return body.commands.map((raw) => {
       try {
-        assertPartCommandType(raw.type);
+        assertPartApplyCommandType(raw.type);
       } catch (err) {
         throw PlanPartsService.refusal(err);
       }
-      const parsed = PartCommandInput.safeParse(raw);
+      const parsed = PartApplyCommandInput.safeParse(raw);
       if (!parsed.success)
         throw new ApiError('VALIDATION_FAILED', {
           fields: parsed.error.issues.map((i) => ({
@@ -102,12 +112,13 @@ export class PlanPartsService {
             rule: i.code,
           })),
         });
-      if (parsed.data.furniture_id !== body.object_id)
+      const c: PartApplyCommand = parsed.data;
+      if (commandObjectId(c) !== body.object_id)
         throw new ApiError('PART_SPEC_INVALID', {
           rule: 'part.object_mismatch',
-          param: 'furniture_id',
+          param: 'furniture_id' in c ? 'furniture_id' : 'id',
         });
-      return parsed.data;
+      return c;
     });
   }
 
@@ -145,19 +156,25 @@ export class PlanPartsService {
           const stored = readStoredPlan(planId, plan.scene);
           if (!stored.furniture.some((f) => f.id === body.object_id))
             throw new ApiError('NOT_FOUND');
-          let next = stored;
+          let out: ReturnType<typeof planPartCommandsWithDiff>;
           try {
-            for (const c of commands) next = applyPartCommand(next, c);
+            out = planPartCommandsWithDiff(stored, body.object_id, commands);
           } catch (err) {
             throw PlanPartsService.refusal(err);
           }
+          const next = out.plan;
           // Nothing changed (for example clearing a piece with no parts): no new version.
           if (next === stored)
             return {
               status: 200,
               resourceType: `home_plan_version.${plan.current_version}`,
               resourceId: planId,
-              body: { version: plan.current_version, validation_record_ids: [] },
+              body: {
+                version: plan.current_version,
+                validation_record_ids: [],
+                diff: [],
+                piece: null,
+              },
             };
           const saved = await this.plans.saveIn(
             tx,
@@ -170,15 +187,53 @@ export class PlanPartsService {
             status: 200,
             resourceType: `home_plan_version.${saved.current_version}`,
             resourceId: planId,
-            body: { version: saved.current_version, validation_record_ids: [] },
+            body: {
+              version: saved.current_version,
+              validation_record_ids: [],
+              diff: out.diff,
+              piece: out.piece,
+            },
           };
         },
         (resourceType) => {
           const m = RESOURCE.exec(resourceType);
           if (!m) return Promise.reject(new ApiError('IDEMPOTENCY_IN_PROGRESS'));
-          return Promise.resolve({ version: Number(m[1]), validation_record_ids: [] });
+          return PlanPartsService.replayed(tx, planId, body, Number(m[1]));
         },
       ),
     );
+  }
+
+  /**
+   * AHS-P03.2: a replay answers the same diff. No response body is stored, so the difference is
+   * computed again, by the same pure function, from the two stored versions it was made between,
+   * read in the idempotency transaction.
+   */
+  static async replayed(
+    runner: Runner,
+    planId: string,
+    body: ApplyPartCommands,
+    version: number,
+  ): Promise<ApplyPartCommandsResult> {
+    const same = { version, validation_record_ids: [], diff: [], piece: null };
+    if (version === body.base_version) return same;
+    const rows = (await runner.execute(sql`
+      SELECT version, scene FROM home_plan_versions
+       WHERE plan_id = ${planId} AND version IN (${body.base_version}, ${version})`)) as unknown as {
+      version: number;
+      scene: unknown;
+    }[];
+    const at = (n: number) => rows.find((r) => r.version === n);
+    const a = at(body.base_version);
+    const b = at(version);
+    if (!a || !b) return same;
+    const before = readStoredPlan(planId, a.scene);
+    const after = readStoredPlan(planId, b.scene);
+    return {
+      version,
+      validation_record_ids: [],
+      diff: planPartDiff(before, after, body.object_id),
+      piece: pieceChange(before, after, body.object_id),
+    };
   }
 }

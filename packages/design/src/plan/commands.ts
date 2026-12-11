@@ -996,6 +996,7 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'edit_part_params':
     case 'set_part_finish':
     case 'clear_part_spec':
+    case 'set_part_dimension':
       return applyPartCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);

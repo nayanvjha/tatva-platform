@@ -152289,7 +152289,7 @@
     "/plans/{id}/parts/apply": {
       "post": {
         "operationId": "applyPlanPartCommands",
-        "summary": "Apply up to 20 part commands (set_part_spec, edit_part_params, set_part_finish, clear_part_spec) to one piece as one new plan version (owner or editor; Idempotency-Key required)",
+        "summary": "Apply up to 20 part commands (set_part_spec, edit_part_params, set_part_finish, clear_part_spec, set_part_dimension) or piece transforms (move_furniture, rotate_furniture) to one piece as one new plan version, answered with the part-by-part difference (owner or editor; Idempotency-Key required)",
         "tags": [
           "Plans"
         ],
@@ -152381,11 +152381,316 @@
                         "format": "uuid"
                       },
                       "maxItems": 50
+                    },
+                    "diff": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part_id": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "removed",
+                              "changed"
+                            ]
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z_]{1,40}$"
+                            },
+                            "maxItems": 12
+                          },
+                          "bbox_before": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "min": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              },
+                              "max": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "min",
+                              "max"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bbox_after": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "min": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              },
+                              "max": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "min",
+                              "max"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "params_changed": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z_]{1,40}$"
+                            },
+                            "maxItems": 40
+                          },
+                          "finish_before": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "finish_after": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": [
+                          "part_id",
+                          "change",
+                          "fields",
+                          "bbox_before",
+                          "bbox_after",
+                          "params_changed",
+                          "finish_before",
+                          "finish_after"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 240
+                    },
+                    "piece": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "object_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "envelope_before": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            }
+                          ]
+                        },
+                        "envelope_after": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "prefixItems": [
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            }
+                          ]
+                        },
+                        "at_before": {
+                          "type": "object",
+                          "properties": {
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            }
+                          },
+                          "required": [
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "at_after": {
+                          "type": "object",
+                          "properties": {
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            }
+                          },
+                          "required": [
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "spec_changed": {
+                          "type": "boolean"
+                        },
+                        "footprint_changed": {
+                          "type": "boolean"
+                        },
+                        "clearance_shortfall": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object_id",
+                        "envelope_before",
+                        "envelope_after",
+                        "at_before",
+                        "at_after",
+                        "spec_changed",
+                        "footprint_changed",
+                        "clearance_shortfall"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "version",
-                    "validation_record_ids"
+                    "validation_record_ids",
+                    "diff",
+                    "piece"
                   ],
                   "additionalProperties": false
                 }
@@ -152483,7 +152788,7 @@
             }
           },
           "422": {
-            "description": "PART_SPEC_INVALID (details `{ rule, param }`; a placement command answers rule `part.route_placement`)",
+            "description": "PART_SPEC_INVALID (details `{ rule, param }`; adding, resizing or removing a piece answers rule `part.route_placement`; a part size with no single driving param answers `part.no_driving_param`)",
             "headers": {
               "X-Request-Id": {
                 "schema": {

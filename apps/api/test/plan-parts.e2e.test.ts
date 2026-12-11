@@ -121,10 +121,11 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     const body = { base_version: 1, object_id: 'table_1', commands: [SET] };
     const res = await apply(owner.token, id, body, key);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(ApplyPartCommandsResult.parse(res.body)).toEqual({
-      version: 2,
-      validation_record_ids: [],
-    });
+    const first = ApplyPartCommandsResult.parse(res.body);
+    expect(first).toMatchObject({ version: 2, validation_record_ids: [] });
+    // AHS-P03.2: every part is new, so every row is `added`; the replay recomputes the same rows.
+    expect(first.diff.map((r) => r.change)).toEqual(Array(5).fill('added'));
+    expect(first.piece).toMatchObject({ envelope_before: null, envelope_after: [1200, 600, 450] });
     const again = await apply(owner.token, id, body, key);
     expect(again.status).toBe(200);
     expect(again.headers['idempotent-replayed']).toBe('true');
@@ -183,12 +184,12 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(await head(id)).toBe(1);
   });
 
-  it('only part commands: a placement intent is pointed at the plan commands; an unknown piece is 404', async () => {
+  it('only part commands and the two transforms: other placement is pointed at the plan commands; an unknown piece is 404', async () => {
     const id = await plan();
     const move = await apply(owner.token, id, {
       base_version: 1,
       object_id: 'table_1',
-      commands: [{ type: 'move_furniture', furniture_id: 'table_1', x_mm: 1000, y_mm: 1000 }],
+      commands: [{ type: 'resize_furniture', id: 'table_1', width_mm: 900, depth_mm: 900 }],
     });
     expect(move.status).toBe(422);
     expect(errorOf(move.body).code).toBe('PART_SPEC_INVALID');
@@ -230,7 +231,7 @@ describe('plan parts (AHS-P02.5 part B)', () => {
       commands: [{ type: 'clear_part_spec', furniture_id: 'table_1' }],
     });
     expect(none.status).toBe(200);
-    expect(none.body).toEqual({ version: 1, validation_record_ids: [] });
+    expect(none.body).toEqual({ version: 1, validation_record_ids: [], diff: [], piece: null });
     expect(await head(id)).toBe(1);
     const locked = {
       ...scene(),
@@ -249,6 +250,64 @@ describe('plan parts (AHS-P02.5 part B)', () => {
     expect(res.status).toBe(409);
     expect(errorOf(res.body).code).toBe('PLAN_LOCKED');
     expect(await head(id)).toBe(2);
+  });
+
+  it('AHS-P03.2: set_part_dimension and a turn answer the diff; a replay answers the same; a leg height is refused', async () => {
+    const id = await plan();
+    await apply(owner.token, id, { base_version: 1, object_id: 'table_1', commands: [SET] }).expect(
+      200,
+    );
+    const key = randomUUID();
+    const body = {
+      base_version: 2,
+      object_id: 'table_1',
+      commands: [
+        {
+          type: 'set_part_dimension',
+          furniture_id: 'table_1',
+          part_id: 'top',
+          axis: 'x',
+          value_mm: 1400,
+        },
+        { type: 'rotate_furniture', id: 'table_1', rotation_deg: 90 },
+      ],
+    };
+    const res = await apply(owner.token, id, body, key);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const out = ApplyPartCommandsResult.parse(res.body);
+    expect(out.version).toBe(3);
+    expect(out.diff.map((r) => r.part_id)).toEqual(['top', 'leg_br', 'leg_fr']);
+    expect(out.diff[0]).toMatchObject({
+      change: 'changed',
+      params_changed: ['overall_width'],
+      bbox_after: { min: [0, 0, 425], max: [1400, 600, 450] },
+    });
+    expect(out.piece).toMatchObject({
+      envelope_before: [1200, 600, 450],
+      envelope_after: [1400, 600, 450],
+      at_after: { rotation_deg: 90 },
+      spec_changed: true,
+      footprint_changed: true,
+    });
+    const again = await apply(owner.token, id, body, key);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(again.body).toEqual(res.body);
+    const leg = await apply(owner.token, id, {
+      base_version: 3,
+      object_id: 'table_1',
+      commands: [
+        {
+          type: 'set_part_dimension',
+          furniture_id: 'table_1',
+          part_id: 'leg_fl',
+          axis: 'z',
+          value_mm: 700,
+        },
+      ],
+    });
+    expect(leg.status).toBe(422);
+    expect(errorOf(leg.body).details).toEqual({ rule: 'part.no_driving_param', param: 'axis' });
+    expect(await head(id)).toBe(3);
   });
 
   it('a plain save cannot write a part spec, and keeps the stored one', async () => {

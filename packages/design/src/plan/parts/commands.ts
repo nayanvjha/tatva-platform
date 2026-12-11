@@ -1,5 +1,6 @@
 import {
   PART_COMMAND_TYPES,
+  PART_DIMENSION_MAX_MM,
   type PartCheckFinding,
   type PartFamily,
   type PartSpec,
@@ -16,6 +17,7 @@ import {
   isFixedSize,
 } from '../furniture/commands';
 import { buildWithGenerator, refusePart, regenerate } from './build';
+import { type PartAxis, partDimensionEdit, partMeasure } from './dimension';
 import { PartSpecError, finding } from './errors';
 import { tableFamily } from './families/table';
 import type { FamilyGenerator } from './families/types';
@@ -46,7 +48,18 @@ export type PartCommand =
       upgrade?: boolean;
     }
   | { type: 'set_part_finish'; furniture_id: string; part_id: string; finish_id: string }
-  | { type: 'clear_part_spec'; furniture_id: string };
+  | { type: 'clear_part_spec'; furniture_id: string }
+  /**
+   * AHS-P03.2: one part's size on one local axis (mm), rewritten by code as `edit_part_params` on
+   * the single param that drives it (`FamilyGenerator.drives`); never a free per-part edit.
+   */
+  | {
+      type: 'set_part_dimension';
+      furniture_id: string;
+      part_id: string;
+      axis: PartAxis;
+      value_mm: number;
+    };
 
 // The allow-list lives in contracts (AHS-P02.5 part B) so the route and the commands share it.
 
@@ -66,8 +79,9 @@ export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
 >([['table', tableFamily]]);
 
 /**
- * Refuses anything but the four part commands, pointing placement intents at the furniture
- * commands (the `/parts/apply` allow-list uses this).
+ * Refuses anything but the part commands, pointing placement intents at the furniture commands.
+ * `/parts/apply` uses `assertPartApplyCommandType` (AHS-P03.2), which also lets the two piece
+ * transforms through.
  */
 export function assertPartCommandType(type: string): asserts type is PartCommand['type'] {
   if ((PART_COMMAND_TYPES as readonly string[]).includes(type)) return;
@@ -176,5 +190,35 @@ export function applyPartCommand(plan: PlanScene, c: PartCommand): PlanScene {
     }
     case 'clear_part_spec':
       return f.part_spec ? withSpec(plan, f, undefined) : plan;
+    case 'set_part_dimension': {
+      const was = f.part_spec;
+      if (!was) throw new PartSpecError('part.no_spec', `Piece ${f.id} has no parts to size.`);
+      if (!Number.isInteger(c.value_mm) || c.value_mm < 0 || c.value_mm > PART_DIMENSION_MAX_MM)
+        throw new PartSpecError(
+          'PS-03',
+          `A part size is a whole number from 0 to ${PART_DIMENSION_MAX_MM} mm.`,
+          'value_mm',
+        );
+      const gen = generatorFor(was.family, was.family_version);
+      const edit = partDimensionEdit(was, gen, c.part_id, c.axis, c.value_mm);
+      // Already that size: the same plan, so no new version and a repeat is a no-op.
+      if (!edit) return plan;
+      const next = applyPartCommand(plan, {
+        type: 'edit_part_params',
+        furniture_id: c.furniture_id,
+        params: { [edit.param]: edit.value },
+      });
+      // The diff never claims a size the generator did not produce.
+      const part = next.furniture
+        .find((x) => x.id === f.id)
+        ?.part_spec?.parts.find((p) => p.id === c.part_id);
+      if (!part || partMeasure(part, c.axis, 'size') !== c.value_mm)
+        throw new PartSpecError(
+          'part.dimension_unreachable',
+          `${edit.param} cannot give ${c.part_id} that ${c.axis} size exactly.`,
+          'value_mm',
+        );
+      return next;
+    }
   }
 }
