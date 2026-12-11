@@ -620,6 +620,35 @@ describe('geom-eval lifecycle (AHS-P02.9)', () => {
     await temp.sql`UPDATE geometry_jobs SET status = 'failed', finished_at = now() WHERE id = ${fresh}`;
   });
 
+  it('reaper: keeps the queue job while a live row of the artefact still waits on it', async () => {
+    const s = scene(620);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const asked = await queued(planId, hash);
+    const live = await queued(planId, hash);
+    // One row asked to stop long ago; its sibling still waits on the same queue job.
+    await temp.sql`UPDATE geometry_jobs SET cancel_requested_at = now(),
+                     created_at = now() - interval '5 minutes' WHERE id = ${asked}`;
+    const removed: string[] = [];
+    const result = await runGeomReaper(temp.sql, {
+      queue: {
+        getJob: (jobId) =>
+          Promise.resolve({
+            getState: () => Promise.resolve('waiting'),
+            remove: () => {
+              removed.push(jobId);
+              return Promise.resolve();
+            },
+          }),
+      },
+    });
+    expect(result.cancelled).toBeGreaterThanOrEqual(1);
+    expect(await row(asked)).toMatchObject({ status: 'cancelled', error_code: 'CANCELLED' });
+    expect((await row(live)).status).toBe('queued');
+    expect(removed).toEqual([]);
+    await temp.sql`UPDATE geometry_jobs SET status = 'cancelled', finished_at = now() WHERE id = ${live}`;
+  });
+
   it('sweep: deletes only old failed or cancelled rows and unused preview files', async () => {
     const s = scene(619);
     const planId = await planWith(s);

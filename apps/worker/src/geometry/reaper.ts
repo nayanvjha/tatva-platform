@@ -93,15 +93,20 @@ export async function runGeomReaper(
     }
   }
 
-  // One queue job per artefact: remove a leftover one unless a worker holds it right now.
+  // One queue job per artefact: remove a leftover one unless a worker holds it right now, or a
+  // live row of the same artefact (queued, not cancelled) still waits on it.
   let jobsRemoved = 0;
   if (options.queue) {
-    const keys = new Set(
-      [...timedOut, ...cancelled, ...lost].map((r) =>
-        geomEvalJobId(geomArtefactKey(r.spec_hash, r.executor_id, r.executor_version)),
-      ),
-    );
-    for (const jobId of keys) {
+    const byJob = new Map<string, Reaped>();
+    for (const r of [...timedOut, ...cancelled, ...lost])
+      byJob.set(geomEvalJobId(geomArtefactKey(r.spec_hash, r.executor_id, r.executor_version)), r);
+    for (const [jobId, r] of byJob) {
+      const [live] = await sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM geometry_jobs
+         WHERE spec_hash = ${r.spec_hash} AND executor_id = ${r.executor_id}
+           AND executor_version = ${r.executor_version} AND compiler_version = ${r.compiler_version}
+           AND status = 'queued' AND cancel_requested_at IS NULL`;
+      if (live?.n) continue;
       const job = await options.queue.getJob(jobId);
       if (!job || (await job.getState()) === 'active') continue;
       await job.remove();
