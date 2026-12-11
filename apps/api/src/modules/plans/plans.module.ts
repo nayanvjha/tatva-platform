@@ -8,6 +8,7 @@ import { PlanCabinetsService } from './plan-cabinets.service';
 import { PlanGeometryController } from './plan-geometry.controller';
 import { PlanGeometryService } from './plan-geometry.service';
 import { PlanPartsController } from './plan-parts.controller';
+import { PlanPartAiService } from './plan-part-ai.service';
 import { PlanPartsService } from './plan-parts.service';
 import { PlanPanelsController } from './plan-panels.controller';
 import { PlanPanelsService } from './plan-panels.service';
@@ -95,6 +96,7 @@ import { RoomLinksService } from './room-links.service';
     PlanCabinetsService,
     PlanPartsService,
     PlanGeometryService,
+    PlanPartAiService,
     PlanPanelsService,
     PlanSamplesService,
     PlanVersionsService,

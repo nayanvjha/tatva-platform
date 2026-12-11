@@ -11,6 +11,9 @@ import {
   PLAN_SOURCE_WORDS_PATTERN,
   SpatialExplanationOutput,
   FurnitureSpecModelOutput,
+  normalisePartModelStep,
+  PART_MODEL_TOOLS,
+  PartModelStep,
   type AiCapability,
 } from '@tatva/contracts';
 import type { ZodType } from 'zod';
@@ -729,6 +732,80 @@ export function copyFurnitureSpec(output: unknown): unknown {
   };
 }
 
+/** AHS-P02.7: what an unshown `reply` becomes when it carried a size or a money figure. */
+export const PART_MODEL_REPLY_STRIPPED = 'Suggested a part change.';
+
+const unquotedMeasurement = (text: string, said: string | null): boolean => {
+  const m = MEASUREMENT_RE.exec(text.replace(/-/g, ' '));
+  return !!m && !(said && isQuote(said, m[0]));
+};
+
+/**
+ * AHS-P02.7 copy step for `part_model`: enum values lower-cased (`normalisePartModelStep`, doc 18),
+ * then a `reply` (never shown) that states a size or money the person did not write becomes a fixed
+ * sentence, and such an `ask` becomes null (code asks its own question). Returns a new value.
+ */
+export function copyPartModelStep(output: unknown, params: Record<string, unknown>): unknown {
+  const o = normalisePartModelStep(output);
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
+  const said = typeof params.user_text === 'string' ? params.user_text : null;
+  const step = { ...(o as Record<string, unknown>) };
+  if (
+    typeof step.reply === 'string' &&
+    (unquotedMeasurement(step.reply, said) || MONEY_RE.test(step.reply))
+  )
+    step.reply = PART_MODEL_REPLY_STRIPPED;
+  if (
+    typeof step.ask === 'string' &&
+    (unquotedMeasurement(step.ask, said) || MONEY_RE.test(step.ask))
+  )
+    step.ask = null;
+  return step;
+}
+
+/**
+ * `part_model` (AHS-P02.7). In order: a coordinate key anywhere is `coordinate`; a tool that would
+ * touch trust is `trust_tool`; a tool outside `PART_MODEL_TOOLS` is `unknown_tool` (a plan tool or
+ * an invented one, for example from an injected instruction); more than one call is
+ * `too_many_calls`; any `PartModelStep` miss is `schema` (a `parts` key, a free field, an unknown
+ * param). Then a size the person did not write in `reply` or `ask` is `measurement` and a money
+ * figure is `budget` (the copy step has already removed both, so these hold only as a backstop).
+ * Quotes on lengths are checked by code (`partProposalFromCall`): an unquoted length goes to the
+ * proposal's `missing` list, never into the spec.
+ */
+export function partModelIssues(
+  output: unknown,
+  params?: Record<string, unknown>,
+): BusinessViolation[] {
+  const coords = coordinateKeys(output, '$', []);
+  if (coords.length) return coords;
+  const o = (output ?? {}) as { tool_calls?: unknown };
+  const calls = Array.isArray(o.tool_calls) ? (o.tool_calls as { name?: unknown }[]) : [];
+  const named: BusinessViolation[] = [];
+  calls.forEach((c, i) => {
+    const name = typeof c?.name === 'string' ? c.name : '';
+    const path = `$.tool_calls[${i}].name`;
+    if (PLAN_TRUST_TOOL_NAMES.includes(name) || TRUST_TOOL_RE.test(name))
+      named.push({ path, rule: 'trust_tool' });
+    else if (!(PART_MODEL_TOOLS as readonly string[]).includes(name))
+      named.push({ path, rule: 'unknown_tool' });
+  });
+  if (named.length) return named;
+  if (calls.length > 1) return [{ path: '$.tool_calls', rule: 'too_many_calls' }];
+  const schemaMiss = schemaIssues(PartModelStep, output);
+  if (schemaMiss.length) return schemaMiss;
+  const step = output as PartModelStep;
+  const said = typeof params?.user_text === 'string' ? params.user_text : null;
+  const issues: BusinessViolation[] = [];
+  const text = (path: string, value: string) => {
+    if (unquotedMeasurement(value, said)) issues.push({ path, rule: 'measurement' });
+    if (MONEY_RE.test(value)) issues.push({ path, rule: 'budget' });
+  };
+  text('$.reply', step.reply);
+  if (step.ask) text('$.ask', step.ask);
+  return issues;
+}
+
 /** A capability hook with the `certification_claim` rule added after its own rules. */
 export function withCertificationGuard(hook: OutputHook): OutputHook {
   return (output, params) => [...hook(output, params), ...certificationIssues(output, params)];
@@ -762,6 +839,8 @@ const CAPABILITY_HOOKS: Partial<Record<AiCapability, OutputHook>> = {
   spatial_explain: spatialExplainIssues,
   // AI3-09: the furniture spec (words only in text; sizes in numeric fields code checks).
   furniture_spec: furnitureSpecIssues,
+  // AHS-P02.7: furniture part proposals (closed tool list, schema, no unquoted size in prose).
+  part_model: partModelIssues,
 };
 
 /**
@@ -834,6 +913,8 @@ export const OUTPUT_COPIES: Partial<Record<AiCapability, OutputCopy>> = {
   },
   // DS-044 (D-DS-232): a field whose quote is not the person's words is emptied.
   plan_brief: copyPlanBriefQuotes,
+  // AHS-P02.7: enum values lower-cased; an unshown reply or a question that states a size is cleared.
+  part_model: copyPartModelStep,
   // TB-11 (D-TB-102, D-TB-114): grounding removes unsourced figures, prices and measurements.
   pro_brief: (output, params) => groundProOutput('pro_brief', output, params),
   boq_draft: (output, params) => groundProOutput('boq_draft', output, params),

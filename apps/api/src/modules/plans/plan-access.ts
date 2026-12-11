@@ -271,6 +271,10 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/geometry-jobs/:jid': 'read',
   'DELETE /plans/:id/geometry-jobs/:jid': 'write',
   'GET /plans/:id/parts/:objectId/preview.glb': 'read',
+  // AHS-P02.7: Tatva AI part proposals (load with read, refuse a viewer with 403; the read is
+  // the caller's own run only).
+  'POST /plans/:id/parts/proposals': 'write',
+  'GET /plans/:id/parts/proposals/:pid': 'read',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.

@@ -29,12 +29,14 @@ export const PlanAiCapability = z.enum(['plan_brief', 'plan_edit', 'plan_explain
 export type PlanAiCapability = z.infer<typeof PlanAiCapability>;
 
 /** The capabilities that run inline in the API (D-DS-202); `plan_render` runs through J-30. SI-008
- * adds `spatial_explain` (Spatial explanations), which runs through the same inline gateway. */
+ * adds `spatial_explain` (Spatial explanations), which runs through the same inline gateway.
+ * AHS-P02.7 adds `part_model` (furniture part proposals, `POST /plans/{id}/parts/proposals`). */
 export const PlanAiInlineCapability = z.enum([
   'plan_brief',
   'plan_edit',
   'plan_explain',
   'spatial_explain',
+  'part_model',
 ]);
 export type PlanAiInlineCapability = z.infer<typeof PlanAiInlineCapability>;
 
@@ -1143,7 +1145,27 @@ export function relaxedJsonSchema(schema: unknown): unknown {
   return out;
 }
 
-/** The `part_model` `p1` row's schema (seed 118 in AHS-P02.7 part B; a test keeps them equal). */
+/** The `part_model` `p1` row's schema (seed 120, AHS-P02.7 part B; a test keeps them equal). */
 export const PART_MODEL_STEP_JSON_SCHEMA = relaxedJsonSchema(
   z.toJSONSchema(PartModelStep),
 ) as Record<string, unknown>;
+
+const PART_MODEL_LOWER_KEYS = new Set(['name', 'family', 'param', 'unit', 'route']);
+
+/**
+ * AHS-P02.7: enum values lower-cased before a `part_model` step is parsed (doc 18): `Table` and
+ * `MM` are read as `table` and `mm`. Only enum-valued keys change; quotes and text keep the
+ * person's case. Here (not in `@tatva/design`) so the `@tatva/ai` copy step uses the same one.
+ */
+export function normalisePartModelStep(raw: unknown): unknown {
+  if (Array.isArray(raw)) return raw.map(normalisePartModelStep);
+  if (!raw || typeof raw !== 'object') return raw;
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).map(([k, v]) => [
+      k,
+      PART_MODEL_LOWER_KEYS.has(k) && typeof v === 'string'
+        ? v.trim().toLowerCase()
+        : normalisePartModelStep(v),
+    ]),
+  );
+}

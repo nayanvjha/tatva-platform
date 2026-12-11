@@ -14,6 +14,7 @@ import {
   PlanAiInlineCapability,
   PlanBriefDraft,
   PlanEditStep,
+  PartModelStep,
   PlanExplanationOutput,
   SpatialExplanationOutput,
   type AiRunErrorCode,
@@ -43,6 +44,8 @@ export const PLAN_AI_MAX_OUTPUT_TOKENS: Record<PlanAiInlineCapability, number> =
   plan_explain: 800,
   // SI-008 (ESTIMATE): a few short rewordings of the engine's own text.
   spatial_explain: 600,
+  // AHS-P02.7 (ESTIMATE): one short reply, a question and at most one part tool call.
+  part_model: 500,
 };
 /** One model call never waits longer than this (ESTIMATE, the room assistant's 20 s). */
 export const PLAN_AI_CALL_TIMEOUT_MS = 20_000;
@@ -52,6 +55,7 @@ const OUTPUT = {
   plan_edit: PlanEditStep,
   plan_explain: PlanExplanationOutput,
   spatial_explain: SpatialExplanationOutput,
+  part_model: PartModelStep,
 } as const;
 
 type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
@@ -60,7 +64,9 @@ type OutputOf<C extends PlanAiInlineCapability> = C extends 'plan_brief'
     ? PlanEditStep
     : C extends 'plan_explain'
       ? PlanExplanationOutput
-      : SpatialExplanationOutput;
+      : C extends 'spatial_explain'
+        ? SpatialExplanationOutput
+        : PartModelStep;
 
 export interface PlanAiCallInput {
   /** What the person typed. PII is stripped before storage and before the model call. */
@@ -98,6 +104,8 @@ export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
   plan_explain: 'p1',
   // SI-008: seed 061's inactive p1 row.
   spatial_explain: 'p1',
+  // AHS-P02.7: seed 120's inactive p1 row.
+  part_model: 'p1',
 };
 
 /** The fake adapter's planted-output marker (test harness only); never part of the person's words. */
@@ -206,7 +214,10 @@ export class PlanAiService {
     // finished run replays, so a person can retry after a refusal or a provider failure.
     const recent = await this.gateway.recentRun(me, capability, hash, now);
     if (recent?.status === 'done' && recent.output) {
-      const replay = OUTPUT[capability].safeParse(recent.output);
+      // AHS-P02.7: a part_model run also stores the proposal code computed (`part_proposal`); the
+      // model's step is the rest, so a retry replays it without a second model call.
+      const { part_proposal: _stored, ...step } = recent.output as Record<string, unknown>;
+      const replay = OUTPUT[capability].safeParse(step);
       if (replay.success)
         return { ok: true, run_id: recent.id, replayed: true, output: replay.data as OutputOf<C> };
     }

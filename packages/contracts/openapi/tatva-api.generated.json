@@ -248,7 +248,6 @@
                   "MODULES_INVALID",
                   "PANELS_INVALID",
                   "PART_SPEC_INVALID",
-                  "GEOMETRY_FAILED",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -9786,7 +9785,8 @@
                             "image_enhance",
                             "image_upscale",
                             "image_to_video",
-                            "furniture_spec"
+                            "furniture_spec",
+                            "part_model"
                           ]
                         },
                         "status": {
@@ -20479,7 +20479,8 @@
                   "image_enhance",
                   "image_upscale",
                   "image_to_video",
-                  "furniture_spec"
+                  "furniture_spec",
+                  "part_model"
                 ]
               },
               "status": {
@@ -20888,7 +20889,8 @@
                         "image_enhance",
                         "image_upscale",
                         "image_to_video",
-                        "furniture_spec"
+                        "furniture_spec",
+                        "part_model"
                       ]
                     },
                     "status": {
@@ -48362,7 +48364,8 @@
               "image_enhance",
               "image_upscale",
               "image_to_video",
-              "furniture_spec"
+              "furniture_spec",
+              "part_model"
             ]
           },
           "status": {
@@ -63829,7 +63832,8 @@
               "image_enhance",
               "image_upscale",
               "image_to_video",
-              "furniture_spec"
+              "furniture_spec",
+              "part_model"
             ]
           },
           "status": {
@@ -68899,7 +68903,8 @@
                       "image_enhance",
                       "image_upscale",
                       "image_to_video",
-                      "furniture_spec"
+                      "furniture_spec",
+                      "part_model"
                     ]
                   },
                   "status": {
@@ -72646,242 +72651,717 @@
         ],
         "additionalProperties": false
       },
-      "GeometryJob": {
-        "type": "object",
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "running",
-              "done",
-              "failed",
-              "cancelled"
-            ]
-          },
-          "spec_hash": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "artefacts": {
+      "PartProposalResult": {
+        "oneOf": [
+          {
             "type": "object",
             "properties": {
-              "glb_file_id": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid"
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "proposal"
+                ]
               },
-              "png_file_id": {
-                "type": [
-                  "string",
-                  "null"
+              "proposal": {
+                "type": "object",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "base_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "object_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_-]{1,40}$"
+                  },
+                  "spec": {
+                    "type": "object",
+                    "properties": {
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "part-spec-1"
+                        ]
+                      },
+                      "family": {
+                        "type": "string",
+                        "enum": [
+                          "table",
+                          "desk",
+                          "chair",
+                          "shelf_unit",
+                          "storage",
+                          "free_cabinet"
+                        ]
+                      },
+                      "family_version": {
+                        "type": "string",
+                        "pattern": "^[a-z_]+@\\d+$"
+                      },
+                      "params": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[a-z_0-9]{1,24}$"
+                            }
+                          ]
+                        }
+                      },
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "parent": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "top",
+                                "leg",
+                                "side",
+                                "bottom",
+                                "back",
+                                "shelf",
+                                "rail",
+                                "front",
+                                "drawer_box",
+                                "handle",
+                                "plinth",
+                                "door",
+                                "hanging_rod",
+                                "hinge",
+                                "slide",
+                                "dowel",
+                                "glass",
+                                "other"
+                              ]
+                            },
+                            "frame": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -50,
+                                      "maximum": 6050
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": -50,
+                                      "maximum": 6050
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": -50,
+                                      "maximum": 6050
+                                    }
+                                  ]
+                                },
+                                "rot_z_deg": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        0
+                                      ]
+                                    },
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        90
+                                      ]
+                                    },
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        180
+                                      ]
+                                    },
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        270
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "rot_z_deg"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "ops": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "box"
+                                        ]
+                                      },
+                                      "size": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "size"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "cyl"
+                                        ]
+                                      },
+                                      "r": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 6000
+                                      },
+                                      "h": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 6000
+                                      },
+                                      "axis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "x",
+                                          "y",
+                                          "z"
+                                        ]
+                                      },
+                                      "segments": {
+                                        "type": "integer",
+                                        "minimum": 8,
+                                        "maximum": 128
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "r",
+                                      "h",
+                                      "axis",
+                                      "segments"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "tube"
+                                        ]
+                                      },
+                                      "path": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            },
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            },
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            }
+                                          ]
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 8
+                                      },
+                                      "r": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 6000
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "path",
+                                      "r"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "cut_box"
+                                        ]
+                                      },
+                                      "at": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          }
+                                        ]
+                                      },
+                                      "size": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 6000
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "at",
+                                      "size"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "cut_cyl"
+                                        ]
+                                      },
+                                      "at": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          }
+                                        ]
+                                      },
+                                      "r": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 6000
+                                      },
+                                      "h": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 6000
+                                      },
+                                      "axis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "x",
+                                          "y",
+                                          "z"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "at",
+                                      "r",
+                                      "h",
+                                      "axis"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "bevel"
+                                        ]
+                                      },
+                                      "edges": {
+                                        "type": "string",
+                                        "enum": [
+                                          "top_rim",
+                                          "vertical",
+                                          "all"
+                                        ]
+                                      },
+                                      "r": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 50
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "edges",
+                                      "r"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "array"
+                                        ]
+                                      },
+                                      "n": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 64
+                                      },
+                                      "step": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "integer"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "n",
+                                      "step"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            },
+                            "finish_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "board_mm": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 3,
+                              "maximum": 60
+                            },
+                            "grain": {
+                              "type": "string",
+                              "enum": [
+                                "length",
+                                "width",
+                                "none"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "role",
+                            "frame",
+                            "ops",
+                            "finish_id",
+                            "board_mm",
+                            "grain"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 120
+                      },
+                      "envelope": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6000
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6000
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6000
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "schema",
+                      "family",
+                      "family_version",
+                      "params",
+                      "parts",
+                      "envelope"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "spec_hash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "diff": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "part_id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                        },
+                        "change": {
+                          "type": "string",
+                          "enum": [
+                            "added",
+                            "removed",
+                            "changed"
+                          ]
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$"
+                          },
+                          "maxItems": 12
+                        }
+                      },
+                      "required": [
+                        "part_id",
+                        "change",
+                        "fields"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 240
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "maxItems": 20
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "proposal_id",
+                  "plan_id",
+                  "base_version",
+                  "object_id",
+                  "spec",
+                  "spec_hash",
+                  "diff",
+                  "missing",
+                  "expires_at"
                 ],
-                "format": "uuid"
+                "additionalProperties": false
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
               }
             },
             "required": [
-              "glb_file_id",
-              "png_file_id"
+              "kind",
+              "proposal",
+              "summary"
             ],
             "additionalProperties": false
           },
-          "inspection": {
-            "type": [
-              "object",
-              "null"
-            ],
+          {
+            "type": "object",
             "properties": {
-              "executor_id": {
+              "kind": {
                 "type": "string",
                 "enum": [
-                  "sculta-cli",
-                  "ts-box",
-                  "manifold",
-                  "fake"
+                  "question"
                 ]
               },
-              "executor_version": {
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "ask_user",
+                  "unknown_object",
+                  "object_mismatch",
+                  "missing",
+                  "validation_failed",
+                  "has_spec",
+                  "no_spec",
+                  "locked",
+                  "nothing",
+                  "unavailable"
+                ]
+              },
+              "question": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
               },
-              "parts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "part_id": {
-                      "type": "string",
-                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                    },
-                    "bbox_mm": {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "array",
-                          "prefixItems": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "number"
-                            }
-                          ]
-                        },
-                        {
-                          "type": "array",
-                          "prefixItems": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "number"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    "volume_mm3": {
-                      "type": "number",
-                      "minimum": 0
-                    },
-                    "watertight": {
-                      "type": "boolean"
-                    },
-                    "non_manifold_edges": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "boundary_edges": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "faces": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  },
-                  "required": [
-                    "part_id",
-                    "bbox_mm",
-                    "volume_mm3",
-                    "watertight",
-                    "non_manifold_edges",
-                    "boundary_edges",
-                    "faces"
-                  ],
-                  "additionalProperties": false
-                },
-                "maxItems": 120
-              },
-              "contacts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "a": {
-                      "type": "string",
-                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                    },
-                    "b": {
-                      "type": "string",
-                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                    },
-                    "gap_mm": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "a",
-                    "b",
-                    "gap_mm"
-                  ],
-                  "additionalProperties": false
-                },
-                "maxItems": 2000
-              },
-              "envelope_mm": {
+              "rule": {
                 "type": [
-                  "array",
+                  "string",
                   "null"
                 ],
-                "prefixItems": [
-                  {
-                    "type": "array",
-                    "prefixItems": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "array",
-                    "prefixItems": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  }
-                ]
+                "maxLength": 40
               }
             },
             "required": [
-              "executor_id",
-              "executor_version",
-              "parts",
-              "contacts",
-              "envelope_mm"
+              "kind",
+              "run_id",
+              "reason",
+              "question",
+              "rule"
             ],
             "additionalProperties": false
           },
-          "error_code": {
-            "type": [
-              "string",
-              "null"
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "route"
+                ]
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "route": {
+                "type": "string",
+                "enum": [
+                  "placement"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "kind",
+              "run_id",
+              "route",
+              "text"
             ],
-            "enum": [
-              "GEOMETRY_FAILED",
-              "TIMED_OUT",
-              "CANCELLED",
-              "LIMIT_EXCEEDED",
-              "INTERNAL",
-              null
-            ]
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "job_id",
-          "status",
-          "spec_hash",
-          "artefacts",
-          "inspection",
-          "error_code"
-        ],
-        "additionalProperties": false
+        ]
       },
       "PanelsView": {
         "type": "object",
@@ -153064,10 +153544,10 @@
         }
       }
     },
-    "/plans/{id}/geometry-jobs": {
+    "/plans/{id}/parts/proposals": {
       "post": {
-        "operationId": "createPlanGeometryJob",
-        "summary": "Build the 3D preview of one piece's stored part spec at a version (202 queued; 200 when a built preview of the same spec answers). The body never carries a spec or a program",
+        "operationId": "proposePlanParts",
+        "summary": "Tatva AI proposes a part model or a params edit for one piece from the person's words; code builds the parts on a copy and nothing is applied (owner or editor; Idempotency-Key required)",
         "tags": [
           "Plans"
         ],
@@ -153094,18 +153574,24 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "version": {
+                  "base_version": {
                     "type": "integer",
                     "minimum": 1
                   },
                   "object_id": {
                     "type": "string",
                     "pattern": "^[a-z0-9_-]{1,40}$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
                   }
                 },
                 "required": [
-                  "version",
-                  "object_id"
+                  "base_version",
+                  "object_id",
+                  "message"
                 ],
                 "additionalProperties": false
               }
@@ -153113,8 +153599,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "A built preview of the same spec",
+          "201": {
+            "description": "A proposal, a question or a placement route, stored under its run id",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -153126,31 +153612,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GeometryJob"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Queued, or attached to a run already queued",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeometryJob"
+                  "$ref": "#/components/schemas/PartProposalResult"
                 }
               }
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -153186,617 +153654,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN (a viewer or commenter, unless this piece already has the preview)",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "operationId": "listPlanGeometryJobs",
-        "summary": "A plan's geometry jobs, newest first, 20 a page (any reader)",
-        "tags": [
-          "Plans"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,120}$"
-            },
-            "required": false,
-            "name": "cursor",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "job_id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "queued",
-                              "running",
-                              "done",
-                              "failed",
-                              "cancelled"
-                            ]
-                          },
-                          "spec_hash": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{64}$"
-                          },
-                          "artefacts": {
-                            "type": "object",
-                            "properties": {
-                              "glb_file_id": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "uuid"
-                              },
-                              "png_file_id": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "uuid"
-                              }
-                            },
-                            "required": [
-                              "glb_file_id",
-                              "png_file_id"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "inspection": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "executor_id": {
-                                "type": "string",
-                                "enum": [
-                                  "sculta-cli",
-                                  "ts-box",
-                                  "manifold",
-                                  "fake"
-                                ]
-                              },
-                              "executor_version": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              },
-                              "parts": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "part_id": {
-                                      "type": "string",
-                                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                                    },
-                                    "bbox_mm": {
-                                      "type": "array",
-                                      "prefixItems": [
-                                        {
-                                          "type": "array",
-                                          "prefixItems": [
-                                            {
-                                              "type": "number"
-                                            },
-                                            {
-                                              "type": "number"
-                                            },
-                                            {
-                                              "type": "number"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "type": "array",
-                                          "prefixItems": [
-                                            {
-                                              "type": "number"
-                                            },
-                                            {
-                                              "type": "number"
-                                            },
-                                            {
-                                              "type": "number"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    "volume_mm3": {
-                                      "type": "number",
-                                      "minimum": 0
-                                    },
-                                    "watertight": {
-                                      "type": "boolean"
-                                    },
-                                    "non_manifold_edges": {
-                                      "type": "integer",
-                                      "minimum": 0
-                                    },
-                                    "boundary_edges": {
-                                      "type": "integer",
-                                      "minimum": 0
-                                    },
-                                    "faces": {
-                                      "type": "integer",
-                                      "minimum": 0
-                                    }
-                                  },
-                                  "required": [
-                                    "part_id",
-                                    "bbox_mm",
-                                    "volume_mm3",
-                                    "watertight",
-                                    "non_manifold_edges",
-                                    "boundary_edges",
-                                    "faces"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "maxItems": 120
-                              },
-                              "contacts": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "a": {
-                                      "type": "string",
-                                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                                    },
-                                    "b": {
-                                      "type": "string",
-                                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                                    },
-                                    "gap_mm": {
-                                      "type": "number"
-                                    }
-                                  },
-                                  "required": [
-                                    "a",
-                                    "b",
-                                    "gap_mm"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "maxItems": 2000
-                              },
-                              "envelope_mm": {
-                                "type": [
-                                  "array",
-                                  "null"
-                                ],
-                                "prefixItems": [
-                                  {
-                                    "type": "array",
-                                    "prefixItems": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "number"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "type": "array",
-                                    "prefixItems": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "number"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "executor_id",
-                              "executor_version",
-                              "parts",
-                              "contacts",
-                              "envelope_mm"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "error_code": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "enum": [
-                              "GEOMETRY_FAILED",
-                              "TIMED_OUT",
-                              "CANCELLED",
-                              "LIMIT_EXCEEDED",
-                              "INTERNAL",
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "job_id",
-                          "status",
-                          "spec_hash",
-                          "artefacts",
-                          "inspection",
-                          "error_code"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 20
-                    },
-                    "next_cursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "items",
-                    "next_cursor"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED (a cursor that does not parse)",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/plans/{id}/geometry-jobs/{jid}": {
-      "get": {
-        "operationId": "getPlanGeometryJob",
-        "summary": "One geometry job (poll target, any reader)",
-        "tags": [
-          "Plans"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "jid",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The job",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeometryJob"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "cancelPlanGeometryJob",
-        "summary": "Ask the worker to stop a queued or running job (owner or editor)",
-        "tags": [
-          "Plans"
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "jid",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "The cancel is requested",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GeometryJob"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "headers": {
-              "X-Request-Id": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Correlation id"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (a viewer or commenter)",
+            "description": "FORBIDDEN (a viewer or commenter of the plan) or AI_CONSENT_REQUIRED",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -153832,7 +153690,7 @@
             }
           },
           "409": {
-            "description": "AI_RUN_NOT_CANCELLABLE (the job has ended)",
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), AI_RUN_IN_PROGRESS, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -153850,7 +153708,25 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED or AI_LIMIT_REACHED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_DISABLED (ai.capabilities.part_model off, no route, or paused)",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -153870,10 +153746,10 @@
         }
       }
     },
-    "/plans/{id}/parts/{objectId}/preview.glb": {
+    "/plans/{id}/parts/proposals/{pid}": {
       "get": {
-        "operationId": "getPlanPartPreview",
-        "summary": "The newest built 3D preview (GLB) of one piece at a version: a 302 to a 5-minute signed link (any reader)",
+        "operationId": "getPlanPartProposal",
+        "summary": "The caller's own stored proposal answer for this plan",
         "tags": [
           "Plans"
         ],
@@ -153895,25 +153771,31 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^[a-z0-9_-]{1,40}$"
+              "format": "uuid"
             },
             "required": true,
-            "name": "objectId",
+            "name": "pid",
             "in": "path"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "required": false,
-            "name": "version",
-            "in": "query"
           }
         ],
         "responses": {
-          "302": {
-            "description": "Redirect to a 5-minute signed link to the GLB"
+          "200": {
+            "description": "The stored answer (an expired proposal is returned with its expires_at)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartProposalResult"
+                }
+              }
+            }
           },
           "401": {
             "description": "UNAUTHENTICATED",

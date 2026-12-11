@@ -703,6 +703,8 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   image_to_video: { title: 'Video', noun: 'video' },
   // AI3-09: the furniture spec.
   furniture_spec: { title: 'Furniture spec', noun: 'spec' },
+  // AHS-P02.7: furniture part model proposals.
+  part_model: { title: 'Furniture parts', noun: 'proposal' },
 };
 
 export const ACCOUNT_ROWS = {

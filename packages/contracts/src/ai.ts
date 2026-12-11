@@ -72,6 +72,12 @@ export const AiCapability = z.enum([
    * Tatva range rule, and lists the rest as missing. Off in every seed (seed 106). Inline only.
    */
   'furniture_spec',
+  /**
+   * AHS-P02.7 (0130): the furniture part model. Tatva AI proposes a family and params said by the
+   * person for one plan piece; code builds the parts on a copy, the diff and the summary. Off in
+   * every seed (seed 120, the fake adapter route). Inline only; never in `AiCapabilityLive`.
+   */
+  'part_model',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -1218,6 +1224,8 @@ export const AiCapabilitiesSetting = z
     image_to_video: z.boolean().optional(),
     /** AI3-09 (seed 106): the furniture spec, optional as above; missing reads as off. */
     furniture_spec: z.boolean().optional(),
+    /** AHS-P02.7 (seed 120): the furniture part model, optional as above; missing reads as off. */
+    part_model: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

@@ -2,6 +2,13 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.7 part B, part proposal routes and `part_model`; version bump at merge)
+
+- Additive. `AiCapability` gains `part_model` (migration 0130); `AiCapabilitiesSetting` gains `part_model` (optional, missing reads as off); `PlanAiInlineCapability` gains `part_model`. Seed 120 stores it off with a limit (an estimate), the fake adapter route in region local, and an inactive `p1` prompt row whose schema equals `PART_MODEL_STEP_JSON_SCHEMA`. Staff set a real route per environment.
+- `normalisePartModelStep` moved from `@tatva/design` to here (still re-exported by `@tatva/design`) so the `@tatva/ai` copy step shares it.
+- `plan-parts.ts`: `PartProposalRequest` (`base_version`, `object_id`, `message`), `PartProposalQuestionReason` and `PartProposalResult`, a union of `proposal` (`PartSpecProposal` plus a code-written `summary`), `question` (`run_id`, `reason`, `question`, `rule`) and `route` (`placement`). Deviation recorded: the route answers this wrapper, not a bare `PartSpecProposal`, because a step may be a question or a placement route. No preview or job field: the geometry preview attaches after AHS-P02.4.
+- Routes: `POST /plans/{id}/parts/proposals` (owner or editor, `Idempotency-Key` required, AI write rate L-41; 201) and `GET /plans/{id}/parts/proposals/{pid}` (the caller's own run for this plan). 404 while `features.part_model` is off; `AI_DISABLED` while `ai.capabilities.part_model` is off. Nothing is applied: approval is AHS-P02.6.
+
 ## Unreleased (11 December 2026, AHS-P02.4, geometry previews; version bump at merge)
 
 - Additive, behind `features.part_model`. Routes `POST /plans/{id}/geometry-jobs` (202 queued, or 200 when a built preview of the same spec answers; body `GeometryJobRequest` `{ version, object_id }`, strict, never a spec or a program), `GET /plans/{id}/geometry-jobs` (`GeometryJobsQuery`, `GeometryJobList`, 20 a page), `GET /plans/{id}/geometry-jobs/{jid}`, `DELETE /plans/{id}/geometry-jobs/{jid}` (202; 409 `AI_RUN_NOT_CANCELLABLE` once ended) and `GET /plans/{id}/parts/{objectId}/preview.glb` (`PartPreviewQuery`; 302 to a 5-minute signed link).

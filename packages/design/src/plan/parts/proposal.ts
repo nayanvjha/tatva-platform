@@ -1,6 +1,7 @@
 import type {
   PartDiffRow,
   PartModelStep,
+  PartProposalQuestionReason,
   PartSpec,
   PartSpecParams,
   PlanScene,
@@ -40,15 +41,11 @@ export type PartProposalOutcome =
     }
   | { kind: 'route'; text: string };
 
-export type PartQuestionReason =
-  | 'ask_user'
-  | 'unknown_object'
-  | 'missing'
-  | 'validation_failed'
-  | 'has_spec'
-  | 'no_spec'
-  | 'locked'
-  | 'nothing';
+/** The reasons code gives here; the API adds `object_mismatch` and `unavailable`. */
+export type PartQuestionReason = Exclude<
+  PartProposalQuestionReason,
+  'object_mismatch' | 'unavailable'
+>;
 
 /** nl-trial 8: placing a piece is a plan command (move_furniture), not a part edit. */
 export const PART_ROUTE_PLACEMENT =
@@ -60,24 +57,9 @@ const ask = (
   rule: string | null = null,
 ): PartProposalOutcome => ({ kind: 'question', reason, question: question.slice(0, 200), rule });
 
-const LOWER_KEYS = new Set(['name', 'family', 'param', 'unit', 'route']);
-
-/**
- * Enum values lower-cased before the step is parsed (doc 18): `Table` and `MM` are read as
- * `table` and `mm`. Only enum-valued keys change; quotes and text keep the person's case.
- */
-export function normalisePartModelStep(raw: unknown): unknown {
-  if (Array.isArray(raw)) return raw.map(normalisePartModelStep);
-  if (!raw || typeof raw !== 'object') return raw;
-  return Object.fromEntries(
-    Object.entries(raw as Record<string, unknown>).map(([k, v]) => [
-      k,
-      LOWER_KEYS.has(k) && typeof v === 'string'
-        ? v.trim().toLowerCase()
-        : normalisePartModelStep(v),
-    ]),
-  );
-}
+// AHS-P02.7 part B: the normaliser moved to `@tatva/contracts` so the `@tatva/ai` copy step
+// shares it; re-exported here for existing callers.
+export { normalisePartModelStep } from '@tatva/contracts';
 
 /**
  * The part-by-part difference between the piece's current spec and the proposed one. AHS-P03.2:

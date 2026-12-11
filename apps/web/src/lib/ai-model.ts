@@ -38,6 +38,8 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   image_to_video: 'Video',
   // AI3-09: the furniture spec.
   furniture_spec: 'Furniture spec',
+  // AHS-P02.7: furniture part model proposals.
+  part_model: 'Furniture parts',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

@@ -319,6 +319,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         image_upscale: false,
         // AI3-09 (seed 106): furniture specs, off.
         furniture_spec: false,
+        // AHS-P02.7 (seed 120): furniture part model proposals, off.
+        part_model: false,
       },
     });
 
@@ -356,6 +358,8 @@ describe('STAGING_FEATURES (D-FO-05)', () => {
         image_upscale: false,
         // AI3-09 (seed 106): furniture specs, off (the route is the fake adapter).
         furniture_spec: false,
+        // AHS-P02.7 (seed 120): furniture part model proposals, off (the route is the fake adapter).
+        part_model: false,
       },
     });
     const audits = await temp.sql<{ key: string }[]>`
