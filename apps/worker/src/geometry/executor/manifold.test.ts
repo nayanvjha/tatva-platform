@@ -29,12 +29,18 @@ import {
   moduleParts,
   planToGlb,
   specHash,
+  stepDraftFromGlb,
   worldMeshNodes,
 } from '@tatva/design';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseProgram, partIdOf } from '../child/manifold-child.mjs';
 import { checkGlb } from '../glb-guard';
-import { createManifoldExecutor, manifoldDir, manifoldWasmVerified } from './manifold';
+import {
+  createManifoldExecutor,
+  manifoldDir,
+  manifoldWasmVerified,
+  STEP_TIMESTAMP,
+} from './manifold';
 
 /**
  * AHS-P02.4: the Manifold runner end to end (a real child process each time). The goldens are the
@@ -400,11 +406,27 @@ describe('malformed programs are refused', () => {
     expect(left()).toEqual([]);
   });
 
-  it('refuses a PNG or STEP request (Manifold writes a GLB and a report only)', async () => {
+  it('refuses a PNG request (Manifold writes no picture)', async () => {
     const r = await executor.evaluate({
       ...jobOf(programs[0]!.text),
       want: { png: true, step: false },
     });
     expect(r.error_code).toBe('GEOMETRY_FAILED');
+  });
+
+  it('AHS-P03.5: a STEP request gives the draft written from the same GLB', async () => {
+    const job = { ...jobOf(programs[0]!.text), want: { png: false, step: true } };
+    const r = await executor.evaluate(job);
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    expect(executor.capabilities.step).toBe(true);
+    const want = stepDraftFromGlb(r.outputs.glb!, {
+      fileName: 'model.step',
+      timestamp: STEP_TIMESTAMP,
+      productName: 'piece',
+      partIds: Object.keys(job.name_map),
+      maxBytes: job.limits.file_mb * 1024 * 1024,
+    });
+    expect(Buffer.from(r.outputs.step!).equals(Buffer.from(want))).toBe(true);
+    expect(new TextDecoder().decode(r.outputs.step!.subarray(0, 13))).toBe('ISO-10303-21;');
   });
 });

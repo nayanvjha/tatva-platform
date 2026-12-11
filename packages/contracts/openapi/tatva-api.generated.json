@@ -70452,7 +70452,9 @@
               "sheets",
               "spatial_snapshot",
               "a3_set",
-              "cabinet_schedule"
+              "cabinet_schedule",
+              "part_glb",
+              "step_draft"
             ]
           },
           "status": {
@@ -70535,6 +70537,15 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "object_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           },
           "created_at": {
             "type": "string",
@@ -150845,6 +150856,228 @@
         }
       }
     },
+    "/plans/{id}/exports/part": {
+      "post": {
+        "operationId": "createPlanPartExport",
+        "summary": "Queue one piece's export: its 3D preview as a GLB with one node per part (part_glb, \"Geometry preview, not manufacturing-ready\"), or the same checked geometry as a STEP draft (step_draft, \"Draft solid, not engineering-approved\")",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "part_glb",
+                      "step_draft"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "object_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_-]{1,40}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "version",
+                  "object_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active export of this piece",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanExport"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new piece export",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (a step_draft needs a commenter, editor or owner)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or piece with a part spec, or part_model is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EXPORT_NOT_READY (no finished 3D preview yet, or another piece is exporting) or INVALID_STATE (the executor cannot write STEP)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "GEOMETRY_FAILED (the preview failed its geometry checks)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/plans/{id}/specification": {
       "get": {
         "operationId": "listPlanSpecification",
@@ -153832,7 +154065,9 @@
                         "sheets",
                         "spatial_snapshot",
                         "a3_set",
-                        "cabinet_schedule"
+                        "cabinet_schedule",
+                        "part_glb",
+                        "step_draft"
                       ]
                     },
                     "status": {
@@ -153915,6 +154150,15 @@
                         "null"
                       ],
                       "format": "uuid"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
                     },
                     "created_at": {
                       "type": "string",
@@ -153976,7 +154220,9 @@
                         "sheets",
                         "spatial_snapshot",
                         "a3_set",
-                        "cabinet_schedule"
+                        "cabinet_schedule",
+                        "part_glb",
+                        "step_draft"
                       ]
                     },
                     "status": {
@@ -154059,6 +154305,15 @@
                         "null"
                       ],
                       "format": "uuid"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
                     },
                     "created_at": {
                       "type": "string",

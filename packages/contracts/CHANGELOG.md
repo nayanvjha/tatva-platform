@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P03.5, piece exports: part GLB and STEP draft; version bump at merge)
+
+- Additive, behind `features.part_model`. `PlanExportKind` gains `part_glb` and `step_draft` (`PartExportKind`). New route `POST /plans/{id}/exports/part` with `CreatePartExport` `{ kind, version, object_id }` (strict); 201 a new `PlanExport`, 200 the active export of the same piece and version. Read and remove through the existing `GET` and `DELETE /plans/{id}/exports/{exportId}`.
+- `PlanExport` gains optional `object_id` and `label` (both present on a piece export only). `label` is `PART_EXPORT_LABELS[kind]`: "Geometry preview, not manufacturing-ready" for `part_glb`, "Draft solid, not engineering-approved" for `step_draft`. The same words are in the file and its download name.
+- Access: any reader of the plan for `part_glb`; commenter, editor or owner for `step_draft` (403 for a viewer). An older version needs history access. The file is made from the piece's finished Manifold preview only: none yet, or another piece exporting, answers `EXPORT_NOT_READY` (409); a failed preview, or one whose inspection fails the layer 2 checks, answers `GEOMETRY_FAILED` (422); a `step_draft` when the executor cannot write STEP answers `INVALID_STATE` (409). The signed link lives at most 300 seconds.
+
 ## Unreleased (12 December 2026, AHS-P03.3, part inspection surfaced; version bump at merge)
 
 - Additive, behind `features.part_model`. No new route. `GET /plans/{id}/parts` (`PartsView`): each piece gains `checks` (`PartInspectionView` or null), the piece's AHS-P02.8 part checks in plain words, computed by code on read (no Tatva AI call, nothing written). Layer 2 reads the newest built preview of the same spec; without one the summary is `could_not_check`.

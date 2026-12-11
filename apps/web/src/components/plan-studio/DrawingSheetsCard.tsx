@@ -2,6 +2,7 @@
 
 import type {
   CreateA3Set,
+  CreatePartExport,
   CreatePlanSheets,
   DrawingIssue,
   PlanExport,
@@ -45,6 +46,12 @@ export interface SheetsClient {
   remove(planId: string, exportId: string): Promise<void>;
   /** W2.10 `POST /plans/:id/exports/a3-set`; `'off'` on 404, `'forbidden'` on 403 (a viewer). */
   createSet?: (planId: string, body: CreateA3Set) => Promise<PlanExport | 'off' | 'forbidden'>;
+  /** AHS-P03.5 `POST /plans/:id/exports/part`: a piece export, or the refusal in words the card
+   * can say (404 `off`, 403 `forbidden`, 409 `not_ready`, `busy` or `no_step`, 422 `failed`). */
+  createPart?: (
+    planId: string,
+    body: CreatePartExport,
+  ) => Promise<PlanExport | 'off' | 'forbidden' | 'not_ready' | 'busy' | 'failed' | 'no_step'>;
   /** W1.09 `GET /plans/:id/issues`: the plan's drawing issues, newest first. */
   issues?: (planId: string) => Promise<DrawingIssue[]>;
 }
@@ -98,6 +105,8 @@ export function useExportPoll(
   account: SheetsAccount | null,
   runningId: string | null,
   setView: (v: SheetsView) => void,
+  /** The words for a failed export (AHS-P03.5: a piece is not "sheets"). */
+  renderFailed: string = SHEETS_RENDER_FAILED,
 ) {
   useEffect(() => {
     if (!account || !runningId) return undefined;
@@ -110,7 +119,7 @@ export function useExportPoll(
         else if (e.status === 'failed')
           setView({
             kind: 'failed',
-            text: e.failure_reason === 'plan_gone' ? SHEETS_PLAN_GONE : SHEETS_RENDER_FAILED,
+            text: e.failure_reason === 'plan_gone' ? SHEETS_PLAN_GONE : renderFailed,
           });
         else if (e.status === 'cancelled') setView({ kind: 'idle' });
         else setView({ kind: 'running', exp: e });
@@ -120,7 +129,7 @@ export function useExportPoll(
       stopped = true;
       clearInterval(timer);
     };
-  }, [account, runningId, setView]);
+  }, [account, runningId, setView, renderFailed]);
 }
 
 const ALL = { doors: true, windows: true, furniture: true, materials: true };

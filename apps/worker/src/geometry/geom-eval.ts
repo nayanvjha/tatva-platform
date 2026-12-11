@@ -341,8 +341,14 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
  * has the same bytes, so a second build reuses the row; a row already marked deleted (an erased
  * owner's file waiting for J-15) is left alone and this build is stored under its own job name.
  */
-/** The piece's stored part spec at the row's version (`home_plan_versions.scene`). */
-async function storedSpec(sql: Sql, row: Row): Promise<unknown> {
+/**
+ * The piece's stored part spec at the row's version (`home_plan_versions.scene`). AHS-P03.5: the
+ * piece export job reads the spec through this too.
+ */
+export async function storedSpec(
+  sql: Sql,
+  row: { plan_id: string; plan_version: number; object_id: string },
+): Promise<unknown> {
   const [version] = await sql<{ scene: unknown }[]>`
     SELECT scene FROM home_plan_versions
      WHERE plan_id = ${row.plan_id} AND version = ${row.plan_version}`;

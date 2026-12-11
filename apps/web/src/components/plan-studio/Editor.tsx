@@ -84,8 +84,18 @@ import {
   withoutCamera,
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
+import { PartModelFlag } from './furniture-flag';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
@@ -534,6 +544,15 @@ export function Editor({
     const items = hittable(plan, s.items);
     return items.length === s.items.length ? s : addToSelection(EMPTY_SELECTION, items);
   }, [plan, selectionState]);
+  // AHS-P03.5: the picked piece, when it has a part spec and `part_model` is on, for its exports.
+  const partModel = useContext(PartModelFlag);
+  const exportPiece = useMemo(() => {
+    if (!partModel || selection.primary === null) return null;
+    const item = selection.items[selection.primary];
+    if (item?.kind !== 'furniture') return null;
+    const f = plan.furniture.find((x) => x.id === item.id && x.part_spec);
+    return f ? { id: f.id, name: f.item.label || 'Selected piece' } : null;
+  }, [partModel, selection, plan]);
   // BF-100: the selected rooms, highlighted in 3D; a tap on a floor in 3D selects that room.
   const selectedRoomIds = useMemo(
     () => selection.items.filter((i) => i.kind === 'room').map((i) => i.id),
@@ -1878,6 +1897,8 @@ export function Editor({
         has3d={has3d}
         // BF-160 (D-BF-1602): DS-063 sheets when signed in with the design saved to the account.
         sheets={account.sheets}
+        // AHS-P03.5: the selected piece's exports, while `part_model` is on and it has a part spec.
+        piece={exportPiece}
         // BF-060: in the simple workspace the project entries are in the project menu instead.
         planId={simple ? undefined : planId}
         onOpenProject={simple ? undefined : onOpenProject}

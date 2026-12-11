@@ -194,8 +194,11 @@ export class PlanGeometryService {
       throw new ApiError('AI_DISABLED', { reason: 'capability_paused' });
   }
 
-  /** The stored part spec of one piece at one version, after the version access rule. */
-  private static async specAt(
+  /**
+   * The stored part spec of one piece at one version, after the version access rule. AHS-P03.5:
+   * the piece export request reads the spec through this too.
+   */
+  static async specAt(
     tx: Runner,
     planId: string,
     current: number,

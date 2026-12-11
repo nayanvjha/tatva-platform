@@ -1,3 +1,5 @@
+import type { GeometryCapabilities } from '@tatva/contracts';
+
 /**
  * AHS-P02.4: the identity of the Manifold executor (D-AHS-02: manifold-3d 4.0.0, Apache-2.0). The
  * executor runs only in the worker (`apps/worker/src/geometry`), but the API needs the same
@@ -12,3 +14,17 @@ export const MANIFOLD_WASM_SHA256 =
   '9d749c9e04e6c2af502f2748b4f2fc667e10ecb10ed04ecd63148d8a8f001695';
 export const MANIFOLD_RUNNER_VERSION = 1;
 export const MANIFOLD_EXECUTOR_VERSION = `manifold-3d@${MANIFOLD_PACKAGE_VERSION}+wasm.${MANIFOLD_WASM_SHA256.slice(0, 12)}+runner.${MANIFOLD_RUNNER_VERSION}`;
+
+/**
+ * What the Manifold executor can produce (one copy, read by the worker's executor and by the API).
+ * `step`: AHS-P03.5 writes a "Draft solid, not engineering-approved" STEP from the executor's own
+ * checked mesh (`stepDraftFromGlb`, one triangulated faceted solid per part); it is not a B-rep
+ * from a CAD kernel. Setting it false hides the `step_draft` export everywhere (the API refuses it
+ * with `INVALID_STATE`).
+ */
+export const MANIFOLD_CAPABILITIES = {
+  step: true,
+  png: false,
+  booleans: true,
+  bevel: false,
+} as const satisfies GeometryCapabilities;

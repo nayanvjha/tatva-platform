@@ -11,7 +11,14 @@ import type {
   GeometryResult,
 } from '@tatva/contracts';
 import { InspectionReport } from '@tatva/contracts';
-import { MANIFOLD_EXECUTOR_VERSION, MANIFOLD_WASM_SHA256 } from '@tatva/design';
+import {
+  GlbRefused,
+  MANIFOLD_CAPABILITIES,
+  MANIFOLD_EXECUTOR_VERSION,
+  MANIFOLD_WASM_SHA256,
+  StepTooLarge,
+  stepDraftFromGlb,
+} from '@tatva/design';
 import { runSandboxed, type SandboxResult } from '../sandbox';
 
 /**
@@ -131,6 +138,9 @@ export async function readCapped(
   }
 }
 
+/** No clock in an executor output: the same program gives the same STEP bytes. */
+export const STEP_TIMESTAMP = '1970-01-01T00:00:00';
+
 export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): GeometryExecutor {
   const version = MANIFOLD_EXECUTOR_VERSION;
   const failed = (
@@ -150,14 +160,14 @@ export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): Geom
   return {
     id: 'manifold',
     version,
-    capabilities: { step: false, png: false, booleans: true, bevel: false },
+    capabilities: MANIFOLD_CAPABILITIES,
     async health() {
       return { ok: await manifoldWasmVerified() };
     },
     async evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
       if (signal?.aborted) return failed('CANCELLED', 'cancelled before start');
-      if (job.want.png || job.want.step)
-        return failed('GEOMETRY_FAILED', 'manifold writes a GLB and an inspection report only');
+      if (job.want.png)
+        return failed('GEOMETRY_FAILED', 'manifold writes no PNG (capabilities.png is false)');
       if (!(await manifoldWasmVerified()))
         return failed('INTERNAL', 'manifold.wasm is not the pinned build');
       // The real path: the permission model compares real paths (macOS /var is /private/var).
@@ -202,11 +212,33 @@ export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): Geom
           return failed('GEOMETRY_FAILED', 'the inspection report does not parse', {
             exit_code: 0,
           });
+        // AHS-P03.5: the STEP draft is written from this run's own GLB (one faceted solid per
+        // part), never by the engine. The export job writes its file with the export's names.
+        let step: Uint8Array | undefined;
+        if (job.want.step) {
+          try {
+            step = stepDraftFromGlb(new Uint8Array(glb), {
+              fileName: 'model.step',
+              timestamp: STEP_TIMESTAMP,
+              productName: 'piece',
+              partIds: Object.keys(job.name_map),
+              maxBytes: job.limits.file_mb * 1024 * 1024,
+            });
+          } catch (err) {
+            if (err instanceof StepTooLarge)
+              return failed('LIMIT_EXCEEDED', 'an output is over its size cap', { exit_code: 0 });
+            if (err instanceof GlbRefused)
+              return failed('GEOMETRY_FAILED', 'the STEP draft could not be written', {
+                exit_code: 0,
+              });
+            throw err;
+          }
+        }
         return {
           ok: true,
           exit_code: 0,
           error_code: null,
-          outputs: { glb: new Uint8Array(glb) },
+          outputs: { glb: new Uint8Array(glb), ...(step ? { step } : {}) },
           inspection: report.data,
           metrics,
         };

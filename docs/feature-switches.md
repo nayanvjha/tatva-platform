@@ -135,3 +135,5 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `admin_job_failures` | Failed background jobs in the console | Web | yes | on | on |
 | `board_brief` | Board to brief | Web | yes | on | off |
 | `part_model` | Furniture part model | House plans | yes | on | off |
+
+`part_model` also covers the piece exports (AHS-P03.5): `POST /plans/{id}/exports/part` (a GLB labelled "Geometry preview, not manufacturing-ready" and a STEP file labelled "Draft solid, not engineering-approved") and the web export dialog card. The web reads it from `PART_MODEL` (unset: the registry default, on in local and staging, off in production). Exports also need `features.plan_sheets`. To hide only the STEP draft, set `MANIFOLD_CAPABILITIES.step` to false in `@tatva/design`; the API then refuses it with `INVALID_STATE`.

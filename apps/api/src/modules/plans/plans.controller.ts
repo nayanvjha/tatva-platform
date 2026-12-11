@@ -17,6 +17,7 @@ import {
 import {
   CreatePlan,
   CreateA3Set,
+  CreatePartExport,
   CreatePlanSheets,
   CreateSpatialSnapshot,
   GeneratePlanRequest,
@@ -389,6 +390,25 @@ export class PlansController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<PlanExport> {
     const result = await this.exports.createA3Set(actor, id, body);
+    res.status(result.status);
+    return result.body;
+  }
+
+  /**
+   * AHS-P03.5: one piece's export (`part_glb` or `step_draft`) from its finished 3D preview, made on
+   * the server and read and removed with the export routes below. Loads with read; a `step_draft`
+   * needs commenter or above (403). 404 while `part_model` is off. 201 new, 200 the active one.
+   */
+  @Post(':id/exports/part')
+  @Access(READ)
+  @RateLimit(L_PLAN)
+  async createPartExport(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(CreatePartExport)) body: CreatePartExport,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PlanExport> {
+    const result = await this.exports.createPartExport(actor, id, body);
     res.status(result.status);
     return result.body;
   }

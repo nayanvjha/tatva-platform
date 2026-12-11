@@ -52,6 +52,12 @@ describe('0109 plan_exports a3_set kind', () => {
     expect(await tryInsert('cabinet_schedule')).toBe('ok');
   });
 
+  it('accepts part_glb and step_draft (0139, AHS-P03.5), still not stl', async () => {
+    expect(await tryInsert('part_glb')).toBe('ok');
+    expect(await tryInsert('step_draft')).toBe('ok');
+    expect(await tryInsert('stl')).toBe('plan_exports_kind_ck');
+  });
+
   it('lets only an a3_set row name a drawing issue', async () => {
     expect(await tryInsert('a3_set', true)).toBe('ok');
     expect(await tryInsert('sheets', true)).toBe('plan_exports_issue_kind_ck');

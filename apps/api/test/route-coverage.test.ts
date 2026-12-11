@@ -701,6 +701,7 @@ describe('route coverage', () => {
       'POST /api/v1/plans/:id/explain session',
       'POST /api/v1/plans/:id/exports/a3-set session',
       'POST /api/v1/plans/:id/exports/cabinet-schedule session',
+      'POST /api/v1/plans/:id/exports/part session',
       'POST /api/v1/plans/:id/exports/sheets session',
       'POST /api/v1/plans/:id/exports/spatial-snapshot session',
       'POST /api/v1/plans/:id/geometry-jobs session',

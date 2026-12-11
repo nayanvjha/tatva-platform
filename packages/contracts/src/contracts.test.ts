@@ -319,6 +319,7 @@ describe('openapi', () => {
       '/plans/{id}/exports/a3-set',
       '/plans/{id}/exports/cabinet-schedule',
       '/plans/{id}/exports/glb',
+      '/plans/{id}/exports/part',
       '/plans/{id}/geometry-jobs',
       '/plans/{id}/geometry-jobs/{jid}',
       '/plans/{id}/panels',

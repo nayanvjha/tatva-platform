@@ -59,6 +59,22 @@ export function memberSheetsClient(fetcher?: typeof fetch): SheetsClient {
       if (r.status === 403) return 'forbidden';
       throw new Error(r.code);
     },
+    async createPart(planId, body) {
+      const r = await memberFetch(
+        `/plans/${planId}/exports/part`,
+        PlanExport,
+        { method: 'POST', body },
+        fetcher,
+      );
+      if (r.ok) return r.data;
+      if (r.status === 404) return 'off';
+      if (r.status === 403) return 'forbidden';
+      if (r.code === 'GEOMETRY_FAILED') return 'failed';
+      if (r.code === 'INVALID_STATE') return 'no_step';
+      if (r.code === 'EXPORT_NOT_READY')
+        return r.details?.reason === 'another_export_running' ? 'busy' : 'not_ready';
+      throw new Error(r.code);
+    },
     async issues(planId) {
       const r = await memberFetch(`/plans/${planId}/issues`, DrawingIssueList, {}, fetcher);
       return r.ok ? r.data.items : [];
