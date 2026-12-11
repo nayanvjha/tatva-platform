@@ -260,6 +260,9 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/panels': 'read',
   'PUT /plans/:id/panels': 'write',
   'GET /plans/:id/panels/:panelId/profile.dxf': 'read',
+  // AHS-P02.5: furniture part model (apply loads with read and refuses a viewer).
+  'GET /plans/:id/parts': 'read',
+  'POST /plans/:id/parts/apply': 'write',
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
