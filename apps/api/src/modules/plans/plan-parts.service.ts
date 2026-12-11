@@ -25,6 +25,7 @@ import {
   type IdempotentResult,
 } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planAccess, roleCan } from './plan-access';
 import { readStoredPlan } from './plan-store';
@@ -197,7 +198,7 @@ export class PlanPartsService {
         (resourceType) => {
           const m = RESOURCE.exec(resourceType);
           if (!m) return Promise.reject(new ApiError('IDEMPOTENCY_IN_PROGRESS'));
-          return this.replayed(planId, body, Number(m[1]));
+          return PlanPartsService.replayed(tx, planId, body, Number(m[1]));
         },
       ),
     );
@@ -205,16 +206,18 @@ export class PlanPartsService {
 
   /**
    * AHS-P03.2: a replay answers the same diff. No response body is stored, so the difference is
-   * computed again, by the same pure function, from the two stored versions it was made between.
+   * computed again, by the same pure function, from the two stored versions it was made between,
+   * read in the idempotency transaction.
    */
-  private async replayed(
+  static async replayed(
+    runner: Runner,
     planId: string,
     body: ApplyPartCommands,
     version: number,
   ): Promise<ApplyPartCommandsResult> {
     const same = { version, validation_record_ids: [], diff: [], piece: null };
     if (version === body.base_version) return same;
-    const rows = (await this.db.execute(sql`
+    const rows = (await runner.execute(sql`
       SELECT version, scene FROM home_plan_versions
        WHERE plan_id = ${planId} AND version IN (${body.base_version}, ${version})`)) as unknown as {
       version: number;

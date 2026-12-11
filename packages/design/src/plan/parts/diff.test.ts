@@ -15,7 +15,9 @@ import {
   assertPartApplyCommandType,
   diffPartSpecs,
   type PartApplyCommand,
+  pieceChange,
   planPartCommandsWithDiff,
+  planPartDiff,
 } from './diff';
 import { PartSpecError } from './errors';
 import { partDiff } from './proposal';
@@ -272,6 +274,15 @@ describe('piece transforms on a spec piece', () => {
       spec_changed: false,
       footprint_changed: true,
     });
+  });
+
+  it('pieceChange and planPartDiff compare specs by value (a replay reads fresh copies)', () => {
+    const p = step3();
+    const out = run(p, { type: 'rotate_furniture', id: 'table_1', rotation_deg: 90 });
+    const again = pieceChange(structuredClone(p), structuredClone(out.plan), 'table_1');
+    expect(again).toEqual(out.piece);
+    expect(again).toMatchObject({ spec_changed: false });
+    expect(planPartDiff(structuredClone(p), structuredClone(out.plan), 'table_1')).toEqual([]);
   });
 
   it('refuses a transform on a piece without parts, another piece, and a locked piece', () => {

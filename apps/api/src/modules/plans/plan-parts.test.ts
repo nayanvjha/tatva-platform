@@ -5,9 +5,9 @@ import {
   type PlanFurniture,
 } from '@tatva/contracts';
 import { applyPlanCommands, createBlankPlan, planPartCommandsWithDiff } from '@tatva/design';
-import type { DbHandle } from '@tatva/db';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../common/errors/api-error';
+import type { Runner } from '../conversations/conversation-views';
 import { PlanPartsService } from './plan-parts.service';
 
 // AHS-P03.2: the `/parts/apply` allow-list, the refusals and the diff in the answer, without a
@@ -157,28 +157,36 @@ describe('the answer carries the diff (AHS-P03.2)', () => {
     });
     expect(first.piece).toMatchObject({ envelope_after: [1400, 600, 450], spec_changed: true });
 
-    // The replay path reads versions 1 and 2 (a stub stands in for the database here).
-    const rows = [
-      { version: 1, scene: before },
-      { version: 2, scene: out.plan },
-    ];
-    const handle = { db: { execute: () => Promise.resolve(rows) } } as unknown as DbHandle;
-    const svc = new PlanPartsService(
-      handle,
-      ...([null, null, null, null] as unknown as [never, never, never, never]),
+    // The replay path reads versions 1 and 2 (a stub stands in for the database here). The
+    // stored scenes are fresh copies, as a database read gives, never the same objects.
+    const PLAN_ID = '00000000-0000-4000-8000-000000000001';
+    const stub = (a: PlanScene, z: PlanScene) =>
+      ({
+        execute: () =>
+          Promise.resolve([
+            { version: 1, scene: structuredClone(a) },
+            { version: 2, scene: structuredClone(z) },
+          ]),
+      }) as unknown as Runner;
+    expect(await PlanPartsService.replayed(stub(before, out.plan), PLAN_ID, b, 2)).toEqual(first);
+
+    // A move alone: no part rows, spec unchanged, and the replay says the same.
+    const mb = body([{ type: 'move_furniture', id: 'table_1', by: { dx_mm: 300, dy_mm: 0 } }]);
+    const moved = planPartCommandsWithDiff(before, 'table_1', PlanPartsService.commands(mb));
+    const moveFirst = ApplyPartCommandsResult.parse({
+      version: 2,
+      validation_record_ids: [],
+      diff: moved.diff,
+      piece: moved.piece,
+    });
+    expect(moveFirst.diff).toEqual([]);
+    expect(moveFirst.piece).toMatchObject({ spec_changed: false, footprint_changed: true });
+    expect(await PlanPartsService.replayed(stub(before, moved.plan), PLAN_ID, mb, 2)).toEqual(
+      moveFirst,
     );
-    const replay = await (
-      svc as unknown as {
-        replayed(id: string, b: ApplyPartCommands, v: number): Promise<ApplyPartCommandsResult>;
-      }
-    ).replayed('00000000-0000-4000-8000-000000000001', b, 2);
-    expect(replay).toEqual(first);
+
     // A no-change answer (version = base) replays as an empty diff without reading.
-    const none = await (
-      svc as unknown as {
-        replayed(id: string, b: ApplyPartCommands, v: number): Promise<ApplyPartCommandsResult>;
-      }
-    ).replayed('00000000-0000-4000-8000-000000000001', b, 1);
+    const none = await PlanPartsService.replayed(stub(before, before), PLAN_ID, b, 1);
     expect(none).toEqual({ version: 1, validation_record_ids: [], diff: [], piece: null });
   });
 });

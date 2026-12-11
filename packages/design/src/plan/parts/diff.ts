@@ -9,6 +9,7 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import { pieceHasClearanceShortfall } from '../furniture/clearance';
+import { canonicalJson } from '../generate-v2/rng';
 import {
   applyFurnitureCommand,
   FurnitureCommandError,
@@ -120,6 +121,10 @@ export function diffPartSpecs(
   return rows;
 }
 
+/** Two specs (or their absence) equal by value, in canonical form. */
+const sameSpec = (a: PartSpec | undefined, b: PartSpec | undefined): boolean =>
+  a === b || (!!a && !!b && canonicalJson(a) === canonicalJson(b));
+
 const place = (f: PlanFurniture) => ({
   x_mm: f.x_mm,
   y_mm: f.y_mm,
@@ -136,7 +141,8 @@ export function pieceChange(before: PlanScene, after: PlanScene, id: string): Pi
   const a = before.furniture.find((f) => f.id === id);
   const b = after.furniture.find((f) => f.id === id);
   if (!a || !b || a === b) return null;
-  const specChanged = a.part_spec !== b.part_spec;
+  // By value: a replay compares scenes parsed afresh from stored rows, never the same objects.
+  const specChanged = !sameSpec(a.part_spec, b.part_spec);
   const footprintChanged =
     a.x_mm !== b.x_mm ||
     a.y_mm !== b.y_mm ||
@@ -159,7 +165,7 @@ export function pieceChange(before: PlanScene, after: PlanScene, id: string): Pi
 export function planPartDiff(before: PlanScene, after: PlanScene, id: string): PartDiffRow[] {
   const a = before.furniture.find((f) => f.id === id);
   const b = after.furniture.find((f) => f.id === id);
-  if (!a || !b || a.part_spec === b.part_spec) return [];
+  if (!a || !b || sameSpec(a.part_spec, b.part_spec)) return [];
   return diffPartSpecs(a.part_spec, b.part_spec);
 }
 
