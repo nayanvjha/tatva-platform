@@ -76,13 +76,22 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
     page,
   }) => {
     await openSample(page);
+    // The site frame's own skip link (PublicShell) now comes before the editor's: it jumps to
+    // <main id="content">, which is where the editor's "Skip to the plan" link sits first.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main#content')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Skip to the plan', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('svg[role="application"]')).toBeFocused();
     // Shift+Tab from the plan reaches the left panel, Tab after the plan reaches the inspector.
     const order: string[] = [];
-    await page.locator('header button').first().focus();
+    // Scoped to main: the site frame's own header (SiteHeader) now carries a "Menu" button of
+    // its own (the narrow-viewport nav sheet trigger, present in the DOM at any width), so a bare
+    // 'header button' no longer reaches the editor's first button (the "Plans" back button).
+    await page.locator('main header button').first().focus();
     for (let i = 0; i < 80; i++) {
       await page.keyboard.press('Tab');
       const where = await page.evaluate(() => {
@@ -119,7 +128,10 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
     await expect(page.getByRole('menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(svg).toBeFocused();
-    await page.keyboard.press('Shift+/');
+    // Not 'Shift+/': Playwright holds Shift and presses the bare Slash key, so the event's `key`
+    // stays '/' instead of becoming '?' as a real keyboard produces. Pressing '?' directly asks
+    // Playwright to work out the shifted key itself, matching what the app's handler reads.
+    await page.keyboard.press('?');
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(svg).toBeFocused();
