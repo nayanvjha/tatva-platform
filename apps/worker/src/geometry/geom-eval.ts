@@ -129,8 +129,11 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
   // `geometry.eval` concurrency across the workers (J-30's pattern: a full limit delays the job).
   const limit =
     (await readSetting(sql, 'geometry.eval', GeometryEvalSetting)) ?? DEFAULT_GEOMETRY_EVAL;
+  // AHS-P10.4: count runs (distinct artefacts), not rows. One run serves every row of its
+  // artefact, so counting rows let one spec requested by many pieces fill the limit for everyone.
   const [busy] = await sql<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM geometry_jobs
+    SELECT count(DISTINCT (spec_hash, executor_id, executor_version, compiler_version))::int AS n
+      FROM geometry_jobs
      WHERE status = 'running' AND started_at > now() - interval '60 seconds'`;
   if (deps.delay && (busy?.n ?? 0) >= limit.concurrency) await deps.delay(1_000);
 

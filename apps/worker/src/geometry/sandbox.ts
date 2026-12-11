@@ -17,6 +17,8 @@ import { existsSync } from 'node:fs';
  *   a 1 MB file cap, and the 100-cut plate runs (peak RSS about 87 MB). `RLIMIT_NPROC` is not set
  *   (it counts the whole uid, AHS-P01.2).
  * - Outputs are read by the caller only after exit 0 (a size kill leaves a truncated file).
+ * - When the child exits, its process group is killed too, so nothing it started outlives it
+ *   (AHS-P10.4).
  *
  * macOS has no `prlimit`; there the wall clock and the child's own `--max-old-space-size` are the
  * limits. That is a development machine only: staging and production run the Linux image.
@@ -137,6 +139,16 @@ export function runSandboxed(run: SandboxRun): Promise<SandboxResult> {
       clearTimeout(timer);
       run.signal?.removeEventListener('abort', onAbort);
       reject(e);
+    });
+    // AHS-P10.4: when the child itself exits, anything it left behind in its process group goes
+    // too (a background process that let go of the pipes would otherwise outlive the job and
+    // could still touch the job directory while the parent reads the outputs).
+    child.once('exit', () => {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // No one left in the group.
+      }
     });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
