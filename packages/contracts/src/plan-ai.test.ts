@@ -234,7 +234,7 @@ describe('plan assistant shapes (DS-045)', () => {
   it('has a closed tool list with no coordinate key in any argument shape', () => {
     // BF-070: add_lock, remove_lock; BF-032: set_requirement; BF-051: regenerate; BF-071: eight
     // room tools.
-    expect(PlanToolName.options).toHaveLength(32);
+    expect(PlanToolName.options).toHaveLength(34);
     // BF-032 (D-BF-0324): `set_requirement` carries the person's plot size (`width_mm`,
     // `depth_mm`) and no position; it is checked on its own below and never offered to a model.
     const geometry = PlanToolCall.options.filter((o) => o.shape.name.value !== 'set_requirement');

@@ -1,5 +1,5 @@
 import type { PlanScene, PlanToolCall, RoomType } from '@tatva/contracts';
-import { PlanToolName } from '@tatva/contracts';
+import { PART_MODEL_TOOLS, PlanToolName } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyPlanCommand, applyPlanCommands } from './commands';
 import { parsePlanEdit } from './language';
@@ -176,7 +176,13 @@ describe('plan assistant tools (DS-045)', () => {
     // refused, so the DS-045 path never applies one without the validation order.
     // BF-194: `improve_vastu` runs through `checkToolStep` too (`vastu/improve.test.ts`).
     // BF-091: the furniture tools run through `checkToolStep` too (`furniture/tool-ops.test.ts`).
-    const ROOM_TOOLS: readonly string[] = [...ROOM_OP_TOOLS, 'improve_vastu', ...FURNITURE_TOOLS];
+    // AHS-P02.7: the part proposal tools are refused here (`parts/proposal.test.ts`).
+    const ROOM_TOOLS: readonly string[] = [
+      ...ROOM_OP_TOOLS,
+      'improve_vastu',
+      ...FURNITURE_TOOLS,
+      ...PART_MODEL_TOOLS,
+    ];
     expect(SAMPLES.map((s) => s.call.name).sort()).toEqual(
       PlanToolName.options.filter((n) => !LOCK_TOOLS.includes(n) && !ROOM_TOOLS.includes(n)).sort(),
     );

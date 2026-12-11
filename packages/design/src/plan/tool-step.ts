@@ -28,7 +28,13 @@ import type { CatalogueFurnitureEntry } from './furniture/catalogue';
 import type { PlacementConfig } from './furniture/placement';
 import { furnitureToolCommands, isFurnitureCall } from './furniture/tool-ops';
 import { isRoomOpCall, roomOpCommands, roomsBelowMinimum } from './room-ops';
-import { planToolCommands, type PlanToolNumber, type PlanToolRefusal, trustChanged } from './tools';
+import {
+  PART_PROPOSAL_ELSEWHERE,
+  planToolCommands,
+  type PlanToolNumber,
+  type PlanToolRefusal,
+  trustChanged,
+} from './tools';
 import { buildableEnvelope } from './site';
 import { validatePlan } from './validate';
 import { pointInPolygon, type Point } from '../geometry';
@@ -207,6 +213,9 @@ export function planToolStep(
       summary: removeLockQuestion(lock, plan),
     };
   }
+  // AHS-P02.7: a model could name a part tool in a plan_edit step; it is never applied here.
+  if (call.name === 'propose_part_spec' || call.name === 'propose_part_edit')
+    return { ok: false, reason_kind: 'unsupported', detail: PART_PROPOSAL_ELSEWHERE };
   if (call.name === 'improve_vastu') return improveStep(call, plan, said, opts);
   if (isRoomOpCall(call)) {
     // BF-071 (D-BF-0710): the room tools resolve rooms through `resolveRoomRef` and place them
