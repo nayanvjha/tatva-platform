@@ -14,11 +14,23 @@ import {
   type IdempotentResult,
 } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import { AiGatewayService } from '../ai/gateway.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
 import { planAccess, roleCan } from './plan-access';
 import { PlanAiService } from './plan-ai.service';
 import { PlanGeometryService } from './plan-geometry.service';
-import { partModelSaid, partModelUserText, partProposalResult } from './plan-part-ai';
+import {
+  partModelSaid,
+  partModelUserText,
+  partProposalResult,
+  proposeWithRepairs,
+  repairCap,
+  type RepairCall,
+  type RepairEvent,
+  type RepairStop,
+} from './plan-part-ai';
 import { storedPartProposal } from './plan-part-proposal-store';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
@@ -59,6 +71,8 @@ export class PlanPartAiService {
     private readonly planAi: PlanAiService,
     private readonly idempotency: IdempotencyService,
     private readonly geometry: PlanGeometryService,
+    private readonly settings: SettingsService,
+    private readonly gateway: AiGatewayService,
   ) {}
 
   private get db() {
@@ -106,20 +120,38 @@ export class PlanPartAiService {
       },
       now,
     );
-    const result = await partProposalResult({
-      runId: res.run_id,
+    const ctx = {
       planId,
       baseVersion: body.base_version,
       objectId: body.object_id,
-      step: res.ok ? res.output : null,
       plan: scene,
       said,
       now,
-    });
-
+    };
     // A refused or failed run does not record the key, so a retry with the same key runs again
     // (a failed run is never replayed by dedupe either); its run still answers the question on read.
-    if (!res.ok) return { status: 201, body: result, replayed: false };
+    if (!res.ok)
+      return {
+        status: 201,
+        body: await partProposalResult({ ...ctx, runId: res.run_id, step: null }),
+        replayed: false,
+      };
+
+    // AHS-P02.8: the part checks and at most two automatic repairs (doc 20 section 7). The answer
+    // is stored on the last run that was checked; each attempt is an event on the first run.
+    const repaired = await proposeWithRepairs(
+      { runId: res.run_id, step: res.output },
+      ctx,
+      await this.repairDeps(actor, planId, res.run_id, piece, said, body),
+    );
+    if (repaired.geometry.length)
+      this.log.warn(
+        `part checks: geometry-class errors on a proposal (run ${repaired.runId}, ${repaired.geometry
+          .map((f) => f.rule_id)
+          .join(' ')})`,
+      );
+    const result = repaired.result;
+    const finalRun = repaired.runId;
 
     const out = await this.db.transaction((tx) =>
       this.idempotency.run(
@@ -131,8 +163,8 @@ export class PlanPartAiService {
                  SET output = COALESCE(output, '{}'::jsonb)
                               || jsonb_build_object('part_proposal', ${JSON.stringify(result)}::jsonb),
                      updated_at = now()
-               WHERE id = ${res.run_id} AND user_id = ${actor.userId}`);
-          return { status: 201, resourceType: RESOURCE, resourceId: res.run_id, body: result };
+               WHERE id = ${finalRun} AND user_id = ${actor.userId}`);
+          return { status: 201, resourceType: RESOURCE, resourceId: finalRun, body: result };
         },
         (resourceType, resourceId) =>
           resourceType === RESOURCE
@@ -142,6 +174,87 @@ export class PlanPartAiService {
     );
     if (!out.replayed && out.body.kind === 'proposal') await this.preview(actor, out.body.proposal);
     return out;
+  }
+
+  /**
+   * AHS-P02.8: what the repair loop may do in this turn. The cap is `ai.limits.part_model.repairs`
+   * (absent 2, never above 2). Before each repair call: the kill switch, the pause list, the
+   * member's quota and whether the month's envelope still covers a call like the last one. A
+   * repair is one more `PlanAiService.call` (its own preflight, reserve and run), with the attempt
+   * and the first run in its params, so dedupe never replays an earlier attempt. Each attempt and
+   * the stop are `repair` events on the first run.
+   */
+  private async repairDeps(
+    actor: UserActor,
+    planId: string,
+    firstRunId: string,
+    piece: Parameters<typeof partModelUserText>[0],
+    said: string,
+    body: PartProposalRequest,
+  ) {
+    const limits = await this.settings
+      .getOptional(SETTING.aiLimits.key, SETTING.aiLimits.schema)
+      .catch(() => undefined);
+    let lastRun = firstRunId;
+    const gate = async (): Promise<RepairStop | null> => {
+      const [kill, paused] = await Promise.all([
+        this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema),
+        this.settings.get(SETTING.aiPaused.key, SETTING.aiPaused.schema),
+      ]);
+      if (kill) return 'kill_switch';
+      if (paused.includes('part_model')) return 'paused';
+      try {
+        await this.gateway.assertWithinLimits(actor.userId, 'part_model');
+      } catch (err) {
+        if (err instanceof ApiError) return 'budget';
+        throw err;
+      }
+      const envelope = await this.settings.getOptional(
+        SETTING.aiEnvelope.key,
+        SETTING.aiEnvelope.schema,
+      );
+      if (envelope !== undefined) {
+        const [row] = (await this.db.execute(sql`
+          SELECT cost_paise FROM ai_runs WHERE id = ${lastRun}`)) as unknown as {
+          cost_paise: number | null;
+        }[];
+        const spend = await this.gateway.monthSpend();
+        if (spend + Math.max(1, Number(row?.cost_paise ?? 0)) > envelope) return 'budget';
+      }
+      return null;
+    };
+    const call = async (attempt: number, hint: string): Promise<RepairCall | RepairStop> => {
+      try {
+        const r = await this.planAi.call(actor, 'part_model', {
+          userText: `${partModelUserText(piece, said)}\n${hint}`,
+          said,
+          params: {
+            plan_id: planId,
+            base_version: body.base_version,
+            object_id: body.object_id,
+            repair_of: firstRunId,
+            repair_attempt: attempt,
+          },
+        });
+        lastRun = r.run_id;
+        return { runId: r.run_id, step: r.ok ? r.output : null };
+      } catch (err) {
+        if (!(err instanceof ApiError)) throw err;
+        if (err.code === 'AI_LIMIT_REACHED') return 'budget';
+        if (err.code !== 'AI_DISABLED') return 'unavailable';
+        const reason = err.details.reason;
+        if (reason === 'capability_paused' || reason === 'capability_off') return 'paused';
+        // `paused` is the kill switch or the month's envelope (CapabilityRun's reserve).
+        const kill = await this.settings.get(SETTING.aiKillSwitch.key, SETTING.aiKillSwitch.schema);
+        return kill ? 'kill_switch' : 'budget';
+      }
+    };
+    const event = async (e: RepairEvent): Promise<void> => {
+      await this.db.execute(sql`
+        INSERT INTO ai_run_events (run_id, step, started_at, finished_at, outcome, latency_ms, detail)
+        VALUES (${firstRunId}, 'repair', now(), now(), ${e.outcome}, 0, ${JSON.stringify(e)}::jsonb)`);
+    };
+    return { cap: repairCap(limits?.part_model?.repairs), gate, call, event };
   }
 
   /** Queues the proposal's preview (best effort, after the proposal is stored and committed). */

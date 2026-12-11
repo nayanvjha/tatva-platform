@@ -325,6 +325,7 @@ describe('openapi', () => {
       '/plans/{id}/panels/{panelId}/profile.dxf',
       '/plans/{id}/parts',
       '/plans/{id}/parts/apply',
+      '/plans/{id}/parts/checks',
       '/plans/{id}/parts/proposals',
       '/plans/{id}/parts/proposals/{pid}',
       '/plans/{id}/parts/proposals/{pid}/approve',

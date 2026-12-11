@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { GeometryErrorCode, InspectionReport } from './geometry';
-import { PartFamily, PartId, PartSpec, PartSpecParams, PlanId } from './plan';
+import {
+  PartFamily,
+  PartId,
+  PartSpec,
+  PartSpecParams,
+  PlanFindingSeverity,
+  PlanId,
+  PlanRuleBasis,
+} from './plan';
 
 /**
  * AHS-P02.2: the API shapes around the part spec (doc 25 section 3). `PartSpec` itself lives on
@@ -206,13 +214,93 @@ export const PartCheckFinding = z
   .strict();
 export type PartCheckFinding = z.infer<typeof PartCheckFinding>;
 
+/**
+ * AHS-P02.8: one finding of the part checks (doc 20 layers 1 to 3), computed by code. `id` is
+ * stable for the same rule, piece and parts (`G-06:table_1:leg_fl:leg_fr`), so a repair attempt
+ * and a record can name it. `measured` and `allowed` are code-computed numbers in `unit`, never a
+ * model's. Layer 1 is the spec rules (`PS-*`, `G-12`, the cabinet rules), layer 2 the executor
+ * inspection (`G-02` to `G-09`, read from the preview job), layer 3 the plan checks (`PL-*`).
+ * Every tolerance is a proposal (doc 20 section 8b; D-AHS-10), not a calibrated gate. A passing
+ * report never says a piece is strong, stable or buildable.
+ */
+export const PartFinding = z
+  .object({
+    id: z.string().regex(/^[A-Za-z0-9_.:-]{1,160}$/),
+    rule_id: z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/),
+    layer: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    severity: PlanFindingSeverity,
+    object_id: PlanId,
+    /** The part the finding is about, or null for the whole piece. */
+    part_id: z.string().max(64).nullable(),
+    /** The second part of a pair rule (`G-06`, `G-07`), else null. */
+    other_part_id: z.string().max(64).nullable(),
+    measured: z.number().refine(Number.isFinite).nullable(),
+    allowed: z.number().refine(Number.isFinite).nullable(),
+    unit: z.enum(['mm', 'mm3', 'ratio', 'count']).nullable(),
+    basis: PlanRuleBasis,
+    source: z.string().max(120).nullable(),
+    message: z.string().min(1).max(200),
+  })
+  .strict();
+export type PartFinding = z.infer<typeof PartFinding>;
+
+export const PartCheckStatus = z.enum(['pass', 'fail', 'incomplete']);
+export type PartCheckStatus = z.infer<typeof PartCheckStatus>;
+
+/**
+ * AHS-P02.8: the part checks of one or more pieces of one plan version. A piece fails on any error;
+ * it is `incomplete` while layer 2 has no inspection (no built preview of that spec yet), and
+ * `pass` only when every layer that applies ran without an error. Warnings never fail a piece
+ * (clearance shortfalls stay warnings, D-BF-0901).
+ */
 export const PartCheckReport = z
   .object({
-    spec_hash: sha256,
-    findings: z.array(PartCheckFinding).max(200),
+    status: PartCheckStatus,
+    checks_version: z.string().min(1).max(40),
+    pieces: z
+      .array(
+        z
+          .object({
+            object_id: PlanId,
+            status: PartCheckStatus,
+            /** The layers that ran for this piece (layer 2 only with an inspection). */
+            layers: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])).max(3),
+          })
+          .strict(),
+      )
+      .max(20),
+    findings: z.array(PartFinding).max(500),
   })
   .strict();
 export type PartCheckReport = z.infer<typeof PartCheckReport>;
+
+/**
+ * AHS-P02.8: `POST /plans/{id}/parts/checks` (any reader; synchronous, engine only, no Tatva AI
+ * call). The pieces of `version` to check; layer 2 reads the inspection of a built preview of the
+ * same spec from the server, never from the body.
+ */
+export const PartChecksRequest = z
+  .object({
+    version: z.number().int().min(1),
+    object_ids: z.array(PlanId).min(1).max(20),
+  })
+  .strict();
+export type PartChecksRequest = z.infer<typeof PartChecksRequest>;
+
+/**
+ * AHS-P02.8: the `validation_methods` rows the part checks record under (seed 128, all `draft`).
+ * The layer is 42/05 section 2's (2 geometry and dimension, 3 rule-based constraints), not doc 20's
+ * own layer number: the spec rules and the plan checks are rules (3); the executor inspection
+ * measures geometry (2).
+ */
+export const PART_CHECK_METHODS = {
+  'part.spec_rules': { version: '1', layer: 3 },
+  'part.inspection': { version: '1', layer: 2 },
+  'part.room_clearance': { version: '1', layer: 3 },
+  'plan.validate': { version: '1', layer: 3 },
+} as const;
+export type PartCheckMethodId = keyof typeof PART_CHECK_METHODS;
+export const PART_CHECK_METHOD_IDS = Object.keys(PART_CHECK_METHODS) as PartCheckMethodId[];
 
 /** AHS-P02.5: `GET /plans/{id}/parts?version=` (the current version when absent). */
 export const PartsQuery = z.object({ version: z.coerce.number().int().min(1).optional() }).strict();
@@ -352,8 +440,9 @@ export const ApplyPartCommands = z
 export type ApplyPartCommands = z.infer<typeof ApplyPartCommands>;
 
 /**
- * The new version; validation records are filled by AHS-P02.8 (empty until then). AHS-P03.2 adds
- * the code-computed difference from `base_version` (the same rows on a replay) and the piece's
+ * The new version. AHS-P02.8: approving a Tatva AI proposal records its part checks in
+ * `validation_records` (one row per method) and lists their ids; a person's own apply records
+ * none. AHS-P03.2 adds the code-computed difference from `base_version` (the same rows on a replay) and the piece's
  * change (null when nothing changed).
  */
 export const ApplyPartCommandsResult = z
@@ -385,7 +474,8 @@ export type PartProposalRequest = z.infer<typeof PartProposalRequest>;
  * named another piece than the one asked about; `missing`: no length came with the person's words;
  * `validation_failed`: the value is out of range or impossible (asked about, never clamped);
  * `has_spec`, `no_spec`, `locked`, `nothing`: as the words say; `unavailable`: Tatva AI's answer
- * was refused by the checks or did not come back.
+ * was refused by the checks or did not come back. AHS-P02.8 `checks_failed`: the part checks still
+ * found an error after the automatic repairs (at most two), so nothing is proposed.
  */
 export const PartProposalQuestionReason = z.enum([
   'ask_user',
@@ -398,6 +488,7 @@ export const PartProposalQuestionReason = z.enum([
   'locked',
   'nothing',
   'unavailable',
+  'checks_failed',
 ]);
 export type PartProposalQuestionReason = z.infer<typeof PartProposalQuestionReason>;
 
@@ -413,6 +504,13 @@ export const PartProposalResult = z.discriminatedUnion('kind', [
       kind: z.literal('proposal'),
       proposal: PartSpecProposal,
       summary: z.string().min(1).max(300),
+      /**
+       * AHS-P02.8: the part checks of the proposal on a copy of the plan (layers 1 and 3; layer 2
+       * waits for the preview, so the status is `incomplete` until then). Absent on older runs.
+       */
+      checks: PartCheckReport.optional(),
+      /** AHS-P02.8: automatic repairs made before this answer (0 to 2). Absent on older runs. */
+      repairs: z.number().int().min(0).max(2).optional(),
     })
     .strict(),
   z
@@ -423,6 +521,10 @@ export const PartProposalResult = z.discriminatedUnion('kind', [
       question: z.string().min(1).max(200),
       /** The part rule a refused value broke (`validation_failed`), else null. */
       rule: z.string().max(40).nullable(),
+      /** AHS-P02.8 (`checks_failed`): the findings that stopped the repairs. */
+      findings: z.array(PartFinding).max(50).optional(),
+      /** AHS-P02.8: automatic repairs made before this answer (0 to 2). Absent on older runs. */
+      repairs: z.number().int().min(0).max(2).optional(),
     })
     .strict(),
   z

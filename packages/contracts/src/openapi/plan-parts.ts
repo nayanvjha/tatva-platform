@@ -8,6 +8,8 @@ import {
   GeometryJobList,
   GeometryJobRequest,
   GeometryJobsQuery,
+  PartCheckReport,
+  PartChecksRequest,
   PartPreviewQuery,
   PartProposalRequest,
   PartProposalResult,
@@ -70,6 +72,23 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       422: error(
         'PART_SPEC_INVALID (details `{ rule, param }`; adding, resizing or removing a piece answers rule `part.route_placement`; a part size with no single driving param answers `part.no_driving_param`)',
       ),
+      ...common,
+    },
+  });
+
+  // AHS-P02.8: the part checks of named pieces of one version (behind `part_model`).
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/parts/checks',
+    operationId: 'checkPlanParts',
+    summary:
+      'Run the part checks (spec rules, the preview inspection when a preview of the same spec is built, and the plan checks) on named pieces of one version (any reader). Synchronous, no Tatva AI call, nothing written. A pass never means strong, stable or buildable',
+    tags,
+    security: session,
+    request: { params: id, body: { required: true, ...json(PartChecksRequest) } },
+    responses: {
+      200: ok('The check report', registry.register('PartCheckReport', PartCheckReport)),
+      400: error('VALIDATION_FAILED'),
       ...common,
     },
   });

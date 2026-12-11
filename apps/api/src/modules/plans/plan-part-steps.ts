@@ -1,7 +1,6 @@
 import {
+  InspectionReport,
   type PartSpecProposal,
-  type PartCheckFinding,
-  type PartCheckReport,
   type PartSpec,
   type PlanScene,
 } from '@tatva/contracts';
@@ -9,8 +8,8 @@ import {
   applyPartCommand,
   COMPILER_VERSION,
   compilePart,
+  partChecks,
   specHash,
-  validatePlan,
   type PartCommand,
 } from '@tatva/design';
 import type { EngineHandlers, EngineStepResult, WorkflowStepEvent } from '@tatva/ai';
@@ -74,9 +73,11 @@ export type PreviewStep = (specHash: string) => Promise<EngineStepResult>;
 /**
  * The three engine tools for one piece's spec. `compile_part_spec` runs the AHS-P02.3 compiler
  * (Manifold back end; the program stays in memory, never in an event). `geom_eval` is injected
- * (the AHS-P02.4 job). `part_checks` is a placeholder until AHS-P02.8: `validatePlan` on the scene
- * with the spec applied, plus the compiler's part-spec findings (layer 1). A refusal of the compiler
- * is the step's `refused` outcome with its rule ids, never its values.
+ * (the AHS-P02.4 job). AHS-P02.8: `part_checks` is `partChecks` (doc 20 layers 1 to 3) on the
+ * scene with the spec applied, with the inspection the preview step returned when its job is
+ * built (layer 2), else `incomplete`. A refusal of the compiler is the step's `refused` outcome
+ * with its rule ids, never its values; a failing check report is an `ok` step whose output says
+ * `fail` (the repair loop and the person decide, not the executor).
  */
 export function partEngineHandlers(input: {
   spec: PartSpec;
@@ -87,12 +88,11 @@ export function partEngineHandlers(input: {
 }): EngineHandlers {
   let hash: string | null = null;
   const hashOf = async () => (hash ??= await specHash(input.spec));
-  let layer1: PartCheckFinding[] = [];
+  let inspection: InspectionReport | null = null;
   return {
     compile_part_spec: async () => {
       const h = await hashOf();
       const r = compilePart({ kind: 'spec', spec: input.spec }, 'manifold');
-      layer1 = r.findings;
       const facts = { compiler_version: COMPILER_VERSION, spec_hash: h };
       if (!r.job)
         return {
@@ -106,17 +106,30 @@ export function partEngineHandlers(input: {
         facts,
       };
     },
-    geom_eval: async () => input.preview(await hashOf()),
+    geom_eval: async () => {
+      const r = await input.preview(await hashOf());
+      const job = r.output as { inspection?: unknown } | undefined;
+      const parsed = InspectionReport.safeParse(job?.inspection);
+      inspection = parsed.success ? parsed.data : null;
+      return r;
+    },
     part_checks: async () => {
       const h = await hashOf();
-      const plan = validatePlan(input.scene).filter((f) => f.element_ids.includes(input.objectId));
-      const report: PartCheckReport & { plan_findings: number; plan_errors: number } = {
-        spec_hash: h,
-        findings: layer1.slice(0, 200),
-        plan_findings: plan.length,
-        plan_errors: plan.filter((f) => f.severity === 'error').length,
+      const report = partChecks({
+        scene: input.scene,
+        objectIds: [input.objectId],
+        inspections: { [input.objectId]: inspection },
+      });
+      return {
+        outcome: 'ok',
+        output: report,
+        facts: {
+          spec_hash: h,
+          status: report.status,
+          errors: report.findings.filter((f) => f.severity === 'error').length,
+          warnings: report.findings.filter((f) => f.severity === 'warning').length,
+        },
       };
-      return { outcome: 'ok', output: report, facts: { spec_hash: h, checks: 'layer1' } };
     },
   };
 }
