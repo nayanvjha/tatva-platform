@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { GeometryErrorCode, InspectionReport } from './geometry';
+import { GeometryErrorCode, InspectionReport, MAX_GEOMETRY_PARTS } from './geometry';
 import {
   PartFamily,
   PartId,
+  PartRole,
   PartSpec,
   PartSpecParams,
   PlanFindingSeverity,
@@ -306,12 +307,108 @@ export const PART_CHECK_METHOD_IDS = Object.keys(PART_CHECK_METHODS) as PartChec
 export const PartsQuery = z.object({ version: z.coerce.number().int().min(1).optional() }).strict();
 export type PartsQuery = z.infer<typeof PartsQuery>;
 
-/** The pieces of one plan version that carry a part spec, in plan order. */
+/**
+ * AHS-P03.3: the label every part check view carries (doc 17 P4). A check that passes never says a
+ * piece is strong, stable, buildable or safe (P5).
+ */
+export const PART_PREVIEW_LABEL = 'Geometry preview, not manufacturing-ready';
+
+/**
+ * AHS-P03.3: the piece's checks in three words. `needs_attention` when any finding is an error or
+ * a warning; `could_not_check` when nothing was found but the 3D preview of this spec has not been
+ * built (layer 2 did not run); `pass` only when every layer that applies ran without one.
+ */
+export const PartInspectionSummary = z.enum(['pass', 'needs_attention', 'could_not_check']);
+export type PartInspectionSummary = z.infer<typeof PartInspectionSummary>;
+
+const mm3 = z.number().refine(Number.isFinite).min(0);
+
+/**
+ * AHS-P03.3: one part's measures, computed by code: from the built preview's inspection when there
+ * is one (`measured_from: 'preview'`), else from the spec's own boxes. `name` is written by code
+ * from the part id (never member text). `volume_mm3` is null for a part whose shape is not planar
+ * and has no preview yet; `watertight` is null without a preview. Contacts are the parts whose
+ * boxes share a face with this one; intersections the parts whose boxes overlap it by more than
+ * the G-06 tolerance (`joint` true for a declared joint, which G-06 allows).
+ */
+export const PartInspectionRow = z
+  .object({
+    part_id: PartId,
+    name: z.string().min(1).max(80),
+    role: PartRole,
+    size_mm: z.tuple([z.number().int().min(0), z.number().int().min(0), z.number().int().min(0)]),
+    volume_mm3: mm3.nullable(),
+    watertight: z.boolean().nullable(),
+    contacts: z.array(PartId).max(MAX_GEOMETRY_PARTS),
+    intersections: z
+      .array(z.object({ part_id: PartId, volume_mm3: mm3, joint: z.boolean() }).strict())
+      .max(MAX_GEOMETRY_PARTS),
+  })
+  .strict();
+export type PartInspectionRow = z.infer<typeof PartInspectionRow>;
+
+/**
+ * AHS-P03.3: one part check finding in plain words. `sentence` and `rule_line` are written by code
+ * from the rule id, the part names and the computed numbers; the finding's engine message is never
+ * copied (a plan message can carry a person's labels). `status` uses the checks screen's words.
+ */
+export const PartInspectionFinding = z
+  .object({
+    id: PartFinding.shape.id,
+    rule_id: PartFinding.shape.rule_id,
+    layer: PartFinding.shape.layer,
+    severity: PlanFindingSeverity,
+    status: z.enum(['important_issue', 'needs_attention', 'looks_good']),
+    part_id: z.string().max(64).nullable(),
+    other_part_id: z.string().max(64).nullable(),
+    measured: PartFinding.shape.measured,
+    allowed: PartFinding.shape.allowed,
+    unit: PartFinding.shape.unit,
+    basis: PlanRuleBasis,
+    sentence: z.string().min(1).max(240),
+    rule_line: z.string().min(1).max(240),
+  })
+  .strict();
+export type PartInspectionFinding = z.infer<typeof PartInspectionFinding>;
+
+/**
+ * AHS-P03.3: the inspection and check findings of one piece (doc 20 layers 1 to 3, AHS-P02.8's
+ * `partChecks`), readable by a person and by later parts. Read only; nothing here is a model's.
+ */
+export const PartInspectionView = z
+  .object({
+    object_id: PlanId,
+    summary: PartInspectionSummary,
+    summary_text: z.string().min(1).max(200),
+    label: z.literal(PART_PREVIEW_LABEL),
+    checks_version: z.string().min(1).max(40),
+    measured_from: z.enum(['preview', 'spec']),
+    layers: z.array(z.union([z.literal(1), z.literal(2), z.literal(3)])).max(3),
+    parts: z.array(PartInspectionRow).max(MAX_GEOMETRY_PARTS),
+    findings: z.array(PartInspectionFinding).max(500),
+  })
+  .strict();
+export type PartInspectionView = z.infer<typeof PartInspectionView>;
+
+/**
+ * The pieces of one plan version that carry a part spec, in plan order. AHS-P03.3: each carries
+ * its `checks` (the newest built preview of the same spec for layer 2, else `could_not_check`).
+ */
 export const PartsView = z
   .object({
     plan_id: z.string().uuid(),
     version: z.number().int().min(1),
-    pieces: z.array(z.object({ object_id: PlanId, part_spec: PartSpec }).strict()).max(500),
+    pieces: z
+      .array(
+        z
+          .object({
+            object_id: PlanId,
+            part_spec: PartSpec,
+            checks: PartInspectionView.nullable(),
+          })
+          .strict(),
+      )
+      .max(500),
   })
   .strict();
 export type PartsView = z.infer<typeof PartsView>;

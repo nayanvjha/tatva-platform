@@ -2,6 +2,11 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P03.3, part inspection surfaced; version bump at merge)
+
+- Additive, behind `features.part_model`. No new route. `GET /plans/{id}/parts` (`PartsView`): each piece gains `checks` (`PartInspectionView` or null), the piece's AHS-P02.8 part checks in plain words, computed by code on read (no Tatva AI call, nothing written). Layer 2 reads the newest built preview of the same spec; without one the summary is `could_not_check`.
+- New `PartInspectionView` `{ object_id, summary, summary_text, label, checks_version, measured_from, layers, parts[], findings[] }`, `PartInspectionSummary` (`pass`, `needs_attention`, `could_not_check`), `PartInspectionRow` (per part: `name`, `role`, `size_mm` whole mm, `volume_mm3`, `watertight`, `contacts`, `intersections`), `PartInspectionFinding` (a `PartFinding`'s ids and numbers with `status`, `sentence` and `rule_line` written by code; the engine `message` is never copied) and `PART_PREVIEW_LABEL` ("Geometry preview, not manufacturing-ready").
+
 ## Unreleased (12 December 2026, AHS-P02.8, part checks, repair loop and validation records; version bump at merge)
 
 - Additive, behind `features.part_model`. Route `POST /plans/{id}/parts/checks` (`PartChecksRequest` `{ version, object_ids }`, 1 to 20 pieces, strict; 200 `PartCheckReport`): the part checks of doc 20 layers 1 to 3, synchronous, any reader of the version, no Tatva AI call and nothing written. Layer 2 reads the inspection of a built preview of the same spec on the server, never from the body.

@@ -19,6 +19,7 @@ import { len, parseTypedLength, type Units } from './format';
 import { FURNITURE_COPY as C, furnitureName, furnitureSize } from './furniture-copy';
 import { useFurnitureOn } from './furniture-flag';
 import { FurniturePicker } from './FurniturePicker';
+import { PieceChecks } from './PartChecks';
 import styles from './studio.module.css';
 
 /**
@@ -227,6 +228,8 @@ export function FurniturePanel({
       ) : (
         <p className={styles.caption}>No findings here.</p>
       )}
+      {/* AHS-P03.3: a modelled piece's part checks, read only, behind `part_model`. */}
+      <PieceChecks plan={plan} id={f.id} />
     </div>
   );
 }

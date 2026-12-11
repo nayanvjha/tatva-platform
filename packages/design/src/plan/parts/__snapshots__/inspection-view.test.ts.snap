@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`inspectionView on the AHS-P02.8 broken assemblies > drawer deeper than carcass: shows its G-06 finding in plain words 1`] = `
+{
+  "findings": [
+    "important_issue | Back and Drawer 1 box overlap by 1.5 litres. | Rule G-06. Measured from the 3D preview, against a proposed limit of 1 mm³.",
+    "needs_attention | A size of this piece is past a figure Tatva asks a professional to review. | Rule PS-03. Checked on the parts list (worked out from the sizes).",
+  ],
+  "summary": "needs_attention",
+  "summary_text": "2 things to look at.",
+}
+`;
+
+exports[`inspectionView on the AHS-P02.8 broken assemblies > floating shelf: shows its G-08 finding in plain words 1`] = `
+{
+  "findings": [
+    "important_issue | Shelf 1 should rest on Side left but is 50 mm away. | Rule G-07. Measured from the 3D preview, against a proposed limit of 0.5 mm.",
+    "important_issue | Shelf 1 should rest on Side right but is 50 mm away. | Rule G-07. Measured from the 3D preview, against a proposed limit of 0.5 mm.",
+    "needs_attention | A size of this piece is past a figure Tatva asks a professional to review. | Rule PS-03. Checked on the parts list (worked out from the sizes).",
+    "needs_attention | Shelf 1 does not touch the rest of the piece. | Rule G-08. Measured from the 3D preview.",
+  ],
+  "summary": "needs_attention",
+  "summary_text": "4 things to look at.",
+}
+`;
+
+exports[`inspectionView on the AHS-P02.8 broken assemblies > mirrored desk (RT-2 mirrored): shows its G-03 finding in plain words 1`] = `
+{
+  "findings": [
+    "important_issue | Leg back left is 1,100 mm away from where the parts list puts it. | Rule G-03. Measured from the 3D preview, against a proposed limit of 0.01 mm.",
+    "important_issue | Leg back right is 1,100 mm away from where the parts list puts it. | Rule G-03. Measured from the 3D preview, against a proposed limit of 0.01 mm.",
+    "important_issue | Leg front left is 1,100 mm away from where the parts list puts it. | Rule G-03. Measured from the 3D preview, against a proposed limit of 0.01 mm.",
+    "important_issue | Leg front right is 1,100 mm away from where the parts list puts it. | Rule G-03. Measured from the 3D preview, against a proposed limit of 0.01 mm.",
+    "needs_attention | A size of this piece is outside the usual range for this kind of piece. | Rule PS-12. Checked on the parts list (a common size, not a rule).",
+  ],
+  "summary": "needs_attention",
+  "summary_text": "5 things to look at.",
+}
+`;
+
+exports[`inspectionView on the AHS-P02.8 broken assemblies > overlapping legs: shows its G-06 finding in plain words 1`] = `
+{
+  "findings": [
+    "important_issue | Leg front left and Leg front right overlap by 850 cm³. | Rule G-06. Measured from the 3D preview, against a proposed limit of 1 mm³.",
+    "needs_attention | A size of this piece is outside the usual range for this kind of piece. | Rule PS-12. Checked on the parts list (a common size, not a rule).",
+  ],
+  "summary": "needs_attention",
+  "summary_text": "2 things to look at.",
+}
+`;

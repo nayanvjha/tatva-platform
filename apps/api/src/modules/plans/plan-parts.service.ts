@@ -25,6 +25,7 @@ import {
   planPartCommandsWithDiff,
   planPartDiff,
   pieceChange,
+  pieceInspectionViews,
   specHash,
   TS_BOX_VERSION,
 } from '@tatva/design';
@@ -54,6 +55,7 @@ import {
 import { storedPartProposal } from './plan-part-proposal-store';
 import {
   builtInspection,
+  builtInspections,
   insertPartCheckRecords,
   partCheckRecords,
   recordIdsFor,
@@ -112,16 +114,39 @@ export class PlanPartsService {
       scene = readStoredPlan(planId, plan.scene);
       at = plan.current_version;
     }
-    return PlanPartsService.view(planId, at, scene);
+    const modelled = scene.furniture.flatMap((f) => (f.part_spec ? [f] : []));
+    const hashes = await Promise.all(
+      modelled.map(async (f) => ({ objectId: f.id, specHash: await specHash(f.part_spec!) })),
+    );
+    const inspections = Object.fromEntries(await builtInspections(this.db, planId, hashes));
+    return PlanPartsService.view(planId, at, scene, inspections);
   }
 
-  private static view(planId: string, version: number, scene: PlanScene): PartsView {
+  /**
+   * AHS-P03.3: each piece carries its checks (`pieceInspectionViews`: AHS-P02.8's `partChecks` on
+   * this version, layer 2 from the newest built preview of the same spec, else `could_not_check`).
+   * Engine only; nothing is written and no Tatva AI call is made.
+   */
+  static view(
+    planId: string,
+    version: number,
+    scene: PlanScene,
+    inspections: Readonly<Record<string, InspectionReport>> = {},
+  ): PartsView {
+    const modelled = scene.furniture.flatMap((f) => (f.part_spec ? [f] : []));
+    const checks = pieceInspectionViews(
+      scene,
+      modelled.map((f) => f.id),
+      inspections,
+    );
     return {
       plan_id: planId,
       version,
-      pieces: scene.furniture.flatMap((f) =>
-        f.part_spec ? [{ object_id: f.id, part_spec: f.part_spec }] : [],
-      ),
+      pieces: modelled.map((f) => ({
+        object_id: f.id,
+        part_spec: f.part_spec!,
+        checks: checks.get(f.id) ?? null,
+      })),
     };
   }
 

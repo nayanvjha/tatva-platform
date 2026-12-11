@@ -2,6 +2,7 @@ import { planWorkflowById, runEngineSteps, type WorkflowStepEvent } from '@tatva
 import {
   ApplyPartCommandsResult,
   PartSpecProposal,
+  PartsView,
   PlanScene,
   type ApplyPartCommands,
   type PartCheckReport,
@@ -29,6 +30,7 @@ import {
   partEngineHandlers,
   proposalCommand,
 } from './plan-part-steps';
+import { builtInspections } from './plan-part-records';
 import { PlanPartsService } from './plan-parts.service';
 
 // AHS-P03.2: the `/parts/apply` allow-list, the refusals and the diff in the answer, without a
@@ -609,5 +611,62 @@ describe('AHS-P02.6 part engine steps', () => {
     expect(calls).toHaveLength(0);
     await aiRunEventSink(db, RUN_ID)(e);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('AHS-P03.3 GET /plans/{id}/parts carries the checks', () => {
+  const modelled = () =>
+    applyPartCommand(scene(), {
+      type: 'set_part_spec',
+      furniture_id: 'table_1',
+      family: 'table',
+      params: Object.values(GOLDENS)[0]!,
+    });
+
+  it('could not check without a preview, measured from a built preview, and parses', () => {
+    const next = modelled();
+    const none = PartsView.parse(PlanPartsService.view(PLAN_ID, 2, next));
+    expect(none.pieces[0]!.checks).toMatchObject({
+      object_id: 'table_1',
+      summary: 'could_not_check',
+      measured_from: 'spec',
+      label: 'Geometry preview, not manufacturing-ready',
+    });
+    const spec = next.furniture[0]!.part_spec!;
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const inspection = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    const built = PartsView.parse(PlanPartsService.view(PLAN_ID, 2, next, { table_1: inspection }));
+    expect(built.pieces[0]!.checks).toMatchObject({ measured_from: 'preview' });
+    expect(built.pieces[0]!.checks!.layers).toEqual([1, 2, 3]);
+    // A plan with no modelled piece lists nothing.
+    expect(PlanPartsService.view(PLAN_ID, 1, scene()).pieces).toEqual([]);
+  });
+
+  it("reads each piece's newest preview of its own spec in one query, never another spec's", async () => {
+    const next = modelled();
+    const spec = next.furniture[0]!.part_spec!;
+    const hash = await specHash(spec);
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const inspection = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    const queries: unknown[] = [];
+    const db = {
+      execute: async (q: unknown) => {
+        queries.push(q);
+        return [
+          { object_id: 'table_1', spec_hash: 'f'.repeat(64), inspection },
+          { object_id: 'table_1', spec_hash: hash, inspection: JSON.stringify(inspection) },
+          { object_id: 'sofa_1', spec_hash: hash, inspection: { not: 'a report' } },
+        ];
+      },
+    };
+    const got = await builtInspections(db, PLAN_ID, [
+      { objectId: 'table_1', specHash: hash },
+      { objectId: 'sofa_1', specHash: hash },
+    ]);
+    expect(queries).toHaveLength(1);
+    expect([...got.keys()]).toEqual(['table_1']);
+    expect(got.get('table_1')).toEqual(inspection);
+    expect((await builtInspections(db, PLAN_ID, [])).size).toBe(0);
+    expect(queries).toHaveLength(1);
   });
 });

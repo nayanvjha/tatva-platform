@@ -53,6 +53,44 @@ export async function builtInspection(
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * AHS-P03.3: `builtInspection` for many pieces of one plan in one read (the parts list route): the
+ * newest built preview of each piece's own spec hash, by object id. A piece with no built preview of
+ * that spec is absent. Same filter and order as `builtInspection`.
+ */
+export async function builtInspections(
+  db: Exec,
+  planId: string,
+  pieces: readonly { objectId: string; specHash: string }[],
+): Promise<Map<string, InspectionReport>> {
+  const out = new Map<string, InspectionReport>();
+  if (!pieces.length) return out;
+  const want = new Map(pieces.map((p) => [p.objectId, p.specHash]));
+  const rows = (await rowsOf(
+    db,
+    sql`
+    SELECT DISTINCT ON (object_id, spec_hash) object_id, spec_hash, inspection FROM geometry_jobs
+     WHERE plan_id = ${planId} AND status = 'done' AND inspection IS NOT NULL
+       AND object_id IN (${sql.join(
+         [...want.keys()].map((id) => sql`${id}`),
+         sql`, `,
+       )})
+       AND spec_hash IN (${sql.join(
+         [...new Set(want.values())].map((h) => sql`${h}`),
+         sql`, `,
+       )})
+     ORDER BY object_id, spec_hash, finished_at DESC NULLS LAST, created_at DESC`,
+  )) as { object_id: string; spec_hash: string; inspection: unknown }[];
+  for (const row of rows) {
+    if (want.get(row.object_id) !== row.spec_hash) continue;
+    const raw =
+      typeof row.inspection === 'string' ? (JSON.parse(row.inspection) as unknown) : row.inspection;
+    const parsed = InspectionReport.safeParse(raw);
+    if (parsed.success) out.set(row.object_id, parsed.data);
+  }
+  return out;
+}
+
 /** Which method records a finding: layer 1 spec rules, layer 2 inspection, layer 3 split. */
 export function methodOf(f: PartFinding): PartCheckMethodId {
   if (f.layer === 1) return 'part.spec_rules';
