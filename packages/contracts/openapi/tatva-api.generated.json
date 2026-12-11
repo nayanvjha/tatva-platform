@@ -73228,12 +73228,147 @@
                             "pattern": "^[a-z_]{1,40}$"
                           },
                           "maxItems": 12
+                        },
+                        "bbox_before": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "min": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              ]
+                            },
+                            "max": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "bbox_after": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "min": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              ]
+                            },
+                            "max": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "params_changed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$"
+                          },
+                          "maxItems": 40
+                        },
+                        "finish_before": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "finish_after": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 80
                         }
                       },
                       "required": [
                         "part_id",
                         "change",
-                        "fields"
+                        "fields",
+                        "bbox_before",
+                        "bbox_after",
+                        "params_changed",
+                        "finish_before",
+                        "finish_after"
                       ],
                       "additionalProperties": false
                     },
