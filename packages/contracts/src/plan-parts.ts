@@ -123,6 +123,8 @@ export const GeometryJob = z
       .strict(),
     inspection: InspectionReport.nullable(),
     error_code: GeometryErrorCode.nullable(),
+    /** AHS-P02.7: the Tatva AI proposal this preview shows, or null for the piece's stored spec. */
+    proposal_id: z.string().uuid().nullable(),
   })
   .strict();
 export type GeometryJob = z.infer<typeof GeometryJob>;
@@ -130,11 +132,16 @@ export type GeometryJob = z.infer<typeof GeometryJob>;
 /**
  * AHS-P02.4: `POST /plans/{id}/geometry-jobs`. The piece's stored spec at `version` is built by the
  * worker; the body names it and never carries a spec or a program.
+ *
+ * AHS-P02.7: with `proposal_id`, the spec is the caller's own stored Tatva AI proposal for this
+ * plan (`ai_runs.output.part_proposal`), not yet expired; `version` and `object_id` must equal the
+ * proposal's `base_version` and `object_id`. The spec is still read by the server, never sent.
  */
 export const GeometryJobRequest = z
   .object({
     version: z.number().int().min(1),
     object_id: PlanId,
+    proposal_id: z.string().uuid().optional(),
   })
   .strict();
 export type GeometryJobRequest = z.infer<typeof GeometryJobRequest>;
@@ -155,9 +162,16 @@ export const GeometryJobList = z
   .strict();
 export type GeometryJobList = z.infer<typeof GeometryJobList>;
 
-/** `GET /plans/{id}/parts/{object_id}/preview.glb?version=` (the current version when absent). */
+/**
+ * `GET /plans/{id}/parts/{object_id}/preview.glb?version=` (the current version when absent): the
+ * preview of the piece's stored spec. AHS-P02.7: `proposal_id` asks for the preview of the caller's
+ * own proposal instead (its base version; `version`, when given, must match).
+ */
 export const PartPreviewQuery = z
-  .object({ version: z.coerce.number().int().min(1).optional() })
+  .object({
+    version: z.coerce.number().int().min(1).optional(),
+    proposal_id: z.string().uuid().optional(),
+  })
   .strict();
 export type PartPreviewQuery = z.infer<typeof PartPreviewQuery>;
 

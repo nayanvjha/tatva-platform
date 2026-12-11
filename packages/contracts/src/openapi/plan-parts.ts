@@ -80,7 +80,7 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
     path: '/plans/{id}/geometry-jobs',
     operationId: 'createPlanGeometryJob',
     summary:
-      "Build the 3D preview of one piece's stored part spec at a version (202 queued; 200 when a built preview of the same spec answers). The body never carries a spec or a program",
+      "Build the 3D preview of one piece's stored part spec at a version, or of the caller's own unexpired Tatva AI proposal (`proposal_id`) (202 queued; 200 when a built preview of the same spec answers). The body never carries a spec or a program",
     tags,
     security: session,
     request: { params: id, body: { required: true, ...json(GeometryJobRequest) } },
@@ -89,6 +89,7 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       202: ok('Queued, or attached to a run already queued', job),
       400: error('VALIDATION_FAILED'),
       403: error('FORBIDDEN (a viewer or commenter, unless this piece already has the preview)'),
+      409: error('EXPIRED (the proposal can no longer be previewed)'),
       ...common,
     },
   });
@@ -136,7 +137,7 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
     path: '/plans/{id}/parts/{objectId}/preview.glb',
     operationId: 'getPlanPartPreview',
     summary:
-      'The newest built 3D preview (GLB) of one piece at a version: a 302 to a 5-minute signed link (any reader)',
+      "The newest built 3D preview (GLB) of one piece at a version, or of the caller's own Tatva AI proposal (`proposal_id`): a 302 to a 5-minute signed link (any reader; a proposal's preview, its author only)",
     tags,
     security: session,
     request: {

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   DEFAULT_GEOMETRY_EVAL,
   GeometryEvalSetting,
+  PartProposalResult,
   PartSpec,
   PlanSceneAny,
   type GeometryErrorCode,
@@ -20,8 +21,9 @@ import { GlbRefused, checkGlb, checkPng } from './glb-guard';
  * the spec hash it promises; the worker, never the payload, supplies the spec and the program:
  *
  * 1. The payload must parse strictly (a `program` or `spec` key is refused) and agree with its row.
- * 2. The spec is read from `home_plan_versions.scene` at the row's version, re-validated with zod,
- *    and its hash recomputed: a mismatch fails the job as INTERNAL before anything is compiled.
+ * 2. The spec is read from `home_plan_versions.scene` at the row's version (or, for a Tatva AI
+ *    proposal preview, from the row's own `part_model` run, AHS-P02.7), re-validated with zod, and
+ *    its hash recomputed: a mismatch fails the job as INTERNAL before anything is compiled.
  * 3. The AHS-P02.3 compiler builds the program; the row's executor runs it (Manifold in the
  *    sandboxed child process, `executor/manifold.ts`).
  * 4. The outputs pass `glb-guard.ts`; the GLB is stored once per content address as a private
@@ -167,16 +169,9 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
 
   let result: GeometryResult | undefined;
   try {
-    if (row.run_id)
-      throw new JobFailure('INTERNAL', 'proposal previews wait for the proposal routes');
-    const [version] = await sql<{ scene: unknown }[]>`
-      SELECT scene FROM home_plan_versions
-       WHERE plan_id = ${row.plan_id} AND version = ${row.plan_version}`;
-    if (!version) throw new JobFailure('INTERNAL', 'the plan version is gone');
-    const scene = PlanSceneAny.safeParse(version.scene);
-    if (!scene.success) throw new JobFailure('INTERNAL', 'the stored plan does not parse');
-    const piece = upgradePlan(scene.data).furniture.find((f) => f.id === row.object_id);
-    const spec = PartSpec.safeParse(piece?.part_spec);
+    const spec = PartSpec.safeParse(
+      row.run_id ? await proposalSpec(sql, row) : await storedSpec(sql, row),
+    );
     if (!spec.success) throw new JobFailure('INTERNAL', 'the piece has no valid part spec');
     if ((await specHash(spec.data)) !== row.spec_hash)
       throw new JobFailure('INTERNAL', 'the stored spec does not match the requested hash');
@@ -262,6 +257,43 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
  * has the same bytes, so a second build reuses the row; a row already marked deleted (an erased
  * owner's file waiting for J-15) is left alone and this build is stored under its own job name.
  */
+/** The piece's stored part spec at the row's version (`home_plan_versions.scene`). */
+async function storedSpec(sql: Sql, row: Row): Promise<unknown> {
+  const [version] = await sql<{ scene: unknown }[]>`
+    SELECT scene FROM home_plan_versions
+     WHERE plan_id = ${row.plan_id} AND version = ${row.plan_version}`;
+  if (!version) throw new JobFailure('INTERNAL', 'the plan version is gone');
+  const scene = PlanSceneAny.safeParse(version.scene);
+  if (!scene.success) throw new JobFailure('INTERNAL', 'the stored plan does not parse');
+  return upgradePlan(scene.data).furniture.find((f) => f.id === row.object_id)?.part_spec;
+}
+
+/**
+ * AHS-P02.7: the spec of a Tatva AI proposal preview, from the row's own `part_model` run
+ * (`ai_runs.output.part_proposal`): the requester's run, not deleted, for the row's plan, piece and
+ * base version. Never from the payload. Expiry is the API's check when the row is made: a run
+ * already queued still builds.
+ */
+async function proposalSpec(sql: Sql, row: Row): Promise<unknown> {
+  const [run] = await sql<{ output: Record<string, unknown> | null }[]>`
+    SELECT output FROM ai_runs
+     WHERE id = ${row.run_id} AND user_id = ${row.requested_by} AND capability = 'part_model'
+       AND params->>'plan_id' = ${row.plan_id} AND deleted_at IS NULL`;
+  if (!run) throw new JobFailure('INTERNAL', 'the proposal run is gone');
+  const stored = PartProposalResult.safeParse(run.output?.part_proposal);
+  if (!stored.success || stored.data.kind !== 'proposal')
+    throw new JobFailure('INTERNAL', 'the run holds no proposal');
+  const p = stored.data.proposal;
+  if (
+    p.proposal_id !== row.run_id ||
+    p.plan_id !== row.plan_id ||
+    p.object_id !== row.object_id ||
+    p.base_version !== row.plan_version
+  )
+    throw new JobFailure('INTERNAL', 'the proposal does not match its row');
+  return p.spec;
+}
+
 async function storeGlb(deps: GeomEvalDeps, row: Row, glb: Uint8Array): Promise<string> {
   const { sql, storage } = deps;
   const sha = createHash('sha256').update(glb).digest('hex');

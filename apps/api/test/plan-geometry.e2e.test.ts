@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import {
   GeometryJob,
   GeometryJobList,
+  PartProposalResult,
+  PartSpec,
   PlanDetail,
   type PlanFurniture,
   PlanScene,
 } from '@tatva/contracts';
-import { applyPlanCommands, createBlankPlan } from '@tatva/design';
+import { applyPlanCommands, createBlankPlan, specHash } from '@tatva/design';
 import { GEOM_EVAL_JOB } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
@@ -112,6 +114,55 @@ const geomJobs = async () =>
   (await queue.getJobs(['waiting', 'delayed', 'active', 'prioritized'])).filter(
     (j) => j.name === GEOM_EVAL_JOB,
   );
+
+/**
+ * AHS-P02.7: a stored Tatva AI proposal for `table_1` at version 2, as `PlanPartAiService` stores
+ * it (`ai_runs.output.part_proposal`, the proposal id is the run id). Written directly, so these
+ * cases need no model route; the propose path itself is `plan-part-proposals.e2e.test.ts`.
+ */
+async function proposal(
+  planId: string,
+  height: number,
+  opts: { user?: string; expiresInMs?: number } = {},
+): Promise<string> {
+  const [r] = await h.db.sql<{ id: string }[]>`
+    INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version,
+                         input_hash, input_file_ids, params, consent_version, data_left_india)
+    VALUES (${opts.user ?? owner.userId}, 'part_model'::ai_capability, 'done'::ai_run_status, 'fake',
+            'fake-1', 'local', 'p1', ${'b'.repeat(64)}, '{}'::uuid[],
+            ${JSON.stringify({ plan_id: planId, base_version: 2, object_id: 'table_1' })}::jsonb,
+            'ai-processing-0', false)
+    RETURNING id`;
+  // The spec the design package computes for the table at this height (as a proposal's spec is).
+  const full = PartSpec.parse(
+    applyPlanCommands(scene(), [
+      {
+        type: 'set_part_spec',
+        furniture_id: 'table_1',
+        family: 'table',
+        params: { overall_width: 1200, overall_depth: 600, table_height: height },
+      },
+    ]).furniture[0]!.part_spec,
+  );
+  const result = PartProposalResult.parse({
+    kind: 'proposal',
+    proposal: {
+      proposal_id: r!.id,
+      plan_id: planId,
+      base_version: 2,
+      object_id: 'table_1',
+      spec: full,
+      spec_hash: await specHash(full),
+      diff: [],
+      missing: [],
+      expires_at: new Date(Date.now() + (opts.expiresInMs ?? 30 * 60_000)).toISOString(),
+    },
+    summary: 'A lower table.',
+  });
+  await h.db.sql`UPDATE ai_runs SET output = ${JSON.stringify({ part_proposal: result })}::jsonb
+                  WHERE id = ${r!.id}`;
+  return r!.id;
+}
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 13 });
@@ -289,5 +340,165 @@ describe('geometry previews (AHS-P02.4)', () => {
     const next = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
     expect(next.job_id).not.toBe(queued.job_id);
     await queue.drain(true);
+  });
+});
+
+describe('Tatva AI proposal previews (AHS-P02.7)', () => {
+  const proposalBody = (pid: string) => ({ version: 2, object_id: 'table_1', proposal_id: pid });
+
+  it("builds the preview of the caller's own proposal from its stored spec, apart from the piece", async () => {
+    const id = await plan(700);
+    const pid = await proposal(id, 660);
+    const res = await post(owner.token, id, proposalBody(pid));
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    const job = GeometryJob.parse(res.body);
+    expect(job.proposal_id).toBe(pid);
+    const [stored] = await h.db.sql<{ run_id: string; spec_hash: string }[]>`
+      SELECT run_id, spec_hash FROM geometry_jobs WHERE id = ${job.job_id}`;
+    expect(stored!.run_id).toBe(pid);
+    // The hash is the proposal's spec (660 mm), not the piece's stored spec (700 mm).
+    const [run] = await h.db.sql<{ output: { part_proposal: PartProposalResult } }[]>`
+      SELECT output FROM ai_runs WHERE id = ${pid}`;
+    const p = run!.output.part_proposal;
+    expect(p.kind === 'proposal' && p.proposal.spec_hash).toBe(job.spec_hash);
+    const jobs = await geomJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.data).toMatchObject({ geometry_job_id: job.job_id, run_id: pid });
+    // Asking again answers the same row; the piece's own preview is a separate row.
+    expect(GeometryJob.parse((await post(owner.token, id, proposalBody(pid))).body).job_id).toBe(
+      job.job_id,
+    );
+    const piece = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    expect(piece.job_id).not.toBe(job.job_id);
+    expect(piece.proposal_id).toBeNull();
+    await queue.drain(true);
+
+    // Stand in for the worker: the proposal's preview is built.
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                         scan_status, exif_stripped, moderation_status, upload_completed_at)
+      VALUES (${owner.userId}, 'geometry_preview', 'private', ${`geom/test/${job.spec_hash}/model.glb`},
+              'model/gltf-binary', 100, ${'0'.repeat(64)}, 'clean', true, 'not_applicable', now())
+      RETURNING id`;
+    await h.db
+      .sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${f!.id}, finished_at = now()
+                   WHERE id = ${job.job_id}`;
+    // The piece's preview link never serves the proposal; the proposal link does, to its author.
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/parts/table_1/preview.glb`)
+        .set(bearer(viewer.token)),
+      404,
+      'NOT_FOUND',
+    );
+    const link = await request(server())
+      .get(`/api/v1/plans/${id}/parts/table_1/preview.glb?proposal_id=${pid}`)
+      .set(bearer(owner.token))
+      .expect(302);
+    expect(link.headers.location).toContain(`geom/test/${job.spec_hash}/model.glb`);
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/parts/table_1/preview.glb?proposal_id=${pid}`)
+        .set(bearer(viewer.token)),
+      404,
+      'NOT_FOUND',
+    );
+    // Another reader of the plan does not see the proposal's row.
+    const seen = GeometryJobList.parse(
+      (
+        await request(server())
+          .get(`/api/v1/plans/${id}/geometry-jobs`)
+          .set(bearer(viewer.token))
+          .expect(200)
+      ).body,
+    );
+    expect(seen.items.map((j) => j.job_id)).toEqual([piece.job_id]);
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${id}/geometry-jobs/${job.job_id}`)
+        .set(bearer(viewer.token)),
+      404,
+      'NOT_FOUND',
+    );
+    const mine = GeometryJobList.parse(
+      (
+        await request(server())
+          .get(`/api/v1/plans/${id}/geometry-jobs`)
+          .set(bearer(owner.token))
+          .expect(200)
+      ).body,
+    );
+    expect(mine.items.map((j) => j.job_id).sort()).toEqual([job.job_id, piece.job_id].sort());
+  });
+
+  it('refuses an expired proposal and queues nothing', async () => {
+    const id = await plan(650);
+    const pid = await proposal(id, 640, { expiresInMs: -1_000 });
+    fails(await post(owner.token, id, proposalBody(pid)), 409, 'EXPIRED');
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM geometry_jobs WHERE run_id = ${pid}`;
+    expect(n!.n).toBe(0);
+    expect(await geomJobs()).toEqual([]);
+  });
+
+  it("refuses another member's proposal, even on a plan they share", async () => {
+    const id = await plan(630);
+    // An editor on the plan who did not make the proposal.
+    await h.db
+      .sql`UPDATE plan_members SET role = 'editor' WHERE plan_id = ${id} AND user_id = ${viewer.userId}`;
+    const pid = await proposal(id, 620);
+    fails(await post(viewer.token, id, proposalBody(pid)), 404, 'NOT_FOUND');
+    fails(await post(stranger.token, id, proposalBody(pid)), 404, 'NOT_FOUND');
+    const theirs = await proposal(id, 610, { user: viewer.userId });
+    fails(await post(owner.token, id, proposalBody(theirs)), 404, 'NOT_FOUND');
+    expect(await geomJobs()).toEqual([]);
+  });
+
+  it('refuses a proposal named on the wrong plan, piece or version, and a random id', async () => {
+    const id = await plan(600);
+    const other = await plan(590);
+    const pid = await proposal(id, 580);
+    fails(await post(owner.token, other, proposalBody(pid)), 404, 'NOT_FOUND');
+    fails(
+      await post(owner.token, id, { version: 1, object_id: 'table_1', proposal_id: pid }),
+      404,
+      'NOT_FOUND',
+    );
+    fails(
+      await post(owner.token, id, { version: 2, object_id: 'sofa_9', proposal_id: pid }),
+      404,
+      'NOT_FOUND',
+    );
+    fails(await post(owner.token, id, proposalBody(randomUUID())), 404, 'NOT_FOUND');
+    fails(
+      await request(server())
+        .get(`/api/v1/plans/${other}/parts/table_1/preview.glb?proposal_id=${pid}`)
+        .set(bearer(owner.token)),
+      404,
+      'NOT_FOUND',
+    );
+    expect(await geomJobs()).toEqual([]);
+  });
+
+  it('answers 404 with part_model off and queues nothing', async () => {
+    const id = await plan(570);
+    const pid = await proposal(id, 560);
+    await setSwitch('features.part_model', { enabled: false });
+    try {
+      fails(await post(owner.token, id, proposalBody(pid)), 404, 'NOT_FOUND');
+      fails(
+        await request(server())
+          .get(`/api/v1/plans/${id}/parts/table_1/preview.glb?proposal_id=${pid}`)
+          .set(bearer(owner.token)),
+        404,
+        'NOT_FOUND',
+      );
+    } finally {
+      await setSwitch('features.part_model', { enabled: true });
+    }
+    const [n] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM geometry_jobs WHERE run_id = ${pid}`;
+    expect(n!.n).toBe(0);
+    expect(await geomJobs()).toEqual([]);
   });
 });
