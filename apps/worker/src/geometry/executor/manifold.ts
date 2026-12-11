@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
-import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, existsSync, realpathSync } from 'node:fs';
+import { lstat, mkdtemp, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -107,12 +107,28 @@ function parseMetrics(stdout: string): { cpu_ms: number | null; peak_rss_kb: num
   }
 }
 
-/** Reads a fixed output name, refusing anything larger than `max` bytes before reading it. */
-async function readCapped(path: string, max: number): Promise<Buffer | 'too_big' | 'missing'> {
-  const s = await stat(path).catch(() => null);
-  if (!s?.isFile()) return 'missing';
-  if (s.size > max) return 'too_big';
-  return readFile(path);
+/**
+ * Reads a fixed output name, refusing anything larger than `max` bytes before reading it. The name
+ * must be a plain file with one link: a symbolic link or a hard link to a file outside the job
+ * directory is refused, never followed (AHS-P10.4 hardening: the child cannot make links under the
+ * permission model, so this only matters if the engine itself were compromised).
+ */
+export async function readCapped(
+  path: string,
+  max: number,
+): Promise<Buffer | 'too_big' | 'missing'> {
+  const l = await lstat(path).catch(() => null);
+  if (!l?.isFile() || l.nlink !== 1) return 'missing';
+  const fh = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => null);
+  if (!fh) return 'missing';
+  try {
+    const s = await fh.stat();
+    if (!s.isFile() || s.nlink !== 1 || s.ino !== l.ino) return 'missing';
+    if (s.size > max) return 'too_big';
+    return await fh.readFile();
+  } finally {
+    await fh.close();
+  }
 }
 
 export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): GeometryExecutor {
@@ -154,6 +170,8 @@ export function createManifoldExecutor(opts: ManifoldExecutorOptions = {}): Geom
           argv: childArgv(dir, job),
           cwd: dir,
           limits: job.limits,
+          // AHS-P10.4: on Linux (staging, production, CI) never run without the rlimits.
+          requireRlimits: process.platform === 'linux',
           ...(signal ? { signal } : {}),
         });
         const code = exitCode(r);

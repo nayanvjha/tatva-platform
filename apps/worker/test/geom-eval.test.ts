@@ -304,6 +304,63 @@ describe('geom-eval', () => {
     expect((await row(id)).status).toBe('done');
   });
 
+  it('AHS-P10.4 flood: forty identical requests run the child once and finish every row', async () => {
+    const s = scene(670);
+    const planId = await planWith(s);
+    const hash = await specHash(specOf(s));
+    const ids = await Promise.all(Array.from({ length: 40 }, () => queued(planId, hash)));
+    let runs = 0;
+    const counting: GeomEvalDeps['executors'] = {
+      get(id) {
+        const ex = executors.get(id);
+        return {
+          ...ex,
+          evaluate: (job, signal) => {
+            runs++;
+            return ex.evaluate(job, signal);
+          },
+        };
+      },
+    };
+    const outcomes = await Promise.all(
+      ids.map((id) => runGeomEval({ ...deps(), executors: counting }, payload(id, planId, hash))),
+    );
+    expect(runs).toBe(1);
+    expect(outcomes.filter((o) => o === 'done')).toHaveLength(1);
+    // A request that read its row while it was still queued may see no live row left: 'cancelled'.
+    expect(
+      outcomes.filter((o) => o !== 'done').every((o) => o === 'skipped' || o === 'cancelled'),
+    ).toBe(true);
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM geometry_jobs WHERE id = ANY(${ids}::uuid[]) AND status <> 'done'`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('AHS-P10.4 flood: one spec requested by many pieces counts as one run, not many', async () => {
+    // Before AHS-P10.4 the limit counted running rows: one artefact served to three pieces
+    // filled the limit of 2 and delayed every other member's preview.
+    const busy = await planWith(scene(660));
+    const busyHash = 'b'.repeat(64);
+    const busyIds = await Promise.all([1, 2, 3].map(() => queued(busy, busyHash)));
+    await temp.sql`
+      UPDATE geometry_jobs SET status = 'running', started_at = now() WHERE id = ANY(${busyIds}::uuid[])`;
+    try {
+      const s = scene(650);
+      const planId = await planWith(s);
+      const hash = await specHash(specOf(s));
+      const id = await queued(planId, hash);
+      const delayed = (): Promise<never> =>
+        Promise.reject(new Error('delayed by the concurrency limit'));
+      expect(await runGeomEval({ ...deps(), delay: delayed }, payload(id, planId, hash))).toBe(
+        'done',
+      );
+    } finally {
+      await temp.sql`
+        UPDATE geometry_jobs SET status = 'failed', error_code = 'INTERNAL', finished_at = now()
+         WHERE id = ANY(${busyIds}::uuid[])`;
+    }
+  });
+
   it('returns gone for a row that no longer exists', async () => {
     const s = scene(680);
     const planId = await planWith(s);

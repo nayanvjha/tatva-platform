@@ -14,7 +14,7 @@
  * checks the import list.
  *
  * Exit codes: 0 done, 2 the program or the names are malformed, 3 a limit was passed (faces, or
- * the engine ran out of memory), 4 the engine refused or produced an empty part, 5 internal.
+ * the engine ran out of memory, including a refused WebAssembly memory grow), 4 the engine refused or produced an empty part, 5 internal.
  *
  * Frames: the program is in frame S (doc 19 section 4: x, -y of frame L, z, millimetres). The
  * inspection report is in frame L, as the `InspectionReport` contract says. The GLB uses Tatva's
@@ -538,6 +538,24 @@ export async function run(maxFaces: number): Promise<void> {
   );
 }
 
+/**
+ * AHS-P10.4: the engine grows its WebAssembly memory and swallows a refused grow (its
+ * `growMemory` catches the error), then fails later with a generic error. Under the data rlimit
+ * that is running out of memory, so a refused grow is recorded here and the exit code is 3 (a
+ * limit), never 5 (measured on CI ubuntu: the heaviest accepted program failed as exit 5).
+ */
+let memoryRefused = false;
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called with `this` below
+const grow = WebAssembly.Memory.prototype.grow;
+WebAssembly.Memory.prototype.grow = function (this: WebAssembly.Memory, delta: number) {
+  try {
+    return grow.call(this, delta);
+  } catch (e) {
+    memoryRefused = true;
+    throw e;
+  }
+};
+
 function main(): void {
   const arg = process.argv.find((a) => a.startsWith('--max-faces='));
   const maxFaces = Number(arg?.slice('--max-faces='.length));
@@ -556,8 +574,9 @@ function main(): void {
     (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'unknown';
       process.stderr.write(`${err instanceof Error ? err.name : 'Error'}: ${msg.slice(0, 500)}\n`);
-      process.exitCode =
-        err instanceof Malformed
+      process.exitCode = memoryRefused
+        ? EXIT_LIMIT
+        : err instanceof Malformed
           ? EXIT_MALFORMED
           : err instanceof LimitPassed || err instanceof RangeError
             ? EXIT_LIMIT
