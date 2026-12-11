@@ -3022,6 +3022,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "part_model": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -3140,7 +3168,8 @@
                     "plan_export_boq_xlsx",
                     "credits",
                     "admin_job_failures",
-                    "board_brief"
+                    "board_brief",
+                    "part_model"
                   ]
                 },
                 "title": {
@@ -3261,6 +3290,7 @@
                     "credits",
                     "admin_job_failures",
                     "board_brief",
+                    "part_model",
                     null
                   ]
                 },
@@ -3359,7 +3389,8 @@
                       "plan_export_boq_xlsx",
                       "credits",
                       "admin_job_failures",
-                      "board_brief"
+                      "board_brief",
+                      "part_model"
                     ]
                   }
                 },

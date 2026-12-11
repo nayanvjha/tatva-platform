@@ -586,3 +586,60 @@ describe('server-owned trust fields (ADR 0008)', () => {
     expect(reviewed.levels[1]!.elevation.provenance!.source).toBe('site_verified');
   });
 });
+
+// AHS-P02.2: the optional part spec on plan-2 furniture.
+describe('part spec on plan-2 furniture', () => {
+  const legPart = (id: string, x: number, y: number) => ({
+    id,
+    role: 'leg' as const,
+    frame: { at: [x, y, 0] as [number, number, number], rot_z_deg: 0 as const },
+    ops: [{ op: 'box' as const, size: [40, 40, 700] as [number, number, number] }],
+    finish_id: null,
+    board_mm: null,
+    grain: 'length' as const,
+  });
+  /** `n` parts on a 6 x 5 grid of 40 mm legs: a 30-part spec by default. */
+  const spec = (n = 30) => ({
+    schema: 'part-spec-1' as const,
+    family: 'storage' as const,
+    family_version: 'storage@1',
+    params: { overall_width: 240, overall_depth: 200, overall_height: 700 },
+    parts: Array.from({ length: n }, (_, i) =>
+      legPart(`p${i}`, (i % 6) * 40, Math.floor(i / 6) * 40),
+    ),
+    envelope: [240, Math.ceil(n / 6) * 40, 700] as [number, number, number],
+  });
+  const withSpec = (id: string) => ({ ...sofa(id), part_spec: spec() });
+
+  it('a plan-2 with a part spec round-trips byte-identical through upgradePlan', () => {
+    const plan = PlanScene.parse({ ...createBlankPlan('Parts'), furniture: [withSpec('f1')] });
+    const before = JSON.stringify(plan);
+    const up = upgradePlan(deepFreeze(plan));
+    expect(JSON.stringify(up)).toBe(before);
+    expect(up.furniture[0]!.part_spec!.parts).toHaveLength(30);
+  });
+
+  it('a plan without a part spec comes back as the same object', () => {
+    const plan = deepFreeze(
+      PlanScene.parse({ ...createBlankPlan('None'), furniture: [sofa('f1')] }),
+    );
+    expect(upgradePlan(plan)).toBe(plan);
+    expect('part_spec' in upgradePlan(plan).furniture[0]!).toBe(false);
+  });
+
+  it('golden plans upgrade unchanged with the field absent', () => {
+    for (const g of golden) {
+      const up = upgradePlan(PlanSceneV1.or(PlanScene).parse(g.data.scene));
+      expect(up.furniture.every((f) => f.part_spec === undefined)).toBe(true);
+    }
+  });
+
+  it('parses a plan with 40 pieces of 30 parts each within the budget (estimate 50 ms)', () => {
+    const furniture = Array.from({ length: 40 }, (_, i) => withSpec(`f${i}`));
+    const raw = { ...createBlankPlan('Budget'), furniture };
+    PlanScene.parse(raw); // warm-up
+    const t0 = performance.now();
+    PlanScene.parse(raw);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+});

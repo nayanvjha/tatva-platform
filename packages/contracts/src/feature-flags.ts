@@ -154,6 +154,8 @@ export const FeatureFlagId = z.enum([
   'admin_job_failures',
   // Scenario 2 W2.02: a Creative Canvas board turned into a design brief.
   'board_brief',
+  // AHS-P02.2: typed furniture part specs on Plan Studio pieces (not built; off everywhere).
+  'part_model',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1171,6 +1173,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('board_brief')],
     requires: ['canvas_web'],
     note: 'Scenario 2 W2.02: POST /canvas/documents/{id}/interpret and the brief panel. Runs on the design_brief capability with prompt board-1 (D-S2-2201); every field cites visible board items, sizes are removed, colours and styles are set by code. Off answers AI_DISABLED capability_off. Off in production (seed 100).',
+  },
+  // AHS-P02.2: the part spec contract only. No route, generator or screen yet (AHS-P02.5 builds one).
+  {
+    id: 'part_model',
+    title: 'Furniture part model',
+    area: 'House plans',
+    brief: false,
+    built: false,
+    backing: [],
+    requires: ['plan_generation'],
+    note: 'AHS-P02.2: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, written by code only. Contract only: no route, generator or screen yet (AHS-P02.5), so off everywhere.',
   },
 ];
 
