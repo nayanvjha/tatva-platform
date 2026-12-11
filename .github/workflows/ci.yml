@@ -74,14 +74,14 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
       valkey:
-        image: valkey/valkey:8
+        image: mirror.gcr.io/valkey/valkey:8
         ports: ['6379:6379']
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -117,14 +117,14 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
       valkey:
-        image: valkey/valkey:8
+        image: mirror.gcr.io/valkey/valkey:8
         ports: ['6379:6379']
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -198,7 +198,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@tatva/web
-      - run: pnpm --filter @tatva/web exec playwright install --with-deps chromium
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - run: pnpm --filter @tatva/web e2e
         env:
           CI: 'true'
@@ -250,7 +251,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@tatva/web --filter=@tatva/realtime
-      - run: pnpm --filter @tatva/web exec playwright install --with-deps chromium
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: Canvas specs (CANVAS_E2E=on)
         run: pnpm --filter @tatva/web exec playwright test e2e/canvas.spec.ts e2e/canvas-collab.spec.ts e2e/canvas-interior.spec.ts e2e/canvas-realtime.spec.ts --project=desktop
         env:
@@ -272,14 +274,14 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
       valkey:
-        image: valkey/valkey:8
+        image: mirror.gcr.io/valkey/valkey:8
         ports: ['6379:6379']
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -296,18 +298,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@tatva/web --filter=@tatva/api --filter=@tatva/worker
-      - run: pnpm --filter @tatva/web exec playwright install --with-deps chromium
+      - name: Install Chromium for Playwright, retried because apt mirrors fail now and then
+        run: for i in 1 2 3; do pnpm --filter @tatva/web exec playwright install --with-deps chromium && exit 0; sleep $((i * 15)); done; exit 1
       - name: S3 stand-in (SeaweedFS; same test-only identities as local)
-        run: |
-          docker run -d --name s3 -p 9002:8333 \
-            -v "$PWD/infra/local/s3-identities.json:/etc/s3-identities.json:ro" \
-            chrislusf/seaweedfs:4.48 server -s3 -s3.config=/etc/s3-identities.json \
-            -volume.max=100 -master.volumeSizeLimitMB=64
-          for _ in $(seq 1 60); do
-            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9002/)" != 000 ] && exit 0
-            sleep 1
-          done
-          docker logs s3; exit 1
+        run: bash scripts/ci-s3-standin.sh
       - name: Real API flows (REAL_API_E2E=on)
         run: pnpm --filter @tatva/web exec playwright test --project=real-api --project=real-api-phone
         env:
