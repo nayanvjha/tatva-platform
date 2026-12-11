@@ -370,6 +370,16 @@ describe('AI-05 the brief (D-TB-25, D-TB-30)', () => {
     expect(screen.getByText(/We couldn't write a brief from these answers/)).toBeTruthy();
     expect(screen.queryByText('Send to a professional')).toBeNull();
   });
+
+  it('T46 follow-up: a failed moodboard start says so, not nothing, and can be tried again', async () => {
+    serve({ 'POST /ai/moodboards': () => Promise.reject(new Error('network')) });
+    show(<BriefDocument id={RUN} />);
+    await flush();
+    fireEvent.press(screen.getByText('Make a moodboard from this brief'));
+    await flush();
+    expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
 });
 
 describe('AI-06 the moodboard (D-TB-26 to D-TB-28)', () => {

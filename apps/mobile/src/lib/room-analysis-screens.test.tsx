@@ -718,6 +718,20 @@ describe('AI-03 Your room', () => {
     expect(screen.queryByText('Room designs are not switched on yet.')).toBeNull();
   });
 
+  it('T46 follow-up: a failed moodboard start says so, not nothing, and can be tried again', async () => {
+    serve({ 'POST /ai/moodboards': () => Promise.reject(new Error('network')) }, () =>
+      status({
+        capabilities: { room_analysis: { enabled: true }, moodboard: { enabled: true } },
+      }),
+    );
+    show(<RoomReading id={RUN} />);
+    await flush(20);
+    fireEvent.press(screen.getByText('Make a moodboard from this room'));
+    await flush();
+    expect(screen.getByText("The moodboard didn't start. Try again.")).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('loading: skeleton rows while the reading runs, no AITag', async () => {
     await open(aiRun({ status: 'running', output: null }));
     expect(screen.getByTestId('ai-room-loading')).toBeTruthy();

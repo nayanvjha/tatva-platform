@@ -103,6 +103,7 @@ export const BRIEF = {
   lockedMessage: 'A change makes a new version. The professional keeps the one you sent.',
   newVersion: 'Edit as a new version',
   makeMoodboard: 'Make a moodboard from this brief',
+  moodboardFailed: "The moodboard didn't start. Try again.",
   failed: "The brief didn't finish. Your answers are saved. Try again.",
   tryAgain: 'Try again',
   blocked:

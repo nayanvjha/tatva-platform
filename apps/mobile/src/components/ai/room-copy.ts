@@ -176,6 +176,7 @@ export const READING = {
   findProsSub: 'Verified interior designers near you',
   buildBrief: 'Build a brief from this room',
   makeMoodboard: 'Make a moodboard from this room',
+  moodboardFailed: "The moodboard didn't start. Try again.",
   redesign: 'Redesign this room',
   // Room redesign is off in this Part (TB-3); PROPOSED reason line, D-TB-25.
   redesignLater: 'Room designs are not switched on yet.',

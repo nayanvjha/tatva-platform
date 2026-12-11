@@ -23,7 +23,7 @@ import { featureState, useFeatures } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { workspaceApi } from '@/lib/workspace';
 import { color, radius, size, space } from '@/theme';
-import { runErrorText } from './copy';
+import { aiFailureLine, runErrorText } from './copy';
 import { GENERATE_FROM_READING } from './redesign-copy';
 import { RoomFindings } from './RoomFindings';
 import { AITag } from './AITag';
@@ -135,6 +135,7 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
   const queued = useRef<PatchRoomAnalysis | null>(null);
   const [manual, setManual] = useState(false);
   const [photoGone, setPhotoGone] = useState(false);
+  const [moodboardFailed, setMoodboardFailed] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [roomSheet, setRoomSheet] = useState(false);
   const [addSheet, setAddSheet] = useState(false);
@@ -464,7 +465,9 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
         <ListRow
           icon="palette"
           title={READING.makeMoodboard}
+          supporting={moodboardFailed ?? undefined}
           onPress={() => {
+            setMoodboardFailed(null);
             void aiApi
               .createMoodboard({ from: { analysis_run_id: id } })
               .then((m) =>
@@ -473,7 +476,9 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
                   params: { id: m.id, ...(roomType ? { room: roomType } : {}) },
                 }),
               )
-              .catch(() => undefined);
+              .catch((err: unknown) =>
+                setMoodboardFailed(aiFailureLine(err) ?? READING.moodboardFailed),
+              );
           }}
         />
       ) : null}
