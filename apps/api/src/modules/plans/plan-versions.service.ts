@@ -4,6 +4,7 @@ import {
   type PlanComparison,
   type PlanDetail,
   type PlanFinding,
+  type PlanScene,
   type PlanStatusStep,
   type CreatePlanCheckpoint,
   type Lock,
@@ -14,13 +15,14 @@ import {
   type PlanVersionSummary,
   type RestorePlanVersion,
 } from '@tatva/contracts';
-import { comparePlans, statusLadder } from '@tatva/design';
+import { comparePlans, statusLadder, withPartSpecHashes } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess, type PlanNeed } from './plan-access';
@@ -67,7 +69,40 @@ export class PlanVersionsService {
     @Inject(DB) private readonly handle: DbHandle,
     private readonly settings: SettingsService,
     private readonly plans: PlansService,
+    private readonly flags: FeatureFlagsService,
   ) {}
+
+  /**
+   * AHS-P03.6: the part section of a comparison follows `part_model`. Off: `parts` is left out, so
+   * the answer is the DS-011 shape. On: each piece's spec hashes are filled. No artefact is read.
+   */
+  static async withParts(
+    c: PlanComparison,
+    a: PlanScene,
+    b: PlanScene,
+    on: boolean,
+  ): Promise<PlanComparison> {
+    if (!on) {
+      if (!('parts' in c)) return c;
+      const rest = { ...c };
+      delete rest.parts;
+      return rest;
+    }
+    return withPartSpecHashes(c, a, b);
+  }
+
+  private async comparison(
+    a: PlanScene,
+    b: PlanScene,
+    va: { findings: PlanFinding[] | null; status: PlanStatusStep },
+    vb: { findings: PlanFinding[] | null; status: PlanStatusStep },
+  ): Promise<PlanComparison> {
+    const c = comparePlans(a, b, va.findings ?? [], vb.findings ?? [], {
+      before: va.status,
+      after: vb.status,
+    });
+    return PlanVersionsService.withParts(c, a, b, await this.flags.isOn('part_model'));
+  }
 
   private get db() {
     return this.handle.db;
@@ -181,12 +216,11 @@ export class PlanVersionsService {
     await this.plan(this.db, actor.userId, planId, 'history');
     const va = await this.stored(this.db, planId, a);
     const vb = await this.stored(this.db, planId, b);
-    return comparePlans(
+    return this.comparison(
       readStoredPlan(planId, va.scene),
       readStoredPlan(planId, vb.scene),
-      va.findings ?? [],
-      vb.findings ?? [],
-      { before: va.status, after: vb.status },
+      va,
+      vb,
     );
   }
 
@@ -342,12 +376,6 @@ export class PlanVersionsService {
       throw new ApiError('VALIDATION_FAILED', { reason: 'different_projects' });
     const vl = await this.stored(this.db, left, l.current_version);
     const vr = await this.stored(this.db, right, r.current_version);
-    return comparePlans(
-      readStoredPlan(left, vl.scene),
-      readStoredPlan(right, vr.scene),
-      vl.findings ?? [],
-      vr.findings ?? [],
-      { before: vl.status, after: vr.status },
-    );
+    return this.comparison(readStoredPlan(left, vl.scene), readStoredPlan(right, vr.scene), vl, vr);
   }
 }

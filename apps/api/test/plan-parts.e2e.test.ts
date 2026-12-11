@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ApplyPartCommandsResult,
   PartsView,
+  PlanComparison,
   PlanDetail,
   type PlanFurniture,
   PlanScene,
@@ -351,6 +352,38 @@ describe('plan parts (AHS-P02.5 part B)', () => {
         commands: [SET],
       });
       expect(res.status).toBe(404);
+    } finally {
+      await setSwitch('features.part_model', { enabled: true });
+    }
+  });
+
+  it('AHS-P03.6: compare carries parts only while the switch is on; a stranger gets 404', async () => {
+    const id = await plan();
+    await apply(owner.token, id, { base_version: 1, object_id: 'table_1', commands: [SET] }).expect(
+      200,
+    );
+    const edit = {
+      type: 'edit_part_params',
+      furniture_id: 'table_1',
+      params: { table_height: 500 },
+    };
+    await apply(owner.token, id, {
+      base_version: 2,
+      object_id: 'table_1',
+      commands: [edit],
+    }).expect(200);
+    const get = (token: string) =>
+      request(server()).get(`/api/v1/plans/${id}/compare?a=2&b=3`).set(bearer(token));
+    const on = PlanComparison.parse((await get(owner.token).expect(200)).body);
+    expect(on.parts).toHaveLength(1);
+    expect(on.parts![0]).toMatchObject({ object_id: 'table_1', change: 'changed' });
+    expect(on.parts![0]!.spec_hash_before).toMatch(/^[0-9a-f]{64}$/);
+    expect(on.parts![0]!.spec_hash_after).not.toBe(on.parts![0]!.spec_hash_before);
+    await get(stranger.token).expect(404);
+    await setSwitch('features.part_model', { enabled: false });
+    try {
+      const off = PlanComparison.parse((await get(owner.token).expect(200)).body);
+      expect('parts' in off).toBe(false);
     } finally {
       await setSwitch('features.part_model', { enabled: true });
     }

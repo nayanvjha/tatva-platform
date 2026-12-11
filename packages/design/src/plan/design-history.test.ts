@@ -1,7 +1,7 @@
-import type { Lock } from '@tatva/contracts';
+import { type Lock, PartSpec, PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildHouse, roomId } from './__fixtures__/lock-plans';
-import { PLAN_HISTORY_LIMIT } from './commands';
+import { applyPlanCommands, PLAN_HISTORY_LIMIT } from './commands';
 import {
   DESIGN_HISTORY_LIMIT,
   redoDesign,
@@ -11,6 +11,9 @@ import {
   type DesignHistory,
 } from './design-history';
 import { lockFromRef, wholeLock } from './locks';
+import { NL_TRIAL_STEPS } from './parts/__fixtures__/nl-trial-steps';
+import { planWithTable } from './parts/__fixtures__/plan-with-table';
+import { validatePlan } from './validate';
 
 /** BF-070 (D-BF-0700, D-BF-0703): the design history holds the plan and the locks together. */
 
@@ -135,5 +138,79 @@ describe('design history', () => {
     expect(h.past).toHaveLength(100);
     expect(h.present.plan.name).toBe('Home 104');
     expect(h.past[0]!.plan.name).toBe('Home 4');
+  });
+});
+
+/**
+ * AHS-P03.6: part commands are ordinary plan commands, so the design history undoes and redoes
+ * them with no part-specific mechanism. nl-trial steps 1 to 5 as five entries.
+ */
+describe('part commands in the design history (AHS-P03.6)', () => {
+  const layer1 = (p: PlanScene) =>
+    p.furniture.map((f) => (f.part_spec ? PartSpec.safeParse(f.part_spec).success : null));
+  const checks = (p: PlanScene) => JSON.stringify(validatePlan(p));
+
+  it('replays nl-trial steps 1 to 5, undoes all five and redoes all five byte for byte', () => {
+    let h = startDesignHistory(planWithTable());
+    const forward = [JSON.stringify(h.present.plan)];
+    const forwardChecks = [checks(h.present.plan)];
+    for (const c of NL_TRIAL_STEPS) {
+      const r = runDesign(h, { commands: [c], lock_changes: [] });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      h = r.history;
+      forward.push(JSON.stringify(h.present.plan));
+      forwardChecks.push(checks(h.present.plan));
+    }
+    expect(new Set(forward).size).toBe(6);
+    for (let i = 4; i >= 0; i--) {
+      h = undoDesign(h);
+      expect(JSON.stringify(h.present.plan)).toBe(forward[i]);
+      // No re-validation drift: the restored plan checks exactly as it did going forward.
+      expect(checks(h.present.plan)).toBe(forwardChecks[i]);
+      expect(layer1(h.present.plan).every((ok) => ok !== false)).toBe(true);
+    }
+    expect(undoDesign(h)).toBe(h);
+    for (let i = 1; i <= 5; i++) {
+      h = redoDesign(h);
+      expect(JSON.stringify(h.present.plan)).toBe(forward[i]);
+      expect(checks(h.present.plan)).toBe(forwardChecks[i]);
+      expect(layer1(h.present.plan)).toEqual([true]);
+    }
+    expect(redoDesign(h)).toBe(h);
+  });
+
+  it('a generator upgrade is never automatic, and undo after upgrade: true restores the old version', () => {
+    const now = applyPlanCommands(planWithTable(), [NL_TRIAL_STEPS[0]!]);
+    const spec = now.furniture[0]!.part_spec!;
+    // A spec written by an older table generator (the schema accepts any `table@N`).
+    const old = PlanScene.parse({
+      ...now,
+      furniture: [{ ...now.furniture[0]!, part_spec: { ...spec, family_version: 'table@0' } }],
+    });
+    const h = startDesignHistory(old);
+    const edit = (upgrade?: boolean) =>
+      runDesign(h, {
+        commands: [
+          {
+            type: 'edit_part_params',
+            furniture_id: 'table_1',
+            params: { table_height: 500 },
+            ...(upgrade ? { upgrade } : {}),
+          },
+        ],
+        lock_changes: [],
+      });
+    const plain = edit();
+    expect(plain.ok).toBe(false);
+    if (!plain.ok) expect(plain.error).toMatch(/table@0/);
+    const up = edit(true);
+    expect(up.ok).toBe(true);
+    if (!up.ok) return;
+    expect(up.history.present.plan.furniture[0]!.part_spec!.family_version).toBe('table@1');
+    const back = undoDesign(up.history);
+    expect(back.present.plan.furniture[0]!.part_spec!.family_version).toBe('table@0');
+    expect(JSON.stringify(back.present.plan)).toBe(JSON.stringify(old));
+    expect(redoDesign(back).present.plan).toBe(up.history.present.plan);
   });
 });

@@ -61,6 +61,7 @@ import {
   withActiveLevel,
   type DesignState,
   type DesignStep,
+  partChangeSummary,
   redoDesign,
   startDesignHistory,
   undoDesign,
@@ -960,7 +961,9 @@ export function Editor({
       setHistory(next);
       setProposalOutline(null);
       savedNow.current = next.present;
-      if (summary) setUndoToast((t) => ({ key: (t?.key ?? 0) + 1, summary }));
+      // AHS-P03.6: a step that changed a modelled piece says what changed, from the part diff.
+      const said = partChangeSummary(history.present.plan, next.present.plan) ?? summary;
+      if (said) setUndoToast((t) => ({ key: (t?.key ?? 0) + 1, summary: said }));
       return { plan: next.present.plan, saved: saveDesign(next.present) };
     },
     [history, fail, saveDesign],
