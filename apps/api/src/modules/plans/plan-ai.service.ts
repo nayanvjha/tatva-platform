@@ -104,8 +104,8 @@ export const PLAN_AI_DRAFT_PROMPT: Record<PlanAiInlineCapability, string> = {
   plan_explain: 'p1',
   // SI-008: seed 061's inactive p1 row.
   spatial_explain: 'p1',
-  // AHS-P02.7: seed 120's inactive p1 row.
-  part_model: 'p1',
+  // AHS-P04.4: seed 127's inactive p2 row (seed 120's p1 lists only the table@1 params).
+  part_model: 'p2',
 };
 
 /** The fake adapter's planted-output marker (test harness only); never part of the person's words. */

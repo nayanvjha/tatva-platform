@@ -482,9 +482,11 @@ const PlanMaterialId = z
 
 const Change = z.enum(['grow', 'shrink']);
 /**
- * AHS-P02.7: the family params a proposal may name (`table@1`'s keys; a design test keeps them
- * equal). Every one is a length in millimetres, said by the person (`PlanStatedLength`), so code
- * converts it and checks the quote; an unquoted length goes to the proposal's `missing` list.
+ * AHS-P02.7: the family params a proposal may name (the length keys of every family generator;
+ * a design test keeps them equal). Every one is a length in millimetres, said by the person
+ * (`PlanStatedLength`), so code converts it and checks the quote; an unquoted length goes to the
+ * proposal's `missing` list. AHS-P04.4 adds `overall_height`, `shelf_pitch` and
+ * `board_thickness`; counts (`shelves`, `drawers`) are not lengths and are never proposed.
  */
 export const PartParamName = z.enum([
   'overall_width',
@@ -498,6 +500,9 @@ export const PartParamName = z.enum([
   'drawer_depth',
   'drawer_height',
   'drawer_wall',
+  'overall_height',
+  'shelf_pitch',
+  'board_thickness',
 ]);
 export type PartParamName = z.infer<typeof PartParamName>;
 export const PART_PROPOSAL_MAX_CHANGES = 12;
