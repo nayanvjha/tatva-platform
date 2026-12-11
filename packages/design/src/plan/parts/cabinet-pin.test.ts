@@ -40,7 +40,7 @@ describe('AHS-P04.2 existing cabinet output is unchanged (part model off)', () =
       cutlist: sha(cutListCsv(parts)),
       hardware: sha(hardwareCsv(cabinetHardware(runs))),
       schedule: sha(scheduleCsv(cabinetSchedule(runs))),
-      footprints: sha(JSON.stringify(cabinetFootprints(runs, an))),
+      footprints: sha(JSON.stringify(cabinetFootprints(runs, an, scene.levels[0]!.id))),
       glb: sha(planToGlb(scene).glb),
     };
     expect(got).toEqual(PINNED);
@@ -70,7 +70,7 @@ describe('AHS-P04.2 existing cabinet output is unchanged (part model off)', () =
 
 const PINNED = {
   cutlist: 'ee150750008ad1f776b826f4da841ec766d0945e167975f0327c75ecda45de99',
-  footprints: '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945',
+  footprints: 'ee8ed3ec6b5f7736a230fc1ab893bab9a3843889f666415c9af9a0ced1061d8b',
   glb: 'a875439fa7063790b76258df4c00e1ea431aea81ccfd2e5f5549c8f85cb57778',
   hardware: '6d173765965d7c789784a407c63662948f76545c781e990077363aadda6deece',
   schedule: '7a31cd0d1952c7b7b77c9252064813d8c82ea87bc4e13602622c08493b5f02c7',
