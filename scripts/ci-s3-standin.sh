@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # S3 stand-in for the file tests in CI (SeaweedFS; the same test-only identities as local).
 set -euo pipefail
-IMAGE=chrislusf/seaweedfs:4.48
-# Docker Hub sometimes answers 500 for a while; retry the pull before failing the job.
+IMAGE=mirror.gcr.io/chrislusf/seaweedfs:4.48
+# Pulled through Google's public Docker Hub mirror (same image); Docker Hub itself
+# returned 500 and 504 on 11 Dec 2026. Retry the pull before failing the job.
 for attempt in 1 2 3 4 5; do
   docker pull -q "$IMAGE" && break
   [ "$attempt" = 5 ] && { echo "could not pull $IMAGE after 5 attempts" >&2; exit 1; }
