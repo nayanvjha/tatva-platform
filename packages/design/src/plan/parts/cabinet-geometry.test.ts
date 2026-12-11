@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PlanScene,
   partBoxMm,
+  partSpecUnionMm,
   type CabinetModuleKind,
   type GeometryBBoxMm,
   type InspectionReport,
@@ -238,17 +239,21 @@ describe('AHS-P04.2 run geometry', () => {
       // The grid's fixed floor units (sink, hob, fridge, blind corner): same kind, start and
       // width in the run's geometry. A run laid against its wall the other way is mirrored.
       const index = Number(/-b(\d+)$/.exec(r.id)![1]) - 1;
+      let orientation: boolean | undefined;
       for (const gm of grid.modules.filter((x) => x.run === index)) {
         const kind = FLOOR_KIND[gm.kind];
         if (!kind) continue;
-        const starts = [gm.start_mm, r.length_mm - gm.start_mm - gm.width_mm];
-        const hit = g.modules.find(
-          (m, i) =>
-            r.modules[i]!.kind === kind &&
-            starts.includes(m.start_mm) &&
-            m.width_mm === gm.width_mm,
+        const at = (flip: boolean) =>
+          flip ? r.length_mm - gm.start_mm - gm.width_mm : gm.start_mm;
+        const hits = [false, true].map((flip) =>
+          g.modules.some(
+            (m, i) =>
+              r.modules[i]!.kind === kind && m.start_mm === at(flip) && m.width_mm === gm.width_mm,
+          ),
         );
-        expect(hit, `${gm.kind} at ${gm.start_mm} in ${r.id}`).toBeDefined();
+        // One orientation per run: the first grid unit decides it, every other unit must agree.
+        orientation ??= hits[0] ? false : true;
+        expect(hits[orientation ? 1 : 0], `${gm.kind} at ${gm.start_mm} in ${r.id}`).toBe(true);
         matched++;
       }
     }
@@ -352,6 +357,84 @@ describe('AHS-P04.2 run geometry', () => {
     const g = cabinetRunGeometry(run({ length_mm: 5600, modules }));
     expect(g.parts).toBeNull();
     expect(g.findings[0]!.rule).toBe('PS-01');
+  });
+
+  it('counters are numbered by id: a housing in the run takes no counter number', () => {
+    const g = cabinetRunGeometry(
+      run({
+        length_mm: 2400,
+        modules: [
+          { id: 'a', kind: 'base', width_mm: 600 },
+          { id: 'h', kind: 'appliance_housing', width_mm: 600 },
+          { id: 'b', kind: 'base', width_mm: 600 },
+          { id: 't', kind: 'tall', width_mm: 600 },
+        ],
+      }),
+    );
+    if (!g.parts) throw new Error('run refused');
+    expect(g.parts.filter((p) => p.id.startsWith('counter_')).map((p) => p.id)).toEqual([
+      'counter_1',
+      'counter_2',
+    ]);
+    expect(contactProblems(g.parts, g.joins).filter((x) => !x.startsWith('G-08'))).toEqual([]);
+  });
+
+  it('a template size that is not a positive whole number is "size needed", never cut', () => {
+    for (const bad of [0, -10, 760.5, Number.NaN])
+      for (const key of ['width_mm', 'depth_mm'] as const) {
+        const tpl = { module_id: 'b', width_mm: 760, depth_mm: 460, [key]: bad };
+        const g = cabinetRunGeometry(sinkRun(), { cutouts: [tpl] });
+        if (!g.parts) throw new Error('run refused');
+        expect(g.parts.find((p) => p.id === 'counter_1')!.ops.map((o) => o.op)).toEqual(['box']);
+        expect(g.findings[0]!.message).toMatch(/^Size needed: the sink cut-out size does not fit/);
+      }
+  });
+
+  it('every kind at every allowed width, board 12 and 25: compiles clean, contacts hold', () => {
+    let n = 0;
+    for (const kind of KINDS.filter((k) => k !== 'wardrobe' && k !== 'open'))
+      for (const width_mm of kind === 'filler' ? [25, 150] : MODULE_LIBRARY[kind].widths_mm)
+        for (const board_mm of [12, 25]) {
+          const r = run({
+            tier: MODULE_LIBRARY[kind].tier,
+            board_mm,
+            length_mm: width_mm,
+            modules: [{ id: 'm1', kind, width_mm }],
+          });
+          const g = cabinetRunGeometry(r);
+          if (!g.parts) throw new Error(`${kind} ${width_mm} refused`);
+          const label = `${kind} ${width_mm} board ${board_mm}`;
+          expect(
+            contactProblems(g.parts, g.joins).filter((x) => !x.startsWith('G-08')),
+            label,
+          ).toEqual([]);
+          // A wall run starts 1,450 mm up; a spec frame starts at 0, so move the parts down.
+          const lo = partSpecUnionMm(g.parts)!.min;
+          const parts = g.parts.map((x) => ({
+            ...x,
+            frame: {
+              ...x.frame,
+              at: x.frame.at.map((v, i) => v - lo[i]!) as [number, number, number],
+            },
+          }));
+          const spec = {
+            schema: 'part-spec-1',
+            family: 'free_cabinet',
+            family_version: 'free_cabinet@1',
+            params: {},
+            parts,
+            envelope: partSpecUnionMm(parts)!.max,
+          };
+          // Compile-time checks (PS-06 cut faces, PS-07 bevel radius) on the parts themselves.
+          const c = compilePart({ kind: 'spec', spec }, 'manifold');
+          expect(c.job, `${label} ${JSON.stringify(c.findings.slice(0, 2))}`).not.toBeNull();
+          expect(
+            c.findings.filter((f) => f.severity === 'error'),
+            label,
+          ).toEqual([]);
+          n++;
+        }
+    expect(n).toBeGreaterThan(50);
   });
 
   it('a 10-module run builds in under 5 ms median (asserted loosely at 25 ms)', () => {

@@ -273,17 +273,28 @@ describe('AHS-P04.2 RT-9: cabinet panels measured on the built geometry', () => 
   const kinds = (Object.keys(MODULE_LIBRARY) as CabinetModuleKind[]).filter(
     (k) => k !== 'wardrobe' && k !== 'open',
   );
-  it.each(kinds)('%s at its default width', async (kind) => {
-    const width = MODULE_LIBRARY[kind].widths_mm[0] ?? 600;
+  type Case = {
+    kind: CabinetModuleKind;
+    inside?: 'long_hanging' | 'double_hanging' | 'shelves' | 'drawers';
+  };
+  const cases: [string, Case][] = [
+    ...kinds.map((kind): [string, Case] => [kind, { kind }]),
+    ...(['long_hanging', 'double_hanging', 'shelves', 'drawers'] as const).map(
+      (inside): [string, Case] => [`wardrobe ${inside} with a loft`, { kind: 'wardrobe', inside }],
+    ),
+  ];
+  it.each(cases)('%s at its default width', async (_name, { kind, inside }) => {
+    const width = kind === 'wardrobe' ? 800 : (MODULE_LIBRARY[kind].widths_mm[0] ?? 600);
     const run = {
+      ...(inside ? { family: 'wardrobe' as const } : {}),
       id: 'rt9',
       level_id: BENCHMARK_HOME.levels[0]!.id,
       wall_id: 'no-wall',
       side: 'left' as const,
-      tier: MODULE_LIBRARY[kind].tier,
+      tier: inside ? ('base' as const) : MODULE_LIBRARY[kind].tier,
       start_mm: 0,
       length_mm: width,
-      modules: [{ id: 'm1', kind, width_mm: width }],
+      modules: [{ id: 'm1', kind, width_mm: width, ...(inside ? { inside, loft_mm: 450 } : {}) }],
       carcass: 'bwp_ply' as const,
       board_mm: 18,
       shutter_finish: null,

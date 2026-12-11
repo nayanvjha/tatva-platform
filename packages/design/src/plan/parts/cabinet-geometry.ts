@@ -250,7 +250,7 @@ export function cabinetRunGeometry(
       );
     };
     for (const [s, e] of stretches(placed.length, legs)) {
-      const n = parts.filter((p) => p.role === 'plinth').length + 1;
+      const n = parts.filter((p) => p.id.startsWith('plinth_')).length + 1;
       const front = BACK + Math.min(...placed.slice(s, e + 1).map((p) => p.depth_mm));
       const T = F.shutter_mm.value;
       const id = `plinth_${n}`;
@@ -270,7 +270,8 @@ export function cabinetRunGeometry(
     const depth = KITCHEN_FIGURES.counter_depth_mm.value;
     const T = V.counter_slab_mm.value;
     for (const [s, e] of stretches(placed.length, counter)) {
-      const n = parts.filter((p) => p.role === 'top').length + 1;
+      // Numbered by id: a tall unit's or a housing's own `top` must not take a counter number.
+      const n = parts.filter((p) => p.id.startsWith('counter_')).length + 1;
       const id = `counter_${n}`;
       const x0 = placed[s]!.start_mm;
       // A counter is a slab, not a board: no board thickness (so no PS-10 stock-board warning).
@@ -286,12 +287,19 @@ export function cabinetRunGeometry(
         if (pm.module.kind !== 'sink_base' && pm.module.kind !== 'hob_base') continue;
         const what = pm.module.kind === 'sink_base' ? 'sink' : 'hob';
         const tpl = opts.cutouts?.find((c) => c.module_id === pm.module.id);
-        if (!tpl || tpl.width_mm >= pm.module.width_mm || tpl.depth_mm >= depth) {
+        // Only whole, positive millimetres that leave the slab around the opening (doc 21 3.4;
+        // section 19 of AHS-P04.2: only integers reach a program).
+        const fits =
+          tpl &&
+          [tpl.width_mm, tpl.depth_mm].every((v) => Number.isInteger(v) && v > 0) &&
+          tpl.width_mm < pm.module.width_mm &&
+          tpl.depth_mm < depth;
+        if (!tpl || !fits) {
           findings.push(
             finding(
               'PS-11',
               tpl
-                ? `Size needed: the ${what} cut-out does not fit module ${pm.index + 1}, so none is drawn.`
+                ? `Size needed: the ${what} cut-out size does not fit module ${pm.index + 1}, so none is drawn.`
                 : `Size needed: the ${what} cut-out in module ${pm.index + 1} is drawn only from a specified ${what}'s template; none is linked, so none is drawn.`,
               'warning',
               id,
