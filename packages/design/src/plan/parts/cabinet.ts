@@ -1,7 +1,7 @@
 import type { CabinetPart, PartRole, PartSpecPart, PlanCabinetRun } from '@tatva/contracts';
 import { PlanCabinetModule } from '@tatva/contracts';
 import { CABINET_FIGURES as F, moduleSize } from '../../modules/library';
-import { moduleParts } from '../../modules/parts';
+import { moduleParts, type ModuleSizeOverride } from '../../modules/parts';
 
 /**
  * AHS-P02.3: places the parts of one cabinet module in its local frame L, from the cut list that
@@ -53,10 +53,14 @@ type Box = {
   size: [number, number, number];
 };
 
-/** The module's placed parts and the cut-list rows they came from, or a reason it has none. */
+/**
+ * The module's placed parts and the cut-list rows they came from, or a reason it has none.
+ * `size` (AHS-P04.4) replaces the library height and depth, as `moduleParts` takes it.
+ */
 export function moduleSolidParts(
   run: PlanCabinetRun,
   moduleId: string,
+  size?: ModuleSizeOverride,
 ): { parts: PartSpecPart[]; cut: CabinetPart[] } | { parts: null; reason: string } {
   const index = run.modules.findIndex((m) => m.id === moduleId);
   if (index < 0)
@@ -65,10 +69,10 @@ export function moduleSolidParts(
       reason: `module ${moduleId.slice(0, 40)} is not in this run (it has ${run.modules.length} modules)`,
     };
   const m = PlanCabinetModule.parse(run.modules[index]);
-  const cut = moduleParts(run, m);
+  const cut = moduleParts(run, m, size);
   if (cut.length === 0) return { parts: null, reason: `a ${m.kind} module has no parts to draw` };
 
-  const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier, run);
+  const { height_mm: H, depth_mm: D } = size ?? moduleSize(m.kind, run.tier, run);
   const W = m.width_mm;
   const t = run.board_mm;
   const b = F.back_mm.value;

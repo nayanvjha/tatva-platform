@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPlanCommands } from '../index';
 import { planToolStep } from '../tool-step';
 import { planWithTable } from './__fixtures__/plan-with-table';
+import { PART_FAMILIES } from './commands';
 import { tableFamily } from './families/table';
 import {
   normalisePartModelStep,
@@ -75,8 +76,12 @@ const NL: [string, unknown][] = [
 ];
 
 describe('part_model proposals (recorded steps)', () => {
-  it('the param enum is exactly table@1 keys', () => {
-    expect([...PartParamName.options].sort()).toEqual([...tableFamily.keys].sort());
+  it('the param enum is exactly the length keys of every family (counts left out)', () => {
+    const lengths = new Set<string>();
+    for (const gen of PART_FAMILIES.values())
+      for (const k of gen.keys) if (!(gen.counts ?? []).includes(k)) lengths.add(k);
+    expect([...PartParamName.options].sort()).toEqual([...lengths].sort());
+    expect(tableFamily.keys.every((k) => lengths.has(k))).toBe(true);
   });
 
   it('nl-trial commands 1 to 5 give the expected params, applied only to a copy', () => {

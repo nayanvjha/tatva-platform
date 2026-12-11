@@ -19,6 +19,8 @@ import {
 import { buildWithGenerator, refusePart, regenerate } from './build';
 import { type PartAxis, partDimensionEdit, partMeasure } from './dimension';
 import { PartSpecError, finding } from './errors';
+import { freeCabinetFamily } from './families/free-cabinet';
+import { shelfUnitFamily, storageFamily } from './families/shelf-unit';
 import { tableFamily } from './families/table';
 import type { FamilyGenerator } from './families/types';
 import { preserveViolations } from './preserve';
@@ -72,11 +74,16 @@ export const PLACEMENT_COMMAND_TYPES = [
   'remove_furniture',
 ] as const;
 
-/** Family generators that exist. Other families arrive with AHS-P04. */
+/** Family generators that exist (AHS-P04.4 adds shelves, storage and free cabinets). */
 export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
   PartFamily,
   FamilyGenerator
->([['table', tableFamily]]);
+>([
+  ['table', tableFamily],
+  ['shelf_unit', shelfUnitFamily],
+  ['storage', storageFamily],
+  ['free_cabinet', freeCabinetFamily],
+]);
 
 /**
  * Refuses anything but the part commands, pointing placement intents at the furniture commands.

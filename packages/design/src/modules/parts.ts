@@ -90,11 +90,24 @@ export function moduleFronts(
   }
 }
 
-/** The parts of one module, grouped by identical size. */
-export function moduleParts(run: PlanCabinetRun, m: PlanCabinetModule): CabinetPart[] {
+/** A carcass height and depth that replace the library size (AHS-P04.4 `free_cabinet@1`). */
+export interface ModuleSizeOverride {
+  height_mm: number;
+  depth_mm: number;
+}
+
+/**
+ * The parts of one module, grouped by identical size. `size` (AHS-P04.4) replaces the library
+ * height and depth for a free-standing cabinet with typed sizes; absent, nothing changes.
+ */
+export function moduleParts(
+  run: PlanCabinetRun,
+  m: PlanCabinetModule,
+  size?: ModuleSizeOverride,
+): CabinetPart[] {
   if (m.kind === 'wardrobe')
     return wardrobeParts(run, m, carcassMaterial(run), shutterMaterial(run));
-  const { height_mm: H, depth_mm: D } = moduleSize(m.kind, run.tier, run);
+  const { height_mm: H, depth_mm: D } = size ?? moduleSize(m.kind, run.tier, run);
   const W = m.width_mm;
   const t = run.board_mm;
   const out: CabinetPart[] = [];

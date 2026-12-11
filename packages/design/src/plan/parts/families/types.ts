@@ -29,6 +29,12 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
   version: string;
   /** Every key the family takes. An unknown key is refused (PS-01). */
   keys: readonly string[];
+  /**
+   * AHS-P04.4: keys that are whole counts (`shelves`, `drawers`), not lengths. Every other key is
+   * a length in millimetres, and the lengths of all families make up `PartParamName` (a design
+   * test keeps them equal). Absent: every key is a length.
+   */
+  counts?: readonly string[];
   /** Params with defaults filled, or the findings that refuse them (PS-01, PS-03, G-12, PS-12). */
   resolve(params: PartSpecParams): { params: P | null; findings: PartCheckFinding[] };
   /**
