@@ -25,6 +25,12 @@ Records every contract change with date and reason (08 §1.18).
 - Acceptance is recorded on the run (`ai_runs.reviewed_at`, `output.part_review`) and as an `ai_run_events` row with step `approve`; never in `approvals` (D-AHS-13).
 - Error `PART_PROPOSAL_EXPIRED` (409): the proposal expired, was already reviewed, was made on another version, or no longer builds to the spec it showed. A stale base answers `DESIGN_VERSION_CONFLICT` (409), as `/parts/apply` does.
 
+## Unreleased (12 December 2026, AHS-P04.1, table, desk and chair families; version bump at merge)
+
+- Additive. `PartParamName` gains `return_length` (`desk@1`) and `seat_height`, `seat_depth`, `seat_width`, `back_height` and `seat_thickness` (`chair@1`), the new length keys of the generators in `@tatva/design`. Word params (`pedestal`, `return_side`, `cable_cutout`) and counts (`drawers`) are not lengths and are left out, so Tatva AI never proposes them.
+- `PART_MODEL_STEP_JSON_SCHEMA` lists the six new names, so it no longer equals seed 127's applied `part_model` p2 row. That row is unchanged (the enum only grew). Seed 132 adds an inactive `part_model` p3 row with the same text and the current schema, and the API's draft version for `part_model` moves to p3.
+- No route, schema shape or OpenAPI change: `PartFamily` already listed `desk` and `chair`, which now have generators, so `set_part_spec` and the part routes accept them (still behind `part_model`, off in production).
+
 ## Unreleased (11 December 2026, AHS-P04.4, shelves, storage and free cabinets; version bump at merge)
 
 - Additive. `PartParamName` gains `overall_height`, `shelf_pitch` and `board_thickness`, the new length keys of the `shelf_unit@1`, `storage@1` and `free_cabinet@1` generators (`@tatva/design`). The enum is now the length keys of every family; a design test keeps them equal. The counts `shelves` and `drawers` are not lengths and are left out, so Tatva AI never proposes them.

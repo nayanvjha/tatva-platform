@@ -76,10 +76,11 @@ const NL: [string, unknown][] = [
 ];
 
 describe('part_model proposals (recorded steps)', () => {
-  it('the param enum is exactly the length keys of every family (counts left out)', () => {
+  it('the param enum is exactly the length keys of every family (counts and words left out)', () => {
     const lengths = new Set<string>();
     for (const gen of PART_FAMILIES.values())
-      for (const k of gen.keys) if (!(gen.counts ?? []).includes(k)) lengths.add(k);
+      for (const k of gen.keys)
+        if (![...(gen.counts ?? []), ...(gen.choices ?? [])].includes(k)) lengths.add(k);
     expect([...PartParamName.options].sort()).toEqual([...lengths].sort());
     expect(tableFamily.keys.every((k) => lengths.has(k))).toBe(true);
   });

@@ -34,6 +34,41 @@ export interface PartJoin {
 }
 
 /**
+ * AHS-P04.1 (doc 21 section 3): where a param's range and default come from. `S` a sourced
+ * standard (cited), `A` a Tatva assumption already in code, `TBS` to be sourced. Every `A` and
+ * `TBS` figure is labelled `estimate`; Tatva AI never proposes a value, the person types it.
+ */
+export type ParamBasis = 'S' | 'A' | 'TBS';
+
+/**
+ * AHS-P04.1 (doc 21 `ParamDef`): one param of a family. `min`/`max` are the range the generator
+ * refuses outside (PS-03); `advised` is a narrower sourced or assumed range that only warns
+ * (PS-12), with the rule id that owns it. `choices` lists the words of a word-valued param.
+ */
+export interface ParamDef {
+  key: string;
+  unit: 'mm' | 'count' | 'choice';
+  min: number | null;
+  max: number | null;
+  default: number | string | null;
+  choices?: readonly string[];
+  advised?: { min: number | null; max: number | null; rule: string };
+  basis: ParamBasis;
+  source: string;
+  label: 'sourced' | 'estimate';
+}
+
+/**
+ * AHS-P04.1 (doc 21 section 8): the room in front of the piece needed to open its drawers or
+ * pull out a chair, in mm, with findings for what is not sourced (a warning, never an error).
+ */
+export interface FrontSwing {
+  mm: number;
+  basis: string;
+  findings: PartCheckFinding[];
+}
+
+/**
  * A parametric family generator (doc 21 section 2): params in, parts out, written by code only.
  * `version` (`table@1`) is stored as `family_version`; a new version is a new generator, and a
  * stored spec keeps the version that wrote it until an `upgrade: true` edit.
@@ -49,6 +84,15 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
    * test keeps them equal). Absent: every key is a length.
    */
   counts?: readonly string[];
+  /**
+   * AHS-P04.1: keys whose values are words (`pedestal: 'left'`), not lengths. Like `counts`, they
+   * stay out of `PartParamName`, so Tatva AI never proposes them. Absent: none.
+   */
+  choices?: readonly string[];
+  /** AHS-P04.1: every key's range, default and basis (doc 21 `ParamDef`). Absent: not declared. */
+  params?: readonly ParamDef[];
+  /** AHS-P04.1: room needed in front of the piece (doc 21 section 8). Absent: not declared. */
+  frontSwing?(params: P): FrontSwing;
   /** Params with defaults filled, or the findings that refuse them (PS-01, PS-03, G-12, PS-12). */
   resolve(params: PartSpecParams): { params: P | null; findings: PartCheckFinding[] };
   /**

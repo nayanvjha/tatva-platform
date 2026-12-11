@@ -60,6 +60,20 @@ describe('layer 2 on a clean inspection (the pass case of every G rule)', () => 
     ['shelf unit', shelfSpec],
     ['storage with a drawer', storageSpec],
     ['free cabinet', () => buildPartSpec('free_cabinet', {}).spec],
+    // AHS-P04.1: the desk with every option, and the chair.
+    [
+      'desk@1 with a pedestal, drawers, a return and a grommet',
+      () =>
+        buildPartSpec('desk', {
+          pedestal: 'left',
+          drawers: 4,
+          return_length: 800,
+          return_side: 'right',
+          cable_cutout: 'grommet_60',
+        }).spec,
+    ],
+    ['desk@1 plain', () => buildPartSpec('desk', {}).spec],
+    ['chair@1', () => buildPartSpec('chair', {}).spec],
   ])('%s: no layer 2 finding', (_n, make) => {
     const spec = make();
     expect(l2(spec, inspectionFor(spec))).toEqual([]);

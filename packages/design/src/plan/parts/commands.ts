@@ -19,6 +19,8 @@ import {
 import { buildWithGenerator, refusePart, regenerate } from './build';
 import { type PartAxis, partDimensionEdit, partMeasure } from './dimension';
 import { PartSpecError, finding } from './errors';
+import { chairFamily } from './families/chair';
+import { deskFamily } from './families/desk';
 import { freeCabinetFamily } from './families/free-cabinet';
 import { shelfUnitFamily, storageFamily } from './families/shelf-unit';
 import { tableFamily } from './families/table';
@@ -74,12 +76,17 @@ export const PLACEMENT_COMMAND_TYPES = [
   'remove_furniture',
 ] as const;
 
-/** Family generators that exist (AHS-P04.4 adds shelves, storage and free cabinets). */
+/**
+ * Family generators that exist (AHS-P04.4 adds shelves, storage and free cabinets; AHS-P04.1 the
+ * desk and the chair).
+ */
 export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
   PartFamily,
   FamilyGenerator
 >([
   ['table', tableFamily],
+  ['desk', deskFamily],
+  ['chair', chairFamily],
   ['shelf_unit', shelfUnitFamily],
   ['storage', storageFamily],
   ['free_cabinet', freeCabinetFamily],
