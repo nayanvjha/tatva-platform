@@ -21,5 +21,6 @@ apps/web/next-env.d.ts
 **/expo-env.d.ts
 packages/design/src/plan/__golden__
 packages/design/src/plan/views/__golden__
+packages/design/src/plan/parts/__golden__
 .claude
 apps/worker/test/__golden__

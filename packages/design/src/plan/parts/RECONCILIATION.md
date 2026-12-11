@@ -22,3 +22,11 @@ What a furniture part spec needs, and which existing record already expresses it
   - `envelope` is derived and must equal the union of the parts (PS-04).
 - **No extension of `furniture_specs`:** none is needed.
 - **No change to `cabinet_runs`.**
+
+## Compiler sources for cabinets (AHS-P02.3, 11 Dec 2026)
+
+- `compilePart({ kind: 'cabinet', scene, run_id, module_id })` reads the run from `scene.cabinet_runs` and parses it with the strict `PlanCabinetRun` schema.
+- It refuses on the run's CAB-03 or CAB-06 errors from `checkCabinets`.
+- It places the module's `moduleParts` rows with `moduleSolidParts` (`cabinet.ts`). A wardrobe section reads `wardrobeParts` through `moduleParts`.
+- No cut-list size is changed. `cabinet.test.ts` checks one box per piece for every module kind.
+- Hardware stays in `cabinetHardware` and `wardrobeHardware`, and is not drawn.

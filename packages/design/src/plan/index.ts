@@ -107,3 +107,8 @@ export * from './parts/families/table';
 export * from './parts/families/types';
 export * from './parts/preserve';
 export * from './parts/spec-hash';
+export * from './parts/compile';
+export * from './parts/cabinet';
+export * from './parts/name-map';
+export * from './parts/backends/manifold';
+export * from './parts/backends/ts-box';
