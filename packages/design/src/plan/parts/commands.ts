@@ -1,4 +1,5 @@
 import {
+  PART_COMMAND_TYPES,
   PART_SPEC_SCHEMA,
   type PartCheckFinding,
   type PartFamily,
@@ -48,12 +49,7 @@ export type PartCommand =
   | { type: 'set_part_finish'; furniture_id: string; part_id: string; finish_id: string }
   | { type: 'clear_part_spec'; furniture_id: string };
 
-export const PART_COMMAND_TYPES = [
-  'set_part_spec',
-  'edit_part_params',
-  'set_part_finish',
-  'clear_part_spec',
-] as const;
+// The allow-list lives in contracts (AHS-P02.5 part B) so the route and the commands share it.
 
 /** Placement stays in the plan's furniture commands (compile.py `route` rule, nl-trial n11). */
 export const PLACEMENT_COMMAND_TYPES = [

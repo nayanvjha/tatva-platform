@@ -37,6 +37,7 @@ import {
   type FinishInfo,
   catalogueVariantRefs,
   upgradePlan,
+  carryPartSpecs,
   type VerifiedSize,
   currentStatus,
   generateHome,
@@ -505,7 +506,9 @@ export class PlansService {
       if (Number(count?.n ?? 0) >= limits.plans_per_user) {
         throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.plans_per_user });
       }
-      const ready = PlansService.prepare(body.scene, 1, [], await this.verified(body.scene));
+      // AHS-P02.5: a part spec is made only by the part commands, never sent with a new plan.
+      const scene = carryPartSpecs(null, upgradePlan(body.scene));
+      const ready = PlansService.prepare(scene, 1, [], await this.verified(body.scene));
       // DS-009: a plan lives in a project; without one, a project named after the plan is made in
       // the same transaction (PS-1 clients and tests keep working).
       let projectId = body.project_id;
@@ -524,41 +527,58 @@ export class PlansService {
   static insertVersionRow = insertVersionRow;
 
   /** 409 DESIGN_VERSION_CONFLICT unless `base_version` is current (two tabs editing at once). */
+  /** Saves a new version of the plan (the editor's save, and the server's own saves). */
   async save(actor: UserActor, id: string, body: SavePlan): Promise<PlanDetail> {
     await this.assertOn();
+    return this.db.transaction((tx) => this.saveIn(tx, actor, id, body));
+  }
+
+  /**
+   * The save inside a caller's transaction (the part commands keep their idempotency key in the
+   * same one). `opts.partSpecs: 'as_given'` is for the part commands service only, which made the
+   * specs itself; every other save carries the stored part specs (AHS-P02.5, `carryPartSpecs`).
+   * The caller has checked the plan studio switch.
+   */
+  async saveIn(
+    tx: Runner,
+    actor: UserActor,
+    id: string,
+    body: SavePlan,
+    opts: { partSpecs?: 'as_given' } = {},
+  ): Promise<PlanDetail> {
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
-    return this.db.transaction(async (tx) => {
-      const { plan: row, role } = await this.access(tx, me, id, 'write', true);
-      if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
-      if (row.current_version !== body.base_version) {
-        throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
-      }
-      if (row.current_version >= limits.versions_per_plan) {
-        throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_plan });
-      }
-      const version = row.current_version + 1;
-      // Reviews are the server's: carried from the stored plan, never from the client.
-      const stored = PlansService.readStored(row.id, row.scene);
-      const ready = PlansService.prepare(
-        body.scene,
-        version,
-        stored.reviews,
-        await this.verified(body.scene),
-      );
-      // W1.07 (AC-02): the plan's kept locks hold for every client, checked on the stored scene.
-      await assertLocksKept(tx, id, stored, ready.scene);
-      await PlansService.insertVersionRow(tx, id, version, ready, me, {
-        kind: body.kind ?? 'save',
-        note: body.note ?? null,
-      });
-      // DS-059 item 1 (proposal): an editor cannot rename; the title follows the scene for the owner only.
-      await tx.execute(sql`
-        UPDATE home_plans SET current_version = ${version},
-               title = ${role === 'owner' ? ready.scene.name : row.title} WHERE id = ${id}`);
-      const next = await this.access(tx, me, id, 'write');
-      return this.toDetail(next.plan, next.role);
+    const { plan: row, role } = await this.access(tx, me, id, 'write', true);
+    if (row.project_archived) throw new ApiError('PROJECT_ARCHIVED');
+    if (row.current_version !== body.base_version) {
+      throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version: row.current_version });
+    }
+    if (row.current_version >= limits.versions_per_plan) {
+      throw new ApiError('DESIGN_LIMIT_REACHED', { limit: limits.versions_per_plan });
+    }
+    const version = row.current_version + 1;
+    // Reviews are the server's: carried from the stored plan, never from the client.
+    const stored = PlansService.readStored(row.id, row.scene);
+    const scene =
+      opts.partSpecs === 'as_given' ? body.scene : carryPartSpecs(stored, upgradePlan(body.scene));
+    const ready = PlansService.prepare(
+      scene,
+      version,
+      stored.reviews,
+      await this.verified(body.scene),
+    );
+    // W1.07 (AC-02): the plan's kept locks hold for every client, checked on the stored scene.
+    await assertLocksKept(tx, id, stored, ready.scene);
+    await PlansService.insertVersionRow(tx, id, version, ready, me, {
+      kind: body.kind ?? 'save',
+      note: body.note ?? null,
     });
+    // DS-059 item 1 (proposal): an editor cannot rename; the title follows the scene for the owner only.
+    await tx.execute(sql`
+      UPDATE home_plans SET current_version = ${version},
+             title = ${role === 'owner' ? ready.scene.name : row.title} WHERE id = ${id}`);
+    const next = await this.access(tx, me, id, 'write');
+    return this.toDetail(next.plan, next.role);
   }
 
   /** Owner only. BF-140 / DS-059 item 13: deleting a plan revokes every share and membership. */

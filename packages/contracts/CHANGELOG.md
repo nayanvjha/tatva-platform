@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.5 part B, part routes; version bump at merge)
+
+- Additive. `plan-parts.ts`: `PartsQuery`, `PartsView`, `PART_COMMAND_TYPES`, `PartCommandInput` (the four part commands, strict), `ApplyPartCommands` (`base_version`, `object_id`, up to 20 commands; the type is checked against the allow-list by the server so a placement command answers a pointer, not a bare validation failure) and `ApplyPartCommandsResult` (`version`, `validation_record_ids`, empty until AHS-P02.8).
+- Error `PART_SPEC_INVALID` (422, details `{ rule, param }`, never the submitted value).
+- Routes: `GET /plans/{id}/parts` (any reader) and `POST /plans/{id}/parts/apply` (owner or editor, `Idempotency-Key` required, one new plan version). 404 while `part_model` is off.
+- Feature switch `part_model`: built, backed by `features.part_model` (seed 117, stored off). Off in production; on in staging, a testing environment.
+- A plain plan save (`PUT /plans/{id}`) and a new plan (`POST /plans`) never write `part_spec`: the server carries the stored spec (and the size it made) for the same piece id and drops any other. A part spec changes only through `/parts/apply`.
+
 ## Unreleased (11 December 2026, AHS-P02.1 and AHS-P02.2, geometry port and part spec; version bump at merge)
 
 - Additive. `geometry.ts` (AHS-P02.1): the engine-agnostic `GeometryExecutor` port. It holds:
@@ -14,7 +22,7 @@ Records every contract change with date and reason (08 §1.18).
   - Rules PS-01, PS-02, PS-04 and PS-05 are enforced, and every message starts with its rule id.
 - Additive. `plan-parts.ts`: `PartSpecProposalInput` (family and params only, so `parts` is refused), `PartDiffRow`, `PartSpecProposal`, `GeometryJob`, `GeometryJobStatus`, `PartCheckFinding` and `PartCheckReport`. No route yet.
 - Feature switch `part_model`: not built and off everywhere.
-- Deploy order: no stored plan version holds `part_spec` while `part_model` is off, so an older client never meets the key.
+- Deploy order: no route writes `part_spec` while `part_model` is off. Correction (AHS-P02.5 part B): as first merged, a crafted plain scene save could still store the key; part B closes that (see the entry above).
 
 ## Unreleased (8 December 2026, MVP-T11, server version; version bump at merge)
 

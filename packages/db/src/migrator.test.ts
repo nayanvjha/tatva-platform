@@ -288,7 +288,8 @@ describe('seeds', () => {
     // AI3-14 adds `features.studio_ux` (seed 110; no migration).
     // W3.01 adds `features.plan_specification` (seed 111).
     // W4.05 adds `notifications.channels` (seed 115; its two `limits.rate` keys merge into an existing key).
-    expect(settingsCount?.n).toBe(178);
+    // AHS-P02.5 adds `features.part_model` (seed 117).
+    expect(settingsCount?.n).toBe(179);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;

@@ -283,6 +283,9 @@ export const ERROR_STATUS = {
   MODULES_INVALID: 422,
   // W3.05: a wall panel region past its wall or the floor height, or two designs overlapping.
   PANELS_INVALID: 422,
+  // AHS-P02.5: a part command refused for a part-spec rule; details `{ rule, param }`, never the
+  // submitted value.
+  PART_SPEC_INVALID: 422,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
   SAMPLE_ALREADY_RECORDED: 409,
@@ -432,6 +435,7 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
   SPEC_STALE: 'Someone changed this line since you opened it. Reload and try again.',
   MODULES_INVALID: 'These cabinets cannot be saved. Check the module types on each run.',
   PANELS_INVALID: 'These wall panels cannot be saved. Check each region against its wall.',
+  PART_SPEC_INVALID: 'This change to the piece cannot be made. Check the measurement it names.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

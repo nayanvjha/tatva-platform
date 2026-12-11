@@ -100,6 +100,7 @@ export * from './estimate-staleness';
 export * from './panel-designs';
 export * from './parts/executors';
 export * from './parts/upgrade-part-spec';
+export * from './parts/carry';
 export * from './parts/commands';
 export * from './parts/errors';
 export * from './parts/families/table';

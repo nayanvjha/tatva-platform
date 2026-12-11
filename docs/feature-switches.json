@@ -747,8 +747,8 @@
       "id": "part_model",
       "title": "Furniture part model",
       "area": "House plans",
-      "own_switch": false,
-      "staging": "off",
+      "own_switch": true,
+      "staging": "on",
       "production": "off"
     }
   ]

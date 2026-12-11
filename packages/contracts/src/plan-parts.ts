@@ -4,8 +4,9 @@ import { PartFamily, PartId, PartSpec, PartSpecParams, PlanId } from './plan';
 
 /**
  * AHS-P02.2: the API shapes around the part spec (doc 25 section 3). `PartSpec` itself lives on
- * `PlanFurniture` in `plan.ts` and is never redefined here. No route serves these yet: the
- * `part_model` switch is off and not built.
+ * `PlanFurniture` in `plan.ts` and is never redefined here. AHS-P02.5 serves the read and the
+ * person's own edit (`GET /plans/{id}/parts`, `POST /plans/{id}/parts/apply`) behind the
+ * `part_model` switch (404 while off); the proposal and job shapes have no route yet.
  */
 
 /**
@@ -89,3 +90,87 @@ export const PartCheckReport = z
   })
   .strict();
 export type PartCheckReport = z.infer<typeof PartCheckReport>;
+
+/** AHS-P02.5: `GET /plans/{id}/parts?version=` (the current version when absent). */
+export const PartsQuery = z.object({ version: z.coerce.number().int().min(1).optional() }).strict();
+export type PartsQuery = z.infer<typeof PartsQuery>;
+
+/** The pieces of one plan version that carry a part spec, in plan order. */
+export const PartsView = z
+  .object({
+    plan_id: z.string().uuid(),
+    version: z.number().int().min(1),
+    pieces: z.array(z.object({ object_id: PlanId, part_spec: PartSpec }).strict()).max(500),
+  })
+  .strict();
+export type PartsView = z.infer<typeof PartsView>;
+
+/** The four part commands (doc 19 section 2); placement stays in the plan's furniture commands. */
+export const PART_COMMAND_TYPES = [
+  'set_part_spec',
+  'edit_part_params',
+  'set_part_finish',
+  'clear_part_spec',
+] as const;
+
+const FinishId = z.string().trim().min(1).max(80);
+export const PartCommandInput = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('set_part_spec'),
+      furniture_id: PlanId,
+      family: PartFamily,
+      params: PartSpecParams,
+      family_version: z
+        .string()
+        .regex(/^[a-z_]+@\d+$/)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('edit_part_params'),
+      furniture_id: PlanId,
+      /** Absolute values; an "adjust by +50" intent is resolved by code before the command. */
+      params: PartSpecParams,
+      preserve: z.array(PartId).max(240).optional(),
+      upgrade: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('set_part_finish'),
+      furniture_id: PlanId,
+      part_id: PartId,
+      finish_id: FinishId,
+    })
+    .strict(),
+  z.object({ type: z.literal('clear_part_spec'), furniture_id: PlanId }).strict(),
+]);
+export type PartCommandInput = z.infer<typeof PartCommandInput>;
+
+/**
+ * `POST /plans/{id}/parts/apply` (`Idempotency-Key` required). Each command is checked against the
+ * allow-list by the server first, so a placement command is answered `PART_SPEC_INVALID` with rule
+ * `part.route_placement` (a pointer to the plan commands), not a bare validation failure.
+ */
+export const ApplyPartCommands = z
+  .object({
+    base_version: z.number().int().min(1),
+    object_id: PlanId,
+    commands: z
+      .array(z.object({ type: z.string().trim().min(1).max(40) }).passthrough())
+      .min(1)
+      .max(20),
+  })
+  .strict();
+export type ApplyPartCommands = z.infer<typeof ApplyPartCommands>;
+
+/** The new version; validation records are filled by AHS-P02.8 (empty until then). */
+export const ApplyPartCommandsResult = z
+  .object({
+    version: z.number().int().min(1),
+    validation_record_ids: z.array(z.string().uuid()).max(50),
+  })
+  .strict();
+export type ApplyPartCommandsResult = z.infer<typeof ApplyPartCommandsResult>;

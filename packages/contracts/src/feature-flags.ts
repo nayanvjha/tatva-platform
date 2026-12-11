@@ -1174,16 +1174,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['canvas_web'],
     note: 'Scenario 2 W2.02: POST /canvas/documents/{id}/interpret and the brief panel. Runs on the design_brief capability with prompt board-1 (D-S2-2201); every field cites visible board items, sizes are removed, colours and styles are set by code. Off answers AI_DISABLED capability_off. Off in production (seed 100).',
   },
-  // AHS-P02.2: the part spec contract only. No route, generator or screen yet (AHS-P02.5 builds one).
+  // AHS-P02.2 contract; AHS-P02.5 part B serves the read and a person's own part edit.
   {
     id: 'part_model',
     title: 'Furniture part model',
     area: 'House plans',
     brief: false,
-    built: false,
-    backing: [],
+    built: true,
+    backing: [feature('part_model')],
     requires: ['plan_generation'],
-    note: 'AHS-P02.2: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, written by code only. Contract only: no route, generator or screen yet (AHS-P02.5), so off everywhere.',
+    note: 'AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. No screen yet. Off in production (seed 117).',
   },
 ];
 
