@@ -250,6 +250,7 @@
                   "PART_SPEC_INVALID",
                   "GEOMETRY_FAILED",
                   "PART_PROPOSAL_EXPIRED",
+                  "PART_CHECKS_FAILED",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -155096,7 +155097,7 @@
             }
           },
           "409": {
-            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PART_CHECKS_FAILED (the built preview of the proposal failed a layer 2 part check; details.finding_ids), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "schema": {

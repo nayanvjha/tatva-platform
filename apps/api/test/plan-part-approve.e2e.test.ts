@@ -10,7 +10,9 @@ import {
 import {
   applyPartCommand,
   applyPlanCommands,
+  compilePart,
   createBlankPlan,
+  inspectBoxes,
   partDiff,
   specHash,
 } from '@tatva/design';
@@ -290,6 +292,41 @@ describe('part proposal approve and reject (AHS-P02.6)', () => {
     expect(await head(id)).toBe(2);
     expect((await run(pid)).reviewed_at).toBeNull();
     expect(await events(pid)).toEqual([]);
+  });
+
+  it('AHS-P02.8: 409 PART_CHECKS_FAILED when the built preview failed a layer 2 check; nothing applied, no record', async () => {
+    const id = await plan();
+    const pid = await proposalRun(id, owner.userId);
+    const r = await run(pid);
+    const proposal = PartSpecProposal.parse(
+      (r.output.part_proposal as { proposal: unknown }).proposal,
+    );
+    const job = compilePart({ kind: 'spec', spec: proposal.spec }, 'manifold').job!;
+    const good = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    // The preview of this exact spec was built, and its top has too many faces (G-09).
+    const bad = {
+      ...good,
+      parts: good.parts.map((p) => (p.part_id === 'top' ? { ...p, faces: 30_000 } : p)),
+    };
+    await h.db.sql`
+      INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
+                                 executor_id, executor_version, compiler_version, status, limits,
+                                 inspection, started_at, finished_at)
+      VALUES (${id}, 2, 'table_1', ${owner.userId}, ${pid}, ${proposal.spec_hash}, 'ts-box', 'test',
+              'test', 'done', '{}'::jsonb, ${JSON.stringify(bad)}::jsonb, now(), now())`;
+    const before = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM validation_records WHERE plan_id = ${id}`;
+    const res = await approve(owner.token, id, pid, { base_version: 2 });
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    const err = errorOf(res.body) as { code: string; details?: Record<string, unknown> };
+    expect(err.code).toBe('PART_CHECKS_FAILED');
+    expect(err.details).toEqual({ finding_ids: ['G-09:table_1:top'] });
+    expect(await head(id)).toBe(2);
+    expect((await run(pid)).reviewed_at).toBeNull();
+    expect(await events(pid)).toEqual([]);
+    const after = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM validation_records WHERE plan_id = ${id}`;
+    expect(after[0]!.n).toBe(before[0]!.n);
   });
 
   it('a viewer is FORBIDDEN, a stranger NOT_FOUND, another member’s run NOT_FOUND', async () => {

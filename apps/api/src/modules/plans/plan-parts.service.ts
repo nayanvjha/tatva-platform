@@ -359,6 +359,16 @@ export class PlanPartsService {
           } catch (err) {
             throw PlanPartsService.refusal(err);
           }
+          // AHS-P02.8: the part checks of the approved piece, before anything is saved. A built
+          // preview of the same spec that failed a layer 2 check refuses the approve (nothing
+          // applied, no record written); no preview yet records the inspection as incomplete.
+          const checks = await PlanPartsService.approveChecks(
+            tx,
+            planId,
+            next,
+            proposal.object_id,
+            proposal.spec_hash,
+          );
           const saved = await this.plans.saveIn(
             tx,
             actor,
@@ -373,7 +383,7 @@ export class PlanPartsService {
           const version = saved.current_version;
           // AHS-P02.8: the part checks of the new version, recorded in this transaction (one
           // record per method). Layer 2 reads a built preview of the same spec, if there is one.
-          const recordIds = await PlanPartsService.recordChecks(tx, {
+          const recordIds = await PlanPartsService.recordChecks(tx, checks, {
             ownerId: me,
             planId,
             runId: proposalId,
@@ -438,8 +448,37 @@ export class PlanPartsService {
    * AHS-P02.8: runs `partChecks` on the approved version's piece (layer 2 from a built preview of
    * the same spec, when there is one) and writes its records in the caller's transaction.
    */
+  /**
+   * AHS-P02.8 (coordinator decision, 12 Dec 2026): the checks approve runs before saving. A layer 2
+   * error on a built preview of the proposal's spec refuses with 409 PART_CHECKS_FAILED and the
+   * finding ids; no preview yet passes, and its inspection record says `incomplete`.
+   */
+  static async approveChecks(
+    tx: Parameters<typeof planAccess>[0],
+    planId: string,
+    scene: PlanScene,
+    objectId: string,
+    specHash: string,
+  ): Promise<PartCheckReport> {
+    const inspection = await builtInspection(tx, planId, objectId, specHash);
+    const report = partChecks({
+      scene,
+      objectIds: [objectId],
+      inspections: { [objectId]: inspection },
+    });
+    const failed = report.findings.filter(
+      (f) => f.layer === 2 && f.severity === 'error' && f.object_id === objectId,
+    );
+    if (failed.length)
+      throw new ApiError('PART_CHECKS_FAILED', {
+        finding_ids: failed.slice(0, 20).map((f) => f.id),
+      });
+    return report;
+  }
+
   private static async recordChecks(
     tx: Parameters<typeof planAccess>[0],
+    report: PartCheckReport,
     input: {
       ownerId: string;
       planId: string;
@@ -450,12 +489,6 @@ export class PlanPartsService {
       specHash: string;
     },
   ): Promise<string[]> {
-    const inspection = await builtInspection(tx, input.planId, input.objectId, input.specHash);
-    const report = partChecks({
-      scene: input.scene,
-      objectIds: [input.objectId],
-      inspections: { [input.objectId]: inspection },
-    });
     const [plan] = (await tx.execute(sql`
       SELECT project_id FROM home_plans WHERE id = ${input.planId}`)) as unknown as {
       project_id: string | null;

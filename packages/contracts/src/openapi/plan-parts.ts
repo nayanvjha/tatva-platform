@@ -109,7 +109,7 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
       403: error('FORBIDDEN (a viewer or commenter of the plan)'),
       409: error(
-        'DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
+        'DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PART_CHECKS_FAILED (the built preview of the proposal failed a layer 2 part check; details.finding_ids), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
       ),
       422: error('PART_SPEC_INVALID (details `{ rule, param }`)'),
       ...common,
