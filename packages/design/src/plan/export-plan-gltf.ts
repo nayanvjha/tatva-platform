@@ -39,6 +39,8 @@ const K = 1 / 1000;
 const WALL_FILL = '#F2ECDF';
 const FLOOR_FILL = '#E9E3D7';
 const BOX_FILL = '#BDB5A6';
+/** The furniture box colour, also the part compiler's default when a part has no swatch (AHS-P02.3). */
+export const PLAN_FURNITURE_BOX_HEX = BOX_FILL;
 
 type Vec3 = [number, number, number];
 
