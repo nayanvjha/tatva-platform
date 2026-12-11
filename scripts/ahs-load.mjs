@@ -15,7 +15,7 @@
 // Usage (from tatva-platform):
 //   node scripts/ahs-load.mjs --scenario S1                       (dry run: prints the plan only)
 //   node scripts/ahs-load.mjs --scenario S1 --run --out <folder>  (in an announced window only)
-// Flags: --scenario S1|S2|S4, --steps 1,5,10,20, --step-seconds 300, --poll-ms 250,
+// Flags: --scenario S1|S2|S4, --steps 1,5,10,20, --step-seconds 300, --poll-ms 500,
 //        --poll-timeout-ms 30000, --out <folder outside the repository>, --run.
 //
 // Scenarios (AHS-P10.5 section 13): S1 a fresh edit and its preview (`parts/apply`, then the
@@ -49,12 +49,20 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 export const DEFAULTS = Object.freeze({
   steps: [1, 5, 10, 20], // AHS-P10.5 section 13 ramp (proposed)
   stepSeconds: 300, // 5 minutes per step (proposed)
-  pollMs: 250, // poll interval (estimate); time to done is known only to this resolution
+  pollMs: 500, // poll interval (estimate); time to done is known only to this resolution
   pollTimeoutMs: 30_000, // a poll gives up after this (estimate; the job kill is 10 s)
   writeBudgetPerMin: 50, // POST and DELETE per test user per minute, under L-PLAN 60/60 s
   maxErrorRate: 0.01, // stop above 1 % errors (proposed)
   minRequestsForRate: 50, // the error rate is judged only after this many requests (estimate)
   burst5xx: 3, // stop at this many 5xx answers in a row (estimate)
+  burstUnfinished: 3, // stop at this many jobs in a row that did not end in time (estimate)
+  // GET and other calls per test user per minute, under limits.rate.authenticated_default_per_min
+  // (300 in seed 001, PROPOSED there); polls are most of them.
+  readBudgetPerMin: 240,
+  // Sign-ins from one address per hour: auth.otp.per_ip_hour is 10 in seed 001. Each test user
+  // signs in once; a stopped run should not be restarted for an hour (and 3 codes per number in
+  // 15 minutes, auth.otp.per_phone_15min).
+  maxSignIns: 10,
 });
 
 /** Writes (rate-limited POST or DELETE) one iteration of each scenario makes. */
@@ -188,6 +196,9 @@ export function stepPlan({
   scenario,
   targets,
   writeBudgetPerMin = DEFAULTS.writeBudgetPerMin,
+  pollMs = DEFAULTS.pollMs,
+  readBudgetPerMin = DEFAULTS.readBudgetPerMin,
+  maxSignIns = DEFAULTS.maxSignIns,
 }) {
   const writes = WRITES_PER_ITERATION[scenario];
   if (!writes) throw new UsageError(`Unknown scenario ${scenario}.`);
@@ -196,10 +207,20 @@ export function stepPlan({
     throw new UsageError(
       `Step ${need} needs ${need} targets (one plan per virtual user); AHS_LOAD_TARGETS has ${targets.length}.`,
     );
+  const phones = new Set(targets.slice(0, need).map((t) => t.phone)).size;
+  if (phones > maxSignIns)
+    throw new UsageError(
+      `${phones} test users would sign in; the per-address limit is ${maxSignIns} an hour. Give several plans to one test user.`,
+    );
   return steps.map((vus, index) => {
     const perPhone = new Map();
     for (const t of targets.slice(0, vus)) perPhone.set(t.phone, (perPhone.get(t.phone) ?? 0) + 1);
     const maxVusPerPhone = Math.max(...perPhone.values());
+    const pollsPerUserPerMin = Math.ceil((maxVusPerPhone * 60_000) / pollMs);
+    if (pollsPerUserPerMin > readBudgetPerMin)
+      throw new UsageError(
+        `Step ${index + 1}: ${maxVusPerPhone} virtual users on one test user poll ${pollsPerUserPerMin} times a minute, above ${readBudgetPerMin}; raise --poll-ms or add test users.`,
+      );
     const minIterationMs = Math.ceil((maxVusPerPhone * writes * 60_000) / writeBudgetPerMin);
     const maxIterations = vus * Math.floor((stepSeconds * 1000) / minIterationMs);
     return {
@@ -210,6 +231,7 @@ export function stepPlan({
       max_vus_per_user: maxVusPerPhone,
       min_iteration_ms: minIterationMs,
       max_writes_per_user_per_min: Math.floor((maxVusPerPhone * writes * 60_000) / minIterationMs),
+      max_polls_per_user_per_min: pollsPerUserPerMin,
       max_iterations: maxIterations,
       max_writes: maxIterations * writes,
     };
@@ -262,6 +284,8 @@ export function stopReason(answer, counts, limits = DEFAULTS) {
     return '404 on a geometry route: features.part_model is off, or a target plan is wrong';
   if (answer.status === 429) return '429: the pacing broke L-PLAN; check the targets per user';
   if (counts.run5xx >= limits.burst5xx) return `${counts.run5xx} 5xx answers in a row`;
+  if ((counts.runUnfinished ?? 0) >= limits.burstUnfinished)
+    return `${counts.runUnfinished} jobs in a row did not end within the poll timeout`;
   if (
     counts.requests >= limits.minRequestsForRate &&
     counts.errors / counts.requests > limits.maxErrorRate
@@ -350,7 +374,8 @@ const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Runs the plan. `deps` lets the tests pass a fake fetch, clock and sleep. Returns the results
- * object (never holding a code or a token); `onPartial` gets it after each step for SIGINT.
+ * object (never holding a code or a token). `onPartial` gets the live object once at the start, so
+ * a stop by hand can always write what has been measured so far.
  */
 export async function runLoad(opts, env, deps = {}) {
   const fetchImpl = deps.fetchImpl ?? fetch;
@@ -377,6 +402,7 @@ export async function runLoad(opts, env, deps = {}) {
     summary: [],
     stopped: null,
   };
+  deps.onPartial?.(results);
   const tokens = new Map();
   for (const phone of new Set(env.targets.slice(0, Math.max(...opts.steps)).map((t) => t.phone)))
     tokens.set(phone, await signIn(call, phone, env.code));
@@ -387,7 +413,7 @@ export async function runLoad(opts, env, deps = {}) {
 
   for (const s of plan) {
     if (stop) break;
-    const counts = { requests: 0, errors: 0, run5xx: 0 };
+    const counts = { requests: 0, errors: 0, run5xx: 0, runUnfinished: 0 };
     const end = now() + s.seconds * 1000;
     const record = (vu, kind, answer, extra = {}, okOverride = null) => {
       const ok = okOverride ?? (answer.status >= 200 && answer.status < 300);
@@ -410,82 +436,103 @@ export async function runLoad(opts, env, deps = {}) {
       return ok;
     };
 
+    /** A job's end, as seen by its poller: counted in the stop rules like an answer. */
+    const outcome = (vu, kind, ms, job, final, gaveUp) => {
+      const ended = TERMINAL.has(final.status);
+      const ok = ended && (final.status === 'done' || opts.scenario === 'S4');
+      samples.push({
+        step: s.step,
+        vu,
+        kind,
+        ms,
+        status: ended ? 200 : 0,
+        ok,
+        job_id: job.job_id ?? null,
+        job_status: final.status ?? null,
+        error_code: final.error_code ?? null,
+        simplified: final.simplified ?? null,
+      });
+      counts.requests += 1;
+      if (!ok) counts.errors += 1;
+      if (gaveUp) counts.runUnfinished += 1;
+      else if (ended) counts.runUnfinished = 0;
+      const why = stopReason({ status: 200 }, counts, limits);
+      if (why && !stop) stop = { step: s.step, reason: why, at: new Date(now()).toISOString() };
+    };
+
+    /** One iteration. Returns false when this virtual user should end. */
+    const once = async (i, t, token) => {
+      const plansPath = `/plans/${t.plan_id}`;
+      if (!versions.has(t.plan_id)) {
+        const p = await call(token, 'GET', plansPath);
+        if (!record(i, 'plan', p)) return false;
+        versions.set(t.plan_id, p.data.current_version);
+      }
+      let version = versions.get(t.plan_id);
+      if (opts.scenario !== 'S2') {
+        const params = freshParams(results.spec_offset + k);
+        k += 1;
+        const a = await call(
+          token,
+          'POST',
+          `${plansPath}/parts/apply`,
+          {
+            base_version: version,
+            object_id: t.object_id,
+            commands: [
+              { type: 'set_part_spec', furniture_id: t.object_id, family: 'table', params },
+            ],
+          },
+          { 'Idempotency-Key': randomUUID() },
+        );
+        if (a.status === 409) versions.delete(t.plan_id); // another writer moved the plan
+        if (!record(i, 'apply', a)) return true;
+        version = a.data.version;
+        versions.set(t.plan_id, version);
+      }
+      const sent = now();
+      const e = await call(token, 'POST', `${plansPath}/geometry-jobs`, {
+        version,
+        object_id: t.object_id,
+      });
+      const cached = e.status === 200;
+      const job = e.data ?? {};
+      const kind = cached ? 'enqueue_cached' : 'enqueue_fresh';
+      const extra = { job_id: job.job_id ?? null, simplified: job.simplified ?? null };
+      if (!record(i, kind, e, extra)) return true;
+      if (opts.scenario === 'S4' && !TERMINAL.has(job.status)) {
+        const d = await call(token, 'DELETE', `${plansPath}/geometry-jobs/${job.job_id}`);
+        // 409 AI_RUN_NOT_CANCELLABLE means it ended first: a race, not a failure.
+        const raced = d.status === 409 && d.data?.error?.code === 'AI_RUN_NOT_CANCELLABLE';
+        record(i, 'cancel', d, { job_id: job.job_id, raced }, raced ? true : null);
+      }
+      let final = job;
+      let pollFailed = false;
+      while (!TERMINAL.has(final.status) && now() - sent < opts.pollTimeoutMs && !stop) {
+        await sleep(opts.pollMs);
+        const g = await call(token, 'GET', `${plansPath}/geometry-jobs/${job.job_id}`);
+        if (g.status !== 200) {
+          record(i, 'poll', g, { job_id: job.job_id });
+          pollFailed = true;
+          break;
+        }
+        final = g.data;
+      }
+      // A poll cut short by a stop elsewhere is not counted against the job.
+      if (pollFailed || (stop && !TERMINAL.has(final.status))) return true;
+      const gaveUp = !TERMINAL.has(final.status);
+      outcome(i, cached ? 'to_done_cached' : 'to_done_fresh', now() - sent, job, final, gaveUp);
+      return true;
+    };
+
     const vu = async (i) => {
       const t = env.targets[i];
       const token = tokens.get(t.phone);
-      const plansPath = `/plans/${t.plan_id}`;
       while (!stop && now() < end) {
         const iterStart = now();
-        if (!versions.has(t.plan_id)) {
-          const p = await call(token, 'GET', plansPath);
-          if (!record(i, 'plan', p)) break;
-          versions.set(t.plan_id, p.data.current_version);
-        }
-        let version = versions.get(t.plan_id);
-        if (opts.scenario !== 'S2') {
-          const params = freshParams(results.spec_offset + k);
-          k += 1;
-          const a = await call(
-            token,
-            'POST',
-            `${plansPath}/parts/apply`,
-            {
-              base_version: version,
-              object_id: t.object_id,
-              commands: [
-                { type: 'set_part_spec', furniture_id: t.object_id, family: 'table', params },
-              ],
-            },
-            { 'Idempotency-Key': randomUUID() },
-          );
-          if (a.status === 409) versions.delete(t.plan_id); // another writer moved the plan
-          if (!record(i, 'apply', a)) continue;
-          version = a.data.version;
-          versions.set(t.plan_id, version);
-        }
-        const sent = now();
-        const e = await call(token, 'POST', `${plansPath}/geometry-jobs`, {
-          version,
-          object_id: t.object_id,
-        });
-        const cached = e.status === 200;
-        const job = e.data ?? {};
-        if (
-          !record(i, cached ? 'enqueue_cached' : 'enqueue_fresh', e, {
-            job_id: job.job_id ?? null,
-            simplified: job.simplified ?? null,
-          })
-        )
-          continue;
-        if (opts.scenario === 'S4' && !TERMINAL.has(job.status)) {
-          const d = await call(token, 'DELETE', `${plansPath}/geometry-jobs/${job.job_id}`);
-          // 409 AI_RUN_NOT_CANCELLABLE means it ended first: a race, not a failure.
-          const raced = d.status === 409 && d.data?.error?.code === 'AI_RUN_NOT_CANCELLABLE';
-          record(i, 'cancel', d, { job_id: job.job_id, raced }, raced ? true : null);
-        }
-        let final = job;
-        while (!TERMINAL.has(final.status) && now() - sent < opts.pollTimeoutMs && !stop) {
-          await sleep(opts.pollMs);
-          const g = await call(token, 'GET', `${plansPath}/geometry-jobs/${job.job_id}`);
-          if (g.status !== 200) {
-            record(i, 'poll', g, { job_id: job.job_id });
-            break;
-          }
-          final = g.data;
-        }
-        const done = TERMINAL.has(final.status);
-        samples.push({
-          step: s.step,
-          vu: i,
-          kind: cached ? 'to_done_cached' : 'to_done_fresh',
-          ms: now() - sent,
-          status: done ? 200 : 0,
-          ok: done && (final.status === 'done' || opts.scenario === 'S4'),
-          job_id: job.job_id ?? null,
-          job_status: final.status ?? null,
-          error_code: final.error_code ?? null,
-          simplified: final.simplified ?? null,
-        });
+        const go = await once(i, t, token);
+        if (!go) break;
+        // Every iteration, failed or not, waits out its share of the L-PLAN budget.
         const wait = s.min_iteration_ms - (now() - iterStart);
         if (wait > 0 && !stop) await sleep(Math.min(wait, Math.max(0, end - now())));
       }
@@ -503,6 +550,14 @@ export async function runLoad(opts, env, deps = {}) {
   results.stopped = stop;
   results.finished_at = new Date(now()).toISOString();
   results.summary = summarise(samples);
+  return results;
+}
+
+/** The live results with a fresh summary and a stop by hand marked (for SIGINT). */
+export function finishPartial(results, at = new Date()) {
+  results.summary = summarise(results.samples);
+  results.stopped ??= { step: null, reason: 'stopped by hand', at: at.toISOString() };
+  results.finished_at = at.toISOString();
   return results;
 }
 
@@ -524,7 +579,8 @@ export async function main(argv = process.argv.slice(2), env = process.env, out 
     const outDir = resolveOut(opts.out);
     let latest = null;
     const onSignal = () => {
-      if (latest) out.log(`Stopped by hand. Partial results: ${write(outDir, latest)}`);
+      if (latest)
+        out.log(`Stopped by hand. Partial results: ${write(outDir, finishPartial(latest))}`);
       process.exit(1);
     };
     process.once('SIGINT', onSignal);

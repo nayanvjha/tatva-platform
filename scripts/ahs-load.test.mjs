@@ -6,6 +6,7 @@ import {
   DEFAULTS,
   STAGING_HOST,
   UsageError,
+  finishPartial,
   freshParams,
   main,
   parseArgs,
@@ -30,7 +31,7 @@ const targets = (n, phones = n) =>
   }));
 const ENV = {
   AHS_LOAD_BASE_URL: `https://${STAGING_HOST}/api/v1`,
-  AHS_LOAD_TARGETS: JSON.stringify(targets(20)),
+  AHS_LOAD_TARGETS: JSON.stringify(targets(20, 10)),
   OTP_TEST_CODE: CODE,
 };
 
@@ -130,15 +131,18 @@ test('stepPlan paces writes per test user under the L-PLAN budget', () => {
     steps: [1, 5, 10, 20],
     stepSeconds: 300,
     scenario: 'S1',
-    targets: targets(20),
+    targets: targets(20, 10),
   });
   assert.equal(p.length, 4);
-  // One plan per test user: 2 writes an iteration, 50 a minute, so one iteration per 2.4 s.
+  // One plan per test user up to step 10: 2 writes an iteration, 50 a minute, one per 2.4 s.
   assert.equal(p[0].min_iteration_ms, 2400);
-  assert.equal(p[3].min_iteration_ms, 2400);
-  assert.equal(p[3].users, 20);
-  assert.equal(p[3].max_iterations, 20 * 125);
-  assert.equal(p[3].max_writes, 20 * 125 * 2);
+  assert.equal(p[2].min_iteration_ms, 2400);
+  // Step 20 on 10 test users (the sign-in limit): two plans each, so one iteration per 4.8 s.
+  assert.equal(p[3].min_iteration_ms, 4800);
+  assert.equal(p[3].users, 10);
+  assert.equal(p[3].max_iterations, 20 * 62);
+  assert.equal(p[3].max_writes, 20 * 62 * 2);
+  assert.equal(p[3].max_polls_per_user_per_min, 240);
   for (const s of p) assert.ok(s.max_writes_per_user_per_min <= DEFAULTS.writeBudgetPerMin);
 });
 
@@ -346,4 +350,108 @@ test('runLoad S2 records cache hits apart from fresh builds', async () => {
   assert.ok(r.samples.some((s) => s.kind === 'enqueue_cached' && s.simplified === true));
   assert.ok(!r.samples.some((s) => s.kind === 'enqueue_fresh' || s.kind === 'apply'));
   assert.ok(r.samples.filter((s) => s.kind === 'to_done_cached').every((s) => s.ms === 0));
+});
+
+test('stepPlan refuses more sign-ins than the per-address limit, and too-fast polling', () => {
+  assert.throws(
+    () => stepPlan({ steps: [11], stepSeconds: 60, scenario: 'S1', targets: targets(11) }),
+    /per-address limit is 10/,
+  );
+  assert.throws(
+    () =>
+      stepPlan({
+        steps: [4],
+        stepSeconds: 60,
+        scenario: 'S1',
+        targets: targets(4, 1),
+        pollMs: 500,
+      }),
+    /poll 480 times a minute/,
+  );
+  assert.equal(
+    stepPlan({
+      steps: [4],
+      stepSeconds: 60,
+      scenario: 'S1',
+      targets: targets(4, 1),
+      pollMs: 1000,
+    })[0].max_polls_per_user_per_min,
+    240,
+  );
+});
+
+test('runLoad stops when jobs keep failing, and paces failed iterations', async () => {
+  const api = fakeApi();
+  const failing = async (url, init) => {
+    const r = await api.fetchImpl(url, init);
+    if (init.method === 'GET' && url.includes('/geometry-jobs/'))
+      return {
+        status: 200,
+        json: async () => ({ job_id: plan(99), status: 'failed', error_code: 'TIMED_OUT' }),
+      };
+    return r;
+  };
+  const opts = parseArgs(['--steps', '1,5', '--step-seconds', '600']);
+  const r = await runLoad(opts, readEnv(ENV), { fetchImpl: failing, ...clock() });
+  assert.match(r.stopped.reason, /error rate/);
+  assert.equal(r.stopped.step, 1);
+  const jobs = r.samples.filter((s) => s.kind === 'to_done_fresh');
+  assert.ok(jobs.every((s) => !s.ok && s.error_code === 'TIMED_OUT'));
+});
+
+test('runLoad stops after jobs that never end, and paces failed applies', async () => {
+  const api = fakeApi();
+  const stuck = async (url, init) => {
+    if (init.method === 'GET' && url.includes('/geometry-jobs/'))
+      return { status: 200, json: async () => ({ job_id: plan(99), status: 'queued' }) };
+    return api.fetchImpl(url, init);
+  };
+  const opts = parseArgs(['--steps', '1', '--step-seconds', '600']);
+  const r = await runLoad(opts, readEnv(ENV), { fetchImpl: stuck, ...clock() });
+  assert.match(r.stopped.reason, /did not end/);
+  assert.equal(r.samples.filter((s) => s.kind === 'to_done_fresh').length, 3);
+
+  // Every apply answers 422 (an error, but not a 5xx), so the run must still wait
+  // min_iteration_ms between tries instead of retrying at once.
+  const c = clock();
+  const t0 = c.now();
+  const applyFails = async (url, init) =>
+    url.endsWith('/parts/apply')
+      ? { status: 422, json: async () => ({ error: { code: 'PART_SPEC_INVALID' } }) }
+      : api.fetchImpl(url, init);
+  const r2 = await runLoad(parseArgs(['--steps', '1', '--step-seconds', '60']), readEnv(ENV), {
+    fetchImpl: applyFails,
+    ...c,
+  });
+  const applies = r2.samples.filter((s) => s.kind === 'apply');
+  // 60 s at one try per 2.4 s; the error-rate rule may stop it sooner, never later.
+  assert.ok(applies.length <= 26, String(applies.length));
+  assert.ok(c.now() - t0 >= (applies.length - 1) * 2400);
+});
+
+test('a stop by hand keeps every sample measured so far', async () => {
+  const api = fakeApi();
+  let live = null;
+  const c = clock();
+  let stopAt = null;
+  const sleep = async (ms) => {
+    await c.sleep(ms);
+    // Stand in for Ctrl-C part way through the first step: read the live object.
+    if (!stopAt && live && live.samples.length >= 6) stopAt = live.samples.length;
+  };
+  const opts = parseArgs(['--steps', '1', '--step-seconds', '30']);
+  await runLoad(opts, readEnv(ENV), {
+    fetchImpl: api.fetchImpl,
+    now: c.now,
+    sleep,
+    onPartial: (r) => (live = r),
+  });
+  assert.ok(stopAt >= 6, 'the live object was handed over before the first step ended');
+  const partial = finishPartial(
+    { ...live, samples: live.samples.slice(0, stopAt), stopped: null },
+    new Date(0),
+  );
+  assert.equal(partial.stopped.reason, 'stopped by hand');
+  assert.ok(partial.summary.length > 0);
+  assert.equal(partial.finished_at, '1970-01-01T00:00:00.000Z');
 });
