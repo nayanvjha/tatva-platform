@@ -291,6 +291,9 @@ export const ERROR_STATUS = {
   // AHS-P02.6: a Tatva AI part proposal that expired, was already reviewed, or no longer builds to
   // the spec it showed (its spec hash differs on the current version).
   PART_PROPOSAL_EXPIRED: 409,
+  // AHS-P02.8: approve refused because the built preview of the proposal failed a layer 2 part
+  // check (overlap, floating part, size off the spec); details `{ finding_ids }`, ids only.
+  PART_CHECKS_FAILED: 409,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
   SAMPLE_ALREADY_RECORDED: 409,
@@ -445,6 +448,8 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
     'The 3D preview of this piece could not be made. Try again, or change the piece.',
   PART_PROPOSAL_EXPIRED:
     'This Tatva AI suggestion is out of date. Ask Tatva AI again for a fresh suggestion.',
+  PART_CHECKS_FAILED:
+    'The 3D preview of this Tatva AI suggestion failed its part checks. Ask Tatva AI again, or change the piece yourself.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

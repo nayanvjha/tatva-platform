@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AiLimitsSetting,
+  PART_CHECK_METHOD_IDS,
+  PART_CHECK_METHODS,
+  PartCheckReport,
+  PartChecksRequest,
+  PartFinding,
+  PartProposalResult,
   PART_SPEC_MAX_DEPTH,
   PART_SPEC_SCHEMA,
   PartSpec,
@@ -213,5 +220,87 @@ describe('PartSpec part hierarchy (PS-13)', () => {
       [],
     );
     expect(PART_SPEC_MAX_DEPTH).toBe(4);
+  });
+});
+
+describe('AHS-P02.8 part check shapes', () => {
+  const finding = {
+    id: 'G-06:table_1:leg_fl:leg_fr',
+    rule_id: 'G-06',
+    layer: 2,
+    severity: 'error',
+    object_id: 'table_1',
+    part_id: 'leg_fl',
+    other_part_id: 'leg_fr',
+    measured: 12.5,
+    allowed: 1,
+    unit: 'mm3',
+    basis: 'geometric',
+    source: null,
+    message: 'leg_fl and leg_fr overlap by 12.5 mm³',
+  };
+
+  it('PartFinding takes plan rule ids and the compiler ids; refuses a layer 4 and a free field', () => {
+    expect(PartFinding.parse(finding)).toEqual(finding);
+    expect(PartFinding.safeParse({ ...finding, rule_id: 'PL-FURN-01' }).success).toBe(true);
+    expect(PartFinding.safeParse({ ...finding, layer: 4 }).success).toBe(false);
+    expect(PartFinding.safeParse({ ...finding, measured: Infinity }).success).toBe(false);
+    expect(PartFinding.safeParse({ ...finding, mesh: [] }).success).toBe(false);
+  });
+
+  it('PartCheckReport, PartChecksRequest and the old stored proposal answers', () => {
+    const report = {
+      status: 'fail',
+      checks_version: 'part-checks-1',
+      pieces: [{ object_id: 'table_1', status: 'fail', layers: [1, 2, 3] }],
+      findings: [finding],
+    };
+    expect(PartCheckReport.parse(report)).toEqual(report);
+    expect(PartChecksRequest.safeParse({ version: 2, object_ids: [] }).success).toBe(false);
+    expect(PartChecksRequest.safeParse({ version: 2, object_ids: ['table_1'] }).success).toBe(true);
+    // A question written before AHS-P02.8 (no findings, no repairs) still parses.
+    const old = {
+      kind: 'question',
+      run_id: '3f8e8a4e-2b1c-4d8e-9a57-0f6c2d1b7e10',
+      reason: 'validation_failed',
+      question: 'That would not work.',
+      rule: 'PS-03',
+    };
+    expect(PartProposalResult.parse(old)).toEqual(old);
+    expect(
+      PartProposalResult.safeParse({
+        ...old,
+        reason: 'checks_failed',
+        findings: [finding],
+        repairs: 3,
+      }).success,
+    ).toBe(false);
+    expect(
+      PartProposalResult.safeParse({
+        ...old,
+        reason: 'checks_failed',
+        findings: [finding],
+        repairs: 2,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('PART_CHECK_METHODS: four draft methods on 42/05 layers 2 and 3', () => {
+    expect(PART_CHECK_METHOD_IDS).toEqual([
+      'part.spec_rules',
+      'part.inspection',
+      'part.room_clearance',
+      'plan.validate',
+    ]);
+    expect(Object.values(PART_CHECK_METHODS).map((m) => m.layer)).toEqual([3, 2, 3, 3]);
+  });
+
+  it('ai.limits gains an optional repairs count of 0 to 2', () => {
+    const base = { count: 60, period_days: 7, warn_at: 50 };
+    expect(AiLimitsSetting.parse({ part_model: base }).part_model).not.toHaveProperty('repairs');
+    expect(AiLimitsSetting.parse({ part_model: { ...base, repairs: 0 } }).part_model?.repairs).toBe(
+      0,
+    );
+    expect(AiLimitsSetting.safeParse({ part_model: { ...base, repairs: 3 } }).success).toBe(false);
   });
 });

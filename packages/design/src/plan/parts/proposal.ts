@@ -41,10 +41,13 @@ export type PartProposalOutcome =
     }
   | { kind: 'route'; text: string };
 
-/** The reasons code gives here; the API adds `object_mismatch` and `unavailable`. */
+/**
+ * The reasons code gives here; the API adds `object_mismatch`, `unavailable` and (AHS-P02.8)
+ * `checks_failed`.
+ */
 export type PartQuestionReason = Exclude<
   PartProposalQuestionReason,
-  'object_mismatch' | 'unavailable'
+  'object_mismatch' | 'unavailable' | 'checks_failed'
 >;
 
 /** nl-trial 8: placing a piece is a plan command (move_furniture), not a part edit. */

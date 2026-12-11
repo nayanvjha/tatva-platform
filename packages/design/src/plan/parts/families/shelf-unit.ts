@@ -343,6 +343,11 @@ function family(
     parts: makeParts(shelvesOf),
     contains: { shelf: 'error', front: 'error' },
     drives,
+    // AHS-P02.8: the sides stand on the bottom's ends and carry the top, the deck and each shelf.
+    joins: [
+      { a: '^side_[lr]$', b: '^bottom$', kind: 'contact', load_path: true },
+      { a: '^(top|deck|shelf_\\d+)$', b: '^side_[lr]$', kind: 'contact', load_path: true },
+    ],
   };
 }
 

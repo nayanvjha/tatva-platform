@@ -12,11 +12,13 @@ import {
 } from '@nestjs/common';
 import {
   ApplyPartCommands,
+  PartChecksRequest,
   PartProposalRequest,
   ApprovePartProposal,
   PartsQuery,
   RejectPartProposal,
   type ApplyPartCommandsResult,
+  type PartCheckReport,
   type PartProposalResult,
   type PartsView,
 } from '@tatva/contracts';
@@ -91,6 +93,22 @@ export class PlanPartsController {
     const result = await this.parts.apply(actor, id, body, key);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
+  }
+
+  /**
+   * AHS-P02.8: the part checks (doc 20 layers 1 to 3) of named pieces of one version, synchronous
+   * and engine only: no Tatva AI call and nothing written. Any reader of that version.
+   */
+  @Post(':id/parts/checks')
+  @HttpCode(200)
+  @Access(READ)
+  @RateLimit(L_PLAN)
+  checks(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PartChecksRequest)) body: PartChecksRequest,
+  ): Promise<PartCheckReport> {
+    return this.parts.checks(actor, id, body);
   }
 
   /**

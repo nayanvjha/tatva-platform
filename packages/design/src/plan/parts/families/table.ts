@@ -242,4 +242,9 @@ export const tableFamily: FamilyGenerator<TableParams> = {
   resolve,
   parts,
   drives: TABLE_DRIVES,
+  // AHS-P02.8: each leg carries the top (a load path); the drawer hangs under the top.
+  joins: [
+    { a: '^leg_(bl|br|fl|fr)$', b: '^top$', kind: 'contact', load_path: true },
+    { a: '^drawer$', b: '^top$', kind: 'contact' },
+  ],
 };

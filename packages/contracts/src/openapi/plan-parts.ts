@@ -8,6 +8,8 @@ import {
   GeometryJobList,
   GeometryJobRequest,
   GeometryJobsQuery,
+  PartCheckReport,
+  PartChecksRequest,
   PartPreviewQuery,
   PartProposalRequest,
   PartProposalResult,
@@ -74,6 +76,23 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
     },
   });
 
+  // AHS-P02.8: the part checks of named pieces of one version (behind `part_model`).
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/parts/checks',
+    operationId: 'checkPlanParts',
+    summary:
+      'Run the part checks (spec rules, the preview inspection when a preview of the same spec is built, and the plan checks) on named pieces of one version (any reader). Synchronous, no Tatva AI call, nothing written. A pass never means strong, stable or buildable',
+    tags,
+    security: session,
+    request: { params: id, body: { required: true, ...json(PartChecksRequest) } },
+    responses: {
+      200: ok('The check report', registry.register('PartCheckReport', PartCheckReport)),
+      400: error('VALIDATION_FAILED'),
+      ...common,
+    },
+  });
+
   // AHS-P02.6: approve or reject a stored Tatva AI part proposal (behind `part_model`).
   const pid = z.object({ id: z.uuid(), pid: z.uuid() });
   registry.registerPath({
@@ -90,7 +109,7 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
       400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
       403: error('FORBIDDEN (a viewer or commenter of the plan)'),
       409: error(
-        'DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
+        'DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PART_CHECKS_FAILED (the built preview of the proposal failed a layer 2 part check; details.finding_ids), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
       ),
       422: error('PART_SPEC_INVALID (details `{ rule, param }`)'),
       ...common,

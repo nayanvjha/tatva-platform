@@ -26,6 +26,8 @@ import {
   FURNITURE_SPEC_PROMPT_SCHEMA,
   ENGINEERING_METHOD_IDS,
   ENGINEERING_METHOD_VERSIONS,
+  PART_CHECK_METHOD_IDS,
+  PART_CHECK_METHODS,
 } from '@tatva/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockedBetweenSql } from './blocks';
@@ -182,6 +184,8 @@ describe('migrations', () => {
       '0129',
       // AHS-P02.7 part B uses its reserved 0130 (0128 and 0129 belong to AHS-P02.4, built in parallel).
       '0130',
+      // AHS-P02.8 uses its reserved 0137 (0131 to 0136 were reserved by other parts and not used).
+      '0137',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3947,10 +3951,15 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(policy!.value).toEqual({ policy: 'nobody' });
     const methods = await temp.sql<{ id: string; version: string; status: string }[]>`
       SELECT id, version, status FROM validation_methods ORDER BY id`;
-    expect(methods.map((m) => m.id)).toEqual([...ENGINEERING_METHOD_IDS].sort());
+    // AHS-P02.8 (seed 128) adds the four part check methods beside the AI3-10 five.
+    expect(methods.map((m) => m.id)).toEqual(
+      [...ENGINEERING_METHOD_IDS, ...PART_CHECK_METHOD_IDS].sort(),
+    );
     for (const m of methods) {
       expect(m.version).toBe(
-        ENGINEERING_METHOD_VERSIONS[m.id as keyof typeof ENGINEERING_METHOD_VERSIONS],
+        m.id in PART_CHECK_METHODS
+          ? PART_CHECK_METHODS[m.id as keyof typeof PART_CHECK_METHODS].version
+          : ENGINEERING_METHOD_VERSIONS[m.id as keyof typeof ENGINEERING_METHOD_VERSIONS],
       );
       expect(m.status).toBe('draft');
     }
@@ -4030,6 +4039,48 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
 
     // The records go with the project.
     await temp.sql`DELETE FROM design_projects WHERE id = ${p!.id}`;
+    const [left] = await temp.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM validation_records WHERE owner_id = ${u!.id}`;
+    expect(left!.n).toBe(0);
+  });
+
+  it('AHS-P02.8 (0137, seed 128): plan part records beside the AI3-10 rows, expand only', async () => {
+    const [u] = await temp.sql<{ id: string }[]>`
+      INSERT INTO users (phone) VALUES ('+919800001372') RETURNING id`;
+    const [plan] = await temp.sql<{ id: string }[]>`
+      INSERT INTO home_plans (owner_user_id, title, current_version) VALUES (${u!.id}, 'Parts', 1)
+      RETURNING id`;
+    const methods = await temp.sql<{ id: string; layer: number; status: string }[]>`
+      SELECT id, layer, status FROM validation_methods WHERE id = ANY(${[...PART_CHECK_METHOD_IDS]})
+       ORDER BY id`;
+    expect(methods).toEqual(
+      [...PART_CHECK_METHOD_IDS].sort().map((id) => ({
+        id,
+        layer: PART_CHECK_METHODS[id].layer,
+        status: 'draft',
+      })),
+    );
+    const record = (planId: string | null, kind: string, runKind = 'ai_run') => temp.sql`
+      INSERT INTO validation_records (owner_id, plan_id, run_id, run_kind, subject_kind, subject_id,
+                                      subject_ref, subject_label, subject_version, layer, method_id,
+                                      method_version, code_version, inputs, input_sources, result, status)
+      VALUES (${u!.id}, ${planId}, gen_random_uuid(), ${runKind}, ${kind}, ${planId}, 'table_1', 'Table',
+              2, 3, 'plan.validate', '1', 'part-checks-1', '[]'::jsonb, '[]'::jsonb, '{}'::jsonb, 'fail')
+      RETURNING id, project_id, run_kind`;
+    const [row] = await record(plan!.id, 'plan_part_spec');
+    expect(row).toMatchObject({ project_id: null, run_kind: 'ai_run' });
+    await record(plan!.id, 'plan_part', 'plan_apply');
+    // Every row names a design project or a plan; a plan subject names its plan.
+    await expect(record(null, 'room')).rejects.toThrow(/validation_records_owner_ck/);
+    await expect(record(plan!.id, 'plan_piece')).rejects.toThrow(/validation_records_kind_ck/);
+    await expect(record(plan!.id, 'plan_part', 'job')).rejects.toThrow(
+      /validation_records_run_kind_ck/,
+    );
+    // Still append-only, and the records go with the plan.
+    await expect(
+      temp.sql`UPDATE validation_records SET status = 'pass' WHERE id = ${row!.id}`,
+    ).rejects.toThrow(/never changed/);
+    await temp.sql`DELETE FROM home_plans WHERE id = ${plan!.id}`;
     const [left] = await temp.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM validation_records WHERE owner_id = ${u!.id}`;
     expect(left!.n).toBe(0);

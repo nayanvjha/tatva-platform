@@ -250,6 +250,7 @@
                   "PART_SPEC_INVALID",
                   "GEOMETRY_FAILED",
                   "PART_PROPOSAL_EXPIRED",
+                  "PART_CHECKS_FAILED",
                   "FILE_NOT_ALLOWED",
                   "SAMPLE_ALREADY_RECORDED",
                   "SAMPLE_PHOTO_REQUIRED",
@@ -72653,6 +72654,212 @@
         ],
         "additionalProperties": false
       },
+      "PartCheckReport": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "incomplete"
+            ]
+          },
+          "checks_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object_id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_-]{1,40}$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "incomplete"
+                  ]
+                },
+                "layers": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          2
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          3
+                        ]
+                      }
+                    ]
+                  },
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "object_id",
+                "status",
+                "layers"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 20
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+                },
+                "rule_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+                },
+                "layer": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    {
+                      "type": "number",
+                      "enum": [
+                        2
+                      ]
+                    },
+                    {
+                      "type": "number",
+                      "enum": [
+                        3
+                      ]
+                    }
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "object_id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_-]{1,40}$"
+                },
+                "part_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 64
+                },
+                "other_part_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 64
+                },
+                "measured": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "allowed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "mm",
+                    "mm3",
+                    "ratio",
+                    "count",
+                    null
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "geometric",
+                    "regulation",
+                    "guideline",
+                    "assumption",
+                    "preference"
+                  ]
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "rule_id",
+                "layer",
+                "severity",
+                "object_id",
+                "part_id",
+                "other_part_id",
+                "measured",
+                "allowed",
+                "unit",
+                "basis",
+                "source",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "status",
+          "checks_version",
+          "pieces",
+          "findings"
+        ],
+        "additionalProperties": false
+      },
       "GeometryJob": {
         "type": "object",
         "properties": {
@@ -73655,6 +73862,217 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300
+              },
+              "checks": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "incomplete"
+                    ]
+                  },
+                  "checks_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "pieces": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pass",
+                            "fail",
+                            "incomplete"
+                          ]
+                        },
+                        "layers": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  2
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  3
+                                ]
+                              }
+                            ]
+                          },
+                          "maxItems": 3
+                        }
+                      },
+                      "required": [
+                        "object_id",
+                        "status",
+                        "layers"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 20
+                  },
+                  "findings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+                        },
+                        "rule_id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+                        },
+                        "layer": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "enum": [
+                                1
+                              ]
+                            },
+                            {
+                              "type": "number",
+                              "enum": [
+                                2
+                              ]
+                            },
+                            {
+                              "type": "number",
+                              "enum": [
+                                3
+                              ]
+                            }
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "error",
+                            "warning",
+                            "info"
+                          ]
+                        },
+                        "object_id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_-]{1,40}$"
+                        },
+                        "part_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 64
+                        },
+                        "other_part_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 64
+                        },
+                        "measured": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "allowed": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "mm",
+                            "mm3",
+                            "ratio",
+                            "count",
+                            null
+                          ]
+                        },
+                        "basis": {
+                          "type": "string",
+                          "enum": [
+                            "geometric",
+                            "regulation",
+                            "guideline",
+                            "assumption",
+                            "preference"
+                          ]
+                        },
+                        "source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 120
+                        },
+                        "message": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "rule_id",
+                        "layer",
+                        "severity",
+                        "object_id",
+                        "part_id",
+                        "other_part_id",
+                        "measured",
+                        "allowed",
+                        "unit",
+                        "basis",
+                        "source",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "status",
+                  "checks_version",
+                  "pieces",
+                  "findings"
+                ],
+                "additionalProperties": false
+              },
+              "repairs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
               }
             },
             "required": [
@@ -73689,7 +74107,8 @@
                   "no_spec",
                   "locked",
                   "nothing",
-                  "unavailable"
+                  "unavailable",
+                  "checks_failed"
                 ]
               },
               "question": {
@@ -73703,6 +74122,139 @@
                   "null"
                 ],
                 "maxLength": 40
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+                    },
+                    "rule_id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+                    },
+                    "layer": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            2
+                          ]
+                        },
+                        {
+                          "type": "number",
+                          "enum": [
+                            3
+                          ]
+                        }
+                      ]
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning",
+                        "info"
+                      ]
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "part_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 64
+                    },
+                    "other_part_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 64
+                    },
+                    "measured": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "allowed": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "unit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "mm",
+                        "mm3",
+                        "ratio",
+                        "count",
+                        null
+                      ]
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "geometric",
+                        "regulation",
+                        "guideline",
+                        "assumption",
+                        "preference"
+                      ]
+                    },
+                    "source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 120
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "rule_id",
+                    "layer",
+                    "severity",
+                    "object_id",
+                    "part_id",
+                    "other_part_id",
+                    "measured",
+                    "allowed",
+                    "unit",
+                    "basis",
+                    "source",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 50
+              },
+              "repairs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
               }
             },
             "required": [
@@ -153930,6 +154482,153 @@
         }
       }
     },
+    "/plans/{id}/parts/checks": {
+      "post": {
+        "operationId": "checkPlanParts",
+        "summary": "Run the part checks (spec rules, the preview inspection when a preview of the same spec is built, and the plan checks) on named pieces of one version (any reader). Synchronous, no Tatva AI call, nothing written. A pass never means strong, stable or buildable",
+        "tags": [
+          "Plans"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "object_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "version",
+                  "object_ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check report",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartCheckReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (no such plan, version or piece, no access, or the switch is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/plans/{id}/parts/proposals/{pid}/approve": {
       "post": {
         "operationId": "approvePlanPartProposal",
@@ -154398,7 +155097,7 @@
             }
           },
           "409": {
-            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
+            "description": "DESIGN_VERSION_CONFLICT (the base version is not current), PART_PROPOSAL_EXPIRED (expired, already reviewed, or no longer the spec it showed), PART_CHECKS_FAILED (the built preview of the proposal failed a layer 2 part check; details.finding_ids), PLAN_LOCKED, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "schema": {

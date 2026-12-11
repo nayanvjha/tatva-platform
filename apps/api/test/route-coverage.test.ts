@@ -709,6 +709,7 @@ describe('route coverage', () => {
       'POST /api/v1/plans/:id/locks session',
       'POST /api/v1/plans/:id/members session',
       'POST /api/v1/plans/:id/parts/apply session',
+      'POST /api/v1/plans/:id/parts/checks session',
       'POST /api/v1/plans/:id/parts/proposals session',
       'POST /api/v1/plans/:id/parts/proposals/:pid/approve session',
       'POST /api/v1/plans/:id/parts/proposals/:pid/reject session',

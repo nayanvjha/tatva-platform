@@ -4743,10 +4743,14 @@ export const validationRecords = pgTable('validation_records', {
   ownerId: uuid('owner_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => designProjects.id, { onDelete: 'cascade' }),
+  // AHS-P02.8 (0137): null for a plan part record, which names `planId` instead.
+  projectId: uuid('project_id').references(() => designProjects.id, { onDelete: 'cascade' }),
+  homeProjectId: uuid('home_project_id').references(() => homeProjects.id, {
+    onDelete: 'cascade',
+  }),
+  planId: uuid('plan_id').references(() => homePlans.id, { onDelete: 'cascade' }),
   runId: uuid('run_id').notNull(),
+  runKind: text('run_kind').notNull().default('ai_run'),
   subjectKind: text('subject_kind').notNull(),
   subjectId: uuid('subject_id'),
   subjectRef: text('subject_ref'),

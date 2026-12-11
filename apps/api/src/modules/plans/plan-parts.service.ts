@@ -5,6 +5,9 @@ import {
   type ApplyPartCommandsResult,
   type ApprovePartProposal,
   type GeometryJobRequest,
+  type InspectionReport,
+  type PartCheckReport,
+  type PartChecksRequest,
   type PartSpecProposal,
   type PartsView,
   type PlanScene,
@@ -16,11 +19,13 @@ import {
   commandObjectId,
   FurnitureCommandError,
   MANIFOLD_EXECUTOR_VERSION,
+  partChecks,
   PartSpecError,
   type PartApplyCommand,
   planPartCommandsWithDiff,
   planPartDiff,
   pieceChange,
+  specHash,
   TS_BOX_VERSION,
 } from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
@@ -47,6 +52,12 @@ import {
   type PreviewStep,
 } from './plan-part-steps';
 import { storedPartProposal } from './plan-part-proposal-store';
+import {
+  builtInspection,
+  insertPartCheckRecords,
+  partCheckRecords,
+  recordIdsFor,
+} from './plan-part-records';
 import { readStoredPlan } from './plan-store';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
@@ -348,6 +359,16 @@ export class PlanPartsService {
           } catch (err) {
             throw PlanPartsService.refusal(err);
           }
+          // AHS-P02.8: the part checks of the approved piece, before anything is saved. A built
+          // preview of the same spec that failed a layer 2 check refuses the approve (nothing
+          // applied, no record written); no preview yet records the inspection as incomplete.
+          const checks = await PlanPartsService.approveChecks(
+            tx,
+            planId,
+            next,
+            proposal.object_id,
+            proposal.spec_hash,
+          );
           const saved = await this.plans.saveIn(
             tx,
             actor,
@@ -360,6 +381,17 @@ export class PlanPartsService {
             { partSpecs: 'as_given' },
           );
           const version = saved.current_version;
+          // AHS-P02.8: the part checks of the new version, recorded in this transaction (one
+          // record per method). Layer 2 reads a built preview of the same spec, if there is one.
+          const recordIds = await PlanPartsService.recordChecks(tx, checks, {
+            ownerId: me,
+            planId,
+            runId: proposalId,
+            scene: next,
+            objectId: proposal.object_id,
+            version,
+            specHash: proposal.spec_hash,
+          });
           await PlanPartsService.review(
             tx,
             proposalId,
@@ -369,6 +401,7 @@ export class PlanPartsService {
               approver_user_id: me,
               spec_hash: proposal.spec_hash,
               new_version: version,
+              validation_records: recordIds.length,
             },
           );
           return {
@@ -377,7 +410,7 @@ export class PlanPartsService {
             resourceId: planId,
             body: {
               version,
-              validation_record_ids: [],
+              validation_record_ids: recordIds,
               diff: planPartDiff(stored, next, proposal.object_id),
               piece: pieceChange(stored, next, proposal.object_id),
             },
@@ -394,15 +427,113 @@ export class PlanPartsService {
             proposalId,
             false,
           );
-          return PlanPartsService.replayed(
+          const version = Number(m[1]);
+          const same = await PlanPartsService.replayed(
             tx,
             planId,
             { base_version: body.base_version, object_id: proposal.object_id, commands: [] },
-            Number(m[1]),
+            version,
           );
+          // AHS-P02.8: the same record ids again, read back by plan, run and version.
+          return {
+            ...same,
+            validation_record_ids: await recordIdsFor(tx, planId, proposalId, version),
+          };
         },
       ),
     );
+  }
+
+  /**
+   * AHS-P02.8: runs `partChecks` on the approved version's piece (layer 2 from a built preview of
+   * the same spec, when there is one) and writes its records in the caller's transaction.
+   */
+  /**
+   * AHS-P02.8 (coordinator decision, 12 Dec 2026): the checks approve runs before saving. A layer 2
+   * error on a built preview of the proposal's spec refuses with 409 PART_CHECKS_FAILED and the
+   * finding ids; no preview yet passes, and its inspection record says `incomplete`.
+   */
+  static async approveChecks(
+    tx: Parameters<typeof planAccess>[0],
+    planId: string,
+    scene: PlanScene,
+    objectId: string,
+    specHash: string,
+  ): Promise<PartCheckReport> {
+    const inspection = await builtInspection(tx, planId, objectId, specHash);
+    const report = partChecks({
+      scene,
+      objectIds: [objectId],
+      inspections: { [objectId]: inspection },
+    });
+    const failed = report.findings.filter(
+      (f) => f.layer === 2 && f.severity === 'error' && f.object_id === objectId,
+    );
+    if (failed.length)
+      throw new ApiError('PART_CHECKS_FAILED', {
+        finding_ids: failed.slice(0, 20).map((f) => f.id),
+      });
+    return report;
+  }
+
+  private static async recordChecks(
+    tx: Parameters<typeof planAccess>[0],
+    report: PartCheckReport,
+    input: {
+      ownerId: string;
+      planId: string;
+      runId: string;
+      scene: PlanScene;
+      objectId: string;
+      version: number;
+      specHash: string;
+    },
+  ): Promise<string[]> {
+    const [plan] = (await tx.execute(sql`
+      SELECT project_id FROM home_plans WHERE id = ${input.planId}`)) as unknown as {
+      project_id: string | null;
+    }[];
+    const piece = input.scene.furniture.find((f) => f.id === input.objectId);
+    return insertPartCheckRecords(
+      tx,
+      {
+        ownerId: input.ownerId,
+        planId: input.planId,
+        homeProjectId: plan?.project_id ?? null,
+        runId: input.runId,
+        runKind: 'ai_run',
+        objectId: input.objectId,
+        label: piece?.item.label ?? '',
+        version: input.version,
+        specHash: input.specHash,
+      },
+      partCheckRecords(report, input.objectId, input.specHash),
+    );
+  }
+
+  /**
+   * AHS-P02.8: `POST /plans/{id}/parts/checks`, synchronous and engine only (no Tatva AI call, no
+   * record written). Any reader of the version (an older version needs history, as every version
+   * read). Each named piece must be on the version (404 otherwise). Layer 2 reads the inspection
+   * of a built preview of the piece's spec from `geometry_jobs`, never from the request.
+   */
+  async checks(
+    actor: UserActor,
+    planId: string,
+    body: PartChecksRequest,
+  ): Promise<PartCheckReport> {
+    await this.on();
+    const v = await this.versions.get(actor, planId, body.version);
+    const ids = [...new Set(body.object_ids)];
+    const inspections: Record<string, InspectionReport | null> = {};
+    for (const id of ids) {
+      const piece = v.scene.furniture.find((f) => f.id === id);
+      if (!piece) throw new ApiError('NOT_FOUND');
+      inspections[id] = piece.part_spec
+        ? await builtInspection(this.db, planId, id, await specHash(piece.part_spec))
+        : null;
+    }
+    return partChecks({ scene: v.scene, objectIds: ids, inspections });
   }
 
   /**

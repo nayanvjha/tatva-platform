@@ -4,6 +4,7 @@ import {
   PartSpecProposal,
   PlanScene,
   type ApplyPartCommands,
+  type PartCheckReport,
   type PartSpec,
   type PartSpecParams,
   type PlanFurniture,
@@ -13,6 +14,8 @@ import {
   applyPlanCommands,
   compilePart,
   createBlankPlan,
+  inspectBoxes,
+  PART_CHECKS_VERSION,
   partDiff,
   planPartCommandsWithDiff,
   specHash,
@@ -445,7 +448,15 @@ describe('AHS-P02.6 part engine steps', () => {
       expect(r.status, name).toBe('done');
       expect(jobs).toEqual([await specHash(spec)]);
       expect(r.outputs.preview_artefacts).toMatchObject({ status: 'done' });
-      expect(r.outputs.check_report).toMatchObject({ spec_hash: jobs[0], plan_errors: 0 });
+      // AHS-P02.8: the real checks; no inspection in the job yet, so layer 2 is incomplete.
+      expect(r.outputs.check_report).toMatchObject({
+        status: 'incomplete',
+        checks_version: PART_CHECKS_VERSION,
+        pieces: [{ object_id: 'table_1', layers: [1, 3] }],
+      });
+      expect(
+        (r.outputs.check_report as PartCheckReport).findings.filter((f) => f.severity === 'error'),
+      ).toEqual([]);
       expect(events.map((e) => [e.step, e.outcome])).toEqual([
         ['compile', 'ok'],
         ['preview', 'ok'],
@@ -460,6 +471,79 @@ describe('AHS-P02.6 part engine steps', () => {
       // The program text never reaches an event.
       expect(JSON.stringify(events)).not.toContain('"op"');
     }
+  });
+
+  it('AHS-P02.8: a built preview carries its inspection into part_checks (layer 2), which passes', async () => {
+    const next = applyPartCommand(scene(), {
+      type: 'set_part_spec',
+      furniture_id: 'table_1',
+      family: 'table',
+      params: Object.values(GOLDENS)[0]!,
+    });
+    const spec = next.furniture[0]!.part_spec!;
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const inspection = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    const run = (report: typeof inspection) =>
+      runEngineSteps(
+        planWorkflowById('geometry_preview', { inputHash: 'p028' }),
+        partEngineHandlers({
+          spec,
+          scene: next,
+          objectId: 'table_1',
+          preview: async (h) => ({
+            outcome: 'ok' as const,
+            output: { job_id: RUN_ID, status: 'done', spec_hash: h, inspection: report },
+          }),
+        }),
+        { sink: () => undefined },
+      );
+    const ok = await run(inspection);
+    expect(ok.outputs.check_report).toMatchObject({
+      status: 'pass',
+      pieces: [{ layers: [1, 2, 3] }],
+    });
+    const broken = await run({
+      ...inspection,
+      parts: inspection.parts.map((p) => (p.part_id === 'top' ? { ...p, faces: 30_000 } : p)),
+    });
+    expect(broken.status).toBe('done');
+    expect(broken.outputs.check_report).toMatchObject({
+      status: 'fail',
+      findings: [expect.objectContaining({ rule_id: 'G-09', part_id: 'top' })],
+    });
+  });
+
+  it('AHS-P02.8: approve refuses a built preview that failed a layer 2 check; no preview passes as incomplete', async () => {
+    const next = applyPartCommand(scene(), {
+      type: 'set_part_spec',
+      furniture_id: 'table_1',
+      family: 'table',
+      params: Object.values(GOLDENS)[0]!,
+    });
+    const spec = next.furniture[0]!.part_spec!;
+    const job = compilePart({ kind: 'spec', spec }, 'manifold').job!;
+    const good = inspectBoxes(job.expected, { id: 'fake', version: 'test' });
+    const tx = (inspection: unknown) =>
+      ({
+        execute: () => Promise.resolve(inspection === null ? [] : [{ inspection }]),
+      }) as unknown as Parameters<typeof PlanPartsService.approveChecks>[0];
+    const check = (inspection: unknown) =>
+      PlanPartsService.approveChecks(tx(inspection), PLAN_ID, next, 'table_1', 'h');
+    // No preview built: approve proceeds; the inspection is incomplete.
+    const none = await check(null);
+    expect(none.status).toBe('incomplete');
+    expect(none.pieces[0]!.layers).toEqual([1, 3]);
+    // A built preview that passes: approve proceeds.
+    expect((await check(good)).status).toBe('pass');
+    // A built preview that failed a layer 2 check: 409 PART_CHECKS_FAILED with the finding ids.
+    const bad = {
+      ...good,
+      parts: good.parts.map((p) => (p.part_id === 'top' ? { ...p, faces: 30_000 } : p)),
+    };
+    const err = await check(bad).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe('PART_CHECKS_FAILED');
+    expect((err as ApiError).details).toEqual({ finding_ids: ['G-09:table_1:top'] });
   });
 
   it('benchmark: furniture_model_edit with the stored "add drawer" proposal reaches awaiting_approval', async () => {

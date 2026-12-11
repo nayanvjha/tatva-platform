@@ -1071,6 +1071,12 @@ export const AiLimitsSetting = z.partialRecord(
       count: z.number().int().min(0),
       period_days: z.number().int().min(1).max(366),
       warn_at: z.number().int().min(0).default(2),
+      /**
+       * AHS-P02.8 (`ai.limits.part_model.repairs`): automatic repairs per person turn. Read for
+       * `part_model` only; absent means 2, and code never allows more than 2. 0 turns the repair
+       * loop off on its own.
+       */
+      repairs: z.number().int().min(0).max(2).optional(),
     })
     .strict(),
 );

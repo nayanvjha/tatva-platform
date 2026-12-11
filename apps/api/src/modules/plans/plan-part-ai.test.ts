@@ -8,12 +8,19 @@ import {
 } from '@tatva/contracts';
 import { applyPlanCommands, createBlankPlan } from '@tatva/design';
 import { describe, expect, it } from 'vitest';
+import { partChecks } from '@tatva/design';
 import {
+  checkedAnswer,
   PART_PROPOSAL_TTL_MS,
   PART_PROPOSAL_UNAVAILABLE,
   partModelSaid,
   partModelUserText,
   partProposalResult,
+  proposeWithRepairs,
+  repairCap,
+  type RepairDeps,
+  type RepairEvent,
+  type RepairStop,
 } from './plan-part-ai';
 
 /**
@@ -260,5 +267,246 @@ describe('part proposals (AHS-P02.7 part B)', () => {
     expect(text).toMatch(/^Piece: table_1\nName: Table\nParts: table\nPart ids: /);
     expect(text.endsWith('<<<\nMake it 500 mm tall\n>>>')).toBe(true);
     expect(partModelSaid('call me on 9876543210')).not.toContain('9876543210');
+  });
+});
+
+describe('AHS-P02.8 part checks and the repair loop (doc 20 section 7)', () => {
+  const said = 'Make the table 1500 mm wide and 600 mm tall';
+  // Tatva AI swapped the two lengths: a 1500 mm height is refused by the part rules (PS-03).
+  const swapped = step([
+    edit([
+      { param: 'overall_width', value: mm(600, '600 mm') },
+      { param: 'table_height', value: mm(1500, '1500 mm') },
+    ]),
+  ]);
+  const right = step([
+    edit([
+      { param: 'overall_width', value: mm(1500, '1500 mm') },
+      { param: 'table_height', value: mm(600, '600 mm') },
+    ]),
+  ]);
+  const ctx = {
+    planId: PLAN,
+    baseVersion: 3,
+    objectId: 'table_1',
+    plan: planWithTable(true),
+    said,
+    now: NOW,
+  };
+  const RUN2 = '4f8e8a4e-2b1c-4d8e-9a57-0f6c2d1b7e11';
+  const RUN3 = '5f8e8a4e-2b1c-4d8e-9a57-0f6c2d1b7e12';
+
+  /** Planted repair answers, each through the real copy step, hook and parse. */
+  function harness(answers: unknown[], gates: (RepairStop | null)[] = [], cap = 2) {
+    const calls: { attempt: number; hint: string }[] = [];
+    const events: RepairEvent[] = [];
+    const runs = [RUN2, RUN3, RUN, RUN2];
+    const deps: RepairDeps = {
+      cap,
+      gate: () => Promise.resolve(gates.shift() ?? null),
+      call: (attempt, hint) => {
+        calls.push({ attempt, hint });
+        return Promise.resolve({
+          runId: runs[calls.length - 1]!,
+          step: checked(answers.shift(), said),
+        });
+      },
+      event: (e) => {
+        events.push(e);
+        return Promise.resolve();
+      },
+    };
+    return { deps, calls, events };
+  }
+  const first = () => ({ runId: RUN, step: checked(swapped, said) });
+
+  it('fixed on repair 1: one call with finding ids and rule text, then a checked proposal', async () => {
+    const h = harness([right]);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(PartProposalResult.parse(out.result)).toEqual(out.result);
+    expect(out).toMatchObject({ runId: RUN2, repairs: 1, stop: null });
+    expect(out.result).toMatchObject({ kind: 'proposal', repairs: 1 });
+    if (out.result.kind !== 'proposal') return;
+    expect(out.result.proposal.proposal_id).toBe(RUN2);
+    expect(out.result.proposal.spec.params).toMatchObject({
+      overall_width: 1500,
+      table_height: 600,
+    });
+    // Layers 1 and 3 ran on a copy; layer 2 waits for the preview.
+    expect(out.result.checks).toMatchObject({ status: 'incomplete', pieces: [{ layers: [1, 3] }] });
+    expect(h.calls).toHaveLength(1);
+    expect(h.calls[0]!.hint).toMatch(/^Repair 1 of 2\. /);
+    expect(h.calls[0]!.hint).toContain(
+      '- [PS-03:table_1:-] PS-03, a parameter is outside the family range',
+    );
+    expect(h.events).toEqual([
+      {
+        attempt: 1,
+        failure_class: 'spec',
+        finding_ids: ['PS-03:table_1:-'],
+        outcome: 'ok',
+        repair_run_id: RUN2,
+        stop: null,
+      },
+    ]);
+  });
+
+  it('fixed on repair 2', async () => {
+    const h = harness([swapped, right]);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(out).toMatchObject({
+      runId: RUN3,
+      repairs: 2,
+      stop: null,
+      result: { kind: 'proposal' },
+    });
+    expect(h.calls.map((c) => c.attempt)).toEqual([1, 2]);
+    expect(h.calls[1]!.hint).toMatch(/^Repair 2 of 2\. /);
+  });
+
+  it('still failing after two repairs stops with the findings, never a third call', async () => {
+    // Tatva AI keeps answering with the same refused change (and would go on if asked).
+    const h = harness([swapped, swapped, swapped, swapped]);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(h.calls).toHaveLength(2);
+    expect(out).toMatchObject({ repairs: 2, stop: 'cap' });
+    expect(out.result).toMatchObject({
+      kind: 'question',
+      reason: 'checks_failed',
+      rule: 'PS-03',
+      repairs: 2,
+      findings: [expect.objectContaining({ id: 'PS-03:table_1:-', layer: 1 })],
+    });
+    expect(PartProposalResult.parse(out.result)).toEqual(out.result);
+    expect(h.events.at(-1)).toMatchObject({ outcome: 'stopped', stop: 'cap', attempt: 2 });
+  });
+
+  it('the cap never goes above two, even when the setting says more; 0 turns repair off', async () => {
+    expect([repairCap(undefined), repairCap(5), repairCap(1), repairCap(0), repairCap(-1)]).toEqual(
+      [2, 2, 1, 0, 0],
+    );
+    const h = harness([swapped, swapped, swapped], [], 9);
+    await proposeWithRepairs(first(), ctx, h.deps);
+    expect(h.calls).toHaveLength(2);
+    // Off: the first answer as before AHS-P02.8 (the value is asked about).
+    const off = harness([right], [], 0);
+    const out = await proposeWithRepairs(first(), ctx, off.deps);
+    expect(off.calls).toHaveLength(0);
+    expect(out.result).toMatchObject({ kind: 'question', reason: 'validation_failed', repairs: 0 });
+  });
+
+  it('budget exhausted stops before calling', async () => {
+    const h = harness([right], ['budget']);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(h.calls).toHaveLength(0);
+    expect(out).toMatchObject({ repairs: 0, stop: 'budget', runId: RUN });
+    expect(out.result).toMatchObject({ kind: 'question', reason: 'checks_failed' });
+    expect(h.events).toEqual([expect.objectContaining({ outcome: 'stopped', stop: 'budget' })]);
+  });
+
+  it('the kill switch stops the loop between steps', async () => {
+    const h = harness([swapped, right], [null, 'kill_switch']);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(h.calls).toHaveLength(1);
+    expect(out).toMatchObject({ repairs: 1, stop: 'kill_switch', runId: RUN2 });
+    expect(out.result).toMatchObject({ kind: 'question', reason: 'checks_failed' });
+  });
+
+  it('a repair call refused before any model call stops without counting a repair', async () => {
+    const h = harness([]);
+    h.deps.call = () => Promise.resolve('paused' as const);
+    const out = await proposeWithRepairs(first(), ctx, h.deps);
+    expect(out).toMatchObject({ repairs: 0, stop: 'paused' });
+  });
+
+  it('a geometry-class failure is never sent to Claude', async () => {
+    const h = harness([right]);
+    const plant: typeof partChecks = (input) => {
+      const r = partChecks(input);
+      return {
+        ...r,
+        status: 'fail',
+        findings: [
+          ...r.findings,
+          {
+            id: 'G-06:table_1:leg_fl:leg_fr',
+            rule_id: 'G-06',
+            layer: 2,
+            severity: 'error',
+            object_id: 'table_1',
+            part_id: 'leg_fl',
+            other_part_id: 'leg_fr',
+            measured: 5_000,
+            allowed: 1,
+            unit: 'mm3',
+            basis: 'geometric',
+            source: null,
+            message: 'leg_fl and leg_fr overlap',
+          },
+        ],
+      };
+    };
+    const out = await proposeWithRepairs({ runId: RUN, step: checked(right, said) }, ctx, {
+      ...h.deps,
+      check: plant,
+    });
+    expect(h.calls).toHaveLength(0);
+    expect(out.geometry.map((f) => f.rule_id)).toEqual(['G-06']);
+    expect(out.result).toMatchObject({ kind: 'proposal', checks: { status: 'fail' } });
+  });
+
+  it('a new plan error is repaired with rule ids and numbers only (no label, no path)', async () => {
+    const h = harness([right]);
+    let n = 0;
+    const plant: typeof partChecks = (input) => {
+      const r = partChecks(input);
+      if (n++ > 0) return r;
+      return {
+        ...r,
+        status: 'fail',
+        findings: [
+          ...r.findings,
+          {
+            id: 'PL-GEO-09:table_1',
+            rule_id: 'PL-GEO-09',
+            layer: 3,
+            severity: 'error',
+            object_id: 'table_1',
+            part_id: null,
+            other_part_id: null,
+            measured: 120,
+            allowed: 0,
+            unit: 'mm',
+            basis: 'geometric',
+            source: 'packages/design/src/plan/validate.ts',
+            message: "Table crosses the wall of Ravi's bedroom",
+          },
+        ],
+      };
+    };
+    const out = await proposeWithRepairs({ runId: RUN, step: checked(right, said) }, ctx, {
+      ...h.deps,
+      check: plant,
+    });
+    expect(h.calls).toHaveLength(1);
+    expect(h.calls[0]!.hint).toContain(
+      '- [PL-GEO-09:table_1] PL-GEO-09, a plan rule on this piece (measured 120 mm, allowed 0)',
+    );
+    expect(h.calls[0]!.hint).not.toMatch(/Ravi|bedroom|packages\//);
+    expect(out).toMatchObject({ repairs: 1, result: { kind: 'proposal' } });
+    expect(h.events[0]).toMatchObject({
+      failure_class: 'plan',
+      finding_ids: ['PL-GEO-09:table_1'],
+    });
+  });
+
+  it('checkedAnswer keeps a placement route and a question as they are, with nothing to repair', async () => {
+    const r = await checkedAnswer({
+      ...ctx,
+      runId: RUN,
+      step: checked(step([], { route: 'placement' }), 'move the table'),
+      said: 'move the table',
+    });
+    expect(r).toMatchObject({ repair: null, result: { kind: 'route' } });
   });
 });

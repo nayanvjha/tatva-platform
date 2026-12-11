@@ -2,6 +2,16 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P02.8, part checks, repair loop and validation records; version bump at merge)
+
+- Additive, behind `features.part_model`. Route `POST /plans/{id}/parts/checks` (`PartChecksRequest` `{ version, object_ids }`, 1 to 20 pieces, strict; 200 `PartCheckReport`): the part checks of doc 20 layers 1 to 3, synchronous, any reader of the version, no Tatva AI call and nothing written. Layer 2 reads the inspection of a built preview of the same spec on the server, never from the body.
+- `PartCheckReport` is redefined (it had no route and no stored rows): `{ status, checks_version, pieces[], findings[] }`, with `status` `pass`, `fail` or `incomplete` (no built preview yet). New `PartFinding` `{ id, rule_id, layer, severity, object_id, part_id, other_part_id, measured, allowed, unit, basis, source, message }`. `PartCheckFinding` (the compiler's) is unchanged.
+- `PartProposalResult`: a proposal gains optional `checks` (its report on a copy of the plan) and `repairs` (0 to 2); a question gains optional `findings` and `repairs`, and the reason `checks_failed` (the checks still failed after the automatic repairs). Older stored answers still parse.
+- `ApplyPartCommandsResult.validation_record_ids` is now filled by approve (one `validation_records` row per method, at most four); a person's own apply still answers an empty list.
+- Error `PART_CHECKS_FAILED` (409): approve refused because a built preview of the proposal's spec failed a layer 2 part check; `details.finding_ids` lists the finding ids only. Nothing is applied and no record is written. With no preview built, approve proceeds and the inspection record says `incomplete`.
+- `AiLimitsSetting` entries gain optional `repairs` (0 to 2), read for `part_model` only (`ai.limits.part_model.repairs`, absent means 2).
+- `PART_CHECK_METHODS` and `PART_CHECK_METHOD_IDS`: the four draft methods of seed 128 with their versions and 42/05 layers.
+
 ## Unreleased (12 December 2026, AHS-P02.9, geometry job lifecycle, timeouts and switches; version bump at merge)
 
 - Additive, behind `features.part_model`. No new route. `GeometryJob` gains `simplified` (boolean): true when the pure TypeScript `ts-box` executor built the preview because `geometry.executor_enabled` is off; the app labels it "Simplified 3D".

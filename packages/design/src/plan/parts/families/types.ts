@@ -20,6 +20,20 @@ export interface ParamDrive {
 }
 
 /**
+ * AHS-P02.8 (doc 20 G-06, G-07): a pair of parts the family declares as meeting. `a` and `b` are
+ * regular expressions over part ids; every pair of distinct parts matching them is declared.
+ * `contact`: the two parts must share a face (gap at most the G-07 tolerance, with area);
+ * `load_path` makes a missing contact an error instead of a warning. `joint`: the two parts may
+ * intersect (a dowel in a hole), so G-06 skips them.
+ */
+export interface PartJoin {
+  a: string;
+  b: string;
+  kind: 'contact' | 'joint';
+  load_path?: boolean;
+}
+
+/**
  * A parametric family generator (doc 21 section 2): params in, parts out, written by code only.
  * `version` (`table@1`) is stored as `family_version`; a new version is a new generator, and a
  * stored spec keeps the version that wrote it until an `upgrade: true` edit.
@@ -56,4 +70,9 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
    * refused (`part.no_driving_param`), so there is no free per-part geometry edit. Absent: none.
    */
   drives?: Readonly<Record<string, readonly ParamDrive[]>>;
+  /**
+   * AHS-P02.8: the contacts and joints the family declares (G-06, G-07). Absent: none declared,
+   * so G-07 has nothing to check and every overlap is unintended.
+   */
+  joins?: readonly PartJoin[];
 }

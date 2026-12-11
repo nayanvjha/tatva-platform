@@ -114,6 +114,8 @@ export * from './parts/families/types';
 export * from './parts/preserve';
 export * from './parts/spec-hash';
 export * from './parts/compile';
+export * from './parts/checks';
+export * from './parts/contacts';
 export * from './parts/cabinet';
 export * from './parts/name-map';
 export * from './parts/glb-guard';
