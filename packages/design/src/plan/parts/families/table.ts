@@ -1,7 +1,8 @@
 import type { PartCheckFinding, PartSpecParams, PartSpecPart } from '@tatva/contracts';
 import { furnitureRule } from '../../../furniture-spec';
 import { finding } from '../errors';
-import type { FamilyGenerator, ParamDrive } from './types';
+import { noFrontSwing } from './params';
+import type { FamilyGenerator, ParamDef, ParamDrive } from './types';
 
 /**
  * `table@1`: the reference table family (AHS-P02.5 test vehicle; AHS-P04.1 extends it to the full
@@ -235,6 +236,48 @@ const TABLE_DRIVES: Readonly<Record<string, readonly ParamDrive[]>> = {
   drawer_wall: [],
 };
 
+const DIN = furnitureRule('dining_table', 'table_height')!;
+const proto = (k: string, def: number | null, note: string): ParamDef => ({
+  key: k,
+  unit: 'mm',
+  min: TABLE_RANGES[k]![0],
+  max: TABLE_RANGES[k]![1],
+  default: def,
+  basis: 'TBS',
+  source: `AHS research prototype ir/compile.py validity range (Tatva estimate); doc 21 section 3.1: ${note}`,
+  label: 'estimate',
+});
+
+/**
+ * AHS-P04.1: `table@1`'s params with their basis (doc 21 section 3.1). The refusal ranges stay the
+ * prototype's, as `table@1` has used them since AHS-P02.5 (stored specs keep regenerating the same
+ * way); doc 21's own TBS figures are recorded in `source`. Only `table_height` is sourced
+ * (`FUR-DIN-01`); it warns, because a coffee or side table is lower than a dining table.
+ */
+export const TABLE_PARAMS: readonly ParamDef[] = [
+  proto('overall_width', null, 'width_mm 300 to 3,000, no default (TBS)'),
+  proto('overall_depth', null, 'depth_mm 300 to 3,000, no default (TBS)'),
+  {
+    key: 'table_height',
+    unit: 'mm',
+    min: TABLE_RANGES.table_height![0],
+    max: TABLE_RANGES.table_height![1],
+    default: null,
+    advised: { min: DIN.min, max: DIN.max, rule: DIN.id },
+    basis: 'S',
+    source: `${DIN.id}: ${DIN.source}`,
+    label: 'sourced',
+  },
+  proto('top_thickness', 25, 'top_mm 18 to 60, default 25 (TBS)'),
+  proto('leg_section', 50, 'leg_section_mm 30 to 120, default 50 (TBS)'),
+  proto('leg_centre_offset', 50, 'leg_inset_mm 0 to 200, default 50 (TBS)'),
+  proto('corner_radius', 0, 'edge_profile square, bevel or round, visual only'),
+  proto('drawer_width', null, 'drawer, no doc 21 row (TBS)'),
+  proto('drawer_depth', null, 'drawer, no doc 21 row (TBS)'),
+  proto('drawer_height', null, 'drawer, no doc 21 row (TBS)'),
+  proto('drawer_wall', null, 'drawer, no doc 21 row (TBS)'),
+];
+
 export const tableFamily: FamilyGenerator<TableParams> = {
   family: 'table',
   version: 'table@1',
@@ -242,6 +285,9 @@ export const tableFamily: FamilyGenerator<TableParams> = {
   resolve,
   parts,
   drives: TABLE_DRIVES,
+  params: TABLE_PARAMS,
+  // AHS-P04.1: a table has no doors; chair pull-back is not sourced, so nothing is added.
+  frontSwing: () => noFrontSwing('doc 21 section 8: chair pull-back to be sourced'),
   // AHS-P02.8: each leg carries the top (a load path); the drawer hangs under the top.
   joins: [
     { a: '^leg_(bl|br|fl|fr)$', b: '^top$', kind: 'contact', load_path: true },

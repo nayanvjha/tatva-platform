@@ -487,6 +487,9 @@ const Change = z.enum(['grow', 'shrink']);
  * (`PlanStatedLength`), so code converts it and checks the quote; an unquoted length goes to the
  * proposal's `missing` list. AHS-P04.4 adds `overall_height`, `shelf_pitch` and
  * `board_thickness`; counts (`shelves`, `drawers`) are not lengths and are never proposed.
+ * AHS-P04.1 adds `return_length` (desk) and the chair's `seat_height`, `seat_depth`,
+ * `seat_width`, `back_height` and `seat_thickness`; word params (`pedestal`, `return_side`,
+ * `cable_cutout`) are not lengths either and are never proposed.
  */
 export const PartParamName = z.enum([
   'overall_width',
@@ -503,6 +506,12 @@ export const PartParamName = z.enum([
   'overall_height',
   'shelf_pitch',
   'board_thickness',
+  'return_length',
+  'seat_height',
+  'seat_depth',
+  'seat_width',
+  'back_height',
+  'seat_thickness',
 ]);
 export type PartParamName = z.infer<typeof PartParamName>;
 export const PART_PROPOSAL_MAX_CHANGES = 12;

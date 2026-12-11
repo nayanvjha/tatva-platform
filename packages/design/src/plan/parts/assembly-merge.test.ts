@@ -12,6 +12,7 @@ import { furnitureFootprint } from '../furniture/clearance';
 import { parseGlb } from '../glb-merge';
 import { planWithTable } from './__fixtures__/plan-with-table';
 import { ASSEMBLY_REASON, type PlanGlbAssembly } from './assembly-merge';
+import { buildPartSpec } from './commands';
 import { compilePart } from './compile';
 import { createTsBoxExecutor } from './executors';
 import { decodeNameMap, engineName } from './name-map';
@@ -114,6 +115,19 @@ const DESK = specOf('desk', [
   part('return_leg', 'leg', [0, 1070, 0], [400, 30, 710]),
 ]);
 
+/**
+ * AHS-P04.1: the same chirality from the `desk@1` generator: a 1400 x 700 top, a 400 mm return on
+ * the left reaching forward and a right pedestal with two drawers (doc 19 RT-2 to RT-4).
+ */
+const GEN_DESK = buildPartSpec('desk', {
+  overall_width: 1400,
+  overall_depth: 700,
+  return_length: 400,
+  return_side: 'left',
+  pedestal: 'right',
+  drawers: 2,
+}).spec;
+
 /** RT-1: one 1234 x 679 x 42 box. */
 const SLAB = specOf('table', [part('top', 'top', [0, 0, 0], [1234, 679, 42])]);
 
@@ -180,7 +194,7 @@ async function build(spec: PartSpec): Promise<{ glb: Uint8Array; expected: Recor
 
 const built = new Map<PartSpec, { glb: Uint8Array; expected: Record<string, Box> }>();
 beforeAll(async () => {
-  for (const s of [DESK, SLAB, DRAWERS, THIRTY]) built.set(s, await build(s));
+  for (const s of [DESK, GEN_DESK, SLAB, DRAWERS, THIRTY]) built.set(s, await build(s));
 });
 
 const assemblyOf = async (spec: PartSpec, over: Partial<PlanGlbAssembly> = {}) => ({
@@ -377,54 +391,59 @@ describe('AHS-P03.4 round trips (doc 19 section 4)', () => {
 
   // RT-2 (rotation 0), RT-3 (90) and RT-4 (270, elevation 450): every part's centre lands where the
   // plan's own rotatePoint puts it, so a mirror in x or y, or a turn the wrong way, fails.
-  for (const [rt, rot, elev] of [
-    ['RT-2', 0, 0],
-    ['RT-3', 90, 0],
-    ['RT-4', 270, 450],
+  // AHS-P04.1 runs the same checks on the generated `desk@1` (left return, right pedestal).
+  for (const [label, DESK_SPEC] of [
+    ['the chiral desk', DESK],
+    ['desk@1 with a left return and a right pedestal', GEN_DESK],
   ] as const)
-    it(`${rt}: the chiral desk at rotation ${rot}, elevation ${elev}, keeps its handedness`, async () => {
-      const f = piece('desk_1', DESK, { x: 2500, y: 2000, rot, elev, level: LEVEL });
-      const nodes = partNodes(
-        planToGlb(roomWith(f), new Map(), new Map([[f.id, await assemblyOf(DESK)]])).glb,
-      );
-      const exp = built.get(DESK)!.expected;
-      for (const n of nodes) {
-        const [lo, hi] = exp[n.extras.tatva_part as string]!;
-        const want = expectedWorld(
-          f,
-          lo.map((v, a) => (v + hi[a]!) / 2),
+    for (const [rt, rot, elev] of [
+      ['RT-2', 0, 0],
+      ['RT-3', 90, 0],
+      ['RT-4', 270, 450],
+    ] as const)
+      it(`${rt}: ${label} at rotation ${rot}, elevation ${elev}, keeps its handedness`, async () => {
+        const f = piece('desk_1', DESK_SPEC, { x: 2500, y: 2000, rot, elev, level: LEVEL });
+        const nodes = partNodes(
+          planToGlb(roomWith(f), new Map(), new Map([[f.id, await assemblyOf(DESK_SPEC)]])).glb,
         );
-        centroid(n).forEach((v, a) => expect(Math.abs(v - want[a]!)).toBeLessThan(1e-6));
-      }
-      const ret = centroid(nodes.find((n) => n.extras.tatva_part === 'return_top')!);
-      const cx = f.x_mm / 1000;
-      const cz = f.y_mm / 1000;
-      if (rot === 0) {
-        // Viewed from +glTF Y: west (smaller x) and south (larger z, the plan's front) of centre.
-        expect(ret[0]!).toBeLessThan(cx);
-        expect(ret[2]!).toBeGreaterThan(cz);
-      }
-      if (rot === 90) {
-        // A clockwise quarter turn on the sheet moves the front-left return to the back-left.
-        expect(ret[0]!).toBeLessThan(cx);
-        expect(ret[2]!).toBeLessThan(cz);
-        // RT-3: the GLB footprint equals furnitureFootprint within 0.001 mm.
-        const fp = furnitureFootprint(f);
-        const b = bboxOf(nodes);
-        const xs = fp.map((p) => p.x / 1000);
-        const zs = fp.map((p) => p.y / 1000);
-        expect(Math.abs(b.lo[0]! - Math.min(...xs))).toBeLessThan(1e-6);
-        expect(Math.abs(b.hi[0]! - Math.max(...xs))).toBeLessThan(1e-6);
-        expect(Math.abs(b.lo[2]! - Math.min(...zs))).toBeLessThan(1e-6);
-        expect(Math.abs(b.hi[2]! - Math.max(...zs))).toBeLessThan(1e-6);
-      }
-      if (rot === 270) {
-        expect(ret[0]!).toBeGreaterThan(cx);
-        expect(ret[2]!).toBeGreaterThan(cz);
-        // RT-4: the bottom sits at 0.45 m.
-        expect(Math.abs(bboxOf(nodes).lo[1]! - 0.45)).toBeLessThan(1e-7);
-      }
-    });
+        const exp = built.get(DESK_SPEC)!.expected;
+        for (const n of nodes) {
+          const [lo, hi] = exp[n.extras.tatva_part as string]!;
+          const want = expectedWorld(
+            f,
+            lo.map((v, a) => (v + hi[a]!) / 2),
+          );
+          centroid(n).forEach((v, a) => expect(Math.abs(v - want[a]!)).toBeLessThan(1e-6));
+        }
+        const ret = centroid(nodes.find((n) => n.extras.tatva_part === 'return_top')!);
+        const cx = f.x_mm / 1000;
+        const cz = f.y_mm / 1000;
+        if (rot === 0) {
+          // Viewed from +glTF Y: west (smaller x) and south (larger z, the plan's front) of centre.
+          expect(ret[0]!).toBeLessThan(cx);
+          expect(ret[2]!).toBeGreaterThan(cz);
+        }
+        if (rot === 90) {
+          // A clockwise quarter turn on the sheet moves the front-left return to the back-left.
+          expect(ret[0]!).toBeLessThan(cx);
+          expect(ret[2]!).toBeLessThan(cz);
+          // RT-3: the GLB footprint equals furnitureFootprint within 0.001 mm.
+          const fp = furnitureFootprint(f);
+          const b = bboxOf(nodes);
+          const xs = fp.map((p) => p.x / 1000);
+          const zs = fp.map((p) => p.y / 1000);
+          expect(Math.abs(b.lo[0]! - Math.min(...xs))).toBeLessThan(1e-6);
+          expect(Math.abs(b.hi[0]! - Math.max(...xs))).toBeLessThan(1e-6);
+          expect(Math.abs(b.lo[2]! - Math.min(...zs))).toBeLessThan(1e-6);
+          expect(Math.abs(b.hi[2]! - Math.max(...zs))).toBeLessThan(1e-6);
+        }
+        if (rot === 270) {
+          expect(ret[0]!).toBeGreaterThan(cx);
+          expect(ret[2]!).toBeGreaterThan(cz);
+          // RT-4: the bottom sits at 0.45 m.
+          expect(Math.abs(bboxOf(nodes).lo[1]! - 0.45)).toBeLessThan(1e-7);
+        }
+      });
 
   it('RT-5: a drawer front proud by 18 mm gives envelope depth 598 and merge scale 1', async () => {
     expect(DRAWERS.envelope).toEqual([600, 598, 720]);

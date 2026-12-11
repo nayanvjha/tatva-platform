@@ -15,6 +15,14 @@ export function hingesFor(shutterHeight: number): number {
   return shutterHeight <= 900 ? 2 : shutterHeight <= 1_600 ? 3 : 4;
 }
 
+/**
+ * The drawer channel length for a carcass `D` mm deep (A, Tatva assumption): the next 50 mm step
+ * at least 50 mm short of the depth. AHS-P04.1 reuses it for a desk drawer's box and front swing.
+ */
+export function drawerRunnerLengthMm(D: number): number {
+  return Math.floor((D - 50) / 50) * 50;
+}
+
 export function cabinetHardware(runs: readonly PlanCabinetRun[]): CabinetHardwareLine[] {
   const lines = new Map<string, CabinetHardwareLine>();
   const add = (item: CabinetHardwareLine['item'], description: string, quantity: number) => {
@@ -37,7 +45,7 @@ export function cabinetHardware(runs: readonly PlanCabinetRun[]): CabinetHardwar
       for (const f of moduleFronts(m.kind, m.width_mm, H)) {
         add('handle', 'Handle', f.n);
         if (f.name === 'Drawer front') {
-          const len = Math.floor((D - 50) / 50) * 50;
+          const len = drawerRunnerLengthMm(D);
           add(
             'drawer_channel',
             `${soft ? 'Soft-close' : 'Ball-bearing'} drawer channel pair, ${len} mm`,

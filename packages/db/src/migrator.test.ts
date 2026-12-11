@@ -3868,7 +3868,7 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     expect(row!.system).toContain('never add, change or round a number');
   });
 
-  it('AHS-P02.7 (0130, seed 120) and AHS-P04.4 (seed 127): part_model off on the fake route, inactive p1 as seeded and p2 equal to the contract', async () => {
+  it('AHS-P02.7 (0130, seed 120), AHS-P04.4 (seed 127) and AHS-P04.1 (seed 132): part_model off on the fake route, inactive p1 and p2 as seeded and p3 equal to the contract', async () => {
     const [caps] = await temp.sql<{ value: Record<string, unknown> }[]>`
       SELECT value FROM settings WHERE key = 'ai.capabilities'`;
     expect(caps!.value.part_model).toBe(false);
@@ -3891,8 +3891,17 @@ describe('DS-042 Studio AI capabilities (migration 0042, seed 034, D-DS-200 to D
     const [p2] = await temp.sql<{ schema: unknown; active: boolean; system: string }[]>`
       SELECT schema, active, system FROM ai_prompts WHERE capability = 'part_model' AND version = 'p2'`;
     expect(p2!.active).toBe(false);
-    expect(p2!.schema).toEqual(PART_MODEL_STEP_JSON_SCHEMA);
+    // AHS-P04.1: p2 stays as seed 127 wrote it; p3 (seed 132) is the contract.
+    const seeded127 = /'(\{"\$schema"[^']*)'/.exec(
+      readFileSync(join(__dirname, '..', 'seeds', '127_part_model_p2.sql'), 'utf8'),
+    )![1]!;
+    expect(p2!.schema).toEqual(JSON.parse(seeded127));
     expect(p2!.system).toBe(row!.system);
+    const [p3] = await temp.sql<{ schema: unknown; active: boolean; system: string }[]>`
+      SELECT schema, active, system FROM ai_prompts WHERE capability = 'part_model' AND version = 'p3'`;
+    expect(p3!.active).toBe(false);
+    expect(p3!.schema).toEqual(PART_MODEL_STEP_JSON_SCHEMA);
+    expect(p3!.system).toBe(row!.system);
   });
 
   it('AI3-09 (0106, seed 106): furniture specs, the furniture_spec switch off and an inactive p1', async () => {
