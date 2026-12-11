@@ -317,6 +317,52 @@ describe('AHS-P04.2 RT-9: cabinet panels measured on the built geometry', () => 
   });
 });
 
+describe('AHS-P04.3 RT-9: wardrobe sections measured on the built geometry', () => {
+  // The same RT-9 measure on the wardrobe layer's panels (`wardrobe_run`, visual off): every
+  // inside, hinged and sliding, with a loft, so re-placed shelves and track-moved shutters keep
+  // their cut-list area. The rail cylinder is compiled in the golden program above.
+  const cases = (['hinged', 'sliding'] as const).flatMap((shutter) =>
+    (['long_hanging', 'double_hanging', 'shelves', 'drawers'] as const).map(
+      (inside) => [`${shutter} ${inside} with a loft`, shutter, inside] as const,
+    ),
+  );
+  it.each(cases)('%s', async (_name, shutter, inside) => {
+    const run = {
+      family: 'wardrobe' as const,
+      shutter,
+      id: 'rt9',
+      level_id: BENCHMARK_HOME.levels[0]!.id,
+      wall_id: 'no-wall',
+      side: 'left' as const,
+      tier: 'base' as const,
+      start_mm: 0,
+      length_mm: 800,
+      modules: [{ id: 'm1', kind: 'wardrobe' as const, width_mm: 800, inside, loft_mm: 450 }],
+      carcass: 'bwp_ply' as const,
+      board_mm: 18,
+      shutter_finish: null,
+      hardware: 'standard' as const,
+    };
+    const scene = PlanScene.parse({ ...BENCHMARK_HOME, cabinet_runs: [run] });
+    const c = compilePart(
+      { kind: 'wardrobe_run', scene, run_id: 'rt9', visual: false },
+      'manifold',
+    );
+    expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+    const r = await executor.evaluate({ ...c.job!, limits: { ...c.job!.limits, wall_ms: 15_000 } });
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    const area = moduleParts(run, run.modules[0]!).reduce(
+      (t, p) => t + p.length_mm * p.width_mm * p.quantity,
+      0,
+    );
+    const measured = r.inspection!.parts.reduce((t, p) => {
+      const thick = Math.min(...[0, 1, 2].map((i) => p.bbox_mm[1][i]! - p.bbox_mm[0][i]!));
+      return t + p.volume_mm3 / thick;
+    }, 0);
+    expect(Math.abs(measured - area) / area).toBeLessThan(1e-4);
+  });
+});
+
 describe('limits', () => {
   it('runs the 100-cut plate inside the default limits', async () => {
     const r = await executor.evaluate(
