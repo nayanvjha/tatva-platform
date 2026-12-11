@@ -331,6 +331,17 @@ export const GeomEvalData = z
 export type GeomEvalData = z.infer<typeof GeomEvalData>;
 
 /**
+ * AHS-P02.9: two maintenance jobs for geometry previews, on the existing `maintenance` queue (no
+ * payload). `geom-reaper` ends `geometry_jobs` rows a dead or stuck worker left behind (a running
+ * row past twice its timeout fails `TIMED_OUT`). `geom-cache-sweep` keeps the table and the bucket
+ * small: failed and cancelled rows older than 180 days go, and a preview file no row has asked
+ * for in 30 days is marked deleted and its object removed (both estimates, AHS research doc 26
+ * section 8); a later request rebuilds it from the spec.
+ */
+export const GEOM_REAPER_JOB = 'geom-reaper';
+export const GEOM_CACHE_SWEEP_JOB = 'geom-cache-sweep';
+
+/**
  * The content address of one built preview (doc 19 section 8, doc 25 section 5): the spec hash
  * already covers the family, compiler and finish table versions; the executor id and version are
  * added so an engine upgrade never serves stale geometry.

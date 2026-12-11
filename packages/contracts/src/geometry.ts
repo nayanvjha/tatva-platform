@@ -47,6 +47,21 @@ export const GeometryEvalSetting = z
 export type GeometryEvalSetting = z.infer<typeof GeometryEvalSetting>;
 export const DEFAULT_GEOMETRY_EVAL: GeometryEvalSetting = { concurrency: 2 };
 
+/**
+ * AHS-P02.9 (seed 129): `geometry.executor_enabled`. True builds previews with the recorded engine
+ * (Manifold in the sandboxed child, D-AHS-02); false or absent builds them with the pure TypeScript
+ * `ts-box` executor, which the app labels "Simplified 3D" (doc 19 section 9), and the child is never
+ * started. False in every seed; staff turn it on. A plain boolean, as `ai.kill_switch`.
+ */
+export const GeometryExecutorEnabledSetting = z.boolean();
+export type GeometryExecutorEnabledSetting = z.infer<typeof GeometryExecutorEnabledSetting>;
+
+/**
+ * AHS-P02.9: the whole `geom-eval` job (read, compile, run, check, store) in milliseconds when
+ * `ai.timeouts_ms.geom_eval` is absent. 10,000 ms is an estimate (AHS research doc 18 section 6).
+ */
+export const DEFAULT_GEOM_EVAL_TIMEOUT_MS = 10_000;
+
 export const MAX_GEOMETRY_PARTS = 120;
 export const MAX_GEOMETRY_CONTACTS = 2_000;
 

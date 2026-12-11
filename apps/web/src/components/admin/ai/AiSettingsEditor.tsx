@@ -5,6 +5,7 @@ import {
   AdminAiSettingsView,
   type AdminAiRouteChange,
   type AiCapability,
+  type AiPauseTarget,
 } from '@tatva/contracts';
 import { useState } from 'react';
 import { z } from 'zod';
@@ -96,7 +97,8 @@ export function AiSettingsEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kill, setKill] = useState(initial.kill_switch);
-  const [paused, setPaused] = useState<AiCapability[]>(initial.paused_capabilities);
+  // AHS-P02.9: the list may also hold `geom_eval` (geometry previews); it is kept on save.
+  const [paused, setPaused] = useState<AiPauseTarget[]>(initial.paused_capabilities);
   const [envelope, setEnvelope] = useState(
     initial.envelope_paise_month === null ? '' : String(initial.envelope_paise_month / 100),
   );

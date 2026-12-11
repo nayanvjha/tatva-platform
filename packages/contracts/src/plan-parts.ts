@@ -140,6 +140,11 @@ export const GeometryJob = z
     error_code: GeometryErrorCode.nullable(),
     /** AHS-P02.7: the Tatva AI proposal this preview shows, or null for the piece's stored spec. */
     proposal_id: z.string().uuid().nullable(),
+    /**
+     * AHS-P02.9: true when the pure TypeScript `ts-box` executor built (or builds) this preview
+     * because `geometry.executor_enabled` is off. The app labels such a preview "Simplified 3D".
+     */
+    simplified: z.boolean(),
   })
   .strict();
 export type GeometryJob = z.infer<typeof GeometryJob>;

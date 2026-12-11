@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  AiEnvelopeSetting,
+  AiKillSwitchSetting,
+  AiPausedCapabilitiesSetting,
   DEFAULT_EXECUTOR_LIMITS,
+  GeometryExecutorEnabledSetting,
   InspectionReport,
   type GeometryErrorCode,
   type GeometryJob,
@@ -8,7 +12,12 @@ import {
   type GeometryJobRequest,
   type GeometryJobStatus,
 } from '@tatva/contracts';
-import { COMPILER_VERSION, MANIFOLD_EXECUTOR_VERSION, specHash } from '@tatva/design';
+import {
+  COMPILER_VERSION,
+  MANIFOLD_EXECUTOR_VERSION,
+  TS_BOX_VERSION,
+  specHash,
+} from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import {
   GEOM_EVAL_JOB,
@@ -22,15 +31,27 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { AI_JOBS, DB, STORAGE } from '../../infra/infra.module';
+import { AiGatewayService } from '../ai/gateway.service';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { SETTING } from '../settings/keys';
 import { planAccess, roleCan } from './plan-access';
 import { previewableProposal, proposalExpired } from './plan-part-proposal-store';
 import { readStoredPlan } from './plan-store';
 import { PlansService } from './plans.service';
 
-/** The executor every preview is built with (D-AHS-02). */
+/** The executor every preview is built with (D-AHS-02) while `geometry.executor_enabled` is on. */
 export const PREVIEW_EXECUTOR = 'manifold' as const;
+/**
+ * AHS-P02.9: the executor while `geometry.executor_enabled` is off or absent: the pure TypeScript
+ * boxes, labelled "Simplified 3D" (`GeometryJob.simplified`); the child process is never started.
+ */
+export const SIMPLIFIED_EXECUTOR = 'ts-box' as const;
+type PreviewExecutor = typeof PREVIEW_EXECUTOR | typeof SIMPLIFIED_EXECUTOR;
+const EXECUTOR_VERSION: Record<PreviewExecutor, string> = {
+  manifold: MANIFOLD_EXECUTOR_VERSION,
+  'ts-box': TS_BOX_VERSION,
+};
 /**
  * A queued or running row older than this is treated as lost (its worker died) and no longer
  * holds the spec: the next request makes a new row. An estimate: the hard kill is 10 s at most
@@ -51,10 +72,11 @@ interface JobRow {
   inspection: unknown;
   error_code: GeometryErrorCode | null;
   run_id: string | null;
+  executor_id: string;
   created_at: Date | string;
 }
 
-const COLS = sql`id, status, spec_hash, glb_file_id, png_file_id, inspection, error_code, run_id, created_at`;
+const COLS = sql`id, status, spec_hash, glb_file_id, png_file_id, inspection, error_code, run_id, executor_id, created_at`;
 /**
  * AHS-P02.7: a proposal's preview row (`run_id` set) belongs to the proposal's author alone, as the
  * proposal does; every other reader of the plan sees only the rows of stored specs.
@@ -84,6 +106,11 @@ const visibleTo = (me: string) => sql`(run_id IS NULL OR requested_by = ${me})`;
  * job carry the run id, and the worker reads the spec from the same run. The same spec-hash
  * dedupe and reuse apply (a proposal that matches a built spec reuses its file). Proposal rows are
  * seen only by their author (`visibleTo`), and the piece's preview link never serves one.
+ *
+ * AHS-P02.9: the executor is Manifold while `geometry.executor_enabled` is on and `ts-box` (a
+ * "Simplified 3D" preview) while it is off or absent; the executor is part of the artefact key, so
+ * the two never answer for each other. A new run is refused while the kill switch, the monthly
+ * envelope or a pause says so (`assertMayRun`); built previews are still answered.
  */
 @Injectable()
 export class PlanGeometryService {
@@ -93,6 +120,7 @@ export class PlanGeometryService {
     private readonly flags: FeatureFlagsService,
     @Inject(STORAGE) private readonly storage: Storage,
     @Inject(AI_JOBS) private readonly jobs: Queue,
+    private readonly gateway: AiGatewayService,
   ) {}
 
   private get db() {
@@ -114,7 +142,56 @@ export class PlanGeometryService {
       inspection: inspection?.success ? inspection.data : null,
       error_code: r.error_code,
       proposal_id: r.run_id,
+      simplified: r.executor_id === SIMPLIFIED_EXECUTOR,
     };
+  }
+
+  /**
+   * AHS-P02.9: the staff controls, read uncached in one query so a change applies to the next
+   * request: the kill switch, the paused list, the monthly envelope and the executor switch. A
+   * missing row is the safe value (not killed, nothing paused, no envelope, executor off).
+   */
+  private async controls() {
+    const keys = [
+      SETTING.aiKillSwitch.key,
+      SETTING.aiPaused.key,
+      SETTING.aiEnvelope.key,
+      SETTING.geometryExecutorEnabled.key,
+    ];
+    const rows = (await this.db.execute(sql`
+      SELECT key, value FROM settings WHERE key IN (${sql.join(
+        keys.map((k) => sql`${k}`),
+        sql`, `,
+      )})`)) as unknown as { key: string; value: unknown }[];
+    const raw = new Map(
+      rows.map((r) => [r.key, typeof r.value === 'string' ? JSON.parse(r.value) : r.value]),
+    );
+    const read = <T>(key: string, schema: { parse: (v: unknown) => T }): T | undefined =>
+      raw.has(key) ? schema.parse(raw.get(key)) : undefined;
+    return {
+      kill: read(SETTING.aiKillSwitch.key, AiKillSwitchSetting) ?? false,
+      paused: read(SETTING.aiPaused.key, AiPausedCapabilitiesSetting) ?? [],
+      envelope: read(SETTING.aiEnvelope.key, AiEnvelopeSetting),
+      executor: read(SETTING.geometryExecutorEnabled.key, GeometryExecutorEnabledSetting)
+        ? PREVIEW_EXECUTOR
+        : SIMPLIFIED_EXECUTOR,
+    };
+  }
+
+  /**
+   * AHS-P02.9: a new run is refused (503 `AI_DISABLED`) while the kill switch is on or the monthly
+   * envelope is reached (`paused`, as every Tatva AI route), while `geom_eval` is paused, and, for
+   * a Tatva AI proposal's preview, while `part_model` is paused (`capability_paused`). A preview
+   * that is already built is still answered: nothing new runs.
+   */
+  private async assertMayRun(
+    c: Awaited<ReturnType<PlanGeometryService['controls']>>,
+    runId: string | null,
+  ) {
+    if (c.kill || (await this.gateway.envelopeReached(c.envelope)))
+      throw new ApiError('AI_DISABLED', { reason: 'paused' });
+    if (c.paused.includes('geom_eval') || (runId !== null && c.paused.includes('part_model')))
+      throw new ApiError('AI_DISABLED', { reason: 'capability_paused' });
   }
 
   /** The stored part spec of one piece at one version, after the version access rule. */
@@ -144,6 +221,9 @@ export class PlanGeometryService {
   ): Promise<{ status: 200 | 202; body: GeometryJob }> {
     await this.on();
     const me = actor.userId;
+    const controls = await this.controls();
+    const executor = controls.executor;
+    const executorVersion = EXECUTOR_VERSION[executor];
     const out = await this.db.transaction(async (tx) => {
       const { plan, role } = await planAccess(tx, me, planId, 'read', true);
       const runId = body.proposal_id ?? null;
@@ -167,11 +247,11 @@ export class PlanGeometryService {
         );
       // Recomputed, never the stored proposal's `spec_hash`: the worker checks the same.
       const hash = await specHash(spec);
-      const key = geomArtefactKey(hash, PREVIEW_EXECUTOR, MANIFOLD_EXECUTOR_VERSION);
+      const key = geomArtefactKey(hash, executor, executorVersion);
       // Serialise every request for this artefact, whichever plan asks (released at commit).
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-      const same = sql`spec_hash = ${hash} AND executor_id = ${PREVIEW_EXECUTOR}
-        AND executor_version = ${MANIFOLD_EXECUTOR_VERSION} AND compiler_version = ${COMPILER_VERSION}`;
+      const same = sql`spec_hash = ${hash} AND executor_id = ${executor}
+        AND executor_version = ${executorVersion} AND compiler_version = ${COMPILER_VERSION}`;
       // 1. This piece's own row for this artefact: built with its file still there, or still live.
       //    (An erased requester's file goes in J-10; the piece then builds again.)
       const [own] = (await tx.execute(sql`
@@ -191,7 +271,7 @@ export class PlanGeometryService {
         SELECT g.glb_file_id, g.png_file_id, g.inspection FROM geometry_jobs g
           JOIN files f ON f.id = g.glb_file_id AND f.deleted_at IS NULL
          WHERE g.status = 'done' AND g.spec_hash = ${hash}
-           AND g.executor_id = ${PREVIEW_EXECUTOR} AND g.executor_version = ${MANIFOLD_EXECUTOR_VERSION}
+           AND g.executor_id = ${executor} AND g.executor_version = ${executorVersion}
            AND g.compiler_version = ${COMPILER_VERSION}
          ORDER BY g.finished_at DESC LIMIT 1`)) as unknown as {
         glb_file_id: string;
@@ -204,19 +284,21 @@ export class PlanGeometryService {
           INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
                                      executor_id, executor_version, compiler_version, status, limits,
                                      inspection, glb_file_id, png_file_id, started_at, finished_at)
-          VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${PREVIEW_EXECUTOR},
-                  ${MANIFOLD_EXECUTOR_VERSION}, ${COMPILER_VERSION}, 'done', ${limits}::jsonb,
+          VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${executor},
+                  ${executorVersion}, ${COMPILER_VERSION}, 'done', ${limits}::jsonb,
                   ${built.inspection === null ? null : JSON.stringify(built.inspection)}::jsonb,
                   ${built.glb_file_id}, ${built.png_file_id}, now(), now())
           RETURNING ${COLS}`)) as unknown as JobRow[];
         return { row: row!, queue: false };
       }
       // 3. A new run (or another plan's live run of the same artefact, which finishes this row too).
+      //    AHS-P02.9: only while the kill switch, the envelope and the pauses allow a new run.
+      await this.assertMayRun(controls, runId);
       const [row] = (await tx.execute(sql`
         INSERT INTO geometry_jobs (plan_id, plan_version, object_id, requested_by, run_id, spec_hash,
                                    executor_id, executor_version, compiler_version, limits)
-        VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${PREVIEW_EXECUTOR},
-                ${MANIFOLD_EXECUTOR_VERSION}, ${COMPILER_VERSION}, ${limits}::jsonb)
+        VALUES (${planId}, ${body.version}, ${body.object_id}, ${me}, ${runId}::uuid, ${hash}, ${executor},
+                ${executorVersion}, ${COMPILER_VERSION}, ${limits}::jsonb)
         RETURNING ${COLS}`)) as unknown as JobRow[];
       return { row: row!, queue: true, key };
     });
@@ -289,7 +371,13 @@ export class PlanGeometryService {
     };
   }
 
-  /** Asks the worker to stop a queued or running job (the full cancel path is AHS-P02.9). */
+  /**
+   * Asks the worker to stop a queued or running job (AHS-P02.9, doc 27 section 5): the row's
+   * `cancel_requested_at` is set; the worker skips a queued row at pick-up and, while the child
+   * runs, polls the flag every 250 ms, kills the child's process group and writes `cancelled`
+   * `CANCELLED`. 409 `AI_RUN_NOT_CANCELLABLE` once the job has ended. The status is never moved
+   * here: one queue job serves every live row of the artefact, so only the worker ends rows.
+   */
   async cancel(actor: UserActor, planId: string, jobId: string): Promise<GeometryJob> {
     await this.on();
     return this.db.transaction(async (tx) => {

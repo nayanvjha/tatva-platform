@@ -135,7 +135,9 @@ import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-fea
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
 import { createWorkerExecutors } from './geometry/executor/registry';
+import { runGeomCacheSweep } from './geometry/cache-sweep';
 import { runGeomEval } from './geometry/geom-eval';
+import { GEOM_REAPER_PATTERN, runGeomReaper } from './geometry/reaper';
 import {
   AI_QUALITY_CHECK_JOB,
   AI_OUTPUT_MODERATION_BACKFILL_JOB,
@@ -146,7 +148,9 @@ import {
   AI_TAG_SUGGEST_JOB,
   AI_USAGE_RESET_JOB,
   BOARD_EXPORT_JOB,
+  GEOM_CACHE_SWEEP_JOB,
   GEOM_EVAL_JOB,
+  GEOM_REAPER_JOB,
   type GeomEvalData,
   CANVAS_EXPORT_JOB,
   CANVAS_EXPORT_QUEUE,
@@ -312,6 +316,10 @@ async function main(): Promise<void> {
     [STUDIO_SEARCH_POPULAR_JOB, SCHEDULE.daily],
     // TC-4b J-38: measured colour families for the colour facet (D-TC-69), whatever the switch.
     [STUDIO_COLOUR_FAMILIES_JOB, SCHEDULE.hourly],
+    // AHS-P02.9: old failed geometry rows and unused preview files (doc 26 section 8).
+    [GEOM_CACHE_SWEEP_JOB, SCHEDULE.daily],
+    // AHS-P02.9: geometry rows a dead or stuck worker left running or queued (J-42's cadence).
+    [GEOM_REAPER_JOB, GEOM_REAPER_PATTERN],
   ] as const) {
     await maintenance.upsertJobScheduler(
       name,
@@ -370,6 +378,16 @@ async function main(): Promise<void> {
       if (job.name === PURGE_JOB) {
         const result = await runPurge(db.sql);
         log.info({ job: job.name, ...result }, 'purge completed');
+        return result;
+      }
+      if (job.name === GEOM_REAPER_JOB) {
+        const result = await runGeomReaper(db.sql, { queue: aiJobsForReaper, log });
+        log.info({ job: job.name, ...result }, 'geom reaper completed');
+        return result;
+      }
+      if (job.name === GEOM_CACHE_SWEEP_JOB) {
+        const result = await runGeomCacheSweep({ sql: db.sql, storage });
+        log.info({ job: job.name, ...result }, 'geom cache sweep completed');
         return result;
       }
       if (job.name === AI_REAPER_JOB) {

@@ -15,6 +15,14 @@ import type { Sql } from 'postgres';
 import { readSetting } from '../ai/settings';
 import type { WorkerExecutors } from './executor/registry';
 import { GlbRefused, checkGlb, checkPng } from './glb-guard';
+import {
+  moveRows,
+  pickUpRefusal,
+  proposalPaused,
+  readGeomControls,
+  writePreviewEvents,
+  type EndedRow,
+} from './lifecycle';
 
 /**
  * AHS-P02.4: the `geom-eval` job on the `ai` queue. The payload names one `geometry_jobs` row and
@@ -37,6 +45,14 @@ import { GlbRefused, checkGlb, checkPng } from './glb-guard';
  * 120 second stale bound lets a new request queue a fresh run.
  * A row whose cancel flag is set is skipped at pick-up; while the child runs, the flags are polled
  * and the child is killed when every row it serves has asked to stop.
+ *
+ * AHS-P02.9 (doc 27 section 5): at pick-up the kill switch, a `geom_eval` pause or
+ * `geometry.executor_enabled` off (for a Manifold row) ends every queued row of the artefact
+ * `cancelled` `CANCELLED` without starting the child; a `part_model` pause ends only the proposal
+ * rows. The whole job is bounded by `ai.timeouts_ms.geom_eval` (10,000 ms when absent, an
+ * estimate): past it the child is killed and the rows fail `TIMED_OUT`. Status moves only forward
+ * (`lifecycle.ts`). Every row that ends here keeps its measurements, and each Tatva AI run among
+ * them gets one `ai_run_events` row (step `preview`).
  */
 export const CANCEL_POLL_MS = 250;
 /** A running row older than 60 s no longer counts against the concurrency limit (worker died). */
@@ -101,11 +117,38 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
   if (row.status !== 'queued') return 'skipped';
   const sameKey = sql`spec_hash = ${row.spec_hash} AND executor_id = ${row.executor_id}
     AND executor_version = ${row.executor_version} AND compiler_version = ${row.compiler_version}`;
-  const finishCancelled = async () => {
-    await sql`
-      UPDATE geometry_jobs SET status = 'cancelled', error_code = 'CANCELLED', finished_at = now()
-       WHERE ${sameKey} AND status = 'queued' AND cancel_requested_at IS NOT NULL`;
+  const pickedAt = new Date();
+  const eventFacts = {
+    spec_hash: row.spec_hash,
+    plan_version: row.plan_version,
+    executor_id: row.executor_id,
+    executor_version: row.executor_version,
+    compiler_version: row.compiler_version,
   };
+  /** Ends queued rows of this artefact as cancelled before any run (the guarded queued move). */
+  const cancelQueued = async (which: ReturnType<typeof sql>) => {
+    const ended = await sql<EndedRow[]>`
+      UPDATE geometry_jobs SET status = 'cancelled', error_code = 'CANCELLED', finished_at = now()
+       WHERE ${sameKey} AND status = 'queued' AND ${which}
+      RETURNING id, run_id`;
+    await writePreviewEvents(
+      sql,
+      ended,
+      {
+        ...eventFacts,
+        started_at: pickedAt,
+        status: 'cancelled',
+        error_code: 'CANCELLED',
+        cpu_ms: null,
+        wall_ms: null,
+        peak_rss_kb: null,
+        exit_code: null,
+      },
+      log,
+    );
+    return ended;
+  };
+  const finishCancelled = () => cancelQueued(sql`cancel_requested_at IS NOT NULL`);
   if (
     data.plan_id !== row.plan_id ||
     data.plan_version !== row.plan_version ||
@@ -113,12 +156,23 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     data.spec_hash !== row.spec_hash ||
     data.run_id !== row.run_id
   ) {
-    await sql`
-      UPDATE geometry_jobs SET status = 'failed', error_code = 'INTERNAL', finished_at = now()
-       WHERE id = ${row.id} AND status = 'queued'`;
+    await moveRows(sql, [row.id], 'queued', 'failed', 'INTERNAL');
     log?.warn({ geometry_job_id: row.id }, 'geom-eval payload does not match its row');
     return 'failed';
   }
+  // AHS-P02.9: the kill switch and the pauses are read again at pick-up (the API read them at
+  // enqueue). A refused run never starts the child: its queued rows end cancelled.
+  const controls = await readGeomControls(sql);
+  const refusal = pickUpRefusal(controls, row.executor_id);
+  if (refusal) {
+    const ended = await cancelQueued(sql`true`);
+    log?.info(
+      { geometry_job_id: row.id, refusal, rows: ended.length },
+      'geom-eval refused at pick-up',
+    );
+    return 'cancelled';
+  }
+  if (proposalPaused(controls)) await cancelQueued(sql`run_id IS NOT NULL`);
   // Every live row of this artefact; nothing to run when all of them asked to stop.
   await finishCancelled();
   const [live] = await sql<{ n: number }[]>`
@@ -144,6 +198,14 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
       RETURNING id`
   ).map((r) => r.id);
   if (!ids.length) return 'skipped';
+  const startedAt = new Date();
+  // The whole job, read to store, within `ai.timeouts_ms.geom_eval`: past it the child is killed.
+  const ac = new AbortController();
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    ac.abort();
+  }, controls.timeoutMs);
 
   const finish = async (fields: {
     status: 'done' | 'failed' | 'cancelled';
@@ -154,7 +216,7 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     const r = fields.result;
     const inspection =
       fields.status === 'done' && r?.inspection ? JSON.stringify(r.inspection) : null;
-    await sql`
+    const ended = await sql<EndedRow[]>`
       UPDATE geometry_jobs
          SET status = ${fields.status},
              error_code = ${fields.error_code},
@@ -167,7 +229,23 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
              finished_at = now()
        WHERE (id = ANY(${ids}::uuid[]) AND status = 'running')
           OR (${fields.status !== 'cancelled'} AND ${sameKey} AND status = 'queued'
-              AND cancel_requested_at IS NULL)`;
+              AND cancel_requested_at IS NULL)
+      RETURNING id, run_id`;
+    await writePreviewEvents(
+      sql,
+      ended,
+      {
+        ...eventFacts,
+        started_at: startedAt,
+        status: fields.status,
+        error_code: fields.error_code,
+        cpu_ms: round(r?.metrics.cpu_ms),
+        wall_ms: round(r?.metrics.wall_ms),
+        peak_rss_kb: round(r?.metrics.peak_rss_kb),
+        exit_code: r?.exit_code ?? null,
+      },
+      log,
+    );
   };
 
   let result: GeometryResult | undefined;
@@ -190,7 +268,6 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     );
     if (!compiled.job) throw new JobFailure('GEOMETRY_FAILED', 'the compiler refused the spec');
 
-    const ac = new AbortController();
     const poll = setInterval(() => {
       void sql<{ n: number }[]>`
         SELECT count(*)::int AS n FROM geometry_jobs
@@ -206,6 +283,7 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     } finally {
       clearInterval(poll);
     }
+    if (timedOut) throw new JobFailure('TIMED_OUT', 'the job passed its timeout', result);
     if (!result.ok)
       throw new JobFailure(result.error_code ?? 'GEOMETRY_FAILED', 'the executor failed', result);
 
@@ -220,6 +298,7 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     if (JSON.stringify(result.inspection).length > MAX_INSPECTION_CHARS)
       throw new JobFailure('LIMIT_EXCEEDED', 'the inspection report is too large', result);
     if (result.outputs.png) await checkPng(result.outputs.png);
+    if (timedOut) throw new JobFailure('TIMED_OUT', 'the job passed its timeout', result);
 
     const fileId = await storeGlb(deps, row, glb);
     await finish({ status: 'done', error_code: null, result, glb_file_id: fileId });
@@ -252,6 +331,8 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
         : {}),
     });
     return code === 'CANCELLED' ? 'cancelled' : 'failed';
+  } finally {
+    clearTimeout(deadline);
   }
 }
 

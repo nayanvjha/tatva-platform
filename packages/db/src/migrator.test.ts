@@ -296,7 +296,8 @@ describe('seeds', () => {
     // W4.05 adds `notifications.channels` (seed 115; its two `limits.rate` keys merge into an existing key).
     // AHS-P02.5 adds `features.part_model` (seed 117).
     // AHS-P02.4 adds `geometry.eval` (seed 119).
-    expect(settingsCount?.n).toBe(180);
+    // AHS-P02.9 adds `geometry.executor_enabled` (seed 129).
+    expect(settingsCount?.n).toBe(181);
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
