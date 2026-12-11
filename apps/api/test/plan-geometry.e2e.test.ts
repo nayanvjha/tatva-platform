@@ -716,9 +716,12 @@ describe('job lifecycle switches at enqueue (AHS-P02.9)', () => {
 });
 
 describe('piece exports (AHS-P03.5)', () => {
-  // The owner has spent most of the per-minute plan write budget in the suites above.
+  // The suites above spent most of the owner's per-minute plan write budget and nearly all of the
+  // 20 plans a person may keep (`limits.plans`): start each case with both free again.
   beforeEach(async () => {
     await h.valkey.flushdb();
+    await h.db.sql`UPDATE home_plans SET deleted_at = now()
+                    WHERE owner_user_id = ${owner.userId} AND deleted_at IS NULL`;
   });
 
   const ask = (token: string, planId: string, kind: 'part_glb' | 'step_draft', version = 2) =>
