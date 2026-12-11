@@ -19,6 +19,7 @@ import { type AnnotateCommand, applyAnnotateCommand, carryAttachedNotes } from '
 import { PlanCommandError } from './errors';
 import { roomFinishProblems } from './finish-schedule';
 import { applyFurnitureCommand, type FurnitureCommand } from './furniture/commands';
+import { applyPartCommand, type PartCommand } from './parts/commands';
 import { WALL_TYPES } from './india';
 import { applyLayerCommand, assertUnlocked, type LayerCommand } from './layers';
 import { applyLevelCommand, type LevelCommand } from './levels';
@@ -193,7 +194,9 @@ export type PlanCommand =
   /** DS-018: the plot site, its roads, entrance, north and rule set (`site.ts`). */
   | SiteCommand
   /** BF-090: add, move, turn and remove generic furniture (`furniture/commands.ts`). */
-  | FurnitureCommand;
+  | FurnitureCommand
+  /** AHS-P02.5: a piece's part spec, generated from family params (`parts/commands.ts`). */
+  | PartCommand;
 
 export { PlanCommandError };
 
@@ -989,6 +992,11 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
     case 'remove_furniture':
     case 'set_furniture_lock':
       return applyFurnitureCommand(plan, c);
+    case 'set_part_spec':
+    case 'edit_part_params':
+    case 'set_part_finish':
+    case 'clear_part_spec':
+      return applyPartCommand(plan, c);
     case 'set_underlay': {
       const id = levelIdOf(plan, c.level_id);
       return {

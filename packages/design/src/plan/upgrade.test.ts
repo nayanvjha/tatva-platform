@@ -638,8 +638,12 @@ describe('part spec on plan-2 furniture', () => {
     const furniture = Array.from({ length: 40 }, (_, i) => withSpec(`f${i}`));
     const raw = { ...createBlankPlan('Budget'), furniture };
     PlanScene.parse(raw); // warm-up
-    const t0 = performance.now();
-    PlanScene.parse(raw);
-    expect(performance.now() - t0).toBeLessThan(50);
+    // Median of nine runs: about 4.5 ms locally (11 Dec 2026), so a slow CI runner keeps margin.
+    const times = Array.from({ length: 9 }, () => {
+      const t0 = performance.now();
+      PlanScene.parse(raw);
+      return performance.now() - t0;
+    }).sort((a, b) => a - b);
+    expect(times[4]!).toBeLessThan(50);
   });
 });
