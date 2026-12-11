@@ -57,7 +57,8 @@ class Prism {
     this.indices.push(i, i + 1, i + 2);
   }
   /** A plan outline (mm) raised from z0 to z1 (mm above this floor) plus `base` (mm). */
-  extrude(poly: readonly Point[], z0: number, z1: number, base: number) {
+  extrude(outline: readonly Point[], z0: number, z1: number, base: number) {
+    const poly = counterClockwise(outline);
     const v = (p: Point, z: number): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly])) {
       this.tri(v(poly[i]!, z1), v(poly[k]!, z1), v(poly[j]!, z1), [0, 1, 0]);
@@ -69,12 +70,13 @@ class Prism {
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       if (len === 0) continue;
       const n: Vec3 = [round6((b.y - a.y) / len), 0, round6(-(b.x - a.x) / len)];
-      this.tri(v(a, z0), v(b, z0), v(b, z1), n);
-      this.tri(v(a, z0), v(b, z1), v(a, z1), n);
+      this.tri(v(a, z0), v(b, z1), v(b, z0), n);
+      this.tri(v(a, z0), v(a, z1), v(b, z1), n);
     }
   }
   /** A flat outline at height z (mm) plus `base`, facing up. */
-  flat(poly: readonly Point[], z: number, base: number) {
+  flat(outline: readonly Point[], z: number, base: number) {
+    const poly = counterClockwise(outline);
     const v = (p: Point): Vec3 => [p.x * K, (z + base) * K, p.y * K];
     for (const [i, j, k] of triangulate([...poly]))
       this.tri(v(poly[i]!), v(poly[k]!), v(poly[j]!), [0, 1, 0]);
@@ -82,6 +84,18 @@ class Prism {
   get empty() {
     return this.indices.length === 0;
   }
+}
+
+/**
+ * The outline with positive shoelace area. Plan y maps to glTF z, which mirrors the plan, so the
+ * caps and side walls above are written for this direction to face outward.
+ */
+function counterClockwise(poly: readonly Point[]): Point[] {
+  const area = poly.reduce((s, p, i) => {
+    const q = poly[(i + 1) % poly.length]!;
+    return s + p.x * q.y - q.x * p.y;
+  }, 0);
+  return area < 0 ? [...poly].reverse() : [...poly];
 }
 
 function round6(n: number) {

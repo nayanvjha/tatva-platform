@@ -2,8 +2,8 @@ import type { GeometryBBoxMmInt } from '@tatva/contracts';
 
 /**
  * AHS-P02.1: a small GLB writer for axis-aligned boxes, one node per part. It is separate from
- * `planToGlb` on purpose: that writer's `Prism.extrude` has a known winding defect
- * (`export-plan-gltf.ts`, AHS-P01.3 section 4) and AHS-P02.1 may not change it. Every triangle
+ * `planToGlb` on purpose: when AHS-P02.1 was built, that writer's `Prism.extrude` had a winding
+ * defect (AHS-P01.3 section 4), fixed since in `export-plan-gltf.ts`. Every triangle
  * here is wound counter-clockwise seen from outside, so the signed volume equals the box volume.
  *
  * Frame: part local frame L in mm (x, y, z up) is written with Tatva's glTF convention
