@@ -18,7 +18,9 @@ export type WorkflowIntent =
   // AI3-07: "Start from an idea" categories other than furniture.
   | 'ceiling'
   | 'wall'
-  | 'exterior';
+  | 'exterior'
+  // AHS-P02.6: model or change a piece of furniture (a part spec proposal, then its preview).
+  | 'model';
 
 export interface WorkflowProjectState {
   /** A room photo is on the project. */
@@ -59,6 +61,8 @@ export function pickWorkflow(
       return 'wall_concept';
     case 'exterior':
       return 'exterior_concept';
+    case 'model':
+      return 'furniture_model_edit';
     case 'set_controls':
       return null;
   }
@@ -113,7 +117,19 @@ export interface WorkflowPlan {
  */
 export function planWorkflow(input: WorkflowPlanInput): WorkflowPlan | null {
   const id = pickWorkflow(input.intent, input.state);
-  if (!id) return null;
+  return id ? planWorkflowById(id, input) : null;
+}
+
+/**
+ * AHS-P02.6: the same plan for a workflow named directly. `geometry_preview` has no intent (it
+ * starts from a stored piece, not from words), so the executor plans it by id. Same rules as
+ * `planWorkflow`: reuse a provider step made with the same inputs, leave out optional steps the
+ * caller omits, stop at the first human step.
+ */
+export function planWorkflowById(
+  id: WorkflowId,
+  input: Omit<WorkflowPlanInput, 'intent' | 'state'>,
+): WorkflowPlan {
   const made = new Set((input.existing ?? []).map((e) => `${e.step_id}\u0000${e.input_hash}`));
   const omit = new Set(input.omit ?? []);
   const steps: PlannedStep[] = [];

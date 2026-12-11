@@ -26,6 +26,10 @@ export const WORKFLOW_IDS = [
   'ceiling_concept',
   'wall_concept',
   'exterior_concept',
+  // AHS-P02.6: model or change a piece of furniture as a part spec (doc 18 section 8), and the
+  // engine-only 3D preview of a stored piece. The first workflows the engine-step executor runs.
+  'furniture_model_edit',
+  'geometry_preview',
 ] as const;
 export type WorkflowId = (typeof WORKFLOW_IDS)[number];
 

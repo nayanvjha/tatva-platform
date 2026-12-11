@@ -24,6 +24,7 @@ import {
 import {
   pickWorkflow,
   planWorkflow,
+  planWorkflowById,
   stepsToRun,
   type WorkflowIntent,
   type WorkflowProjectState,
@@ -59,6 +60,15 @@ describe('AI3-05 workflow registry', () => {
       ceiling_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
       wall_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
       exterior_concept: ['brief:claude', 'rules:retrieval', 'concept:gemini', 'review:human'],
+      // AHS-P02.6 (doc 18 section 8).
+      furniture_model_edit: [
+        'proposal:claude',
+        'compile:engine',
+        'preview:engine',
+        'checks:engine',
+        'approve:human',
+      ],
+      geometry_preview: ['compile:engine', 'preview:engine', 'checks:engine'],
     });
   });
 
@@ -124,6 +134,7 @@ describe('AI3-05 pickWorkflow', () => {
     ['furniture', { hasPhoto: false, hasVersion: false }, 'furniture_concept'],
     ['spatial', { hasPhoto: false, hasVersion: false }, 'spatial_plan'],
     ['moodboard', { hasPhoto: false, hasVersion: false }, 'moodboard'],
+    ['model', { hasPhoto: false, hasVersion: false }, 'furniture_model_edit'],
   ];
   it.each(table)('%s with %j picks %s', (intent, state, expected) => {
     expect(pickWorkflow(intent, S(state))).toBe(expected);
@@ -448,5 +459,52 @@ describe('AI3-05 caps', () => {
     const text = top.map((h) => h.key);
     expect(text).not.toContain('k-00');
     void KNOWLEDGE_BLOCK_MAX_CHARS;
+  });
+});
+
+describe('AHS-P02.6 part model workflows', () => {
+  it('plans furniture_model_edit up to the approve step, the engine steps on the closed tools', () => {
+    const plan = planWorkflow({
+      intent: 'model',
+      state: { hasPhoto: false, hasVersion: true },
+      inputHash: 'h',
+    })!;
+    expect(plan.workflow).toBe('furniture_model_edit');
+    expect(stepForCapability('furniture_model_edit', 'part_model')?.id).toBe('proposal');
+    expect(plan.stopped_at).toBe('approve');
+    expect(plan.steps.map((s) => [s.step.id, s.step.tool ?? null, s.action])).toEqual([
+      ['proposal', null, 'run'],
+      ['compile', 'compile_part_spec', 'run'],
+      ['preview', 'geom_eval', 'run'],
+      ['checks', 'part_checks', 'run'],
+      ['approve', null, 'await_human'],
+    ]);
+  });
+
+  it('reuses a proposal made with the same inputs (no second model call)', () => {
+    const plan = planWorkflow({
+      intent: 'model',
+      state: { hasPhoto: false, hasVersion: true },
+      inputHash: 'h',
+      existing: [{ step_id: 'proposal', input_hash: 'h' }],
+    })!;
+    expect(plan.steps[0]!.action).toBe('reuse');
+    expect(stepsToRun(plan)).toEqual(['compile', 'preview', 'checks']);
+  });
+
+  it('plans geometry_preview by id: three engine steps, no model step and no human step', () => {
+    const plan = planWorkflowById('geometry_preview', { inputHash: 'h' });
+    expect(plan.stopped_at).toBeNull();
+    expect(stepsToRun(plan)).toEqual(['compile', 'preview', 'checks']);
+    expect(plan.steps.every((s) => s.step.executor === 'engine')).toBe(true);
+  });
+
+  it('planWorkflow and planWorkflowById agree for every intent that picks a workflow', () => {
+    const input = { inputHash: 'h', existing: [{ step_id: 'brief', input_hash: 'h' }] };
+    const state = { hasPhoto: true, hasVersion: true };
+    for (const intent of ['generate', 'edit', 'ask', 'furniture', 'model'] as WorkflowIntent[]) {
+      const a = planWorkflow({ intent, state, ...input })!;
+      expect(planWorkflowById(a.workflow, input)).toEqual(a);
+    }
   });
 });
