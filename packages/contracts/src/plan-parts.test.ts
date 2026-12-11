@@ -5,8 +5,11 @@ import {
   PART_CHECK_METHODS,
   PartCheckReport,
   PartChecksRequest,
+  PART_PREVIEW_LABEL,
   PartFinding,
+  PartInspectionView,
   PartProposalResult,
+  PartsView,
   PART_SPEC_MAX_DEPTH,
   PART_SPEC_SCHEMA,
   PartSpec,
@@ -246,6 +249,53 @@ describe('AHS-P02.8 part check shapes', () => {
     expect(PartFinding.safeParse({ ...finding, layer: 4 }).success).toBe(false);
     expect(PartFinding.safeParse({ ...finding, measured: Infinity }).success).toBe(false);
     expect(PartFinding.safeParse({ ...finding, mesh: [] }).success).toBe(false);
+  });
+
+  it('AHS-P03.3: PartInspectionView carries the fixed label and plain words; PartsView needs checks', () => {
+    const view = {
+      object_id: 'table_1',
+      summary: 'needs_attention',
+      summary_text: '1 thing to look at.',
+      label: PART_PREVIEW_LABEL,
+      checks_version: 'part-checks-1',
+      measured_from: 'preview',
+      layers: [1, 2, 3],
+      parts: [
+        {
+          part_id: 'leg_fl',
+          name: 'Leg front left',
+          role: 'leg',
+          size_mm: [50, 50, 720],
+          volume_mm3: 1_800_000,
+          watertight: true,
+          contacts: ['top'],
+          intersections: [{ part_id: 'leg_fr', volume_mm3: 850_000, joint: false }],
+        },
+      ],
+      findings: [
+        {
+          ...finding,
+          status: 'important_issue',
+          sentence: 'Leg front left and Leg front right overlap by 850 cm³.',
+          rule_line: 'Rule G-06. Measured from the 3D preview, against a proposed limit of 1 mm³.',
+        },
+      ].map(({ object_id: _o, source: _s, message: _m, ...f }) => f),
+    };
+    expect(PartInspectionView.parse(view)).toEqual(view);
+    expect(PartInspectionView.safeParse({ ...view, label: 'Ready to build' }).success).toBe(false);
+    expect(PartInspectionView.safeParse({ ...view, summary: 'safe' }).success).toBe(false);
+    expect(
+      PartInspectionView.safeParse({
+        ...view,
+        parts: [{ ...view.parts[0]!, size_mm: [50.5, 50, 720] }],
+      }).success,
+    ).toBe(false);
+    const parts = {
+      plan_id: '0b7c8f0e-6a55-4d39-9d4b-0f3a8d2a0c11',
+      version: 1,
+      pieces: [] as unknown[],
+    };
+    expect(PartsView.parse(parts)).toEqual(parts);
   });
 
   it('PartCheckReport, PartChecksRequest and the old stored proposal answers', () => {

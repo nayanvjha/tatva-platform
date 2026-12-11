@@ -72636,11 +72636,339 @@
                     "envelope"
                   ],
                   "additionalProperties": false
+                },
+                "checks": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "object_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,40}$"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "needs_attention",
+                        "could_not_check"
+                      ]
+                    },
+                    "summary_text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "Geometry preview, not manufacturing-ready"
+                      ]
+                    },
+                    "checks_version": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "measured_from": {
+                      "type": "string",
+                      "enum": [
+                        "preview",
+                        "spec"
+                      ]
+                    },
+                    "layers": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "enum": [
+                              1
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              2
+                            ]
+                          },
+                          {
+                            "type": "number",
+                            "enum": [
+                              3
+                            ]
+                          }
+                        ]
+                      },
+                      "maxItems": 3
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part_id": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "leg",
+                              "side",
+                              "bottom",
+                              "back",
+                              "shelf",
+                              "rail",
+                              "front",
+                              "drawer_box",
+                              "handle",
+                              "plinth",
+                              "door",
+                              "hanging_rod",
+                              "hinge",
+                              "slide",
+                              "dowel",
+                              "glass",
+                              "other"
+                            ]
+                          },
+                          "size_mm": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            ]
+                          },
+                          "volume_mm3": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "watertight": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "contacts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "maxItems": 120
+                          },
+                          "intersections": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "part_id": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                },
+                                "volume_mm3": {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                "joint": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "part_id",
+                                "volume_mm3",
+                                "joint"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 120
+                          }
+                        },
+                        "required": [
+                          "part_id",
+                          "name",
+                          "role",
+                          "size_mm",
+                          "volume_mm3",
+                          "watertight",
+                          "contacts",
+                          "intersections"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 120
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,160}$"
+                          },
+                          "rule_id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.-]{1,40}$"
+                          },
+                          "layer": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  2
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  3
+                                ]
+                              }
+                            ]
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "important_issue",
+                              "needs_attention",
+                              "looks_good"
+                            ]
+                          },
+                          "part_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 64
+                          },
+                          "other_part_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 64
+                          },
+                          "measured": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "allowed": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "unit": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "mm",
+                              "mm3",
+                              "ratio",
+                              "count",
+                              null
+                            ]
+                          },
+                          "basis": {
+                            "type": "string",
+                            "enum": [
+                              "geometric",
+                              "regulation",
+                              "guideline",
+                              "assumption",
+                              "preference"
+                            ]
+                          },
+                          "sentence": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "rule_line": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rule_id",
+                          "layer",
+                          "severity",
+                          "status",
+                          "part_id",
+                          "other_part_id",
+                          "measured",
+                          "allowed",
+                          "unit",
+                          "basis",
+                          "sentence",
+                          "rule_line"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 500
+                    }
+                  },
+                  "required": [
+                    "object_id",
+                    "summary",
+                    "summary_text",
+                    "label",
+                    "checks_version",
+                    "measured_from",
+                    "layers",
+                    "parts",
+                    "findings"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "object_id",
-                "part_spec"
+                "part_spec",
+                "checks"
               ],
               "additionalProperties": false
             },

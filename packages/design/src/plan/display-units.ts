@@ -68,3 +68,18 @@ export function pieceLength(mm: number, units: SimpleUnits): string {
   if (inches >= 12) return feetInches(v);
   return `${Math.round(inches * 2) / 2} in`;
 }
+
+/** Cubic millimetres in one litre. */
+const MM3_PER_LITRE = 1_000_000;
+
+/**
+ * AHS-P03.3: a modelled part's volume, the same in either unit setting (furniture volume is not a
+ * feet-and-inches measure): litres with one decimal from one litre up ("12.4 litres"), else whole
+ * cubic centimetres ("250 cm³"). A volume above zero never shows as "0 cm³".
+ */
+export function pieceVolume(mm3: number): string {
+  const v = Math.max(0, mm3);
+  if (v >= MM3_PER_LITRE) return `${(v / MM3_PER_LITRE).toFixed(1)} litres`;
+  const cm3 = Math.round(v / 1_000);
+  return `${v > 0 && cm3 === 0 ? 'under 1' : cm3.toLocaleString('en-IN')} cm³`;
+}

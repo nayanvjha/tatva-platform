@@ -1,4 +1,11 @@
-import type { HomeRequirements, PlanFinding, PlanRuleEntry, PlanScene } from '@tatva/contracts';
+import type {
+  HomeRequirements,
+  PartFinding,
+  PlanFinding,
+  PlanRuleEntry,
+  PlanScene,
+} from '@tatva/contracts';
+import { pieceVolume } from './display-units';
 import { NO_EXPLANATION_TEXT, planElementNames } from './explain';
 import { planNorth } from './model';
 import { displaySource, PLAN_RULE_CATALOGUE, planRuleEntry } from './rule-catalogue';
@@ -738,4 +745,133 @@ export function plainRuleWordsTable(): string {
     '|---|---|---|---|',
     ...rows,
   ].join('\n');
+}
+
+/*
+ * AHS-P03.3: the parts section. The part checks (AHS-P02.8 `partChecks`, doc 20 layers 1 to 3) in
+ * plain words, with the same severity mapping as the plan checks (`findingStatus`). Each sentence is
+ * written here from the rule id, the part names and the code-computed numbers; a finding's engine
+ * message is never shown (a plan message can carry a person's labels, and the layer 2 messages use
+ * engine words). No sentence says a piece is strong, stable, buildable or safe (P5).
+ */
+
+/** A part's name for a sentence (`partPlainName` in `parts/inspection-view.ts`). */
+export type PartNamer = (partId: string) => string;
+
+/** "0.01 mm", "0.5 mm", "12 mm": two decimals under 1 mm, one under 10 mm, whole from 10 up. */
+export function partLength(mm: number): string {
+  const v = Math.abs(mm);
+  if (v >= 10) return `${Math.round(v).toLocaleString('en-IN')} mm`;
+  return v >= 1 ? `${Math.round(v * 10) / 10} mm` : `${Math.round(v * 100) / 100} mm`;
+}
+
+/** Layer 1 rules (the parts list): what went wrong, in plain words. `{a}` is the part. */
+export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  'PS-01': 'A setting of this piece is missing or is not one Tatva knows.',
+  'PS-02': 'Two parts in the parts list have the same name.',
+  'PS-03': 'A size of this piece is outside the range this kind of piece allows.',
+  'PS-04': 'The parts list does not fit the size of the piece.',
+  'PS-05': 'The parts list does not fit the size of the piece.',
+  'PS-06': '{a} has a cut that ends exactly on a face, so the cut may not go through.',
+  'PS-07': '{a} has a rounded edge that is too large for its size.',
+  'PS-08': '{a} repeats past the edge of the piece.',
+  'PS-09': '{a} has a finish with no colour sample, so it is drawn in the default colour.',
+  'PS-10': '{a} uses a board thickness that is not a common stock size.',
+  'PS-12': 'A size of this piece is outside the usual range for this kind of piece.',
+  'PS-13': 'The parts list names a part that holds another in the wrong order.',
+  'PS-14': '{a} sticks out of the part that holds it.',
+  'PS-15': 'Two parts of this piece are in the same place.',
+  'G-12': 'Some parts of this piece would run into each other at these sizes.',
+  'CAB-03': 'A cabinet in this run does not fit its place.',
+  'CAB-06': 'A cabinet in this run does not fit its place.',
+});
+
+/** Layer 1 warnings whose words differ from the refusal (a review figure, not a limit). */
+export const PART_SPEC_WARNING_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  'PS-03': 'A size of this piece is past a figure Tatva asks a professional to review.',
+  'PS-14': '{a} sticks out of the part that holds it.',
+});
+
+const PART_SPEC_FALLBACK = 'Something in the parts list of this piece needs a look.';
+
+/** Layer 2 and the plan size rule, from the computed numbers. */
+function inspectionSentence(f: PartFinding, a: string, b: string): string {
+  const m = f.measured;
+  switch (f.rule_id) {
+    case 'G-02':
+      return `${a} is not a closed solid in the 3D preview.`;
+    case 'G-03':
+      if (m === null)
+        return f.message.includes('not in the spec')
+          ? `${a} is in the 3D preview but not in the parts list.`
+          : `${a} is missing from the 3D preview.`;
+      return `${a} is ${partLength(m)} away from where the parts list puts it.`;
+    case 'G-04':
+      if (f.unit === 'ratio') return 'The 3D preview would have to be stretched to fit the plan.';
+      if (m === null) return 'The 3D preview has no outer size.';
+      return `The outer size of the 3D preview is ${partLength(m)} off the size of the piece.`;
+    case 'G-05':
+      return `${a} has a different volume in the 3D preview than its shape gives.`;
+    case 'G-06':
+      return `${a} and ${b} overlap by ${m === null ? 'some amount' : pieceVolume(m)}.`;
+    case 'G-07':
+      return m !== null && f.allowed !== null && m <= f.allowed
+        ? `${a} meets ${b} only at an edge or a corner, not along a face.`
+        : `${a} should rest on ${b} but is ${m === null ? 'apart from it' : `${partLength(m)} away`}.`;
+    case 'G-08':
+      return `${a} does not touch the rest of the piece.`;
+    case 'G-09':
+      return `${a} has ${m === null ? 'too many' : m.toLocaleString('en-IN')} faces in the 3D preview, more than the limit.`;
+    case 'PART-PLAN-01':
+      return `The size of this piece on the plan differs from the outer size of its parts${m === null ? '' : ` by ${partLength(m)}`}.`;
+    default:
+      return 'The 3D preview of this piece needs a look.';
+  }
+}
+
+/** One part finding as a plain sentence. Part names come from `name`; no engine text is copied. */
+export function partFindingSentence(f: PartFinding, name: PartNamer): string {
+  const a = f.part_id ? name(f.part_id) : 'This piece';
+  const b = f.other_part_id ? name(f.other_part_id) : 'another part';
+  if (f.layer === 1) {
+    const w =
+      (f.severity === 'error' ? undefined : PART_SPEC_WARNING_WORDS[f.rule_id]) ??
+      PART_SPEC_RULE_WORDS[f.rule_id] ??
+      PART_SPEC_FALLBACK;
+    return w.replace('{a}', a);
+  }
+  if (f.layer === 2 || f.rule_id === 'PART-PLAN-01') return inspectionSentence(f, a, b);
+  const title = PLAIN_RULE_WORDS[f.rule_id]?.plain_title;
+  return title ? `${title}.` : UNKNOWN_FINDING_TITLE;
+}
+
+/** The allowed value in its unit, or null when it has no plain form. */
+function allowedText(f: PartFinding): string | null {
+  const v = f.allowed;
+  if (v === null) return null;
+  if (f.unit === 'mm') return partLength(v);
+  if (f.unit === 'mm3') return `${v.toLocaleString('en-IN')} mm³`;
+  if (f.unit === 'count') return v.toLocaleString('en-IN');
+  return null;
+}
+
+const PART_BASIS_WORDS: Readonly<Record<PartFinding['basis'], string>> = {
+  geometric: 'worked out from the sizes',
+  regulation: 'a building rule',
+  guideline: 'a guideline',
+  assumption: 'a common size, not a rule',
+  preference: 'a preference',
+};
+
+/**
+ * The rule and basis line under a part finding: "Rule G-06. Measured from the 3D preview, against
+ * a proposed limit of 1 mm³." Every limit is a proposal (doc 20 section 8b, D-AHS-10).
+ */
+export function partRuleLine(f: PartFinding): string {
+  const limit = allowedText(f);
+  if (f.layer === 2)
+    return `Rule ${f.rule_id}. Measured from the 3D preview${limit ? `, against a proposed limit of ${limit}` : ''}.`;
+  if (f.layer === 1)
+    return `Rule ${f.rule_id}. Checked on the parts list (${PART_BASIS_WORDS[f.basis]}).`;
+  return `Rule ${f.rule_id}. Checked on your plan (${PART_BASIS_WORDS[f.basis]}).`;
 }

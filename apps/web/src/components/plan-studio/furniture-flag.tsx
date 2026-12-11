@@ -16,6 +16,17 @@ export function useFurnitureOn(): boolean {
 }
 
 /**
+ * AHS-P03.3 (`features.part_model`, web `PART_MODEL`): the read-only Checks section of a selected
+ * piece that has a part spec. Read on the server by the page (registry default: on in local and
+ * staging, off in production) and provided here; off, the section does not render.
+ */
+export const PartModelFlag = createContext(false);
+
+export function usePartModelOn(): boolean {
+  return useContext(PartModelFlag);
+}
+
+/**
  * IE-M1c/d/e: the placement rules from `PLAN_STUDIO_PLACEMENT` (a comma list of `clearance`,
  * `free_standing`, `bathroom_set`), read on the server by the page and passed down like the
  * furniture switch. All off unless named, so the browser cannot turn a rule on by itself. Every
