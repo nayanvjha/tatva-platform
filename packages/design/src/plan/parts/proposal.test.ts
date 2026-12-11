@@ -101,7 +101,8 @@ describe('part_model proposals (recorded steps)', () => {
       expect(JSON.stringify(plan)).toBe(before); // the person's plan is untouched
       if (i === 1)
         expect(out.diff.filter((d) => d.change === 'added')).toEqual([
-          { part_id: 'drawer', change: 'added', fields: [] },
+          // AHS-P03.2 adds the boxes, params and finishes to each row.
+          expect.objectContaining({ part_id: 'drawer', change: 'added', fields: [] }),
         ]);
       // A proposal spec has the shape the route stores.
       expect(

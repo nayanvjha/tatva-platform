@@ -1,7 +1,7 @@
 import type { PartCheckFinding, PartSpecParams, PartSpecPart } from '@tatva/contracts';
 import { furnitureRule } from '../../../furniture-spec';
 import { finding } from '../errors';
-import type { FamilyGenerator } from './types';
+import type { FamilyGenerator, ParamDrive } from './types';
 
 /**
  * `table@1`: the reference table family (AHS-P02.5 test vehicle; AHS-P04.1 extends it to the full
@@ -197,10 +197,49 @@ function parts(t: TableParams): PartSpecPart[] {
   return out;
 }
 
+const size = (part_id_pattern: string, ...axes: ParamDrive['axis'][]): ParamDrive[] =>
+  axes.map((axis) => ({ part_id_pattern, axis, measure: 'size' }));
+const position = (part_id_pattern: string, ...axes: ParamDrive['axis'][]): ParamDrive[] =>
+  axes.map((axis) => ({ part_id_pattern, axis, measure: 'position' }));
+
+/**
+ * AHS-P03.2: every size and position each param moves (checked both ways by `dimension.test.ts`).
+ * A leg's height is `table_height - top_thickness`, so two params drive it and a leg height
+ * cannot be set directly; set the table height instead. `drawer_wall` moves no part box (only the
+ * drawer's inner cut), so it declares nothing.
+ */
+const TABLE_DRIVES: Readonly<Record<string, readonly ParamDrive[]>> = {
+  overall_width: [
+    ...size('^top$', 'x'),
+    ...position('^leg_(br|fr)$', 'x'),
+    ...position('^drawer$', 'x'),
+  ],
+  overall_depth: [
+    ...size('^top$', 'y'),
+    ...position('^leg_(fl|fr)$', 'y'),
+    ...position('^drawer$', 'y'),
+  ],
+  table_height: [...position('^top$', 'z'), ...size('^leg_', 'z'), ...position('^drawer$', 'z')],
+  top_thickness: [
+    ...size('^top$', 'z'),
+    ...position('^top$', 'z'),
+    ...size('^leg_', 'z'),
+    ...position('^drawer$', 'z'),
+  ],
+  leg_section: [...size('^leg_', 'x', 'y'), ...position('^leg_', 'x', 'y')],
+  leg_centre_offset: position('^leg_', 'x', 'y'),
+  corner_radius: [],
+  drawer_width: [...size('^drawer$', 'x'), ...position('^drawer$', 'x')],
+  drawer_depth: [...size('^drawer$', 'y'), ...position('^drawer$', 'y')],
+  drawer_height: [...size('^drawer$', 'z'), ...position('^drawer$', 'z')],
+  drawer_wall: [],
+};
+
 export const tableFamily: FamilyGenerator<TableParams> = {
   family: 'table',
   version: 'table@1',
   keys: KEYS,
   resolve,
   parts,
+  drives: TABLE_DRIVES,
 };

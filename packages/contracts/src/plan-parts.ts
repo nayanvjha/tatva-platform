@@ -21,16 +21,67 @@ export const PartSpecProposalInput = z
   .strict();
 export type PartSpecProposalInput = z.infer<typeof PartSpecProposalInput>;
 
-/** One row of the part-by-part difference between the current piece and a proposal. */
+const mmInt = z.number().int().min(-200_000).max(200_000);
+const mmXyz = z.tuple([mmInt, mmInt, mmInt]);
+const DiffFinishId = z.string().trim().min(1).max(80);
+
+/**
+ * AHS-P03.2: a part's box in the piece's local frame (mm), from the generator's own boxes
+ * (`partBoxMm`, the compiler's `expected` boxes), never read back from a mesh.
+ */
+export const PartBoxMm = z.object({ min: mmXyz, max: mmXyz }).strict();
+export type PartBoxMm = z.infer<typeof PartBoxMm>;
+
+/**
+ * One row of the part-by-part difference between two specs of one piece (AHS-P02.2; AHS-P03.2
+ * adds the boxes, the params and the finishes). Computed by code (`diffPartSpecs`), so a preview,
+ * the apply answer and Tatva AI's explanation show the same rows.
+ */
 export const PartDiffRow = z
   .object({
     part_id: PartId,
     change: z.enum(['added', 'removed', 'changed']),
     /** Which part fields changed (for `changed`), for example `frame`, `ops`, `finish_id`. */
     fields: z.array(z.string().regex(/^[a-z_]{1,40}$/)).max(12),
+    /** Null for an added part. */
+    bbox_before: PartBoxMm.nullable(),
+    /** Null for a removed part. */
+    bbox_after: PartBoxMm.nullable(),
+    /** Changed family params that the family declares as driving this part (`drives`). */
+    params_changed: z.array(z.string().regex(/^[a-z_]{1,40}$/)).max(40),
+    finish_before: DiffFinishId.nullable(),
+    finish_after: DiffFinishId.nullable(),
   })
   .strict();
 export type PartDiffRow = z.infer<typeof PartDiffRow>;
+
+const PiecePlace = z
+  .object({
+    x_mm: mmInt,
+    y_mm: mmInt,
+    rotation_deg: z.number().min(0).lt(360),
+  })
+  .strict();
+
+/**
+ * AHS-P03.2: what happened to the whole piece: its envelope (from the spec), its place on the
+ * plan, whether its footprint moved or changed, and whether it now lacks walking space (layer 3,
+ * a warning, re-checked whenever the footprint changed). A move or turn leaves the spec alone.
+ */
+export const PieceChange = z
+  .object({
+    object_id: PlanId,
+    envelope_before: mmXyz.nullable(),
+    envelope_after: mmXyz.nullable(),
+    at_before: PiecePlace,
+    at_after: PiecePlace,
+    spec_changed: z.boolean(),
+    footprint_changed: z.boolean(),
+    /** Null when the footprint did not change, so nothing was re-checked. */
+    clearance_shortfall: z.boolean().nullable(),
+  })
+  .strict();
+export type PieceChange = z.infer<typeof PieceChange>;
 
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
 
@@ -105,13 +156,31 @@ export const PartsView = z
   .strict();
 export type PartsView = z.infer<typeof PartsView>;
 
-/** The four part commands (doc 19 section 2); placement stays in the plan's furniture commands. */
+/**
+ * The part commands (doc 19 section 2); placement stays in the plan's furniture commands.
+ * AHS-P03.2 adds `set_part_dimension`, rewritten by code into `edit_part_params`.
+ */
 export const PART_COMMAND_TYPES = [
   'set_part_spec',
   'edit_part_params',
   'set_part_finish',
   'clear_part_spec',
+  'set_part_dimension',
 ] as const;
+
+/**
+ * AHS-P03.2: what `/parts/apply` takes: the part commands plus the two piece transforms, which
+ * are the plan's own `move_furniture` and `rotate_furniture` (same shape, keyed by `id`) and never
+ * change the spec. Adding, resizing and removing a piece stay plan commands.
+ */
+export const PART_APPLY_COMMAND_TYPES = [
+  ...PART_COMMAND_TYPES,
+  'move_furniture',
+  'rotate_furniture',
+] as const;
+
+/** AHS-P03.2: the largest dimension a person may type for one part (doc 19 rule 4, an estimate). */
+export const PART_DIMENSION_MAX_MM = 6_000;
 
 const FinishId = z.string().trim().min(1).max(80);
 export const PartCommandInput = z.discriminatedUnion('type', [
@@ -146,13 +215,57 @@ export const PartCommandInput = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('clear_part_spec'), furniture_id: PlanId }).strict(),
+  z
+    .object({
+      type: z.literal('set_part_dimension'),
+      furniture_id: PlanId,
+      part_id: PartId,
+      /** An axis of the piece's local frame: x width, y depth, z height. */
+      axis: z.enum(['x', 'y', 'z']),
+      /** The part's new size on that axis; the param that drives it is found by code. */
+      value_mm: z.number().int().min(0).max(PART_DIMENSION_MAX_MM),
+    })
+    .strict(),
 ]);
 export type PartCommandInput = z.infer<typeof PartCommandInput>;
 
+/** The plan's `move_furniture` (an absolute centre or a relative step, exactly one). */
+export const MoveFurnitureInput = z
+  .object({
+    type: z.literal('move_furniture'),
+    id: PlanId,
+    to: z.object({ x_mm: mmInt, y_mm: mmInt }).strict().optional(),
+    by: z.object({ dx_mm: mmInt, dy_mm: mmInt }).strict().optional(),
+  })
+  .strict()
+  .refine((c) => (c.to === undefined) !== (c.by === undefined), {
+    error: 'give exactly one of to or by',
+  });
+export type MoveFurnitureInput = z.infer<typeof MoveFurnitureInput>;
+
+/** The plan's `rotate_furniture` (quarter turns only). */
+export const RotateFurnitureInput = z
+  .object({
+    type: z.literal('rotate_furniture'),
+    id: PlanId,
+    rotation_deg: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
+  })
+  .strict();
+export type RotateFurnitureInput = z.infer<typeof RotateFurnitureInput>;
+
+/** One `/parts/apply` command after the allow-list (AHS-P03.2). */
+export const PartApplyCommandInput = z.union([
+  PartCommandInput,
+  MoveFurnitureInput,
+  RotateFurnitureInput,
+]);
+export type PartApplyCommandInput = z.infer<typeof PartApplyCommandInput>;
+
 /**
  * `POST /plans/{id}/parts/apply` (`Idempotency-Key` required). Each command is checked against the
- * allow-list by the server first, so a placement command is answered `PART_SPEC_INVALID` with rule
- * `part.route_placement` (a pointer to the plan commands), not a bare validation failure.
+ * allow-list (`PART_APPLY_COMMAND_TYPES`) by the server first, so another placement command (add,
+ * resize, remove) is answered `PART_SPEC_INVALID` with rule `part.route_placement` (a pointer to
+ * the plan commands), not a bare validation failure.
  */
 export const ApplyPartCommands = z
   .object({
@@ -166,11 +279,17 @@ export const ApplyPartCommands = z
   .strict();
 export type ApplyPartCommands = z.infer<typeof ApplyPartCommands>;
 
-/** The new version; validation records are filled by AHS-P02.8 (empty until then). */
+/**
+ * The new version; validation records are filled by AHS-P02.8 (empty until then). AHS-P03.2 adds
+ * the code-computed difference from `base_version` (the same rows on a replay) and the piece's
+ * change (null when nothing changed).
+ */
 export const ApplyPartCommandsResult = z
   .object({
     version: z.number().int().min(1),
     validation_record_ids: z.array(z.string().uuid()).max(50),
+    diff: z.array(PartDiffRow).max(240),
+    piece: PieceChange.nullable(),
   })
   .strict();
 export type ApplyPartCommandsResult = z.infer<typeof ApplyPartCommandsResult>;

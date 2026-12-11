@@ -2,6 +2,14 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P03.2, part dimension and transform edits with diffs; version bump at merge)
+
+- Additive. `PartDiffRow` keeps `part_id`, `change` and `fields` and gains `bbox_before` and `bbox_after` (`PartBoxMm`, the part's box in the piece's local frame from `partBoxMm`, null for an added or removed part), `params_changed` (the changed family params declared as driving that part) and `finish_before` and `finish_after`. No route returned or stored `PartDiffRow` before this change.
+- `PieceChange`: the piece's envelope before and after, its place (`x_mm`, `y_mm`, `rotation_deg`) before and after, `spec_changed`, `footprint_changed` and `clearance_shortfall` (null when the footprint did not change).
+- `PART_COMMAND_TYPES` gains `set_part_dimension` (`furniture_id`, `part_id`, `axis` x, y or z, `value_mm` a whole number from 0 to `PART_DIMENSION_MAX_MM` 6,000, an estimate). Code rewrites it as `edit_part_params` on the single param that drives that part's size on that axis; none or several is refused `PART_SPEC_INVALID` with rule `part.no_driving_param`.
+- `PART_APPLY_COMMAND_TYPES`, `MoveFurnitureInput`, `RotateFurnitureInput` and `PartApplyCommandInput`: `POST /plans/{id}/parts/apply` also takes the plan's own `move_furniture` and `rotate_furniture` (keyed by `id`) on a piece with a part spec. They never change the spec. Adding, resizing and removing a piece still answer `part.route_placement`.
+- `ApplyPartCommandsResult` gains `diff` (`PartDiffRow[]`, from `base_version`) and `piece` (`PieceChange` or null). A replay with the same `Idempotency-Key` answers the same rows, recomputed from the two stored versions. Still behind `part_model` (404 while off).
+
 ## Unreleased (11 December 2026, AHS-P02.7 part A, part proposal tools; version bump at merge)
 
 - Additive. `PlanToolName` and `PlanToolCall` gain `propose_part_spec` (`object_id`, `family`, `changes`) and `propose_part_edit` (`object_id`, `changes`, `preserve`). Each change is `{ param: PartParamName, value: PlanStatedLength }`, so a length always carries the person's words. Both are left out of the `plan_edit` `p2` schema, and the plan assistant's tool mapper refuses them.

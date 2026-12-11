@@ -10,6 +10,7 @@ import { PlanCommandError } from '../errors';
 import { FurnitureCommandError } from '../furniture/commands';
 import { quoteStatesLength, statedLengthMm } from '../tools';
 import { applyPartCommand, type PartCommand } from './commands';
+import { diffPartSpecs } from './diff';
 import { PartSpecError } from './errors';
 
 /**
@@ -78,28 +79,12 @@ export function normalisePartModelStep(raw: unknown): unknown {
   );
 }
 
-/** The part-by-part difference between the piece's current spec and the proposed one. */
+/**
+ * The part-by-part difference between the piece's current spec and the proposed one. AHS-P03.2:
+ * one implementation, `diffPartSpecs`, so a proposal and an applied edit show the same rows.
+ */
 export function partDiff(before: PartSpec | undefined, after: PartSpec): PartDiffRow[] {
-  const was = new Map((before?.parts ?? []).map((p) => [p.id, p]));
-  const rows: PartDiffRow[] = [];
-  for (const p of after.parts) {
-    const old = was.get(p.id);
-    if (!old) {
-      rows.push({ part_id: p.id, change: 'added', fields: [] });
-      continue;
-    }
-    was.delete(p.id);
-    const fields: string[] = [];
-    if (JSON.stringify(old.frame) !== JSON.stringify(p.frame)) fields.push('frame');
-    if (JSON.stringify(old.ops) !== JSON.stringify(p.ops)) fields.push('ops');
-    if (old.finish_id !== p.finish_id) fields.push('finish_id');
-    if ((old.parent ?? null) !== (p.parent ?? null)) fields.push('parent');
-    if (old.board_mm !== p.board_mm) fields.push('board_mm');
-    if (old.grain !== p.grain) fields.push('grain');
-    if (fields.length) rows.push({ part_id: p.id, change: 'changed', fields });
-  }
-  for (const id of was.keys()) rows.push({ part_id: id, change: 'removed', fields: [] });
-  return rows;
+  return diffPartSpecs(before, after);
 }
 
 const words = (k: string) => k.replace(/_/g, ' ');

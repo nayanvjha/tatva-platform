@@ -7,6 +7,19 @@ import type {
 } from '@tatva/contracts';
 
 /**
+ * AHS-P03.2 (doc 21 `ParamDef.drives`): one measure of the parts a param drives. `part_id_pattern`
+ * is a regular expression over part ids; `axis` is in the piece's local frame (x width, y depth,
+ * z up); `size` is the part box's extent on that axis, `position` its minimum corner. Declared by
+ * the family, and `dimension.test.ts` checks every declaration against the generator both ways
+ * (each declared measure moves when the param moves, and nothing undeclared does).
+ */
+export interface ParamDrive {
+  part_id_pattern: string;
+  axis: 'x' | 'y' | 'z';
+  measure: 'size' | 'position';
+}
+
+/**
  * A parametric family generator (doc 21 section 2): params in, parts out, written by code only.
  * `version` (`table@1`) is stored as `family_version`; a new version is a new generator, and a
  * stored spec keeps the version that wrote it until an `upgrade: true` edit.
@@ -31,4 +44,10 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
    * family marks the containment a load path; otherwise a warning. Absent: nothing declared.
    */
   contains?: Readonly<Partial<Record<PartRole, 'warning' | 'error'>>>;
+  /**
+   * AHS-P03.2: what each param drives, by param key. `set_part_dimension` edits a part's size
+   * only through the single param declared to drive that part, axis and size; none or several is
+   * refused (`part.no_driving_param`), so there is no free per-part geometry edit. Absent: none.
+   */
+  drives?: Readonly<Record<string, readonly ParamDrive[]>>;
 }
