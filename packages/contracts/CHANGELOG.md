@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P02.7 part A, part proposal tools; version bump at merge)
+
+- Additive. `PlanToolName` and `PlanToolCall` gain `propose_part_spec` (`object_id`, `family`, `changes`) and `propose_part_edit` (`object_id`, `changes`, `preserve`). Each change is `{ param: PartParamName, value: PlanStatedLength }`, so a length always carries the person's words. Both are left out of the `plan_edit` `p2` schema, and the plan assistant's tool mapper refuses them.
+- `PartModelStep` (the `part_model` `p1` output: `reply`, `ask`, at most one tool call, `route` `placement` or null, `flags`), `PART_MODEL_TOOLS`, `PartParamName` (the `table@1` keys), `PartParamChange`.
+- `relaxedJsonSchema` and `PART_MODEL_STEP_JSON_SCHEMA`: the schema sent to a model, without length and range limits and with `anyOf` for `oneOf`. Zod re-validates on the way back. No capability, route or prompt row yet (part B).
+
 ## Unreleased (11 December 2026, AHS-P03.1, part hierarchy; version bump at merge)
 
 - Additive. `PartSpecPart.parent` (optional, `PartId` or null; absent reads as null). A spec written before it parses and hashes unchanged: the key is never added on parse.

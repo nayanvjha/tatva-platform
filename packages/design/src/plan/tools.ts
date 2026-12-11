@@ -63,6 +63,10 @@ export type PlanToolResult =
     }
   | { ok: false; reason_kind: PlanToolRefusal; detail: string };
 
+/** AHS-P02.7: why the plan assistant refuses a part proposal tool. */
+export const PART_PROPOSAL_ELSEWHERE =
+  'Tatva AI suggests furniture part changes separately, as a preview you approve.';
+
 /** The command types each tool may produce (enumerated by a test against `PlanCommand`). */
 export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type'][]> = {
   resize_room: ['move_room_side'],
@@ -125,6 +129,10 @@ export const PLAN_TOOL_COMMANDS: Record<PlanToolName, readonly PlanCommand['type
   remove_furniture: ['remove_furniture'],
   replace_furniture: ['remove_furniture', 'add_furniture'],
   furnish_room: ['add_furniture'],
+  // AHS-P02.7: Tatva AI's part proposals, built on a copy by `partProposalFromCall`
+  // (`parts/proposal.ts`) and applied only after a person approves (AHS-P02.6).
+  propose_part_spec: ['set_part_spec'],
+  propose_part_edit: ['edit_part_params'],
 };
 
 /** Commands no assistant tool may produce: they change trust, the site or the plan's basis. */
@@ -550,6 +558,11 @@ export function planToolCommands(
           'unsupported',
           'furniture tools run through planToolStep or checkToolStep',
         );
+      case 'propose_part_spec':
+      case 'propose_part_edit':
+        // AHS-P02.7: part proposals go through `/plans/{id}/parts/proposals`, never the plan
+        // assistant's apply path.
+        throw new Refusal('unsupported', PART_PROPOSAL_ELSEWHERE);
       case 'set_north': {
         const { bearing_deg, source, quote } = call.args;
         if (!(bearing_deg >= 0 && bearing_deg < 360))

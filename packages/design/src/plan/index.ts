@@ -104,6 +104,7 @@ export * from './parts/carry';
 export * from './parts/commands';
 export * from './parts/build';
 export * from './parts/hierarchy';
+export * from './parts/proposal';
 export * from './parts/errors';
 export * from './parts/families/table';
 export * from './parts/families/types';

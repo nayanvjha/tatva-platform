@@ -4,6 +4,8 @@ import {
   HomeKind,
   PlanBrief,
   PlanExtra,
+  PartFamily,
+  PartId,
   PlanFinding,
   PlanId,
   PlanPriority,
@@ -276,6 +278,13 @@ export const PlanToolName = z.enum([
   'remove_furniture',
   'replace_furniture',
   'furnish_room',
+  /**
+   * AHS-P02.7: Tatva AI proposes a furniture part model (a family and its params) or a params
+   * edit for one piece. Offered only by the `part_model` prompt; the plan assistant's tool
+   * mapper refuses both (`planToolStep`). Code builds the parts, the diff and the summary.
+   */
+  'propose_part_spec',
+  'propose_part_edit',
 ]);
 export type PlanToolName = z.infer<typeof PlanToolName>;
 
@@ -470,6 +479,29 @@ const PlanMaterialId = z
   .regex(/^[a-z][a-z0-9-]*$/);
 
 const Change = z.enum(['grow', 'shrink']);
+/**
+ * AHS-P02.7: the family params a proposal may name (`table@1`'s keys; a design test keeps them
+ * equal). Every one is a length in millimetres, said by the person (`PlanStatedLength`), so code
+ * converts it and checks the quote; an unquoted length goes to the proposal's `missing` list.
+ */
+export const PartParamName = z.enum([
+  'overall_width',
+  'overall_depth',
+  'table_height',
+  'top_thickness',
+  'leg_section',
+  'leg_centre_offset',
+  'corner_radius',
+  'drawer_width',
+  'drawer_depth',
+  'drawer_height',
+  'drawer_wall',
+]);
+export type PartParamName = z.infer<typeof PartParamName>;
+export const PART_PROPOSAL_MAX_CHANGES = 12;
+export const PartParamChange = z.object({ param: PartParamName, value: PlanStatedLength }).strict();
+export type PartParamChange = z.infer<typeof PartParamChange>;
+
 const tool = <N extends PlanToolName, A extends z.ZodRawShape>(name: N, args: A) =>
   z.object({ name: z.literal(name), args: z.object(args).strict() }).strict();
 
@@ -663,6 +695,18 @@ export const PlanToolCall = z.discriminatedUnion('name', [
      * gives generic pieces only. Set by the screen's choice, never by a model.
      */
     products: z.enum(['real', 'generic']).optional(),
+  }),
+  /** AHS-P02.7: a part model for a piece that has none (family and params only, never parts). */
+  tool('propose_part_spec', {
+    object_id: PlanElementId,
+    family: PartFamily,
+    changes: z.array(PartParamChange).min(1).max(PART_PROPOSAL_MAX_CHANGES),
+  }),
+  /** AHS-P02.7: new values for some params of a piece's part model; `preserve` parts must not change. */
+  tool('propose_part_edit', {
+    object_id: PlanElementId,
+    changes: z.array(PartParamChange).min(1).max(PART_PROPOSAL_MAX_CHANGES),
+    preserve: z.array(PartId).max(24),
   }),
 ]);
 export type PlanToolCall = z.infer<typeof PlanToolCall>;
@@ -1018,6 +1062,9 @@ const PLAN_EDIT_P2_LEFT_OUT: readonly PlanToolName[] = [
   'remove_furniture',
   'replace_furniture',
   'furnish_room',
+  // AHS-P02.7: offered only by the `part_model` prompt (`PART_MODEL_STEP_JSON_SCHEMA`).
+  'propose_part_spec',
+  'propose_part_edit',
 ];
 const PlanEditStepP2 = PlanEditStep.extend({
   tool_calls: z
@@ -1036,3 +1083,67 @@ const PlanEditStepP2 = PlanEditStep.extend({
 });
 export const PLAN_EDIT_STEP_P2_JSON_SCHEMA = z.toJSONSchema(PlanEditStepP2);
 export const PLAN_EXPLANATION_JSON_SCHEMA = z.toJSONSchema(PlanExplanationOutput);
+
+// ---------------------------------------------------------------------------------------------
+// AHS-P02.7: the `part_model` step (Tatva AI proposes a part model; code builds everything else)
+
+/** The part tools a `part_model` step may call. */
+export const PART_MODEL_TOOLS = ['propose_part_spec', 'propose_part_edit'] as const;
+const PartModelToolCall = z.discriminatedUnion(
+  'name',
+  PlanToolCall.options.filter((o) =>
+    (PART_MODEL_TOOLS as readonly string[]).includes(o.shape.name.value),
+  ) as unknown as [
+    (typeof PlanToolCall.options)[number],
+    ...(typeof PlanToolCall.options)[number][],
+  ],
+);
+
+/**
+ * `part_model` output (`p1`). Every field is present (`null` for "not given", as the relaxed
+ * schema sent to the model requires). At most one tool call. `route: 'placement'` when the person
+ * asked to place, move or turn the piece, which is a plan command, not a part edit (nl-trial 8).
+ * `reply` is never shown as is: code writes the summary from the computed proposal.
+ */
+export const PartModelStep = z
+  .object({
+    reply: z.string().trim().min(1).max(400),
+    ask: z.string().trim().min(1).max(200).nullable(),
+    tool_calls: z.array(PartModelToolCall).max(1),
+    route: z.enum(['placement']).nullable(),
+    flags,
+  })
+  .strict();
+export type PartModelStep = z.infer<typeof PartModelStep>;
+
+const RELAXED_DROP = new Set([
+  'minLength',
+  'maxLength',
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'minItems',
+  'maxItems',
+]);
+
+/**
+ * AHS-P02.7 (doc 18): the schema sent to the model is the zod schema projected without length
+ * and range limits, and with `anyOf` for `oneOf`. Zod re-validates every value on the way back,
+ * so an out-of-range value is refused there (and asked about), never clamped.
+ */
+export function relaxedJsonSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(relaxedJsonSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(schema as Record<string, unknown>)) {
+    if (RELAXED_DROP.has(k)) continue;
+    out[k === 'oneOf' ? 'anyOf' : k] = relaxedJsonSchema(v);
+  }
+  return out;
+}
+
+/** The `part_model` `p1` row's schema (seed 118 in AHS-P02.7 part B; a test keeps them equal). */
+export const PART_MODEL_STEP_JSON_SCHEMA = relaxedJsonSchema(
+  z.toJSONSchema(PartModelStep),
+) as Record<string, unknown>;
