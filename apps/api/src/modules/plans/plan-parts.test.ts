@@ -25,7 +25,6 @@ import {
   applyStoredProposal,
   partEngineHandlers,
   proposalCommand,
-  storedProposal,
 } from './plan-part-steps';
 import { PlanPartsService } from './plan-parts.service';
 
@@ -350,19 +349,6 @@ const boxesOf = (spec: PartSpec) => {
 };
 
 describe('AHS-P02.6 stored proposal', () => {
-  it('reads only the proposal kind from a run output', async () => {
-    const p = await drawerProposal();
-    expect(
-      storedProposal({ part_proposal: { kind: 'proposal', proposal: p, summary: 's' } }),
-    ).toEqual(p);
-    expect(storedProposal({ part_proposal: { kind: 'question', run_id: RUN_ID } })).toBeNull();
-    expect(
-      storedProposal({ part_proposal: { kind: 'proposal', proposal: { ...p, spec: 1 } } }),
-    ).toBeNull();
-    expect(storedProposal(null)).toBeNull();
-    expect(storedProposal('x')).toBeNull();
-  });
-
   it('re-resolves the piece on the current version: set_part_spec without parts, edit_part_params with', async () => {
     const p = await drawerProposal();
     expect(proposalCommand(scene(), p).type).toBe('set_part_spec');

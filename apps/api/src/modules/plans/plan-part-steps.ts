@@ -1,5 +1,5 @@
 import {
-  PartSpecProposal,
+  type PartSpecProposal,
   type PartCheckFinding,
   type PartCheckReport,
   type PartSpec,
@@ -15,7 +15,6 @@ import {
 } from '@tatva/design';
 import type { EngineHandlers, EngineStepResult, WorkflowStepEvent } from '@tatva/ai';
 import { sql } from 'drizzle-orm';
-import { z } from 'zod';
 import { ApiError } from '../../common/errors/api-error';
 
 /**
@@ -23,22 +22,8 @@ import { ApiError } from '../../common/errors/api-error';
  * models, and the pure core of approving a stored Tatva AI part proposal.
  *
  * The proposal is the one AHS-P02.7 part B stores on its `part_model` run (`ai_runs.output`, key
- * `part_proposal`, kind `proposal`). It is read here with a private schema around the existing
- * `PartSpecProposal`, so this code does not depend on part B's own types.
+ * `part_proposal`), read through `plan-part-proposal-store.ts`.
  */
-
-/** The stored answer of a `part_model` run, only its proposal kind (questions are not approved). */
-const StoredProposal = z.object({ kind: z.literal('proposal'), proposal: PartSpecProposal });
-
-/** The proposal stored on a run's output, or null when the run holds none (or a question). */
-export function storedProposal(output: unknown): PartSpecProposal | null {
-  const raw =
-    output && typeof output === 'object'
-      ? (output as Record<string, unknown>).part_proposal
-      : undefined;
-  const parsed = StoredProposal.safeParse(raw);
-  return parsed.success ? parsed.data.proposal : null;
-}
 
 /**
  * The command that makes a proposal's spec on the piece as it is now: `set_part_spec` for a piece

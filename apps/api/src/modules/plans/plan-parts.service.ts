@@ -39,9 +39,9 @@ import {
   aiRunEventSink,
   applyStoredProposal,
   partEngineHandlers,
-  storedProposal,
   type PreviewStep,
 } from './plan-part-steps';
+import { storedPartProposal } from './plan-part-proposal-store';
 import { readStoredPlan } from './plan-store';
 import { PlanVersionsService } from './plan-versions.service';
 import { PlansService } from './plans.service';
@@ -268,17 +268,17 @@ export class PlanPartsService {
     runId: string,
     lock: boolean,
   ): Promise<{ proposal: PartSpecProposal; reviewed: boolean }> {
+    // The row lock and the review mark; the proposal itself through the one shared reader.
     const [row] = (await tx.execute(sql`
-      SELECT output, reviewed_at FROM ai_runs
+      SELECT reviewed_at FROM ai_runs
        WHERE id = ${runId} AND user_id = ${userId} AND capability = 'part_model'
          AND params->>'plan_id' = ${planId} AND deleted_at IS NULL
-       ${lock ? sql`FOR UPDATE` : sql``}`)) as unknown as {
-      output: unknown;
-      reviewed_at: unknown;
-    }[];
-    const proposal = row ? storedProposal(row.output) : null;
-    if (!row || !proposal || proposal.plan_id !== planId) throw new ApiError('NOT_FOUND');
-    return { proposal, reviewed: row.reviewed_at !== null };
+       ${lock ? sql`FOR UPDATE` : sql``}`)) as unknown as { reviewed_at: unknown }[];
+    if (!row) throw new ApiError('NOT_FOUND');
+    const stored = await storedPartProposal(tx, userId, planId, runId);
+    if (stored.kind !== 'proposal' || stored.proposal.plan_id !== planId)
+      throw new ApiError('NOT_FOUND');
+    return { proposal: stored.proposal, reviewed: row.reviewed_at !== null };
   }
 
   /** The approve or reject record: on the run and its events, never in `approvals` (D-AHS-13). */
@@ -441,18 +441,47 @@ export class PlanPartsService {
   }
 
   /**
+   * The geom_eval step: the AHS-P02.4 job through `PlanGeometryService.enqueue` (its access,
+   * expiry and reuse rules hold), for a stored piece or, with `proposal_id`, a stored proposal.
+   * A refusal of the request is the step's `failed` outcome with a fixed reason, never thrown.
+   */
+  private previewJob(actor: UserActor, planId: string, body: GeometryJobRequest): PreviewStep {
+    return async () => {
+      let job: Awaited<ReturnType<PlanGeometryService['enqueue']>>;
+      try {
+        job = await this.geometry.enqueue(actor, planId, body);
+      } catch (err) {
+        return {
+          outcome: 'failed',
+          reason: err instanceof ApiError ? `preview_${err.code.toLowerCase()}` : 'preview_error',
+        };
+      }
+      const status = job.body.status;
+      return {
+        outcome: status === 'failed' ? 'failed' : status === 'cancelled' ? 'cancelled' : 'ok',
+        output: job.body,
+        facts: {
+          executor_id: PREVIEW_EXECUTOR,
+          executor_version: MANIFOLD_EXECUTOR_VERSION,
+          geometry_job_id: job.body.job_id,
+          job_status: status,
+        },
+      };
+    };
+  }
+
+  /**
    * AHS-P02.6: the engine steps of `furniture_model_edit` for the caller's own stored proposal,
    * up to the approve step. Events go under the proposal's run. The proposal step is the stored
-   * output (no model call here). The preview step waits for AHS-P02.7 part B: AHS-P02.4 refuses a
-   * proposal preview (`run_id`) until then, so `preview` is passed in (refused by default).
-   * Called by the proposal route once part B joins it; no route of its own.
+   * output (no model call here); the preview step queues (or reuses) the AHS-P02.4 job for the
+   * proposal (`proposal_id`, AHS-P02.7 part C). Approval does not depend on this run: approve
+   * re-checks the proposal itself. No route of its own.
    */
   async runProposalSteps(
     actor: UserActor,
     planId: string,
     proposalId: string,
-    preview: PreviewStep = () =>
-      Promise.resolve({ outcome: 'refused', reason: 'proposal_preview_waits' }),
+    preview?: PreviewStep,
   ): Promise<RunStepsResult> {
     await this.on();
     const { plan } = await planAccess(this.db, actor.userId, planId, 'read');
@@ -474,7 +503,13 @@ export class PlanPartsService {
       spec: proposal.spec,
       scene,
       objectId: proposal.object_id,
-      preview,
+      preview:
+        preview ??
+        this.previewJob(actor, planId, {
+          version: proposal.base_version,
+          object_id: proposal.object_id,
+          proposal_id: proposalId,
+        }),
     });
     return runEngineSteps(
       planWorkflowById('furniture_model_edit', { inputHash: proposal.spec_hash }),
@@ -507,25 +542,7 @@ export class PlanPartsService {
       spec: piece.part_spec,
       scene: v.scene,
       objectId: piece.id,
-      preview: async () => {
-        const job = await this.geometry.enqueue(actor, planId, body);
-        const outcome =
-          job.body.status === 'failed'
-            ? 'failed'
-            : job.body.status === 'cancelled'
-              ? 'cancelled'
-              : 'ok';
-        return {
-          outcome,
-          output: job.body,
-          facts: {
-            executor_id: PREVIEW_EXECUTOR,
-            executor_version: MANIFOLD_EXECUTOR_VERSION,
-            geometry_job_id: job.body.job_id,
-            job_status: job.body.status,
-          },
-        };
-      },
+      preview: this.previewJob(actor, planId, body),
     });
     return runEngineSteps(
       planWorkflowById('geometry_preview', { inputHash: body.object_id }),
