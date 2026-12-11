@@ -390,6 +390,8 @@ export const SETTING = {
   planSpecificationFeatures: { key: 'features.plan_specification', schema: FeatureSwitchSetting },
   // Scenario 2 W3.03: modular kitchen cabinets.
   planModulesFeatures: { key: 'features.plan_modules', schema: FeatureSwitchSetting },
+  // AHS-P02.5 (seed 117): the furniture part model routes.
+  partModelFeatures: { key: 'features.part_model', schema: FeatureSwitchSetting },
   // Scenario 2 W3.05: wall panels.
   planPanelsFeatures: { key: 'features.plan_panels', schema: FeatureSwitchSetting },
   // Scenario 2 W3.06: estimate fill from plan.
