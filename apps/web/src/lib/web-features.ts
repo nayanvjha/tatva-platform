@@ -37,7 +37,8 @@ export const WEB_FLAG_VARS = {
   // G-23: professional exports.
   plan_export_ifc: 'PLAN_EXPORT_IFC',
   plan_export_boq_xlsx: 'PLAN_EXPORT_BOQ_XLSX',
-  // AHS-P03.3: the read-only Checks section of a modelled furniture piece.
+  // AHS-P03.3: the read-only Checks section of a modelled furniture piece. AHS-P03.5: its piece
+  // exports in the export dialog.
   part_model: 'PART_MODEL',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 

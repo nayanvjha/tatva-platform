@@ -1,16 +1,36 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  InspectionReport,
+  PART_EXPORT_FILES,
+  PART_EXPORT_LABELS,
+  partExportFileName,
+  PartExportKind,
   PlanSceneAny,
   type CreateA3Set,
   type CreateCabinetScheduleExport,
+  type CreatePartExport,
   type CreatePlanSheets,
   type CreateSpatialSnapshot,
+  type GeometryCapabilities,
+  type GeometryJobInput,
   type PlanExport,
+  type PlanRole,
 } from '@tatva/contracts';
-import { upgradePlan } from '@tatva/design';
+import {
+  COMPILER_VERSION,
+  compilePart,
+  layer2Findings,
+  MANIFOLD_CAPABILITIES,
+  MANIFOLD_EXECUTOR_VERSION,
+  specHash,
+  upgradePlan,
+} from '@tatva/design';
 import type { DbHandle } from '@tatva/db';
 import {
   A3_SET_JOB,
+  GEOM_EXPORT_JOB,
+  geomExportJobId,
+  type GeomExportData,
   CABINET_SCHEDULE_JOB,
   type CabinetScheduleData,
   type A3SetData,
@@ -30,6 +50,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { planAccess, roleCan } from './plan-access';
+import { PlanGeometryService, PREVIEW_EXECUTOR } from './plan-geometry.service';
 import { PlansService } from './plans.service';
 
 interface ExportRow {
@@ -51,6 +72,59 @@ interface ExportRow {
   paper: string | null;
   issue_id: string | null;
   revision: string | null;
+  object_id: string | null;
+}
+
+/** AHS-P03.5: a piece's link lives 5 minutes, as every private file link (doc 25 section 4). */
+export const PART_EXPORT_LINK_TTL_S = 300;
+
+const isPartKind = (k: PlanExport['kind']): k is PartExportKind =>
+  PartExportKind.safeParse(k).success;
+
+/**
+ * AHS-P03.5: who may make, read and remove a piece export. `part_glb` needs read (anyone the plan
+ * is shared with); `step_draft` needs comment (commenter, editor or owner; doc 25 section 4
+ * proposal, recorded against `ROLE_CAN`): 403 below that. A `step_draft` is refused with
+ * `INVALID_STATE` (`step_not_offered`) while STEP is off (D-AHS-02, "STEP is not offered").
+ */
+export function partExportAllowed(
+  kind: PartExportKind,
+  role: PlanRole,
+  caps: Pick<GeometryCapabilities, 'step'>,
+): void {
+  // D-AHS-02 ("STEP is not offered"): while `step` is off nobody can ask for one, whatever the role.
+  if (kind === 'step_draft' && !caps.step)
+    throw new ApiError(
+      'INVALID_STATE',
+      { reason: 'step_not_offered' },
+      'A STEP draft is not offered yet. The part GLB is available.',
+    );
+  if (!roleCan(role, kind === 'step_draft' ? 'comment' : 'read')) throw new ApiError('FORBIDDEN');
+}
+
+/** The newest preview build of a spec for one plan, as the export request reads it. */
+export interface PartBuildRow {
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  inspection: unknown;
+  has_file: boolean;
+}
+
+/**
+ * AHS-P03.5: a piece is exported only from a finished preview whose inspection passes layer 2
+ * (`layer2Findings`). None yet, still building, cancelled or a file since erased answers
+ * `EXPORT_NOT_READY` (build the preview first); a failed build or a failing inspection answers
+ * `GEOMETRY_FAILED`.
+ */
+export function partBuildReady(
+  build: PartBuildRow | undefined,
+  expected: GeometryJobInput['expected'],
+): void {
+  if (build?.status === 'failed') throw new ApiError('GEOMETRY_FAILED');
+  if (build?.status !== 'done' || !build.has_file)
+    throw new ApiError('EXPORT_NOT_READY', { reason: 'preview_not_built' });
+  const inspection = InspectionReport.safeParse(build.inspection);
+  if (!inspection.success || layer2Findings(inspection.data, expected).length)
+    throw new ApiError('GEOMETRY_FAILED');
 }
 
 /** "Our house, drawing sheets v3 A3.pdf", safe for a phone's or a laptop's file system. */
@@ -137,7 +211,7 @@ export class PlanExportsService {
              e.page_count, e.byte_size, e.failure_reason,
              to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
              f.storage_key, e.file_id, p.title, e.options->>'paper' AS paper,
-             e.issue_id, i.revision
+             e.issue_id, i.revision, e.options->>'object_id' AS object_id
         FROM plan_exports e
         JOIN home_plans p ON p.id = e.plan_id AND p.deleted_at IS NULL
         LEFT JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
@@ -145,7 +219,12 @@ export class PlanExportsService {
        WHERE e.id = ${exportId} AND e.plan_id = ${planId}`)) as unknown as ExportRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
-    if (row.kind !== 'a3_set' && row.kind !== 'cabinet_schedule') {
+    if (isPartKind(row.kind)) {
+      // AHS-P03.5: whoever may make a piece export reads and removes it (the web removes it after
+      // the download starts); below that, 403.
+      if (!roleCan(role, row.kind === 'step_draft' ? 'comment' : 'read'))
+        throw new ApiError('FORBIDDEN');
+    } else if (row.kind !== 'a3_set' && row.kind !== 'cabinet_schedule') {
       if (!roleCan(role, 'owner')) throw new ApiError('NOT_FOUND');
     } else if (use === 'remove' && !roleCan(role, 'write')) throw new ApiError('FORBIDDEN');
     return row;
@@ -154,11 +233,12 @@ export class PlanExportsService {
   private async view(row: ExportRow, ttl: number): Promise<PlanExport> {
     let url: string | null = null;
     let expires: string | null = null;
+    const part = isPartKind(row.kind) && row.object_id ? row.kind : null;
     if (row.status === 'ready' && row.storage_key) {
       const signed = await this.storage.signedRead(
         row.storage_key,
-        'application/pdf',
-        Math.min(ttl, 3_600),
+        part ? PART_EXPORT_FILES[part].mime : 'application/pdf',
+        Math.min(ttl, part ? PART_EXPORT_LINK_TTL_S : 3_600),
       );
       url = signed.url;
       expires = signed.expiresAt.toISOString();
@@ -174,8 +254,9 @@ export class PlanExportsService {
       progress_total: row.progress_total,
       page_count: row.page_count,
       byte_size: row.byte_size,
-      file_name:
-        row.kind === 'spatial_snapshot'
+      file_name: part
+        ? partExportFileName(part, row.object_id!, row.version)
+        : row.kind === 'spatial_snapshot'
           ? spatialSnapshotFileName(row.title, row.version)
           : row.kind === 'a3_set'
             ? a3SetFileName(row.title, row.version, row.revision)
@@ -186,6 +267,7 @@ export class PlanExportsService {
       url_expires_at: expires,
       failure_reason: row.failure_reason,
       ...(row.kind === 'a3_set' ? { issue_id: row.issue_id } : {}),
+      ...(part ? { object_id: row.object_id!, label: PART_EXPORT_LABELS[part] } : {}),
       created_at: row.created_at,
     };
   }
@@ -392,6 +474,84 @@ export class PlanExportsService {
     };
   }
 
+  /**
+   * AHS-P03.5: one piece's export, made by the worker (`geom-export` on the `exports` queue) from
+   * the piece's finished Manifold preview of its stored spec at that version (this plan's builds
+   * only, cache rule T6; never built here). 404 while `features.part_model` or the export pipeline
+   * is off, or when the piece has no part spec; an older version needs history access. One active
+   * export of each kind per plan: the same piece and version returns it with 200, another piece
+   * answers `EXPORT_NOT_READY` until it ends. 201 for a new export.
+   */
+  async createPartExport(
+    actor: UserActor,
+    planId: string,
+    body: CreatePartExport,
+  ): Promise<{ status: number; body: PlanExport }> {
+    const s = await this.setting();
+    await this.flags.assertOn('part_model', () => new ApiError('NOT_FOUND'));
+    const me = actor.userId;
+    const created = await this.db.transaction(async (tx) => {
+      const { plan, role } = await planAccess(tx, me, planId, 'read', true);
+      partExportAllowed(body.kind, role, MANIFOLD_CAPABILITIES);
+      const spec = await PlanGeometryService.specAt(
+        tx,
+        planId,
+        plan.current_version,
+        role,
+        body.version,
+        body.object_id,
+      );
+      const [active] = (await tx.execute(sql`
+        SELECT id, version, options->>'object_id' AS object_id FROM plan_exports
+         WHERE plan_id = ${planId} AND kind = ${body.kind}
+           AND status IN ('queued', 'preparing')`)) as unknown as {
+        id: string;
+        version: number;
+        object_id: string | null;
+      }[];
+      if (active) {
+        if (active.object_id === body.object_id && Number(active.version) === body.version)
+          return { id: active.id, fresh: false };
+        throw new ApiError('EXPORT_NOT_READY', { reason: 'another_export_running' });
+      }
+      const hash = await specHash(spec);
+      const compiled = compilePart({ kind: 'spec', spec }, 'manifold');
+      if (!compiled.job) throw new ApiError('GEOMETRY_FAILED');
+      const [build] = (await tx.execute(sql`
+        SELECT g.status, g.inspection, (f.id IS NOT NULL) AS has_file
+          FROM geometry_jobs g
+          LEFT JOIN files f ON f.id = g.glb_file_id AND f.deleted_at IS NULL
+                           AND f.purpose = 'geometry_preview'
+         WHERE g.plan_id = ${planId} AND g.spec_hash = ${hash} AND g.run_id IS NULL
+           AND g.executor_id = ${PREVIEW_EXECUTOR}
+           AND g.executor_version = ${MANIFOLD_EXECUTOR_VERSION}
+           AND g.compiler_version = ${COMPILER_VERSION}
+         ORDER BY (g.status = 'done' AND f.id IS NOT NULL) DESC, g.created_at DESC
+         LIMIT 1`)) as unknown as PartBuildRow[];
+      partBuildReady(build, compiled.job.expected);
+      const options = { object_id: body.object_id, spec_hash: hash };
+      const [row] = (await tx.execute(sql`
+        INSERT INTO plan_exports (plan_id, version, kind, requested_by_user_id, options)
+        VALUES (${planId}, ${body.version}, ${body.kind}, ${me}, ${JSON.stringify(options)}::jsonb)
+        RETURNING id`)) as unknown as { id: string }[];
+      return { id: row!.id, fresh: true };
+    });
+    if (created.fresh) {
+      const data: GeomExportData = {
+        export_id: created.id,
+        plan_id: planId,
+        plan_version: body.version,
+        object_id: body.object_id,
+        format: body.kind,
+      };
+      await this.jobs.add(GEOM_EXPORT_JOB, data, { jobId: geomExportJobId(created.id) });
+    }
+    return {
+      status: created.fresh ? 201 : 200,
+      body: await this.view(await this.row(me, planId, created.id), s.url_ttl_seconds),
+    };
+  }
+
   /** The export with a fresh signed URL while the file exists; 404 after the sweep. */
   async get(actor: UserActor, planId: string, exportId: string): Promise<PlanExport> {
     const s = await this.setting();
@@ -433,7 +593,7 @@ export class PlanExportsService {
         );
       }
       key = now.storage_key;
-      if (now.status === 'ready') {
+      if (now.status === 'ready' && !isPartKind(row.kind)) {
         await this.events.write(
           tx,
           { userId: me, role: actor.activeRole },

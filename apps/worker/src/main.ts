@@ -134,6 +134,7 @@ import { PORTFOLIO_PURGE_JOB, runPortfolioPurge } from './media/purge-portfolio'
 import { FEATURES_BACKFILL_JOB, runFeaturesBackfill } from './media/backfill-features';
 import { runSizesBackfill, SIZES_BACKFILL_JOB } from './media/sizes-backfill';
 import { createAiRegistry } from '@tatva/ai';
+import { runGeomExport } from './exports/geom-export';
 import { createWorkerExecutors } from './geometry/executor/registry';
 import { runGeomCacheSweep } from './geometry/cache-sweep';
 import { runGeomEval } from './geometry/geom-eval';
@@ -157,6 +158,7 @@ import {
   CANVAS_EXPORT_SWEEP_JOB,
   type CanvasExportData,
   EXPORT_QUEUE,
+  GEOM_EXPORT_JOB,
   PLAN_SHEETS_JOB,
   type PlanSheetsData,
   PROJECT_EXPORT_JOB,
@@ -972,6 +974,13 @@ async function main(): Promise<void> {
         const { export_id } = job.data as CabinetScheduleData;
         const outcome = await runCabinetSchedule({ sql: db.sql, storage, log }, export_id);
         log.info({ job: job.name, exportId: export_id, outcome }, 'plan cabinet schedule');
+        return { outcome };
+      }
+      if (job.name === GEOM_EXPORT_JOB) {
+        // AHS-P03.5: one piece export from its cached, checked preview (no executor run here).
+        const outcome = await runGeomExport({ sql: db.sql, storage, log }, job.data);
+        const exportId = (job.data as { export_id?: unknown } | null)?.export_id;
+        log.info({ job: job.name, exportId, outcome }, 'piece export');
         return { outcome };
       }
       if (job.name === SPATIAL_SNAPSHOT_JOB) {

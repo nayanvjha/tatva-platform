@@ -58,9 +58,64 @@ export const CreatePlanSheets = z
   });
 export type CreatePlanSheets = z.infer<typeof CreatePlanSheets>;
 
-/** SI-006 (0.130.0): `spatial_snapshot`, the one-page Spatial Snapshot PDF made on the server. */
-export const PlanExportKind = z.enum(['sheets', 'spatial_snapshot', 'a3_set', 'cabinet_schedule']);
+/**
+ * SI-006 (0.130.0): `spatial_snapshot`, the one-page Spatial Snapshot PDF made on the server.
+ * AHS-P03.5: `part_glb` and `step_draft`, one furniture piece with a part spec (`PartExportKind`).
+ */
+export const PlanExportKind = z.enum([
+  'sheets',
+  'spatial_snapshot',
+  'a3_set',
+  'cabinet_schedule',
+  'part_glb',
+  'step_draft',
+]);
 export type PlanExportKind = z.infer<typeof PlanExportKind>;
+
+/**
+ * AHS-P03.5: the two exports of one piece. `part_glb` is the piece's built 3D preview with one
+ * node per part; `step_draft` is the same checked geometry as a triangulated STEP solid per part.
+ */
+export const PartExportKind = z.enum(['part_glb', 'step_draft']);
+export type PartExportKind = z.infer<typeof PartExportKind>;
+
+/**
+ * AHS-P03.5: the honest label of each piece export. It is written into the file (the GLB
+ * `asset.extras`, the STEP header `FILE_DESCRIPTION`), into the download file name, into the
+ * `PlanExport` response and next to the option on screen. Neither is ever said the other way round.
+ */
+export const PART_EXPORT_LABELS: Readonly<Record<PartExportKind, string>> = {
+  part_glb: 'Geometry preview, not manufacturing-ready',
+  step_draft: 'Draft solid, not engineering-approved',
+};
+
+/** AHS-P03.5: the file extension and media type of each piece export. */
+export const PART_EXPORT_FILES: Readonly<Record<PartExportKind, { ext: string; mime: string }>> = {
+  part_glb: { ext: 'glb', mime: 'model/gltf-binary' },
+  step_draft: { ext: 'step', mime: 'model/step' },
+};
+
+/**
+ * AHS-P03.5: "piece-desk_1-v3 Draft solid, not engineering-approved.step". Built by code from the
+ * piece id and the version only (never from member text such as the plan title), with the label.
+ */
+export function partExportFileName(kind: PartExportKind, objectId: string, version: number) {
+  return `piece-${objectId}-v${version} ${PART_EXPORT_LABELS[kind]}.${PART_EXPORT_FILES[kind].ext}`;
+}
+
+/**
+ * AHS-P03.5: `POST /plans/:id/exports/part`. One piece (`object_id`, a furniture id holding a part
+ * spec) at one saved version. The file is made from the piece's built and checked 3D preview, never
+ * built here: with no finished preview the request answers `EXPORT_NOT_READY`.
+ */
+export const CreatePartExport = z
+  .object({
+    kind: PartExportKind,
+    version: z.number().int().min(1),
+    object_id: PlanId,
+  })
+  .strict();
+export type CreatePartExport = z.infer<typeof CreatePartExport>;
 
 /**
  * SI-006 (0.130.0): `POST /plans/:id/exports/spatial-snapshot`. `version` absent: the plan's
@@ -142,6 +197,10 @@ export const PlanExport = z
     failure_reason: PlanExportFailure.nullable(),
     /** W2.10: the drawing issue an a3_set prints; absent or null on every other kind. */
     issue_id: id.nullable().optional(),
+    /** AHS-P03.5: the piece of a `part_glb` or `step_draft`; absent on every other kind. */
+    object_id: PlanId.optional(),
+    /** AHS-P03.5: `PART_EXPORT_LABELS[kind]` on a piece export; absent on every other kind. */
+    label: z.string().min(1).max(80).optional(),
     created_at: isoInstant,
   })
   .strict();

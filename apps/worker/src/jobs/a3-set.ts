@@ -13,6 +13,7 @@ import { planVersionLevel } from '../exports/output-level';
 import { PlanSheetsStopped } from '../exports/plan-sheets-pdf';
 import { loadFonts, pdfDate } from './board-export';
 import { PLAN_STATUS_LABEL } from './plan-sheets';
+import { planReachableBy } from './plan-reach';
 
 /**
  * Scenario 2 W2.10: the combined A3 drawing set (`j39-plan-a3-set` on the `exports` queue), step by
@@ -114,12 +115,7 @@ export async function runA3Set(
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = ${row.version}
         LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
        WHERE p.id = ${row.plan_id} AND p.deleted_at IS NULL
-         AND (p.owner_user_id = ${me}
-              OR EXISTS (SELECT 1 FROM plan_members m
-                          WHERE m.plan_id = p.id AND m.user_id = ${me} AND m.status = 'active')
-              OR hp.owner_user_id = ${me}
-              OR EXISTS (SELECT 1 FROM project_members pm
-                          WHERE pm.project_id = hp.id AND pm.user_id = ${me} AND pm.status = 'active'))`;
+         AND ${planReachableBy(sql, me)}`;
     if (!plan) throw new PlanGone();
     const parsed = PlanSceneAny.safeParse(plan.scene);
     if (!parsed.success) throw new Error('scene does not parse');

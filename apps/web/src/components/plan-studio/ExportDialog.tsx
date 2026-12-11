@@ -20,6 +20,7 @@ import { DrawingSetCard } from './DrawingSetCard';
 import { DrawingSheetsCard, type SheetsAccount } from './DrawingSheetsCard';
 import { download, safeFileName, STEP_LABEL } from './format';
 import { Modal } from './Modal';
+import { type ExportPiece, PartExportCard } from './PartExportCard';
 import { PICTURE_STAMP_FAILED, pictureNote, stampPicture } from './picture-stamp';
 import { type OpenedProject, ProjectFileActions } from './ProjectFileActions';
 import styles from './studio.module.css';
@@ -94,6 +95,7 @@ export function ExportDialog({
   planId,
   onOpenProject,
   pro = NO_PRO,
+  piece = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -112,6 +114,8 @@ export function ExportDialog({
   /** G-23: IFC4 and the BOQ spreadsheet, each behind its switch; `confirmed` marks the IFC header.
    * `runningDims`: the DXF also carries the running dimensions (the "Wall lengths" switch is on). */
   pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean; runningDims?: boolean };
+  /** AHS-P03.5: the selected piece with a part spec, while `part_model` is on (null otherwise). */
+  piece?: ExportPiece | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [dxfVersion, setDxfVersion] = useState<DxfVersion>(savedDxfVersion);
@@ -268,6 +272,7 @@ export function ExportDialog({
       <div className={styles.grid2}>
         <DrawingSheetsCard account={sheets} />
         <DrawingSetCard account={sheets} />
+        {piece ? <PartExportCard account={sheets} piece={piece} /> : null}
         <button type="button" className={`${styles.card}`} onClick={pdf}>
           <span className={styles.cardTitle}>Quick print (this browser)</span>
           <span className={styles.caption}>

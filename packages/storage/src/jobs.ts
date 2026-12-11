@@ -362,3 +362,24 @@ export const geomStorageKey = (
   specHash: string,
   name: 'model.glb' | `model-${string}.glb` | 'inspection.json' | `view-${string}.png`,
 ) => `geom/${executorId}/${geomKeySegment(executorVersion)}/${specHash}/${name}`;
+
+/**
+ * AHS-P03.5: one piece export (`plan_exports` kind `part_glb` or `step_draft`) on the existing
+ * `exports` queue, beside the J-39 plan exports. Like `geom-eval`, the payload names rows and never
+ * carries a spec, a program or geometry: the worker reads the piece's spec at the version, finds the
+ * same plan's finished preview of that spec (a cached GLB, never recomputed) and checks it again.
+ * Fields: AHS research doc 26 section 6, with `object_id` required (an export is always one piece).
+ */
+export const GEOM_EXPORT_JOB = 'geom-export';
+export const GeomExportData = z
+  .object({
+    export_id: z.string().uuid(),
+    plan_id: z.string().uuid(),
+    plan_version: z.number().int().min(1),
+    object_id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+    format: z.enum(['part_glb', 'step_draft']),
+  })
+  .strict();
+export type GeomExportData = z.infer<typeof GeomExportData>;
+/** One BullMQ job per export row. */
+export const geomExportJobId = (exportId: string) => `geomx-${exportId}`;

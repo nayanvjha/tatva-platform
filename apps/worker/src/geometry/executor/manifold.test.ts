@@ -400,11 +400,22 @@ describe('malformed programs are refused', () => {
     expect(left()).toEqual([]);
   });
 
-  it('refuses a PNG or STEP request (Manifold writes a GLB and a report only)', async () => {
+  it('refuses a PNG request (Manifold writes no picture)', async () => {
     const r = await executor.evaluate({
       ...jobOf(programs[0]!.text),
       want: { png: true, step: false },
     });
     expect(r.error_code).toBe('GEOMETRY_FAILED');
+  });
+
+  it('AHS-P03.5: a STEP request is refused while STEP is not offered (D-AHS-02)', async () => {
+    expect(executor.capabilities.step).toBe(false);
+    const r = await executor.evaluate({
+      ...jobOf(programs[0]!.text),
+      want: { png: false, step: true },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.error_code).toBe('GEOMETRY_FAILED');
+    expect(r.error_message).toMatch(/STEP is not offered/);
   });
 });

@@ -237,6 +237,8 @@ export const PLAN_ROUTE_NEEDS: Record<
   'POST /plans/:id/exports/sheets': 'owner',
   // W2.10: loads with read, then refuses a viewer or commenter with 403 (write needed).
   'POST /plans/:id/exports/a3-set': 'write',
+  // AHS-P03.5: piece exports load with read; a step_draft refuses a viewer with 403.
+  'POST /plans/:id/exports/part': 'read',
   // W3.01: specification lines. Reads with read; writes load with read and refuse a viewer or
   // commenter with 403 (write needed), as the A3 set does.
   'GET /plans/:id/specification': 'read',
