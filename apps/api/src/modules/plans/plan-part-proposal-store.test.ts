@@ -17,7 +17,8 @@ import {
  */
 const planId = randomUUID();
 const runId = randomUUID();
-const runner = (rows: unknown[]): Runner => ({ execute: async () => rows }) as unknown as Runner;
+const runner = (rows: unknown[]): Runner =>
+  ({ execute: () => Promise.resolve(rows) }) as unknown as Runner;
 
 /** A real `table@1` spec, as the design package computes it. */
 function tableSpec() {
