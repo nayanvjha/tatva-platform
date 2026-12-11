@@ -98,13 +98,14 @@ describe('PartChecks (AHS-P03.3)', () => {
       ),
     );
     expect(items.join(' ')).toContain('Rule PART-PLAN-01. Checked on your plan');
-    // The table: column headers, one row header per part, sizes in whole millimetres.
+    // One table per part, captioned with its name, with row headers; sizes in whole millimetres.
     const table = q('part-checks-table')!;
-    const cols = [...table.querySelectorAll('thead th')].map((th) => th.getAttribute('scope'));
-    expect(cols.every((s) => s === 'col')).toBe(true);
-    const rows = [...table.querySelectorAll('tbody th[scope="row"]')].map((th) => th.textContent);
-    expect(rows).toContain('Top');
-    expect(rows).toContain('Leg front left');
+    const captions = [...table.querySelectorAll('caption')].map((c) => c.textContent);
+    expect(captions).toContain('Top');
+    expect(captions).toContain('Leg front left');
+    const heads = [...table.querySelectorAll('tbody th')].map((th) => th.getAttribute('scope'));
+    expect(heads.every((x) => x === 'row')).toBe(true);
+    expect(table.textContent).toContain('1200 x 600 x');
     expect(table.textContent).toContain(PART_CHECKS_COPY.notMeasured);
     expect(host.textContent).toContain(PART_CHECKS_COPY.fromSpec);
     // No editing control in the section.

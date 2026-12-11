@@ -10,8 +10,8 @@ import styles from './studio.module.css';
  * AHS-P03.3: the read-only "Part checks" section (under the piece's plan Checks) of a selected piece that has a part spec, behind
  * `features.part_model` (web `PART_MODEL`). It shows the piece's AHS-P02.8 part checks through
  * `pieceInspectionViews` (no second checker): a summary line, the findings as a list in plain
- * words with their rule and basis, and a table of the parts (size, volume, closed or not, what each
- * touches and overlaps). The label "Geometry preview, not manufacturing-ready" is always shown.
+ * words with their rule and basis, and a small table per part (size, volume, closed or not, what
+ * it touches and overlaps), so it reads in the narrow inspector column. The label "Geometry preview, not manufacturing-ready" is always shown.
  * Nothing here edits the piece. Status is in words as well as the existing severity colours.
  *
  * The browser has no built 3D preview of a piece, so it checks the parts list and the plan (layers
@@ -21,8 +21,6 @@ import styles from './studio.module.css';
 export const PART_CHECKS_COPY = {
   heading: 'Part checks',
   showParts: 'Show the parts',
-  caption: 'Parts of this piece',
-  part: 'Part',
   size: 'Size (mm)',
   volume: 'Volume',
   closed: 'Closed solid',
@@ -84,29 +82,31 @@ export function PartChecks({ view }: { view: PartInspectionView }) {
         <summary className={styles.muted}>
           {C.showParts} ({view.parts.length})
         </summary>
-        <div className={styles.partTableWrap}>
-          <table className={styles.table} data-testid="part-checks-table">
-            <caption className={styles.caption}>{C.caption}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{C.part}</th>
-                <th scope="col">{C.size}</th>
-                <th scope="col">{C.volume}</th>
-                <th scope="col">{C.closed}</th>
-                <th scope="col">{C.touches}</th>
-                <th scope="col">{C.overlaps}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.parts.map((p) => (
-                <tr key={p.part_id}>
-                  <th scope="row">{p.name}</th>
+        <div className={styles.partTables} data-testid="part-checks-table">
+          {view.parts.map((p) => (
+            <table key={p.part_id} className={styles.table}>
+              <caption className={styles.partCaption}>{p.name}</caption>
+              <tbody>
+                <tr>
+                  <th scope="row">{C.size}</th>
                   <td className={styles.num}>{p.size_mm.join(' x ')}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{C.volume}</th>
                   <td className={styles.num}>
                     {p.volume_mm3 === null ? C.notWorkedOut : pieceVolume(p.volume_mm3)}
                   </td>
+                </tr>
+                <tr>
+                  <th scope="row">{C.closed}</th>
                   <td>{p.watertight === null ? C.notMeasured : p.watertight ? C.yes : C.no}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{C.touches}</th>
                   <td>{p.contacts.length ? p.contacts.map(name).join(', ') : C.none}</td>
+                </tr>
+                <tr>
+                  <th scope="row">{C.overlaps}</th>
                   <td>
                     {p.intersections.length
                       ? p.intersections
@@ -118,9 +118,9 @@ export function PartChecks({ view }: { view: PartInspectionView }) {
                       : C.none}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          ))}
         </div>
       </details>
     </section>

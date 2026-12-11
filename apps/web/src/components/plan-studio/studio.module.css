@@ -508,15 +508,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* AHS-P03.3: a modelled piece's part checks; the parts table scrolls sideways when narrow. */
+/* AHS-P03.3: a modelled piece's part checks, one small table per part. */
 .partChecks {
   display: flex;
   flex-direction: column;
   gap: var(--tv-space-8);
 }
 
-.partTableWrap {
-  overflow-x: auto;
+.partTables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  margin-top: var(--tv-space-8);
+}
+
+.partCaption {
+  caption-side: top;
+  text-align: left;
+  font-weight: var(--tv-font-weight-medium);
+  padding-bottom: var(--tv-space-4);
 }
 
 /* ---------- canvas ---------- */
