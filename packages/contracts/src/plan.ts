@@ -2045,60 +2045,7 @@ export type PlanCompareQuery = z.infer<typeof PlanCompareQuery>;
 export const PlanPairCompareQuery = z.object({ left: z.uuid(), right: z.uuid() }).strict();
 export type PlanPairCompareQuery = z.infer<typeof PlanPairCompareQuery>;
 
-const ComparedRoom = z
-  .object({ id: z.string(), name: z.string(), level_id: z.string(), area_mm2: z.number() })
-  .strict();
-
-/**
- * DS-011 (0.95.0): what changed between two plans, rooms matched by id. Areas are the engine's
- * own net areas (the Quantities panel's numbers).
- */
-export const PlanComparison = z
-  .object({
-    rooms: z
-      .object({
-        added: z.array(ComparedRoom),
-        removed: z.array(ComparedRoom),
-        resized: z.array(
-          z
-            .object({
-              id: z.string(),
-              name: z.string(),
-              level_id: z.string(),
-              area_before_mm2: z.number(),
-              area_after_mm2: z.number(),
-              least_width_before_mm: z.number(),
-              least_width_after_mm: z.number(),
-            })
-            .strict(),
-        ),
-        renamed: z.array(
-          z.object({ id: z.string(), before: z.string(), after: z.string() }).strict(),
-        ),
-      })
-      .strict(),
-    totals: z
-      .object({
-        rooms_before: z.number().int(),
-        rooms_after: z.number().int(),
-        area_before_mm2: z.number(),
-        area_after_mm2: z.number(),
-        wall_length_before_mm: z.number(),
-        wall_length_after_mm: z.number(),
-      })
-      .strict(),
-    checks: z
-      .object({
-        only_before: z.array(z.object({ rule_id: z.string(), target: z.string() }).strict()),
-        only_after: z.array(z.object({ rule_id: z.string(), target: z.string() }).strict()),
-        unchanged: z.number().int(),
-      })
-      .strict(),
-    status_before: PlanStatusStep.nullable(),
-    status_after: PlanStatusStep.nullable(),
-  })
-  .strict();
-export type PlanComparison = z.infer<typeof PlanComparison>;
+// DS-011 `PlanComparison` lives in `plan-compare.ts` since AHS-P03.6 (it references part rows).
 
 /** DS-019 (0.63.0): which layout engine generates. `v1` is PS-1's band generator; `v2` the
  * rule-based layout search (no AI). Absent: the server's setting `features.plan_generator_v2`. */

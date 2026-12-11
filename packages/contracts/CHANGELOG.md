@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P03.6, part changes in version compare; version bump at merge)
+
+- Additive. `PlanComparison.parts` (optional): one `PlanPartComparison` per modelled piece whose part spec differs by value between the two plans, sorted by `object_id`: `object_id`, `label`, `change` (`added_spec`, `removed_spec` or `changed`), `family_before` and `family_after`, `family_version_before` and `family_version_after`, `spec_hash_before` and `spec_hash_after` (the `specHash` content address, null on the side without a spec) and `rows` (`PartDiffRow[]` from `diffPartSpecs`).
+- Absent when neither plan models a piece, so every older comparison is unchanged. `GET /plans/{id}/compare` and `GET /plans/compare` leave it out while `part_model` is off. No new route.
+- `PlanComparison` moved from `plan.ts` to `plan-compare.ts` (it now references `PartDiffRow`, and `plan-parts.ts` imports `plan.ts`). The export from `@tatva/contracts` is unchanged.
+
 ## Unreleased (11 December 2026, AHS-P02.7 part B, part proposal routes and `part_model`; version bump at merge)
 
 - Additive. `AiCapability` gains `part_model` (migration 0130); `AiCapabilitiesSetting` gains `part_model` (optional, missing reads as off); `PlanAiInlineCapability` gains `part_model`. Seed 120 stores it off with a limit (an estimate), the fake adapter route in region local, and an inactive `p1` prompt row whose schema equals `PART_MODEL_STEP_JSON_SCHEMA`. Staff set a real route per environment.

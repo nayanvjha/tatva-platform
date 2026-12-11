@@ -106,6 +106,7 @@ export * from './parts/build';
 export * from './parts/hierarchy';
 export * from './parts/proposal';
 export * from './parts/diff';
+export * from './parts/summary';
 export * from './parts/dimension';
 export * from './parts/errors';
 export * from './parts/families/table';

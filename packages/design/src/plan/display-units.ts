@@ -54,3 +54,17 @@ export function areaText(mm2: number, units: SimpleUnits): string {
     ? `${(a / 1_000_000).toFixed(1)} sq m`
     : `${Math.round(a / MM2_PER_SQ_FT).toLocaleString('en-IN')} sq ft`;
 }
+
+/**
+ * AHS-P03.6: a modelled piece's length, finer than a room's: furniture is made to the millimetre,
+ * and `metres` would show 450 and 500 mm both as "0.5 m". Whole millimetres for a metric plan
+ * ("1200 mm"); feet and inches from one foot up ("3 ft 11 in"), and inches to the nearest half
+ * below it ("1.5 in"), so a leg section or a corner radius change stays visible.
+ */
+export function pieceLength(mm: number, units: SimpleUnits): string {
+  const v = Math.max(0, mm);
+  if (units === 'metric') return `${Math.round(v)} mm`;
+  const inches = v / MM_PER_INCH;
+  if (inches >= 12) return feetInches(v);
+  return `${Math.round(inches * 2) / 2} in`;
+}

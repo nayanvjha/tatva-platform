@@ -1,5 +1,15 @@
-import type { PlanComparison, PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
+import type {
+  PartSpec,
+  PlanComparison,
+  PlanFinding,
+  PlanPartComparison,
+  PlanScene,
+  PlanStatusStep,
+} from '@tatva/contracts';
 import { analysePlan } from './analyse';
+import { canonicalJson } from './generate-v2/rng';
+import { diffPartSpecs } from './parts/diff';
+import { specHash } from './parts/spec-hash';
 
 /**
  * DS-011 (BF-081; D-DS row, REVIEW): what changed between two plans, rooms matched by room id.
@@ -40,6 +50,67 @@ function wallLength(scene: PlanScene): number {
   for (const level of scene.levels)
     for (const w of analysePlan(scene, level.id).walls.values()) total += w.length_mm;
   return Math.round(total);
+}
+
+/**
+ * AHS-P03.6: the modelled pieces that differ between two plans, by furniture id, with the rows of
+ * `diffPartSpecs` (the one part diff). Specs are compared by value (canonical JSON), never by
+ * reference, because stored versions are parsed afresh. A piece without a spec on either side is
+ * not listed; a move or turn alone (same spec) is not a part change. Sorted by `object_id`.
+ * Spec hashes are left null here (hashing is async); `withPartSpecHashes` fills them.
+ */
+export function comparePlanParts(a: PlanScene, b: PlanScene): PlanPartComparison[] {
+  const specs = (s: PlanScene) =>
+    new Map(
+      s.furniture
+        .filter((f) => f.part_spec)
+        .map((f) => [f.id, { spec: f.part_spec as PartSpec, label: f.item.label }]),
+    );
+  const sa = specs(a);
+  const sb = specs(b);
+  const out: PlanPartComparison[] = [];
+  for (const id of [...new Set([...sa.keys(), ...sb.keys()])].sort()) {
+    const before = sa.get(id);
+    const after = sb.get(id);
+    if (before && after && canonicalJson(before.spec) === canonicalJson(after.spec)) continue;
+    out.push({
+      object_id: id,
+      label: (after ?? before)!.label,
+      change: !before ? 'added_spec' : !after ? 'removed_spec' : 'changed',
+      family_before: before?.spec.family ?? null,
+      family_after: after?.spec.family ?? null,
+      family_version_before: before?.spec.family_version ?? null,
+      family_version_after: after?.spec.family_version ?? null,
+      spec_hash_before: null,
+      spec_hash_after: null,
+      rows: diffPartSpecs(before?.spec, after?.spec),
+    });
+  }
+  return out;
+}
+
+/**
+ * AHS-P03.6: the comparison with each listed piece's spec hashes (`specHash`, doc 19 section 8)
+ * filled from the two plans, so a picture made from an older spec can be found stale (AHS-P07).
+ */
+export async function withPartSpecHashes(
+  c: PlanComparison,
+  a: PlanScene,
+  b: PlanScene,
+): Promise<PlanComparison> {
+  if (!c.parts?.length) return c;
+  const hash = (s: PlanScene, id: string) => {
+    const spec = s.furniture.find((f) => f.id === id)?.part_spec;
+    return spec ? specHash(spec) : Promise.resolve(null);
+  };
+  const parts = await Promise.all(
+    c.parts.map(async (p) => ({
+      ...p,
+      spec_hash_before: await hash(a, p.object_id),
+      spec_hash_after: await hash(b, p.object_id),
+    })),
+  );
+  return { ...c, parts };
 }
 
 const key = (f: PlanFinding) => `${f.rule_id}|${f.element_ids[0] ?? ''}|${f.level_id ?? ''}`;
@@ -92,6 +163,7 @@ export function comparePlans(
     .filter(([k]) => !ka.has(k))
     .map(([, f]) => ({ rule_id: f.rule_id, target: target(f) }));
   const sum = (m: Map<string, RoomFacts>) => [...m.values()].reduce((s, r) => s + r.area_mm2, 0);
+  const hasSpecs = a.furniture.some((f) => f.part_spec) || b.furniture.some((f) => f.part_spec);
   const byName = <T extends { name: string; id: string }>(x: T, y: T) =>
     x.name.localeCompare(y.name) || x.id.localeCompare(y.id);
   return {
@@ -116,5 +188,7 @@ export function comparePlans(
     },
     status_before: status.before ?? null,
     status_after: status.after ?? null,
+    // AHS-P03.6: absent when neither plan models a piece, so older outputs are byte-identical.
+    ...(hasSpecs ? { parts: comparePlanParts(a, b) } : {}),
   };
 }

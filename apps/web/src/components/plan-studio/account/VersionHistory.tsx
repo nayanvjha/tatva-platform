@@ -301,6 +301,9 @@ export function VersionHistory({
           </button>
         ) : null}
         {comparison ? <ComparisonTable version={comparison.version} c={comparison.c} /> : null}
+        {comparison?.c.parts?.length ? (
+          <PartChangesTable version={comparison.version} c={comparison.c} />
+        ) : null}
         {confirm ? (
           <div className={styles.column} role="alertdialog" aria-label={VERSION_COPY.restore}>
             <p>{VERSION_COPY.confirm(confirm.version, current + 1)}</p>
@@ -383,6 +386,56 @@ function ComparisonTable({ version, c }: { version: number; c: PlanComparison })
           <td>{c.checks.only_before.length + c.checks.unchanged}</td>
           <td>{c.checks.only_after.length + c.checks.unchanged}</td>
         </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** "1200 x 600 x 25 mm": a part's box, width by depth by height, from the diff row. */
+const boxText = (b: { min: readonly number[]; max: readonly number[] } | null) =>
+  b ? `${b.max.map((v, i) => Math.round(v - (b.min[i] ?? 0))).join(' x ')} mm` : 'None';
+
+const FIELD_WORDS: Record<string, string> = {
+  frame: 'size or place',
+  ops: 'shape',
+  finish_id: 'finish',
+  parent: 'attachment',
+  board_mm: 'board',
+  grain: 'grain',
+};
+/** "added", "removed", or "changed: shape, finish" in plain words. */
+const changeText = (r: { change: string; fields: readonly string[] }) =>
+  r.change !== 'changed'
+    ? r.change
+    : `changed: ${[...new Set(r.fields.map((f) => FIELD_WORDS[f] ?? f))].join(', ')}`;
+
+/**
+ * AHS-P03.6: the modelled pieces that changed, part by part (the rows of `diffPartSpecs`). Shown
+ * only when the comparison carries `parts` (the API sends it while `part_model` is on).
+ */
+function PartChangesTable({ version, c }: { version: number; c: PlanComparison }) {
+  return (
+    <table className={styles.boq} data-testid="part-changes">
+      <caption>Modelled pieces: version {version} compared with the current version</caption>
+      <thead>
+        <tr>
+          <th scope="col">Piece and part</th>
+          <th scope="col">Before</th>
+          <th scope="col">After</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(c.parts ?? []).flatMap((p) =>
+          p.rows.map((r) => (
+            <tr key={`${p.object_id}-${r.part_id}`}>
+              <th scope="row">
+                {p.label}: {r.part_id.replace(/_/g, ' ')} ({changeText(r)})
+              </th>
+              <td>{boxText(r.bbox_before)}</td>
+              <td>{boxText(r.bbox_after)}</td>
+            </tr>
+          )),
+        )}
       </tbody>
     </table>
   );
