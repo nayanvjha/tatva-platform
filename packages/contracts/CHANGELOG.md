@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (11 December 2026, AHS-P03.1, part hierarchy; version bump at merge)
+
+- Additive. `PartSpecPart.parent` (optional, `PartId` or null; absent reads as null). A spec written before it parses and hashes unchanged: the key is never added on parse.
+- Rule PS-13 in `PartSpec`: a parent names an earlier part of the same spec (so missing, self, forward and cyclic parents are refused alike), and a chain is at most `PART_SPEC_MAX_DEPTH` (4, an estimate) parts deep. Several roots are allowed.
+- `GET /plans/{id}/parts` returns `parent` for each part through the existing `PartSpec`; no new route.
+
 ## Unreleased (11 December 2026, AHS-P02.5 part B, part routes; version bump at merge)
 
 - Additive. `plan-parts.ts`: `PartsQuery`, `PartsView`, `PART_COMMAND_TYPES`, `PartCommandInput` (the four part commands, strict), `ApplyPartCommands` (`base_version`, `object_id`, up to 20 commands; the type is checked against the allow-list by the server so a placement command answers a pointer, not a bare validation failure) and `ApplyPartCommandsResult` (`version`, `validation_record_ids`, empty until AHS-P02.8).

@@ -138,8 +138,11 @@ function parts(t: TableParams): PartSpecPart[] {
   const T = t.top_thickness;
   const S = t.leg_section;
   const i = legInset(t);
+  // AHS-P03.1: the top is the root; legs and the drawer hang from it. The drawer sits below the
+  // top, so table@1 declares no containment (PS-14).
   const top: PartSpecPart = {
     id: 'top',
+    parent: null,
     role: 'top',
     frame: { at: [0, 0, H - T], rot_z_deg: 0 },
     ops: [
@@ -162,6 +165,7 @@ function parts(t: TableParams): PartSpecPart[] {
     ] as const
   ).map(([id, x, y]): PartSpecPart => ({
     id,
+    parent: 'top',
     role: 'leg',
     frame: { at: [x, y, 0], rot_z_deg: 0 },
     ops: [{ op: 'box', size: [S, S, H - T] }],
@@ -178,6 +182,7 @@ function parts(t: TableParams): PartSpecPart[] {
     // An open-top tray: the inner cutter overshoots the open top by the wall thickness (PS-06).
     out.push({
       id: 'drawer',
+      parent: 'top',
       role: 'drawer_box',
       frame: { at: [Math.round((L - dw) / 2), Math.round((W - dd) / 2), H - T - dh], rot_z_deg: 0 },
       ops: [

@@ -1,48 +1,15 @@
-import { partBoxMm, type PlanFurniture, PlanScene } from '@tatva/contracts';
+import { partBoxMm, PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { applyPlanCommands, createBlankPlan, type PlanCommand } from '../index';
+import { applyPlanCommands, type PlanCommand } from '../index';
 import { runDesign, startDesignHistory, undoDesign } from '../design-history';
 import { NL_TRIAL_L } from './__fixtures__/nl-trial';
+import { planWithTable } from './__fixtures__/plan-with-table';
 import { assertPartCommandType } from './commands';
 import { PartSpecError } from './errors';
 
 // AHS-P02.5: part commands on a plan, the resize refusal, preserve and undo.
 
-function plan(): PlanScene {
-  const p = applyPlanCommands(createBlankPlan('Parts'), [
-    {
-      type: 'add_rect_room',
-      x_mm: 0,
-      y_mm: 0,
-      w_mm: 5_000,
-      h_mm: 4_000,
-      name: 'Dining',
-      room_type: 'living',
-    },
-  ]);
-  const table: PlanFurniture = {
-    id: 'table_1',
-    level_id: p.levels[0]!.id,
-    item: { kind: 'generic', ref: 'dining_table', variant_ref: null, label: 'Table' },
-    category: 'dining_table',
-    x_mm: 2_500,
-    y_mm: 2_000,
-    rotation_deg: 0,
-    size: {
-      width_mm: 1_200,
-      depth_mm: 600,
-      height_mm: 750,
-      source: 'generic_standard',
-      note: null,
-    },
-    elevation_mm: 0,
-    front_access: 'none',
-    floor_layer: false,
-    layer_id: null,
-    locked: false,
-  };
-  return PlanScene.parse({ ...p, furniture: [table] });
-}
+const plan = planWithTable;
 
 const STEP1 = { overall_width: 1200, overall_depth: 600, table_height: 450 };
 const DRAWER = { drawer_width: 500, drawer_depth: 500, drawer_height: 100, drawer_wall: 12 };
