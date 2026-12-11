@@ -209,7 +209,28 @@ describe('part proposal approve and reject (AHS-P02.6)', () => {
     const res = await approve(owner.token, id, pid, { base_version: 2 }, key);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const result = ApplyPartCommandsResult.parse(res.body);
-    expect(result).toMatchObject({ version: 3, validation_record_ids: [] });
+    expect(result.version).toBe(3);
+    // AHS-P02.8: one validation record per part check method, written in the approve transaction.
+    expect(result.validation_record_ids).toHaveLength(4);
+    const recs = await h.db.sql<
+      {
+        method_id: string;
+        status: string;
+        plan_id: string;
+        project_id: string | null;
+        layer: number;
+      }[]
+    >`SELECT method_id, status, plan_id, project_id, layer FROM validation_records
+       WHERE id = ANY(${result.validation_record_ids}::uuid[]) ORDER BY method_id`;
+    expect(recs.map((r) => r.method_id)).toEqual([
+      'part.inspection',
+      'part.room_clearance',
+      'part.spec_rules',
+      'plan.validate',
+    ]);
+    expect(recs.every((r) => r.plan_id === id && r.project_id === null)).toBe(true);
+    // No built preview in this test: the inspection is incomplete, never a pass.
+    expect(recs.find((r) => r.method_id === 'part.inspection')!.status).toBe('incomplete');
     expect(result.diff).toContainEqual(
       expect.objectContaining({ part_id: 'drawer', change: 'added' }),
     );
