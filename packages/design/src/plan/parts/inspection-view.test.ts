@@ -27,7 +27,12 @@ import {
  * fast.
  */
 
-/** The report `partChecks` would give for one piece, from the same layer 1 and 2 functions. */
+/**
+ * A layer 1 and 2 report built from the AHS-P02.8 functions alone (the spec rules and the full
+ * preview rules), so the G-06 to G-08 words stay covered. Since AHS-P04.6, `partChecks` also adds
+ * AS-01 to AS-08 and leaves out a G-06 to G-08 that AS already reported; that path and its words
+ * are tested in `assembly-checks.test.ts`.
+ */
 function reportFor(spec: PartSpec, inspection: InspectionReport | null): PartCheckReport {
   const findings = [
     ...specRuleFindings('piece_1', spec),

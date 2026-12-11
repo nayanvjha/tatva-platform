@@ -470,7 +470,7 @@ export function partChecks(input: PartChecksInput): PartCheckReport {
       );
       const asm = assemblyFindings(objectId, spec, PART_CHECK_TOLERANCES, contained);
       own.push(...withIds(asm.drafts));
-      // Layer 2 runs in full even after a layer 1 error: the approve gate reads it (doc 20 section
+      // Layer 2 runs in full even after a layer 1 error: the approve gate reads it (the AHS-P04.6 prompt section
       // 17's "first error stops later layers" is not applied; AHS-P04.6 decision 3).
       if (inspection) {
         layers.push(2);
