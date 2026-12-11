@@ -12,8 +12,10 @@ import {
 } from '@nestjs/common';
 import {
   ApplyPartCommands,
+  PartProposalRequest,
   PartsQuery,
   type ApplyPartCommandsResult,
+  type PartProposalResult,
   type PartsView,
 } from '@tatva/contracts';
 import type { Response } from 'express';
@@ -22,6 +24,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { PlanPartAiService } from './plan-part-ai.service';
 import { PlanPartsService } from './plan-parts.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -39,6 +42,14 @@ const L_PLAN = {
   key: 'user',
   limitSetting: 'design_write_per_min',
 } as const;
+/** AHS-P02.7: a proposal is a model call, so it shares the AI write rate (L-41), as plan AI does. */
+const AI_WRITE = {
+  id: 'L-41',
+  limit: 20,
+  windowS: 60,
+  key: 'user',
+  limitSetting: 'ai_write_per_min',
+} as const;
 
 /**
  * AHS-P02.5 part B: the furniture part model of a plan. Read by any reader; edited by its owner or
@@ -48,7 +59,10 @@ const L_PLAN = {
 @Controller('plans')
 @WebSession()
 export class PlanPartsController {
-  constructor(private readonly parts: PlanPartsService) {}
+  constructor(
+    private readonly parts: PlanPartsService,
+    private readonly partAi: PlanPartAiService,
+  ) {}
 
   @Get(':id/parts')
   @Access(READ)
@@ -75,5 +89,39 @@ export class PlanPartsController {
     const result = await this.parts.apply(actor, id, body, key);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
+  }
+
+  /**
+   * AHS-P02.7: Tatva AI proposes a part model or a params edit for one piece from the person's
+   * words (`Idempotency-Key` required). 201 with a proposal (never applied), a question or a
+   * placement route; 403 for a viewer, 404 for a stranger or while `features.part_model` is off,
+   * 409 on an old base version, 503 `AI_DISABLED` while `ai.capabilities.part_model` is off.
+   */
+  @Post(':id/parts/proposals')
+  @HttpCode(201)
+  @Access(WRITE)
+  @RateLimit(AI_WRITE)
+  async propose(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(PartProposalRequest)) body: PartProposalRequest,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PartProposalResult> {
+    const result = await this.partAi.propose(actor, id, body, key);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    res.status(result.status);
+    return result.body;
+  }
+
+  /** AHS-P02.7: the caller's own stored proposal answer for this plan (404 for anyone else's). */
+  @Get(':id/parts/proposals/:pid')
+  @Access(READ)
+  getProposal(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('pid', uuid) pid: string,
+  ): Promise<PartProposalResult> {
+    return this.partAi.get(actor, id, pid);
   }
 }

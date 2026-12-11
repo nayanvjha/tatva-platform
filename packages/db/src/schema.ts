@@ -2028,6 +2028,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'image_to_video',
   // 0106 (AI3-09): the furniture spec.
   'furniture_spec',
+  // 0130 (AHS-P02.7): furniture part model proposals.
+  'part_model',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',

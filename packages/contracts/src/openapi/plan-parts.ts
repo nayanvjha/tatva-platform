@@ -7,6 +7,8 @@ import {
   GeometryJobRequest,
   GeometryJobsQuery,
   PartPreviewQuery,
+  PartProposalRequest,
+  PartProposalResult,
   PartsQuery,
   PartsView,
 } from '../plan-parts';
@@ -143,6 +145,43 @@ export function registerPlanParts(registry: OpenAPIRegistry, { error, requestIdH
     },
     responses: {
       302: { description: 'Redirect to a 5-minute signed link to the GLB' },
+      ...common,
+    },
+  });
+
+  // AHS-P02.7 part B: Tatva AI part proposals (also behind `ai.capabilities.part_model`).
+  const result = registry.register('PartProposalResult', PartProposalResult);
+  registry.registerPath({
+    method: 'post',
+    path: '/plans/{id}/parts/proposals',
+    operationId: 'proposePlanParts',
+    summary:
+      "Tatva AI proposes a part model or a params edit for one piece from the person's words; code builds the parts on a copy and nothing is applied (owner or editor; Idempotency-Key required)",
+    tags,
+    security: session,
+    request: { params: id, body: { required: true, ...json(PartProposalRequest) } },
+    responses: {
+      201: ok('A proposal, a question or a placement route, stored under its run id', result),
+      400: error('IDEMPOTENCY_KEY_REQUIRED or VALIDATION_FAILED'),
+      403: error('FORBIDDEN (a viewer or commenter of the plan) or AI_CONSENT_REQUIRED'),
+      409: error(
+        'DESIGN_VERSION_CONFLICT (the base version is not current), AI_RUN_IN_PROGRESS, IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_IN_PROGRESS',
+      ),
+      503: error('AI_DISABLED (ai.capabilities.part_model off, no route, or paused)'),
+      ...common,
+      429: error('RATE_LIMITED or AI_LIMIT_REACHED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/parts/proposals/{pid}',
+    operationId: 'getPlanPartProposal',
+    summary: "The caller's own stored proposal answer for this plan",
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid(), pid: z.uuid() }) },
+    responses: {
+      200: ok('The stored answer (an expired proposal is returned with its expires_at)', result),
       ...common,
     },
   });

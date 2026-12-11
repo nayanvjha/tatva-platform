@@ -331,3 +331,74 @@ export const ApplyPartCommandsResult = z
   })
   .strict();
 export type ApplyPartCommandsResult = z.infer<typeof ApplyPartCommandsResult>;
+
+// ---------------------------------------------------------------------------------------------
+// AHS-P02.7 part B: Tatva AI part proposals (`POST /plans/{id}/parts/proposals`)
+
+/** `POST /plans/{id}/parts/proposals` (`Idempotency-Key` required): one piece, the person's words. */
+export const PartProposalRequest = z
+  .object({
+    base_version: z.number().int().min(1),
+    object_id: PlanId,
+    message: z.string().trim().min(1).max(600),
+  })
+  .strict();
+export type PartProposalRequest = z.infer<typeof PartProposalRequest>;
+
+/**
+ * Why a proposal call answered a question instead of a proposal. `ask_user`: Tatva AI asked;
+ * `unknown_object`: the call named a piece the plan version does not have; `object_mismatch`: it
+ * named another piece than the one asked about; `missing`: no length came with the person's words;
+ * `validation_failed`: the value is out of range or impossible (asked about, never clamped);
+ * `has_spec`, `no_spec`, `locked`, `nothing`: as the words say; `unavailable`: Tatva AI's answer
+ * was refused by the checks or did not come back.
+ */
+export const PartProposalQuestionReason = z.enum([
+  'ask_user',
+  'unknown_object',
+  'object_mismatch',
+  'missing',
+  'validation_failed',
+  'has_spec',
+  'no_spec',
+  'locked',
+  'nothing',
+  'unavailable',
+]);
+export type PartProposalQuestionReason = z.infer<typeof PartProposalQuestionReason>;
+
+/**
+ * The answer of one proposal call (201; also `GET /plans/{id}/parts/proposals/{pid}`). Every kind
+ * names the `ai_runs` id it was stored under. A proposal is never applied here: AHS-P02.6 applies
+ * it after a person approves. `summary` and `question` are written by code (a model question
+ * carries no measurement). No preview yet: the geometry job attaches after AHS-P02.4.
+ */
+export const PartProposalResult = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('proposal'),
+      proposal: PartSpecProposal,
+      summary: z.string().min(1).max(300),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('question'),
+      run_id: z.string().uuid(),
+      reason: PartProposalQuestionReason,
+      question: z.string().min(1).max(200),
+      /** The part rule a refused value broke (`validation_failed`), else null. */
+      rule: z.string().max(40).nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('route'),
+      run_id: z.string().uuid(),
+      /** nl-trial 8: placing a piece is a plan change, not a part edit. */
+      route: z.literal('placement'),
+      text: z.string().min(1).max(200),
+    })
+    .strict(),
+]);
+export type PartProposalResult = z.infer<typeof PartProposalResult>;
