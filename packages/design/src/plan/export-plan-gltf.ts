@@ -7,6 +7,14 @@ import { furnitureBoxes } from './furniture/boxes';
 import { modelPlacement } from './furniture/models';
 import { copyGlb, glbBounds, type GlbTarget, parseGlb } from './glb-merge';
 import { wallSolids } from './outputs';
+import {
+  ASSEMBLY_REASON,
+  assemblyMatchesSpec,
+  partNodeMeta,
+  type PlanGlbAssembly,
+  unitScale,
+} from './parts/assembly-merge';
+import { checkGlb } from './parts/glb-guard';
 
 /**
  * Scenario 2 W2.09: the plan as one binary glTF (metres, y up; plan x is glTF x and plan y is glTF
@@ -15,6 +23,12 @@ import { wallSolids } from './outputs';
  * furniture is either the variant's real model, where its right allows redistribution, or a box of
  * its true size with the reason in the node's extras (AC-07, AC-08). Every floor is written at its
  * own elevation. Deterministic: the same plan and models give the same bytes.
+ *
+ * AHS-P03.4: a piece with a part spec and an entry in `assemblies` (keyed by furniture id) is
+ * written as its executor GLB, one node per part named `p_<part id>`, placed with `modelPlacement`
+ * at scale exactly 1, or as its true-size box with the entry's reason. With no entry the piece is
+ * written exactly as before, so a plan without part specs (or with the `part_model` switch off,
+ * when the API passes no entries) gives the same bytes as before this change.
  */
 
 /** One variant's model as the exporter receives it (the API reads the bytes from storage). */
@@ -98,6 +112,15 @@ function counterClockwise(poly: readonly Point[]): Point[] {
   return area < 0 ? [...poly].reverse() : [...poly];
 }
 
+/**
+ * A transform value for a merged assembly, kept to 1e-12 m so a quarter turn's quaternion stays a
+ * unit quaternion (round6 would leave its norm off by 6e-7, a visible 0.0007 mm at 1.2 m).
+ */
+function exact(n: number) {
+  const r = Math.round(n * 1e12) / 1e12;
+  return Object.is(r, -0) ? 0 : r;
+}
+
 function round6(n: number) {
   const r = Math.round(n * 1e6) / 1e6;
   return Object.is(r, -0) ? 0 : r;
@@ -116,6 +139,7 @@ const pad4 = (n: number) => (4 - (n % 4)) % 4;
 export function planToGlb(
   scene: PlanScene,
   models: ReadonlyMap<string, PlanGlbModel> = new Map(),
+  assemblies: ReadonlyMap<string, PlanGlbAssembly> = new Map(),
 ): { glb: Uint8Array; embedded: PlanGlbEmbedded[] } {
   const chunks: Uint8Array[] = [];
   let byteLength = 0;
@@ -196,6 +220,57 @@ export function planToGlb(
     return t.nodes.length - 1;
   };
 
+  /**
+   * AHS-P03.4: merges one piece's assembly and returns its node, or the reason it cannot. The
+   * file passes the strict GLB guard, must hold one node per part of the spec, and must need no
+   * stretch (scale 1 within 1e-6 on every axis); nothing is flipped or scaled here.
+   */
+  const mergeAssembly = (
+    f: PlanScene['furniture'][number],
+    spec: NonNullable<PlanScene['furniture'][number]['part_spec']>,
+    a: PlanGlbAssembly,
+    base: number,
+  ): number | string => {
+    if (!a.bytes) return a.reason ?? ASSEMBLY_REASON.updating;
+    try {
+      checkGlb(a.bytes);
+    } catch {
+      return ASSEMBLY_REASON.failed;
+    }
+    const src = parseGlb(a.bytes);
+    if (typeof src === 'string' || !assemblyMatchesSpec(src.json, spec))
+      return ASSEMBLY_REASON.failed;
+    const bounds = glbBounds(src.json);
+    const place = bounds ? modelPlacement(f, bounds) : null;
+    if (!place || !unitScale(place.scale)) return ASSEMBLY_REASON.failed;
+    const roots = copyGlb(src, t, partNodeMeta(spec));
+    t.nodes.push({
+      name: `${f.id} parts`,
+      translation: [exact(place.offset.x), exact(place.offset.y), exact(place.offset.z)],
+      children: roots,
+    });
+    const inner = t.nodes.length - 1;
+    const h = place.rotation_y / 2;
+    t.nodes.push({
+      name: f.id,
+      translation: [
+        exact(place.position.x),
+        exact(place.position.y + base * K),
+        exact(place.position.z),
+      ],
+      rotation: [0, exact(Math.sin(h)), 0, exact(Math.cos(h))],
+      children: [inner],
+      extras: {
+        kind: 'furniture',
+        furniture_id: f.id,
+        model: true,
+        assembly: true,
+        spec_hash: a.spec_hash,
+      },
+    });
+    return t.nodes.length - 1;
+  };
+
   const embedded: PlanGlbEmbedded[] = [];
   const parsed = new Map<string, ReturnType<typeof parseGlb>>();
   const levelNodes: number[] = [];
@@ -230,6 +305,29 @@ export function planToGlb(
     }
     for (const b of furnitureBoxes(scene, level.id)) {
       const f = scene.furniture.find((x) => x.id === b.id)!;
+      const a = f.part_spec ? assemblies.get(f.id) : undefined;
+      if (a && f.part_spec) {
+        const merged = mergeAssembly(f, f.part_spec, a, base);
+        if (typeof merged === 'number') {
+          children.push(merged);
+          continue;
+        }
+        const p = new Prism();
+        p.extrude(b.polygon, b.z0, b.z1, base);
+        children.push(
+          meshNode(b.label, p, BOX, {
+            kind: 'furniture',
+            furniture_id: f.id,
+            model: false,
+            width_mm: b.width_mm,
+            depth_mm: b.depth_mm,
+            height_mm: b.height_mm,
+            spec_hash: a.spec_hash,
+            reason: merged,
+          }),
+        );
+        continue;
+      }
       const variant = f.item.kind === 'catalogue' ? (f.item.variant_ref ?? null) : null;
       const m = variant ? models.get(variant) : undefined;
       let reason: string | null = m

@@ -8,12 +8,19 @@ import {
   type PlanFurniture,
   PlanScene,
 } from '@tatva/contracts';
-import { applyPlanCommands, createBlankPlan, specHash } from '@tatva/design';
-import { GEOM_EVAL_JOB } from '@tatva/storage';
+import {
+  applyPlanCommands,
+  compilePart,
+  createBlankPlan,
+  createTsBoxExecutor,
+  parseGlb,
+  specHash,
+} from '@tatva/design';
+import { GEOM_EVAL_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AI_JOBS } from '../src/infra/infra.module';
+import { AI_JOBS, STORAGE } from '../src/infra/infra.module';
 import { conversationKit, errorOf } from './conversations';
 import { createHarness, type Harness } from './harness';
 import { bearer } from './member';
@@ -23,6 +30,9 @@ import { bearer } from './member';
  * off, FORBIDDEN for a viewer, NOT_FOUND for a stranger, one row and one queued job for concurrent
  * requests, a cache hit answered 200, cancel, and the preview redirect. The worker side is
  * `apps/worker/test/geom-eval.test.ts`.
+ *
+ * AHS-P03.4: the plan GLB export uses a finished build of the piece's current spec, and draws the
+ * box with "Updating 3D" or "3D check failed" otherwise; with the switch off it never looks.
  */
 let h: Harness;
 let k: ReturnType<typeof conversationKit>;
@@ -340,6 +350,78 @@ describe('geometry previews (AHS-P02.4)', () => {
     const next = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
     expect(next.job_id).not.toBe(queued.job_id);
     await queue.drain(true);
+  });
+
+  it('puts a finished build into the plan GLB, and the box with its reason otherwise (AHS-P03.4)', async () => {
+    const id = await plan(740);
+    const glbNodes = async () => {
+      const res = await request(server())
+        .get(`/api/v1/plans/${id}/exports/glb`)
+        .set(bearer(viewer.token))
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      const p = parseGlb(new Uint8Array(res.body as Buffer));
+      if (typeof p === 'string') throw new Error(p);
+      return p.json.nodes as { name?: string; mesh?: number; extras?: Record<string, unknown> }[];
+    };
+    const reason = async () =>
+      (await glbNodes()).find((n) => n.extras?.furniture_id === 'table_1' && n.mesh !== undefined)
+        ?.extras?.reason;
+
+    // Nothing built yet.
+    expect(await reason()).toBe('Updating 3D');
+    const queued = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    await queue.drain(true);
+    expect(await reason()).toBe('Updating 3D');
+    await h.db.sql`UPDATE geometry_jobs SET status = 'failed', error_code = 'GEOMETRY_FAILED',
+                                            finished_at = now() WHERE id = ${queued.job_id}`;
+    expect(await reason()).toBe('3D check failed');
+
+    // A finished build: the worker's stored file (here the ts-box GLB of the same spec).
+    const spec = applyPlanCommands(scene(), [
+      {
+        type: 'set_part_spec',
+        furniture_id: 'table_1',
+        family: 'table',
+        params: { overall_width: 1200, overall_depth: 600, table_height: 740 },
+      },
+    ]).furniture[0]!.part_spec!;
+    expect(await specHash(spec)).toBe(queued.spec_hash);
+    const bytes = (
+      await createTsBoxExecutor().evaluate(compilePart({ kind: 'spec', spec }, 'ts-box').job!)
+    ).outputs.glb!;
+    const key = `geom/test/${queued.spec_hash}/assembly.glb`;
+    await h.app.get<Storage>(STORAGE).write(key, Buffer.from(bytes), 'model/gltf-binary');
+    const [f] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,
+                         scan_status, exif_stripped, moderation_status, upload_completed_at)
+      VALUES (${owner.userId}, 'geometry_preview', 'private', ${key}, 'model/gltf-binary',
+              ${bytes.byteLength}, ${'0'.repeat(64)}, 'clean', true, 'not_applicable', now())
+      RETURNING id`;
+    const again = GeometryJob.parse((await post(owner.token, id).expect(202)).body);
+    await queue.drain(true);
+    await h.db.sql`UPDATE geometry_jobs SET status = 'done', glb_file_id = ${f!.id},
+                                            finished_at = now() WHERE id = ${again.job_id}`;
+    const nodes = await glbNodes();
+    expect(nodes.find((n) => n.name === 'table_1')?.extras).toMatchObject({
+      assembly: true,
+      spec_hash: queued.spec_hash,
+    });
+    expect(nodes.filter((n) => n.extras?.tatva_part !== undefined).length).toBe(spec.parts.length);
+
+    // Switch off: the plain box again, without a reason.
+    await setSwitch('features.part_model', { enabled: false });
+    const off = (await glbNodes()).find(
+      (n) => n.extras?.furniture_id === 'table_1' && n.mesh !== undefined,
+    );
+    expect(off?.extras?.model).toBe(false);
+    expect(off?.extras?.reason).toBeUndefined();
+    await setSwitch('features.part_model', { enabled: true });
   });
 });
 

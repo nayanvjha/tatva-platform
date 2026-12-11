@@ -116,5 +116,8 @@ export * from './parts/spec-hash';
 export * from './parts/compile';
 export * from './parts/cabinet';
 export * from './parts/name-map';
+export * from './parts/glb-guard';
+export * from './parts/assembly-merge';
+export * from './parts/winding';
 export * from './parts/backends/manifold';
 export * from './parts/backends/ts-box';
