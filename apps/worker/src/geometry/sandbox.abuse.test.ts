@@ -434,9 +434,12 @@ describe('T3: engine limits on programs the parser accepts', () => {
     const text = heaviestTubes();
     expect(() => parseProgram(text)).not.toThrow();
     const r = await executor.evaluate(jobOf(text, { wall_ms: 3_000 }));
-    expect(r.ok).toBe(false);
-    // The wall clock on every machine; on Linux the CPU or data rlimit may stop it first.
-    expect(linux ? ['TIMED_OUT', 'LIMIT_EXCEEDED'] : ['TIMED_OUT']).toContain(r.error_code);
+    const why = `${r.error_code} exit=${r.exit_code} ${r.error_message}`;
+    expect(r.ok, why).toBe(false);
+    expect(r.outputs, why).toEqual({});
+    // The wall clock on every machine. On Linux the 256 MB data rlimit stops it first (CI: at
+    // about 1 s): the engine's memory grow is refused and the child exits 3, a limit.
+    expect(linux ? ['TIMED_OUT', 'LIMIT_EXCEEDED'] : ['TIMED_OUT'], why).toContain(r.error_code);
     expect(r.metrics.wall_ms).toBeLessThan(3_000 + 1_000);
   }, 30_000);
 });
@@ -816,10 +819,17 @@ describe.runIf(linux)('rlimits on abuse cases (Linux, prlimit)', () => {
     expect(performance.now() - t0).toBeLessThan(10_000);
   });
 
-  it('rlimit: the real runner under 32 MB fails as a limit, not as success', async () => {
-    const r = await executor.evaluate(jobOf(tableText, { mem_mb: 32 }));
-    expect(r.ok).toBe(false);
-    expect(['LIMIT_EXCEEDED', 'GEOMETRY_FAILED']).toContain(r.error_code);
+  it('rlimit then wall clock: the real runner under 32 MB never succeeds and is killed in time', async () => {
+    // Measured on CI ubuntu: under a 32 MB data limit the child neither crashes nor burns CPU
+    // (the 5 s CPU limit never fired); it stalls until the wall clock kills its group. So the
+    // stopping layer is the wall clock, here the production 2 s one (DEFAULT_EXECUTOR_LIMITS).
+    const wall = DEFAULT_EXECUTOR_LIMITS.wall_ms;
+    const r = await executor.evaluate(jobOf(tableText, { mem_mb: 32, wall_ms: wall }));
+    const why = `${r.error_code} exit=${r.exit_code} ${r.error_message}`;
+    expect(r.ok, why).toBe(false);
+    expect(r.outputs, why).toEqual({});
+    expect(['TIMED_OUT', 'LIMIT_EXCEEDED'], why).toContain(r.error_code);
+    if (r.error_code === 'TIMED_OUT') expect(r.metrics.wall_ms).toBeLessThan(wall + 1_000);
   });
 
   it('rlimit: a hostile child cannot open more than 64 files', async () => {
