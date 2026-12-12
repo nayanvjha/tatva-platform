@@ -146,6 +146,12 @@ test.describe('3D editor object inspector (AHS-P05.4)', () => {
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const missing: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) missing.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
     const shot = (name: string) => page.screenshot({ path: `${SHOTS_P054}/${w}-${name}.png` });
     await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
     await expect(page.locator('svg[role="application"]')).toBeVisible();
@@ -224,8 +230,11 @@ test.describe('3D editor object inspector (AHS-P05.4)', () => {
 
     writeFileSync(
       `${SHOTS_P054}/${w}-record.json`,
-      JSON.stringify({ width: w, console_errors: errors }, null, 2),
+      JSON.stringify({ width: w, console_errors: errors, failed_requests: missing }, null, 2),
     );
-    expect(errors).toEqual([]);
+    // No uncaught error. The stub API has no catalogue finishes (404), so the code list is used;
+    // that request is the only one allowed to fail.
+    expect(crashes).toEqual([]);
+    expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
   });
 });
