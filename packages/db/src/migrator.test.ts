@@ -188,6 +188,8 @@ describe('migrations', () => {
       '0137',
       // AHS-P03.5 uses its reserved 0139 (0131 to 0138 belong to steps built in parallel).
       '0139',
+      // P2.5 enquiry project share uses the next free number.
+      '0140',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

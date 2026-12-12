@@ -186,8 +186,11 @@ const HOME_WORDS: Record<string, string> = {
 
 /** W0.03: the brief in one line (the same words as the web project page). */
 export function briefLine(d: HomeProjectDetail): string | null {
-  const b = d.brief;
-  if (!b) return null;
+  return d.brief ? briefSummary(d.brief) : null;
+}
+
+/** A brief in one line; also the read-only brief of a project shared with an enquiry (P2.5). */
+export function briefSummary(b: NonNullable<HomeProjectDetail['brief']>): string {
   return [
     HOME_WORDS[b.home] ?? 'Home',
     `${b.bedrooms} bedroom${b.bedrooms === 1 ? '' : 's'}`,

@@ -75,7 +75,11 @@ import {
   type Runner,
   type Viewer,
 } from './conversation-views';
-import { attachProjectShare, loadProjectShare, type ProjectShareGates } from './enquiry-project-share';
+import {
+  attachProjectShare,
+  loadProjectShare,
+  type ProjectShareGates,
+} from './enquiry-project-share';
 
 const HOUR_MS = 3_600_000;
 /** History page (an estimate, D-P9-33); polls return at most 50 (08 line 1781). */

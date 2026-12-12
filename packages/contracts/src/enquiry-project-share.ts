@@ -65,7 +65,10 @@ export const ProjectShareCardPayload = z
     type: z.literal('project_share'),
     share_id: id,
     project_name: z.string().min(1).max(120),
-    items: z.array(ProjectShareCardItem).min(1).max(1 + ENQUIRY_SHARE_MAX_BOARDS + ENQUIRY_SHARE_MAX_PLANS),
+    items: z
+      .array(ProjectShareCardItem)
+      .min(1)
+      .max(1 + ENQUIRY_SHARE_MAX_BOARDS + ENQUIRY_SHARE_MAX_PLANS),
   })
   .strict();
 export type ProjectShareCardPayload = z.infer<typeof ProjectShareCardPayload>;

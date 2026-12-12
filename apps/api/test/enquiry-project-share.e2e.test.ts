@@ -206,16 +206,26 @@ describe('sharing a project with an enquiry (083 to 087)', () => {
       homeowner_first_name: 'Ananya',
     });
     expect(read.items.map((i) => i.kind)).toEqual(['brief', 'board', 'plan']);
-    expect(read.items[0]).toMatchObject({ kind: 'brief', brief: { bedrooms: DEFAULT_BRIEF.bedrooms } });
-    expect(read.items.filter((i) => i.kind !== 'brief').every((i) => 'available' in i && i.available)).toBe(true);
+    expect(read.items[0]).toMatchObject({
+      kind: 'brief',
+      brief: { bedrooms: DEFAULT_BRIEF.bedrooms },
+    });
+    expect(
+      read.items.filter((i) => i.kind !== 'brief').every((i) => 'available' in i && i.available),
+    ).toBe(true);
   });
 
   it('SECURITY: the professional opens only the ticked board and plan, never the rest of the project', async () => {
     // Ticked: open through the existing conversation grants.
-    await get(pro.token, `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`).expect(200);
+    await get(pro.token, `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`).expect(
+      200,
+    );
     await get(pro.token, `/plans/by-conversation/${conversationId}/${sharedPlan}`).expect(200);
     // Not ticked, same project: 404.
-    await get(pro.token, `/shared-boards/by-conversation/${conversationId}/${unsharedBoard}`).expect(404);
+    await get(
+      pro.token,
+      `/shared-boards/by-conversation/${conversationId}/${unsharedBoard}`,
+    ).expect(404);
     await get(pro.token, `/plans/by-conversation/${conversationId}/${unsharedPlan}`).expect(404);
     // The project itself, its assets, its members and the plans directly: 404 (not a member).
     await get(pro.token, `/home-projects/${projectId}`).expect(404);
@@ -230,13 +240,18 @@ describe('sharing a project with an enquiry (083 to 087)', () => {
   });
 
   it('SECURITY: anyone outside the conversation gets 404 for the share', async () => {
-    await get(outsider.token, `/conversations/${conversationId}/project-shares/${shareId}`).expect(404);
-    await get(outsider.token, `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`).expect(
+    await get(outsider.token, `/conversations/${conversationId}/project-shares/${shareId}`).expect(
       404,
     );
+    await get(
+      outsider.token,
+      `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`,
+    ).expect(404);
     await get(outsider.token, `/plans/by-conversation/${conversationId}/${sharedPlan}`).expect(404);
     // A real conversation with a wrong share id is 404 too.
-    await get(pro.token, `/conversations/${conversationId}/project-shares/${randomUUID()}`).expect(404);
+    await get(pro.token, `/conversations/${conversationId}/project-shares/${randomUUID()}`).expect(
+      404,
+    );
   });
 
   it('a board share revoked on its own route shows as no longer available, and B-06 closes', async () => {
@@ -247,11 +262,16 @@ describe('sharing a project with an enquiry (083 to 087)', () => {
       .set(bearer(ho.token))
       .expect(204);
     const read = EnquiryProjectShare.parse(
-      (await get(pro.token, `/conversations/${conversationId}/project-shares/${shareId}`).expect(200))
-        .body,
+      (
+        await get(pro.token, `/conversations/${conversationId}/project-shares/${shareId}`).expect(
+          200,
+        )
+      ).body,
     );
     expect(read.items.find((i) => i.kind === 'board')).toMatchObject({ available: false });
-    await get(pro.token, `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`).expect(404);
+    await get(pro.token, `/shared-boards/by-conversation/${conversationId}/${sharedBoard}`).expect(
+      404,
+    );
   });
 
   it('refuses items that are not on the project, and anyone else`s project, without starting an enquiry', async () => {
