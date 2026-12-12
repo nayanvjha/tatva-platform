@@ -30,9 +30,11 @@ export const FINISH_DRAG_TYPE = 'application/x-tatva-finish';
 /** A finish's own stored colour, drawn from data (never a theme colour). */
 function Swatch({ hex }: { hex: string | null }) {
   return (
-    <svg className={styles.chip} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      {hex ? <rect width="20" height="20" rx="3" fill={hex} /> : null}
-    </svg>
+    <span
+      className={styles.chip}
+      aria-hidden="true"
+      style={hex ? { backgroundColor: hex } : undefined}
+    />
   );
 }
 

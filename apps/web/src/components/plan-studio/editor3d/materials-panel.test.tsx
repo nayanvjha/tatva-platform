@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type * as DesignModule from '@tatva/design';
 import type { PlanScene } from '@tatva/contracts';
 import {
   applyPlanCommands,
@@ -16,7 +17,7 @@ import { FINISH_DRAG_TYPE, MaterialsPanel } from './MaterialsPanel';
 import { MATERIALS_COPY, pieceScheduleOf, roomScheduleOf } from './materials';
 
 vi.mock('../real-products', async () => {
-  const d = await vi.importActual<typeof import('@tatva/design')>('@tatva/design');
+  const d = await vi.importActual<typeof DesignModule>('@tatva/design');
   return { useCatalogueFinishes: () => d.CODE_FINISHES };
 });
 

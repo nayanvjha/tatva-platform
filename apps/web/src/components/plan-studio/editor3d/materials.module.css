@@ -115,10 +115,11 @@ ul.targets .target {
 
 .chip {
   flex: none;
-}
-
-.chip rect {
-  stroke: var(--tv-border-subtle);
+  display: inline-block;
+  inline-size: var(--tv-space-20);
+  block-size: var(--tv-space-20);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-xs);
 }
 
 .schedule {

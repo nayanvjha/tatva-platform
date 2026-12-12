@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PlanScene } from '@tatva/contracts';
+import type * as DesignModule from '@tatva/design';
 import {
   applyPlanCommands,
   EMPTY_SELECTION,
@@ -15,7 +16,7 @@ import { INSPECTOR_COPY } from './inspector3d';
 import { ObjectInspector3D } from './ObjectInspector3D';
 
 vi.mock('../real-products', async () => {
-  const d = await vi.importActual<typeof import('@tatva/design')>('@tatva/design');
+  const d = await vi.importActual<typeof DesignModule>('@tatva/design');
   return { useCatalogueFinishes: () => d.CODE_FINISHES };
 });
 
