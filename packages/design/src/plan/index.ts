@@ -116,6 +116,7 @@ export * from './parts/spec-hash';
 export * from './parts/compile';
 export * from './parts/checks';
 export * from './parts/contacts';
+export * from './parts/assembly-checks';
 export * from './parts/inspection-view';
 export * from './parts/cabinet';
 export * from './parts/cabinet-geometry';

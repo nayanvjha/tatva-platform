@@ -247,8 +247,48 @@ const SEATS = new Set(['sofa', 'chair', 'bench', 'desk', 'dining_set']);
  * sliding doors (WRD-03), drawers on dressers and wardrobes (depth plus WRD-02). Seats: the
  * walking path in front (H5-PATH; a dining set on both long sides); a sofa's coffee table and a
  * desk's chair may stand in it, and a sofa with a coffee table in front asks LIV-01 to it.
+ *
+ * AHS-P04.6 (doc 20 section 4): `opts.front_swing_mm`, the room a modelled piece's own family says
+ * its drawers or doors need in front (`FamilyGenerator.frontSwing`), adds one more front zone under
+ * `FRONT_SWING_RULE` (AS-08). Without it the zones are exactly as before: no clearance value in the
+ * rule table changes, and the swing zone is never read by PL-FURN-04.
  */
-export function clearanceZones(f: PlanFurniture, rules: RuleSet = DEFAULT_RULES): ClearanceZone[] {
+export function clearanceZones(
+  f: PlanFurniture,
+  rules: RuleSet = DEFAULT_RULES,
+  opts: ClearanceZoneOptions = {},
+): ClearanceZone[] {
+  const out = baseClearanceZones(f, rules);
+  const swing = opts.front_swing_mm ?? 0;
+  if (swing > 0 && furnitureBlocksFloor(f))
+    out.push({
+      rule: { ...FRONT_SWING_RULE, value_mm: swing },
+      side: 'front',
+      need_mm: swing,
+      allow: ['chair'],
+    });
+  return out;
+}
+
+export interface ClearanceZoneOptions {
+  /** AHS-P04.6: the piece's own front swing in mm (from its part family); absent or 0 adds none. */
+  front_swing_mm?: number;
+}
+
+/**
+ * AHS-P04.6: the rule a front swing zone carries. Not in `DEFAULT_RULES` (the room designer's
+ * table is unchanged); `value_mm` is set per piece from its family, every one an estimate.
+ */
+export const FRONT_SWING_RULE: ClearanceRule = Object.freeze({
+  id: 'AS-08',
+  title: 'Room to open the drawers or doors of a modelled piece',
+  basis: 'assumption',
+  severity: 'warning',
+  value_mm: 0,
+  source: 'AHS doc 21 section 8: front swing from the part family (estimate)',
+});
+
+function baseClearanceZones(f: PlanFurniture, rules: RuleSet): ClearanceZone[] {
   if (!furnitureBlocksFloor(f)) return [];
   const out: ClearanceZone[] = [];
   if (f.category === 'bed' || f.category === 'cot') {

@@ -119,4 +119,16 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
    * so G-07 has nothing to check and every overlap is unintended.
    */
   joins?: readonly PartJoin[];
+  /**
+   * AHS-P04.6 (AS-04): the roles a piece of this family cannot be without, with the least count
+   * (a table's four legs). A spec with fewer is an assembly error. Absent: nothing required, so a
+   * family that declares none (or is not registered) never raises AS-04.
+   */
+  requires?: readonly RoleRequirement[];
+}
+
+/** AHS-P04.6: at least `min` parts of `role` (AS-04). */
+export interface RoleRequirement {
+  role: PartRole;
+  min: number;
 }

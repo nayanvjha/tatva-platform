@@ -14,7 +14,8 @@ import {
 import { validatePlan } from '../validate';
 import { PART_FAMILIES } from './commands';
 import { compilePart } from './compile';
-import { declaredJoins, floatingParts, nearPairs, partPairKey } from './contacts';
+import { type AssemblySkip, assemblyFindings, frontSwingFindings } from './assembly-checks';
+import { assemblyMeetings, partPairKey } from './contacts';
 import type { PartSpecError } from './errors';
 import { containmentFindings } from './hierarchy';
 
@@ -33,7 +34,11 @@ import { containmentFindings } from './hierarchy';
  * shelf span review is already a layer 1 warning in the shelf families.
  */
 
-export const PART_CHECKS_VERSION = 'part-checks-1';
+/**
+ * `part-checks-2` (AHS-P04.6): adds the assembly rules AS-01 to AS-08 (`assembly-checks.ts`); the
+ * preview's G-06 to G-08 no longer repeat a pair or part AS already reported.
+ */
+export const PART_CHECKS_VERSION = 'part-checks-2';
 
 /** Doc 20 section 8b, all proposed (D-AHS-10). */
 export const PART_CHECK_TOLERANCES = {
@@ -209,6 +214,7 @@ export function inspectionFindings(
   objectId: string,
   spec: PartSpec,
   inspection: InspectionReport,
+  skip?: AssemblySkip,
 ): PartFinding[] {
   const T = PART_CHECK_TOLERANCES;
   const d: Draft[] = [];
@@ -327,92 +333,61 @@ export function inspectionFindings(
       message: 'the preview has no outer box',
     });
 
-  // G-06, G-07, G-08 on the inspected boxes of separate parts.
+  // G-06, G-07, G-08 on the inspected boxes of separate parts (the routine AS-01 to AS-03 use on
+  // the spec's own boxes). A pair or part layer 1 already reported (`skip`) is not reported twice.
   const boxes = inspection.parts.map((p) => [p.part_id, p.bbox_mm] as const);
-  const pairs = nearPairs(boxes, T.contact_gap_mm, T.contact_gap_mm);
-  const meetings = new Map(pairs.map((p) => [partPairKey(p.a, p.b), p]));
-  const gen = PART_FAMILIES.get(spec.family);
-  const declared = declaredJoins(
-    gen?.joins,
-    boxes.map(([id]) => id),
+  const roles = new Map(spec.parts.map((p) => [p.id, p.role as string]));
+  const root = spec.parts.find((p) => (p.parent ?? null) === null)?.id;
+  const m = assemblyMeetings(
+    boxes,
+    PART_FAMILIES.get(spec.family)?.joins,
+    roles,
+    root && got.has(root) ? root : undefined,
+    T,
   );
-  const joints = new Set(
-    declared.filter((j) => j.kind === 'joint').map((j) => partPairKey(j.a, j.b)),
-  );
-  for (const p of pairs)
-    if (p.meeting.intersection_mm3 > T.intersection_mm3 && !joints.has(partPairKey(p.a, p.b)))
+  const skipped = (a: string, b: string) =>
+    !!skip && (skip.pairs.has(partPairKey(a, b)) || skip.parts.has(a) || skip.parts.has(b));
+  for (const o of m.overlaps)
+    if (!skipped(o.a, o.b))
       add({
         rule_id: 'G-06',
         severity: 'error',
-        part_id: p.a,
-        other_part_id: p.b,
-        measured: p.meeting.intersection_mm3,
+        part_id: o.a,
+        other_part_id: o.b,
+        measured: o.mm3,
         allowed: T.intersection_mm3,
         unit: 'mm3',
-        message: `${p.a} and ${p.b} overlap by ${round(p.meeting.intersection_mm3)} mm³`,
+        message: `${o.a} and ${o.b} overlap by ${round(o.mm3)} mm³`,
       });
-  for (const j of declared) {
-    if (j.kind !== 'contact') continue;
-    const m = meetings.get(partPairKey(j.a, j.b))?.meeting;
-    if (m?.face_contact) continue;
-    const a = got.get(j.a);
-    const b = got.get(j.b);
-    if (!a || !b) continue;
-    const gap = m ? m.gap_mm : farGap(a.bbox_mm, b.bbox_mm);
-    const edgeOnly = m !== undefined && m.gap_mm <= T.contact_gap_mm;
-    add({
-      rule_id: 'G-07',
-      severity: j.load_path ? 'error' : 'warning',
-      part_id: j.a,
-      other_part_id: j.b,
-      measured: Math.max(0, gap),
-      allowed: T.contact_gap_mm,
-      unit: 'mm',
-      message: edgeOnly
-        ? `${j.a} meets ${j.b} only along an edge or a corner, not a face`
-        : `${j.a} should rest on ${j.b} but is ${round(gap)} mm away`,
-    });
-  }
-  const root = spec.parts.find((p) => (p.parent ?? null) === null)?.id;
-  if (root && got.has(root)) {
-    const edges = pairs.filter((p) => p.meeting.face_contact || p.meeting.intersection_mm3 > 0);
-    // Doors, drawer fronts, drawer boxes and hardware hang on fittings the spec does not model, so
-    // they are left out rather than reported (the `FLOATING_SHELL` noise doc 20 warns about).
-    const fixed = boxes
-      .map(([i]) => i)
-      .filter((i) => !HUNG_ROLES.has(byId.get(i)?.role ?? 'other'));
-    for (const id of floatingParts(fixed, root, edges))
+  for (const c of m.contacts)
+    if (!skipped(c.a, c.b))
+      add({
+        rule_id: 'G-07',
+        severity: c.load_path ? 'error' : 'warning',
+        part_id: c.a,
+        other_part_id: c.b,
+        measured: c.gap_mm,
+        allowed: T.contact_gap_mm,
+        unit: 'mm',
+        message: c.edge_only
+          ? `${c.a} meets ${c.b} only along an edge or a corner, not a face`
+          : `${c.a} should rest on ${c.b} but is ${round(c.gap_mm)} mm away`,
+      });
+  for (const id of m.floating)
+    if (!skip?.parts.has(id))
       add({
         rule_id: 'G-08',
         severity: 'warning',
         part_id: id,
         message: `${id} does not touch the rest of the piece`,
       });
-  }
   return withIds(d);
 }
 
-const farGap = (a: GeometryBBoxMm, b: GeometryBBoxMm) => {
-  const s = [0, 1, 2].map((i) => Math.max(a[0][i]! - b[1][i]!, b[0][i]! - a[1][i]!, 0));
-  return Math.sqrt(s.reduce((t, v) => t + v * v, 0));
-};
-
-/** Roles that hang on fittings (slides, hinges) the spec does not model; G-08 skips them. */
-const HUNG_ROLES: ReadonlySet<string> = new Set([
-  'front',
-  'door',
-  'drawer_box',
-  'handle',
-  'hinge',
-  'slide',
-  'dowel',
-  'hanging_rod',
-]);
-
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
-/** Layer 3 rule ids that are about clearances (recorded under `part.room_clearance`). */
-export const CLEARANCE_RULE_RE = /^PL-FURN-/;
+/** Layer 3 rule ids that are about clearances (recorded under `part.room_clearance`), AS-08 too. */
+export const CLEARANCE_RULE_RE = /^(PL-FURN-|AS-08$)/;
 
 /**
  * Layer 3 on one piece: the plan findings that name it (from one `validatePlan` run the caller
@@ -487,14 +462,24 @@ export function partChecks(input: PartChecksInput): PartCheckReport {
     const own: PartFinding[] = [];
     if (spec) {
       layers.push(1);
-      own.push(...specRuleFindings(objectId, spec));
+      const rules = specRuleFindings(objectId, spec);
+      own.push(...rules);
+      // AHS-P04.6: the assembly checks on the spec's boxes (PS-14's parts are left to PS-14).
+      const contained = new Set(
+        rules.flatMap((f) => (f.rule_id === 'PS-14' && f.part_id ? [f.part_id] : [])),
+      );
+      const asm = assemblyFindings(objectId, spec, PART_CHECK_TOLERANCES, contained);
+      own.push(...withIds(asm.drafts));
+      // Layer 2 runs in full even after a layer 1 error: the approve gate reads it (the AHS-P04.6 prompt section
+      // 17's "first error stops later layers" is not applied; AHS-P04.6 decision 3).
       if (inspection) {
         layers.push(2);
-        own.push(...inspectionFindings(objectId, spec, inspection));
+        own.push(...inspectionFindings(objectId, spec, inspection, asm.skip));
       }
     }
     layers.push(3);
     own.push(...planCheckFindings(input.scene, objectId, plan));
+    own.push(...withIds(frontSwingFindings(input.scene, objectId)));
     pieces.push({ object_id: objectId, status: statusOf(own, !spec || !!inspection), layers });
     findings.push(...own);
   }

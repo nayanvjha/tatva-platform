@@ -19,6 +19,7 @@ import {
   commandObjectId,
   FurnitureCommandError,
   MANIFOLD_EXECUTOR_VERSION,
+  ASSEMBLY_RULE_RE,
   partChecks,
   PartSpecError,
   type PartApplyCommand,
@@ -491,8 +492,14 @@ export class PlanPartsService {
       objectIds: [objectId],
       inspections: { [objectId]: inspection },
     });
+    // AHS-P04.6: with a built preview, an assembly error found on the spec's own boxes (AS-01 to
+    // AS-07) refuses too: the preview's G-06 to G-08 no longer repeat what AS already reported, so
+    // this keeps every refusal the gate gave before.
     const failed = report.findings.filter(
-      (f) => f.layer === 2 && f.severity === 'error' && f.object_id === objectId,
+      (f) =>
+        f.severity === 'error' &&
+        f.object_id === objectId &&
+        (f.layer === 2 || (inspection !== null && ASSEMBLY_RULE_RE.test(f.rule_id))),
     );
     if (failed.length)
       throw new ApiError('PART_CHECKS_FAILED', {
