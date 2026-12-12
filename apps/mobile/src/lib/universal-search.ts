@@ -129,6 +129,8 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
     const text = q.trim();
     const token = `${attempt}#${text}`;
     if (text.length < SEARCH_MIN_LENGTH) {
+      // Resetting to idle when the query gets too short is the effect's purpose (keyed by token).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ token, status: 'idle', problem: null, hits: [] });
       return;
     }

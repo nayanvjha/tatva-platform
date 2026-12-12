@@ -23,7 +23,7 @@ jest.mock('@/lib/api', () => {
 
 let mockConnection: 'online' | 'offline' | 'reconnecting' = 'online';
 jest.mock('@/lib/connection', () => ({
-  ...jest.requireActual('@/lib/connection'),
+  ...jest.requireActual<Record<string, unknown>>('@/lib/connection'),
   useConnection: () => mockConnection,
 }));
 
@@ -31,8 +31,12 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   router: {
-    push: (...a: unknown[]) => mockPush(...a),
-    back: () => mockBack(),
+    push: (...a: unknown[]) => {
+      mockPush(...a);
+    },
+    back: () => {
+      mockBack();
+    },
     canGoBack: () => true,
   },
 }));
@@ -124,6 +128,7 @@ async function type(q: string) {
   fireEvent.changeText(screen.getByLabelText('Search Tatva'), q);
   await act(async () => {
     jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    await Promise.resolve();
   });
 }
 
@@ -296,6 +301,7 @@ describe('universal search (dp-search, C-05)', () => {
     fireEvent.press(screen.getByText('Try again'));
     await act(async () => {
       jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      await Promise.resolve();
     });
     await waitFor(() =>
       expect(
