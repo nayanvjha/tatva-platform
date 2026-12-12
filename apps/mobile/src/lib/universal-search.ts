@@ -7,9 +7,9 @@ import { ideasApi } from './ideas';
 
 /**
  * Universal search (design parity 038-040, `.wt-dp-search`): one query fanned out, client-side,
- * across the search reads Tatva already has — `POST /ideas/search` (MB-5), `POST
+ * across the search reads Tatva already has, `POST /ideas/search` (MB-5), `POST
  * /professionals/search` (DISCOVERY-002) and, now that they take an optional `q`, `GET
- * /home-projects` and `GET /boards` — the same pattern the website's `siteSearch` (`apps/web/src/
+ * /home-projects` and `GET /boards`, the same pattern the website's `siteSearch` (`apps/web/src/
  * lib/site-search.ts`) already uses for designs, products and professionals. No new endpoint, no
  * new index: `q` on the two list routes is a plain escaped `ILIKE` on a small per-owner table
  * (`apps/api/src/common/database/like.ts`), not a search engine.
@@ -165,8 +165,8 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
 
 /** The four groups for one query, each independent (one offline/failed group never blocks the rest). */
 export function useUniversalSearch(q: string, offline: boolean): SearchSection[] {
-  // Hooks are called unconditionally, once per fixed kind — never inside a loop over a changing
-  // list — so this is as stable as four separate `useSearchSection` call sites.
+  // Hooks are called unconditionally, once per fixed kind, never inside a loop over a changing
+  // list, so this is as stable as four separate `useSearchSection` call sites.
   const projects = useSearchSection('projects', q, offline);
   const ideas = useSearchSection('ideas', q, offline);
   const people = useSearchSection('people', q, offline);

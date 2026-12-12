@@ -18,7 +18,7 @@ import { color, space } from '@/theme';
 
 /**
  * Universal search (design parity 038-040): one search box over Projects, Ideas, People and
- * Collections (boards). Each group loads, empties and fails on its own — see
+ * Collections (boards). Each group loads, empties and fails on its own, see
  * `apps/mobile/src/lib/universal-search.ts` for the fan-out and why no new backend search
  * infrastructure was needed for three of the four groups.
  */
@@ -29,8 +29,7 @@ export const SEARCH_COPY = {
   tooShort: 'Type at least 2 characters.',
   offline: 'Connect to search.',
   prompt: 'Search your projects, saved ideas, professionals and boards.',
-  empty: (kind: SearchEntityKind) =>
-    `No ${SECTION_EMPTY_NOUN[kind]} matched your search.`,
+  empty: (kind: SearchEntityKind) => `No ${SECTION_EMPTY_NOUN[kind]} matched your search.`,
   failedTitle: "That didn't load",
   failedOffline: 'You are offline. Reconnect to see this.',
   failedGeneric: 'Something went wrong on our side.',
@@ -76,7 +75,9 @@ function Section({ section }: { section: SearchSection }) {
           variant="region"
           title={SEARCH_COPY.failedTitle}
           message={
-            section.problem?.kind === 'offline' ? SEARCH_COPY.failedOffline : SEARCH_COPY.failedGeneric
+            section.problem?.kind === 'offline'
+              ? SEARCH_COPY.failedOffline
+              : SEARCH_COPY.failedGeneric
           }
           error={section.problem}
           onRetry={section.retry}

@@ -6,7 +6,7 @@ import { UniversalSearchScreen } from './UniversalSearchScreen';
 /**
  * dp-search: the universal search screen fans out, client-side, across the existing Ideas,
  * professionals and (now `q`-aware) home-projects/boards reads (`@/lib/universal-search`), and
- * groups them into Projects, Ideas, People and Collections — each with its own loading, empty,
+ * groups them into Projects, Ideas, People and Collections, each with its own loading, empty,
  * failed and offline state, so one group failing never blanks the rest. Mocks follow the existing
  * `@/lib/api` and `expo-router` pattern used by `a2-canvas-search.test.tsx`.
  */
@@ -37,13 +37,30 @@ jest.mock('expo-router', () => ({
   },
 }));
 
-const project = { id: 'proj-1', name: 'Juhu Flat Renovation', archived: false, plan_count: 2, updated_at: '2026-01-01T00:00:00Z', cover: null };
+const project = {
+  id: 'proj-1',
+  name: 'Juhu Flat Renovation',
+  archived: false,
+  plan_count: 2,
+  updated_at: '2026-01-01T00:00:00Z',
+  cover: null,
+};
 const idea = {
   id: 'idea-1',
   project_id: 'p-1',
   project_title: 'Warm kitchen',
   professional: { id: 'pro-1', slug: 'meera-shah', display_name: 'Meera Shah', verified: true },
-  image: { file_id: 'f1', display: 'https://x/d.jpg', thumb: null, w400: null, w800: null, width: null, height: null, placeholder_hash: null, alt: '' },
+  image: {
+    file_id: 'f1',
+    display: 'https://x/d.jpg',
+    thumb: null,
+    w400: null,
+    w800: null,
+    width: null,
+    height: null,
+    placeholder_hash: null,
+    alt: '',
+  },
   room_type: 'kitchen',
   styles: [],
   caption: null,
@@ -87,9 +104,17 @@ function okAll() {
       return Promise.resolve({
         data: [idea],
         next_cursor: null,
-        meta: { thin_supply: false, styles_active: false, interpreted: [], residual: '', result_count: 1, truncated: false },
+        meta: {
+          thin_supply: false,
+          styles_active: false,
+          interpreted: [],
+          residual: '',
+          result_count: 1,
+          truncated: false,
+        },
       });
-    if (path === '/professionals/search') return Promise.resolve({ data: [pro], next_cursor: null });
+    if (path === '/professionals/search')
+      return Promise.resolve({ data: [pro], next_cursor: null });
     if (path.startsWith('/boards')) return Promise.resolve({ data: [board], next_cursor: null });
     return Promise.reject(new Error(`unexpected ${path}`));
   });
@@ -116,7 +141,9 @@ describe('universal search (dp-search, C-05)', () => {
   it('shows nothing below the field until a query is typed', () => {
     render(<UniversalSearchScreen />);
     expect(screen.queryByTestId('search-section-projects')).toBeNull();
-    expect(screen.getByText('Search your projects, saved ideas, professionals and boards.')).toBeTruthy();
+    expect(
+      screen.getByText('Search your projects, saved ideas, professionals and boards.'),
+    ).toBeTruthy();
   });
 
   it('fans out across all four groups and renders each one, tapping each to its own route', async () => {
@@ -126,7 +153,9 @@ describe('universal search (dp-search, C-05)', () => {
 
     await waitFor(() => expect(screen.getByText('Juhu Flat Renovation')).toBeTruthy());
     expect(screen.getByText('Warm kitchen')).toBeTruthy();
-    expect(within(screen.getByTestId('search-section-people')).getByText('Meera Shah')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('search-section-people')).getByText('Meera Shah'),
+    ).toBeTruthy();
     expect(screen.getByText('Reading nook')).toBeTruthy();
 
     // The q is forwarded to the two list routes this dp-search change added it to.
@@ -141,7 +170,10 @@ describe('universal search (dp-search, C-05)', () => {
     fireEvent.press(screen.getByText('Warm kitchen'));
     expect(mockPush).toHaveBeenCalledWith('/ideas/idea-1');
     fireEvent.press(screen.getByText('Meera Shah'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/professionals/[slug]', params: { slug: 'meera-shah' } });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/professionals/[slug]',
+      params: { slug: 'meera-shah' },
+    });
     fireEvent.press(screen.getByText('Reading nook'));
     expect(mockPush).toHaveBeenCalledWith('/boards/board-1');
   });
@@ -155,7 +187,14 @@ describe('universal search (dp-search, C-05)', () => {
         return Promise.resolve({
           data: [idea],
           next_cursor: null,
-          meta: { thin_supply: false, styles_active: false, interpreted: [], residual: '', result_count: 1, truncated: false },
+          meta: {
+            thin_supply: false,
+            styles_active: false,
+            interpreted: [],
+            residual: '',
+            result_count: 1,
+            truncated: false,
+          },
         });
       if (path.startsWith('/boards')) return Promise.resolve({ data: [board], next_cursor: null });
       return Promise.reject(new Error(`unexpected ${path}`));
@@ -177,7 +216,14 @@ describe('universal search (dp-search, C-05)', () => {
         return Promise.resolve({
           data: [],
           next_cursor: null,
-          meta: { thin_supply: false, styles_active: false, interpreted: [], residual: '', result_count: 0, truncated: false },
+          meta: {
+            thin_supply: false,
+            styles_active: false,
+            interpreted: [],
+            residual: '',
+            result_count: 0,
+            truncated: false,
+          },
         });
       if (path.startsWith('/boards')) return Promise.resolve({ data: [], next_cursor: null });
       return Promise.reject(new Error(`unexpected ${path}`));
@@ -210,7 +256,14 @@ describe('universal search (dp-search, C-05)', () => {
         return Promise.resolve({
           data: [idea],
           next_cursor: null,
-          meta: { thin_supply: false, styles_active: false, interpreted: [], residual: '', result_count: 1, truncated: false },
+          meta: {
+            thin_supply: false,
+            styles_active: false,
+            interpreted: [],
+            residual: '',
+            result_count: 1,
+            truncated: false,
+          },
         });
       if (path.startsWith('/boards')) return Promise.resolve({ data: [board], next_cursor: null });
       return Promise.reject(new Error(`unexpected ${path}`));
@@ -220,14 +273,22 @@ describe('universal search (dp-search, C-05)', () => {
     await waitFor(() => expect(screen.getByText("That didn't load")).toBeTruthy());
 
     mockRequest.mockImplementation((path: string) => {
-      if (path === '/professionals/search') return Promise.resolve({ data: [pro], next_cursor: null });
+      if (path === '/professionals/search')
+        return Promise.resolve({ data: [pro], next_cursor: null });
       if (path.startsWith('/home-projects'))
         return Promise.resolve({ items: [project], next_cursor: null });
       if (path === '/ideas/search')
         return Promise.resolve({
           data: [idea],
           next_cursor: null,
-          meta: { thin_supply: false, styles_active: false, interpreted: [], residual: '', result_count: 1, truncated: false },
+          meta: {
+            thin_supply: false,
+            styles_active: false,
+            interpreted: [],
+            residual: '',
+            result_count: 1,
+            truncated: false,
+          },
         });
       if (path.startsWith('/boards')) return Promise.resolve({ data: [board], next_cursor: null });
       return Promise.reject(new Error(`unexpected ${path}`));
@@ -237,7 +298,9 @@ describe('universal search (dp-search, C-05)', () => {
       jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
     });
     await waitFor(() =>
-      expect(within(screen.getByTestId('search-section-people')).getByText('Meera Shah')).toBeTruthy(),
+      expect(
+        within(screen.getByTestId('search-section-people')).getByText('Meera Shah'),
+      ).toBeTruthy(),
     );
     expect(screen.queryByText("That didn't load")).toBeNull();
   });

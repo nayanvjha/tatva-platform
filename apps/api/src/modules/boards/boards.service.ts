@@ -108,9 +108,7 @@ export class BoardsService {
       : sql``;
     // Universal search (dp-search): a name substring only; boards are a small per-owner list,
     // so a plain escaped ILIKE needs no new index (no pg_trgm, no search_text column).
-    const nameFilter = query.q
-      ? sql`AND b.name ILIKE ${`%${escapeLike(query.q)}%`}`
-      : sql``;
+    const nameFilter = query.q ? sql`AND b.name ILIKE ${`%${escapeLike(query.q)}%`}` : sql``;
     const rows = (await this.db.execute(sql`
       SELECT ${BOARD_COLUMNS} FROM boards b
        WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL ${nameFilter} ${before}

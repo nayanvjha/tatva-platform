@@ -82,7 +82,9 @@ function serve() {
     else if (verb === 'archive') p.archived = true;
     else if (verb === 'restore') p.archived = false;
     else if (verb === 'duplicate')
-      projects.push(summary({ id: '00000000-0000-4000-8000-0000000000a9', name: `${p.name} copy` }));
+      projects.push(
+        summary({ id: '00000000-0000-4000-8000-0000000000a9', name: `${p.name} copy` }),
+      );
     return Promise.resolve(method === 'DELETE' ? undefined : p);
   });
 }

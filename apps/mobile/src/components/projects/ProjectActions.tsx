@@ -99,7 +99,12 @@ export function useProjectActions(onChanged: () => void) {
           title={SPINE_COPY.duplicate}
           disabled={blocked}
           disabledReason={gate.reason}
-          onPress={() => void run(() => spineApi.duplicate(menu.id), () => setMenu(null))}
+          onPress={() =>
+            void run(
+              () => spineApi.duplicate(menu.id),
+              () => setMenu(null),
+            )
+          }
           testID="project-duplicate"
         />
       ) : null}
@@ -110,7 +115,10 @@ export function useProjectActions(onChanged: () => void) {
           disabled={blocked}
           disabledReason={gate.reason}
           onPress={() =>
-            void run(() => spineApi.archive(menu.id, !menu.archived), () => setMenu(null))
+            void run(
+              () => spineApi.archive(menu.id, !menu.archived),
+              () => setMenu(null),
+            )
           }
           testID="project-archive"
         />
@@ -159,10 +167,13 @@ export function useProjectActions(onChanged: () => void) {
           reason={gate.disabled ? gate.reason : undefined}
           onPress={() =>
             renaming &&
-            void run(() => spineApi.rename(renaming.p.id, trimmed), () => {
-              setRenaming(null);
-              setMenu(null);
-            })
+            void run(
+              () => spineApi.rename(renaming.p.id, trimmed),
+              () => {
+                setRenaming(null);
+                setMenu(null);
+              },
+            )
           }
         />
         <Button label={SPINE_COPY.cancel} variant="secondary" disabled={busy} onPress={closeAll} />
@@ -194,10 +205,13 @@ export function useProjectActions(onChanged: () => void) {
             reason={gate.disabled ? gate.reason : undefined}
             onPress={() =>
               deleting &&
-              void run(() => spineApi.remove(deleting.id), () => {
-                setDeleting(null);
-                setMenu(null);
-              })
+              void run(
+                () => spineApi.remove(deleting.id),
+                () => {
+                  setDeleting(null);
+                  setMenu(null);
+                },
+              )
             }
           />
         </>

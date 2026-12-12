@@ -56,10 +56,10 @@ export const spineApi = {
    * same `GET /home-projects` the web projects page uses (`/me/projects` leaves archived out).
    */
   ownList: (cursor?: string) =>
-    api.request(
-      `/home-projects?archived=true&limit=50${cursor ? `&cursor=${enc(cursor)}` : ''}`,
-      { schema: HomeProjectList, screenId: 'HP-01' },
-    ),
+    api.request(`/home-projects?archived=true&limit=50${cursor ? `&cursor=${enc(cursor)}` : ''}`, {
+      schema: HomeProjectList,
+      screenId: 'HP-01',
+    }),
   /** P2.2: rename, duplicate, archive or restore, and delete, on the web's own routes (DS-009). */
   rename: (id: string, name: string) =>
     api.request(`/home-projects/${enc(id)}`, {

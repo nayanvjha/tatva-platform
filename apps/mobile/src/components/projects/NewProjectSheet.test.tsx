@@ -104,9 +104,7 @@ it('shows a banner and keeps the sheet open (and the typed name) when the API ca
 });
 
 it('shows the limit line, not "Try again", when the account is at its project limit', async () => {
-  mockRequest.mockRejectedValueOnce(
-    new ApiError('DESIGN_LIMIT_REACHED', 409, 'r1', { limit: 20 }),
-  );
+  mockRequest.mockRejectedValueOnce(new ApiError('DESIGN_LIMIT_REACHED', 409, 'r1', { limit: 20 }));
   wrap(<Harness />);
   fireEvent.press(screen.getByText('open'));
   await flush();
@@ -114,7 +112,9 @@ it('shows the limit line, not "Try again", when the account is at its project li
   fireEvent.press(screen.getByTestId('new-project-create'));
   await flush();
   expect(
-    screen.getByText('You have 20 home projects, the most allowed for now. Archive or delete one to start another.'),
+    screen.getByText(
+      'You have 20 home projects, the most allowed for now. Archive or delete one to start another.',
+    ),
   ).toBeTruthy();
   expect(screen.queryByText('That did not work. Try again.')).toBeNull();
 });
