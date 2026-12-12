@@ -8,7 +8,8 @@ import { planFixtureFromQuery } from '@/components/plan-studio/fixture';
 import { PlanStudio } from '@/components/plan-studio/PlanStudioClient';
 import { planVastuEngine } from '@/components/plan-studio/vastu-engine';
 import { NotAvailable } from '@/components/states/NotAvailable';
-import { NOT_AVAILABLE_COPY, webFlagOn, memberSignInOn } from '@/lib/web-features';
+import { readAppFeatures } from '@/lib/site-features';
+import { editor3dOn, NOT_AVAILABLE_COPY, webFlagOn, memberSignInOn } from '@/lib/web-features';
 
 /**
  * Plan Studio (PS-1, TATVA-DOCS/32-AI-DESIGN-STUDIO/03). Behind the `plan_generation` flag (EC-003):
@@ -117,8 +118,9 @@ export default async function PlanStudioPage({
       modelPath={modelPath}
       // AHS-P03.3: the modelled piece's read-only Checks section (registry default when unset).
       partModel={webFlagOn('part_model', process.env)}
-      // AHS-P05.1: the web 3D editor workspace (off everywhere unless EDITOR_3D=on).
-      editor3d={webFlagOn('editor_3d', process.env)}
+      // AHS-P05.1, P05.2: the web 3D editor workspace. The stored `editor_3d` switch from the API
+      // decides; EDITOR_3D=on or off on this server overrides it (precedence in `editor3dOn`).
+      editor3d={editor3dOn((await readAppFeatures())?.flags.editor_3d?.state ?? null, process.env)}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
       account={account}

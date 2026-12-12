@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { planWithTable } from './parts/__fixtures__/plan-with-table';
 import {
   addToSelection,
   analysePlan,
@@ -11,6 +12,8 @@ import {
   moveSelectionCommand,
   newElementIds,
   nodesOf,
+  partItem,
+  pieceOf,
   pruneSelection,
   rotateSelectionCommand,
   runPlan,
@@ -142,5 +145,69 @@ describe('selection set (DS-028)', () => {
     const after = applyPlanCommand(p, dup);
     const fresh = newElementIds(p, after);
     expect(selectionSummary(after, fresh)).toBe('1 room, 4 walls, 1 door');
+  });
+});
+
+// AHS-P05.2: parts of a modelled piece share the one selection with 2D.
+describe('part selection (AHS-P05.2)', () => {
+  const modelled = () =>
+    applyPlanCommand(planWithTable(), {
+      type: 'set_part_spec',
+      furniture_id: 'table_1',
+      family: 'table',
+      params: { overall_width: 1200, overall_depth: 600, table_height: 750 },
+    });
+  const partIds = () => modelled().furniture[0]!.part_spec!.parts.map((p) => p.id);
+
+  it('adds, toggles and clears parts; a part is not its piece', () => {
+    const [a, b] = partIds();
+    const pa = partItem('table_1', a!);
+    const pb = partItem('table_1', b!);
+    let s = selectOne(pa);
+    expect(s.items).toEqual([{ kind: 'part', id: 'table_1', part_id: a }]);
+    s = addToSelection(s, [pb, pa]);
+    expect(s.items).toHaveLength(2);
+    expect(s.items[s.primary!]).toEqual(pa);
+    s = toggleSelection(s, pa);
+    expect(s.items).toEqual([pb]);
+    s = toggleSelection(s, { kind: 'furniture', id: 'table_1' });
+    expect(s.items).toHaveLength(2);
+    expect(selectionSummary(modelled(), s)).toBe('1 piece of furniture, 1 part');
+    expect(EMPTY_SELECTION.items).toEqual([]);
+  });
+
+  it('is the same object in 2D and 3D: a part stands for its piece', () => {
+    const [a] = partIds();
+    expect(pieceOf(partItem('table_1', a!))).toBe('table_1');
+    expect(pieceOf({ kind: 'furniture', id: 'table_1' })).toBe('table_1');
+    expect(pieceOf({ kind: 'room', id: 'table_1' })).toBeNull();
+    expect(pieceOf(null)).toBeNull();
+  });
+
+  it('prunes a part whose piece or part id is gone', () => {
+    const p = modelled();
+    const [a] = partIds();
+    const s = addToSelection(EMPTY_SELECTION, [
+      partItem('table_1', a!),
+      partItem('table_1', 'no_such_part'),
+      partItem('gone', a!),
+    ]);
+    expect(pruneSelection(p, s).items).toEqual([partItem('table_1', a!)]);
+    const keep = selectOne(partItem('table_1', a!));
+    expect(pruneSelection(p, keep)).toBe(keep);
+    // Taking the spec off the piece drops its parts from the selection.
+    const cleared = applyPlanCommand(p, { type: 'clear_part_spec', furniture_id: 'table_1' });
+    expect(pruneSelection(cleared, keep)).toBe(EMPTY_SELECTION);
+  });
+
+  it('offers no edit for a selected part (no transforms, no delete)', () => {
+    const p = modelled();
+    const s = selectOne(partItem('table_1', partIds()[0]!));
+    const an = analysePlan(p);
+    expect(deleteCommands(p, s)).toEqual([]);
+    expect(moveSelectionCommand(p, an, s, 100, 0)).toBeNull();
+    expect(rotateSelectionCommand(p, an, s, 1)).toBeNull();
+    expect(duplicateSelectionCommand(p, an, s)).toBeNull();
+    expect(singleItem(s)?.kind).toBe('part');
   });
 });

@@ -41,6 +41,7 @@ import {
   type SelectionItem,
   type SelectionSet,
   selectOne,
+  pieceOf,
   singleItem,
   toggleSelection,
   tracedSource,
@@ -2389,7 +2390,8 @@ export function Canvas2D(props: CanvasProps) {
             units={units}
             fontMm={fontMm}
             idPrefix={idPrefix}
-            selectedId={single?.kind === 'furniture' ? single.id : null}
+            // AHS-P05.2: a selected part shows as its piece (2D draws pieces, not parts).
+            selectedId={pieceOf(single)}
             hit={hitLayers(plan).furniture && tool === 'select'}
           />
         ) : null}

@@ -1,0 +1,142 @@
+/*
+ * AHS-P05.3: the 3D editor's viewport controls (View3D with the editor on). One column at the top
+ * left, in normal flow, so no two controls can overlap at any width; the shell's presets and hint
+ * keep the bottom. Semantic tokens only (no new colours, radii unchanged).
+ */
+.top {
+  position: absolute;
+  top: var(--tv-space-12);
+  left: var(--tv-space-12);
+  right: var(--tv-space-12);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-4);
+  pointer-events: none;
+}
+
+.top > * {
+  pointer-events: auto;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+}
+
+.toolbar button,
+.menu button {
+  min-height: var(--tv-target-min);
+  min-width: var(--tv-target-min);
+  box-shadow: var(--tv-shadow-soft);
+  gap: var(--tv-space-4);
+}
+
+.toolbar button[aria-pressed='true'] {
+  background: var(--tv-action-selected-bg);
+  color: var(--tv-action-selected-text);
+  border-color: var(--tv-border-selected);
+}
+
+.toolbar button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.icon {
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+  padding: var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  font-weight: 600;
+}
+
+/*
+ * AHS-P05.5: the clearance tags and the measured length over the 3D view. The layer lets the
+ * view take the pointer; each tag is a button (icon and words, warning status tokens) placed by
+ * the view after each camera move, hidden until placed. Below the toolbar column.
+ */
+.tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tag,
+.measureLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border-radius: var(--tv-radius-ctl);
+  font-size: var(--tv-type-small-size);
+  white-space: nowrap;
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.tag {
+  min-height: var(--tv-target-min);
+  border: var(--tv-border-width-hairline) solid currentColor;
+  background: var(--tv-status-warning-bg);
+  color: var(--tv-status-warning-text);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.tag:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-space-2);
+}
+
+.measureLabel {
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-weight: 600;
+  pointer-events: none;
+}

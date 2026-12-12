@@ -8,7 +8,7 @@
  * `loose`: Shift does not matter, as in PS-1.
  */
 
-export type ShortcutGroup = 'Tools' | 'Edit' | 'Selection' | 'View';
+export type ShortcutGroup = 'Tools' | 'Edit' | 'Selection' | 'View' | '3D';
 
 /**
  * When a shortcut applies:
@@ -16,9 +16,11 @@ export type ShortcutGroup = 'Tools' | 'Edit' | 'Selection' | 'View';
  * - `selection`: in the 2D view with something selected;
  * - `canvas`, `drag`, `measure`, `dimension`, `note`: handled by the canvas or the note field,
  *   listed here so the sheet shows them; the editor's handler skips them.
+ * - `view3d` (AHS-P05.3, doc 23 section 4.4): handled by the 3D editor's view while it has focus;
+ *   listed under "3D". R and S are not bound there (they are Room box and Stair in 2D).
  */
 export type ShortcutWhen =
-  'editor' | 'selection' | 'canvas' | 'drag' | 'measure' | 'dimension' | 'note';
+  'editor' | 'selection' | 'canvas' | 'drag' | 'measure' | 'dimension' | 'note' | 'view3d';
 
 export interface Shortcut {
   id: string;
@@ -202,6 +204,61 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: 'Tools',
     when: 'dimension',
   },
+  // AHS-P05.3: the 3D editor's keys (doc 23 section 4.4), only while the 3D view has focus.
+  {
+    id: 'view3d.move',
+    keys: ['G'],
+    label: 'Move the selected piece; then X or Y, a number in millimetres and Enter',
+    group: '3D',
+    when: 'view3d',
+    loose: true,
+  },
+  {
+    id: 'view3d.turn',
+    keys: ['E'],
+    label: 'Turn the selected piece; then 90, 180 or 270 and Enter',
+    group: '3D',
+    when: 'view3d',
+    loose: true,
+  },
+  {
+    id: 'view3d.quarter',
+    keys: ['[', ']'],
+    label: 'Turn the selected piece a quarter turn left or right',
+    group: '3D',
+    when: 'view3d',
+  },
+  {
+    id: 'view3d.box',
+    keys: ['B'],
+    label: 'Box select (Professional)',
+    group: '3D',
+    when: 'view3d',
+    loose: true,
+  },
+  // AHS-P05.5: the 2D measure key, in the 3D scope.
+  {
+    id: 'view3d.measure',
+    keys: ['M'],
+    label: 'Measure between two points on surfaces; Escape cancels',
+    group: '3D',
+    when: 'view3d',
+    loose: true,
+  },
+  {
+    id: 'view3d.escape',
+    keys: ['Escape'],
+    label: 'Cancel the move or turn in progress; pressed again, clear the selection',
+    group: '3D',
+    when: 'view3d',
+  },
+  {
+    id: 'view3d.nosnap',
+    keys: ['Alt'],
+    label: 'Hold while dragging a handle to turn snapping off',
+    group: '3D',
+    when: 'view3d',
+  },
 ];
 
 /** The context the editor's keyboard handler is in. */
@@ -295,4 +352,4 @@ export function formatKeys(s: Shortcut, mac: boolean): string {
   return s.keys.map((k) => formatCombo(k, mac)).join(' or ');
 }
 
-export const GROUP_ORDER: readonly ShortcutGroup[] = ['Tools', 'Edit', 'Selection', 'View'];
+export const GROUP_ORDER: readonly ShortcutGroup[] = ['Tools', 'Edit', 'Selection', 'View', '3D'];
