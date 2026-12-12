@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import type { IdeaList, Me } from '@tatva/contracts';
+import { IdeasSearchFilters, type IdeaList, type Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FilterSheet } from '@/components/ideas/FilterSheet';
@@ -769,6 +769,30 @@ describe('C-03 filter sheet (A2 9.2)', () => {
     expect(screen.getByLabelText('Modular kitchens')).toBeTruthy();
     expect(screen.getByLabelText('Sector 56')).toBeTruthy();
     expect(screen.getByLabelText('Show 24 ideas')).not.toBeDisabled();
+  });
+
+  it('033 parity / 390: one group per filter the search contract applies; no Colour or City group', async () => {
+    // Screen 033 draws Style, Room, Colour and City. The sheet carries every filter
+    // `IdeasSearchFilters` accepts and nothing it cannot apply (P1.5): Colour has no contract
+    // field (colour families apply only through saved preferences, `prefs=2`), and City has none
+    // either (Area is the nearest). If the contract gains a field, this fails so the chip is added.
+    expect(Object.keys(IdeasSearchFilters.shape).sort()).toEqual([
+      'category',
+      'locality',
+      'pairs_only',
+      'room',
+      'style',
+    ]);
+    routes['GET /ideas'] = () => page(many(24));
+    await show(<IdeasFeed />);
+    fireEvent.press(screen.getByLabelText('Filters'));
+    await advance(300);
+    for (const title of ['Room', 'Style', 'Trade', 'Area', 'Before and after']) {
+      expect(screen.getByText(title)).toBeTruthy();
+    }
+    for (const absent of ['Colour', 'Color', 'City']) {
+      expect(screen.queryByText(absent)).toBeNull();
+    }
   });
 
   it('C-03 / Sheet, style limit / 390: a third style does not select and the helper warns', async () => {
