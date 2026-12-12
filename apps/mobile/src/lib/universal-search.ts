@@ -125,18 +125,14 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
   }>({ token: '', status: 'idle', problem: null, hits: [] });
   const seq = useRef(0);
 
+  const text = q.trim();
+  const token = `${attempt}#${text}`;
+  const idle = text.length < SEARCH_MIN_LENGTH;
+
+  // Only the fetch lives in the effect; idle, offline and loading are read from the inputs below,
+  // so no state is set synchronously during the effect.
   useEffect(() => {
-    const text = q.trim();
-    const token = `${attempt}#${text}`;
-    if (text.length < SEARCH_MIN_LENGTH) {
-      setState({ token, status: 'idle', problem: null, hits: [] });
-      return;
-    }
-    if (offline) {
-      setState({ token, status: 'failed', problem: { kind: 'offline' }, hits: [] });
-      return;
-    }
-    setState((prev) => ({ ...prev, token, status: 'loading', problem: null }));
+    if (idle || offline) return;
     const my = ++seq.current;
     const t = setTimeout(() => {
       FETCHERS[kind](text)
@@ -150,15 +146,23 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [kind, q, offline, attempt]);
+  }, [kind, text, token, idle, offline]);
+
+  const view: Pick<typeof state, 'status' | 'problem' | 'hits'> = idle
+    ? { status: 'idle', problem: null, hits: [] }
+    : offline
+      ? { status: 'failed', problem: { kind: 'offline' }, hits: [] }
+      : state.token === token
+        ? state
+        : { status: 'loading', problem: null, hits: state.hits };
 
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   return {
     kind,
     title: SEARCH_SECTION_TITLE[kind],
-    status: state.status,
-    problem: state.problem,
-    hits: state.hits,
+    status: view.status,
+    problem: view.problem,
+    hits: view.hits,
     retry,
   };
 }

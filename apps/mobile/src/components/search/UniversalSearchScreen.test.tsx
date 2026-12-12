@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
+import type * as ConnectionModule from '@/lib/connection';
 import { SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
 import { UniversalSearchScreen } from './UniversalSearchScreen';
 
@@ -23,12 +24,12 @@ jest.mock('@/lib/api', () => {
 
 let mockConnection: 'online' | 'offline' | 'reconnecting' = 'online';
 jest.mock('@/lib/connection', () => ({
-  ...jest.requireActual('@/lib/connection'),
+  ...jest.requireActual<typeof ConnectionModule>('@/lib/connection'),
   useConnection: () => mockConnection,
 }));
 
-const mockPush = jest.fn();
-const mockBack = jest.fn();
+const mockPush = jest.fn<void, unknown[]>();
+const mockBack = jest.fn<void, []>();
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => mockPush(...a),
@@ -122,8 +123,9 @@ function okAll() {
 
 async function type(q: string) {
   fireEvent.changeText(screen.getByLabelText('Search Tatva'), q);
-  await act(async () => {
+  await act(() => {
     jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    return Promise.resolve();
   });
 }
 
@@ -294,8 +296,9 @@ describe('universal search (dp-search, C-05)', () => {
       return Promise.reject(new Error(`unexpected ${path}`));
     });
     fireEvent.press(screen.getByText('Try again'));
-    await act(async () => {
+    await act(() => {
       jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      return Promise.resolve();
     });
     await waitFor(() =>
       expect(

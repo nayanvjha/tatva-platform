@@ -55,7 +55,7 @@ function HitRow({ kind, hit }: { kind: SearchEntityKind; hit: SearchHit }) {
       icon={SECTION_ICON[kind]}
       title={hit.title}
       supporting={hit.meta ?? undefined}
-      onPress={() => router.push(hit.href as never)}
+      onPress={() => router.push(hit.href)}
       testID={`search-hit-${kind}-${hit.id}`}
     />
   );
