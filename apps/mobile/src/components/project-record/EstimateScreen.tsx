@@ -25,6 +25,7 @@ import { counterpartOf } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
+  EstimateStamp,
   ProjectHead,
   projectPill,
   RoomGroups,
@@ -305,6 +306,12 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           meta={meta}
         />
         {top ? <View style={styles.block}>{top}</View> : null}
+        {e.status === 'accepted' && e.decided_at ? (
+          <EstimateStamp
+            by={homeowner ? ESTIMATE.stampByYou : ESTIMATE.stampByHomeowner(name)}
+            day={dayOf(e.decided_at)}
+          />
+        ) : null}
         {planStale?.stale ? (
           <View style={styles.block} testID="plan-stale">
             <Text variant="label">{ESTIMATE.planChangedTitle}</Text>
