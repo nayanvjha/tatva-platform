@@ -581,6 +581,34 @@ export function dayOf(iso: string | null): string {
   return iso ? shortDay(iso) : '';
 }
 
+/**
+ * x-stamp: the certificate-style block for an accepted estimate (PR-02, design reference 075),
+ * shown once the version is agreed. A bordered, elevated block reads as a seal rather than a
+ * status pill: a check mark, "Approved" in the display serif, who approved it and the day.
+ * Tokens only (no new colour): the accent border and check reuse the same semantic roles the
+ * rest of the screen already draws from, success for the mark, action for the frame.
+ */
+export function EstimateStamp({ by, day }: { by: string; day: string }) {
+  return (
+    <View style={styles.stamp} testID="estimate-stamp">
+      <View style={styles.stampInner}>
+        <View style={styles.stampMark}>
+          <Icon name="check" size={size.iconMd} color={color.successText} />
+          <Text variant="title1" style={styles.stampTitle}>
+            {ESTIMATE.stampApproved}
+          </Text>
+        </View>
+        <Text variant="label" style={styles.stampBy}>
+          {by}
+        </Text>
+        <Text variant="caption" tone="secondary">
+          {day}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 /** Totals of an estimate as the band takes them. */
 export function totalsOf(e: Estimate): EstimateTotals {
   return { subtotal_paise: e.subtotal_paise, gst_paise: e.gst_paise, total_paise: e.total_paise };
@@ -647,6 +675,26 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: color.borderSubtle,
   },
+  stamp: {
+    marginTop: space[16],
+    padding: space[8],
+    borderRadius: radius.card,
+    borderWidth: size.indicator,
+    borderColor: color.actionPrimary,
+    backgroundColor: color.surfaceCard,
+  },
+  stampInner: {
+    alignItems: 'center',
+    gap: space[8],
+    paddingVertical: space[24],
+    paddingHorizontal: space[16],
+    borderWidth: size.hairline,
+    borderColor: color.actionPrimary,
+    borderRadius: radius.tile,
+  },
+  stampMark: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  stampTitle: { color: color.textPrimary },
+  stampBy: { textAlign: 'center' },
   fixed: { flexDirection: 'row', gap: space[8], alignItems: 'flex-start', marginTop: space[12] },
   reason: {
     borderLeftWidth: size.indicator,

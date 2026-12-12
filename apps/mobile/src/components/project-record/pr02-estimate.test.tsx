@@ -161,6 +161,40 @@ describe('PR-02 estimate', () => {
     expect(screen.queryByTestId('accept-bar')).toBeNull();
   });
 
+  it('Accepted, opened later: the certificate stamp shows who approved it and when', async () => {
+    e = estimate({ status: 'accepted', decided_at: LATER });
+    p = project({
+      status: 'active',
+      needs_me: [],
+      accepted_estimate_version: 1,
+      accepted_at: LATER,
+    });
+    await show();
+    const stamp = screen.getByTestId('estimate-stamp');
+    expect(within(stamp).getByText('Approved')).toBeTruthy();
+    expect(within(stamp).getByText('Approved by you')).toBeTruthy();
+    expect(within(stamp).getByText('7 Nov')).toBeTruthy();
+  });
+
+  it('Accepted, the professional reads it: the stamp names the homeowner who approved', async () => {
+    e = estimate({ status: 'accepted', decided_at: LATER });
+    p = project({
+      my_side: 'professional',
+      status: 'active',
+      needs_me: [],
+      accepted_estimate_version: 1,
+      accepted_at: LATER,
+    });
+    await show();
+    const stamp = screen.getByTestId('estimate-stamp');
+    expect(within(stamp).getByText('Approved by Priya Sharma, homeowner')).toBeTruthy();
+  });
+
+  it('Sent, not yet accepted: no certificate stamp', async () => {
+    await show();
+    expect(screen.queryByTestId('estimate-stamp')).toBeNull();
+  });
+
   it('Stale: ESTIMATE_STALE shows "A newer estimate arrived", nothing accepted, the bar disabled', async () => {
     accept = () => Promise.reject(new ApiError('ESTIMATE_STALE', 409, 'r'));
     await show();

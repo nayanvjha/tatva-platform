@@ -156,6 +156,10 @@ export const ESTIMATE = {
   acceptedBody: (first: string) =>
     `This is now the agreed amount. A card was posted in your chat with ${first}.`,
   acceptedToast: 'Estimate accepted',
+  /** The certificate-style stamp block shown once the estimate is accepted (sheet "stamp"). */
+  stampApproved: 'Approved',
+  stampByYou: 'Approved by you',
+  stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,
   staleTitle: 'A newer estimate arrived',
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
   planChangedTitle: 'Plan changed since this estimate',
