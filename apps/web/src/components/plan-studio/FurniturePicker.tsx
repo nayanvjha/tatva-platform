@@ -463,7 +463,8 @@ export function FurniturePicker({
           {C.close}
         </button>
       </div>
-      <p className={styles.furnNote}>{C.note}</p>
+      {/* AHS-P05.10: in the library the generic note sits with the generic pieces it is about. */}
+      {library ? null : <p className={styles.furnNote}>{C.note}</p>}
       <p className={styles.furnStatus} role="status" aria-live="polite">
         {state.kind === 'added' ? state.message : ''}
       </p>
@@ -505,6 +506,7 @@ export function FurniturePicker({
         {library?.families ? familySection() : null}
         <section aria-label={R.generic} data-testid="generic-pieces">
           <h4 className={styles.furnGroupTitle}>{R.generic}</h4>
+          {library ? <p className={styles.furnNote}>{C.note}</p> : null}
           {group(C.forRoom, first)}
           {group(C.other, other)}
         </section>
