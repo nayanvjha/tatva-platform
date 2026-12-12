@@ -93,7 +93,7 @@ export function SharedProjectScreen({
   return (
     <PushedScreen title={PROJECT_SHARE.sharedTitle} onBack={back}>
       <View style={styles.head}>
-        <Text variant="title">
+        <Text variant="title2" accessibilityRole="header">
           {mine ? PROJECT_SHARE.sharedHeadingMine : PROJECT_SHARE.sharedHeading(first)}
         </Text>
         <View style={styles.row}>
