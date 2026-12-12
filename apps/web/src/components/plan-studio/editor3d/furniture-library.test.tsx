@@ -34,7 +34,7 @@ function study(): PlanScene {
     w_mm: 900,
     h_mm: 900,
     name: 'Store',
-    room_type: 'store',
+    room_type: 'utility',
   });
 }
 
@@ -61,7 +61,7 @@ const setSelect = (el: HTMLElement | null, value: string) => {
   });
 };
 
-function library(plan: PlanScene, pro: boolean, onClose = () => undefined) {
+function library(plan: PlanScene, pro: boolean, onClose: () => void = () => undefined) {
   const runs: (PlanCommand | PlanCommand[])[] = [];
   mount(
     <FurnitureLibrary3D

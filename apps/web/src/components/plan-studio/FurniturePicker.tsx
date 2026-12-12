@@ -158,19 +158,12 @@ export function FurniturePicker({
   const [fitsOnly, setFitsOnly] = useState(false);
   const room = plan.rooms.find((r) => r.id === roomId);
   const families = useMemo(() => (library?.families ? familyLibrary() : []), [library?.families]);
-  // AHS-P05.10: "Fits this space" asks the placement engine, once per item and plan change.
-  const fitCache = useMemo(() => new Map<string, boolean>(), [plan, roomId, library?.analysis]);
   if (!on || !room) return null;
   const { first, other } = genericFurnitureFor(room.type);
-  const fitsHere = (x: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>) => {
-    const k = `${x.label}|${x.width_mm}|${x.depth_mm}`;
-    let v = fitCache.get(k);
-    if (v === undefined) {
-      v = libraryFits(plan, x, room.id, library?.analysis);
-      fitCache.set(k, v);
-    }
-    return v;
-  };
+  // AHS-P05.10: "Fits this space" asks the placement engine, only while the filter is on and only
+  // for the items listed (sharing the library's one analysis of the floor).
+  const fitsHere = (x: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>) =>
+    libraryFits(plan, x, room.id, library?.analysis);
   const shown = <T extends Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>>(
     items: readonly T[],
     category: (x: T) => string,

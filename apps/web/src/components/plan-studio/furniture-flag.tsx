@@ -39,12 +39,12 @@ export function useEditor3dOn(): boolean {
 
 /**
  * AHS-P05.10: `?view=3d` from the Tatva AI dashboard's "Open in 3D": the first plan the editor
- * opens starts in the 3D editor. Used once (`pending` turns false), and only while `editor_3d` is
- * on; without the switch the address part does nothing.
+ * opens in the 3D editor. Only while `editor_3d` is on; without the switch the address part does
+ * nothing. A plain value (no state), so React's double render in development reads the same.
  */
-export const Editor3DStart = createContext<{ pending: boolean }>({ pending: false });
+export const Editor3DStart = createContext(false);
 
-export function useEditor3dStart(): { pending: boolean } {
+export function useEditor3dStart(): boolean {
   return useContext(Editor3DStart);
 }
 

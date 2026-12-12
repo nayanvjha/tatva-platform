@@ -304,7 +304,9 @@ export function Editor({
   // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
-  const [view, setView] = useState<ViewMode>('2d');
+  // AHS-P05.10: the dashboard's "Open in 3D" (`?view=3d`) opens the plan in the 3D editor.
+  const start3d = useEditor3dStart();
+  const [view, setView] = useState<ViewMode>(() => (editor3d && start3d ? 'orbit' : '2d'));
   // BF-100: the 3D preset chosen (null: the mode's own view, as Advanced's buttons give).
   const [preset3d, setPreset3d] = useState<PresetChoice | null>(null);
   const pickPreset = useCallback(
@@ -661,13 +663,6 @@ export function Editor({
     setView('orbit');
     pickPreset('above');
   }, [pickPreset]);
-  // AHS-P05.10: the dashboard's "Open in 3D" (`?view=3d`) opens the first plan in the 3D editor.
-  const start3d = useEditor3dStart();
-  useEffect(() => {
-    if (!editor3d || !start3d.pending) return;
-    start3d.pending = false;
-    open3d();
-  }, [editor3d, start3d, open3d]);
   // DS-015: checks and the ladder are for the whole home; the canvas gets the active floor's.
   const findings = useMemo(
     () =>
