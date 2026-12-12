@@ -208,9 +208,7 @@ export class HomeProjectsService {
     const after = query.cursor ? decode(query.cursor) : null;
     // Universal search (dp-search): a name substring only; home projects are a small per-owner
     // list, so a plain escaped ILIKE needs no new index (no pg_trgm, no search_text column).
-    const nameFilter = query.q
-      ? sql`AND hp.name ILIKE ${`%${escapeLike(query.q)}%`}`
-      : sql``;
+    const nameFilter = query.q ? sql`AND hp.name ILIKE ${`%${escapeLike(query.q)}%`}` : sql``;
     const rows = (await this.db.execute(sql`
       SELECT hp.id, hp.name, hp.archived_at, hp.updated_at,
              (SELECT count(*)::int FROM home_plans p

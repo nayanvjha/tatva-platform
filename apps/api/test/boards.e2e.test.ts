@@ -111,7 +111,7 @@ describe('boards (MB-3)', () => {
     expect(list.data.map((x) => x.id).slice(0, 2)).toEqual([b.id, a.id]);
   });
 
-  it('1b. `q` filters the owner\'s own boards by a name substring (dp-search universal search)', async () => {
+  it("1b. `q` filters the owner's own boards by a name substring (dp-search universal search)", async () => {
     const a = await board(ho.token, 'Reading nook');
     const b = await board(ho.token, 'Garden terrace');
     const matched = BoardList.parse((await get(ho.token, `${BOARDS}?q=nook`).expect(200)).body);
