@@ -1444,6 +1444,75 @@ export const ProjectList = z
   .strict();
 export type ProjectList = z.infer<typeof ProjectList>;
 
+// ---------------------------------------------------------------------------------------------
+// P0.2 activity: `GET /projects/{id}/activity`, the job's history read from `project_events` (the
+// append-only log every project write already fills in its own transaction). Newest first. Each row
+// is rebuilt from an allowlist per kind, never the stored payload: no free text, and nothing the
+// reader's side cannot already see (the professional's draft-estimate work is not shown to the
+// homeowner). Event kinds and where each is written: apps/api/src/modules/project-record/ACTIVITY.md.
+
+export const PROJECT_ACTIVITY_PAGE_MAX = 50;
+
+/** The area of the job a row is about, for the Activity screen's filters. */
+export const ProjectActivityGroup = z.enum([
+  'project',
+  'estimate',
+  'milestone',
+  'issue',
+  'handover',
+]);
+export type ProjectActivityGroup = z.infer<typeof ProjectActivityGroup>;
+
+export const ProjectActivityQuery = z
+  .object({
+    cursor: z.string().max(400).optional(),
+    limit: z.coerce.number().int().min(1).max(PROJECT_ACTIVITY_PAGE_MAX).optional(),
+  })
+  .strict();
+export type ProjectActivityQuery = z.infer<typeof ProjectActivityQuery>;
+
+const ActivityRef = z.object({ id, title: z.string().max(ISSUE_TITLE_MAX).nullable() }).strict();
+
+export const ProjectActivityItem = z
+  .object({
+    id,
+    kind: ProjectEventKind,
+    group: ProjectActivityGroup,
+    /** Null for a row the system wrote (the deletion job's cancel) or a person no longer on the job. */
+    actor: z
+      .object({
+        side: ProjectSide,
+        display_name: z.string().max(PROJECT_NAME_MAX),
+        is_me: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    /** The estimate version (sent, accepted, declined, closed) or the linked design version. */
+    version: z.number().int().min(1).nullable(),
+    /** `project_updated` only: what changed (`created`, `title`, `board`, `design`, or a draft fill). */
+    fields: z.array(z.string().max(40)).max(8),
+    milestone: ActivityRef.nullable(),
+    issue: ActivityRef.nullable(),
+    /** A status move (issue, job, handover line); null when the kind has none. */
+    from: z.string().max(20).nullable(),
+    to: z.string().max(20).nullable(),
+    /** `milestone_date_moved` only. */
+    from_date: isoDate.nullable(),
+    to_date: isoDate.nullable(),
+    cancel_code: ProjectCancelCode.nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type ProjectActivityItem = z.infer<typeof ProjectActivityItem>;
+
+export const ProjectActivityPage = z
+  .object({
+    data: z.array(ProjectActivityItem).max(PROJECT_ACTIVITY_PAGE_MAX),
+    next_cursor: z.string().nullable(),
+  })
+  .strict();
+export type ProjectActivityPage = z.infer<typeof ProjectActivityPage>;
+
 /**
  * `POST /conversations/{id}/projects`: a project with an empty draft (professional only). `board_id` is a
  * board shared in this conversation as a `board` card (PR1.2, D-PR1-26).

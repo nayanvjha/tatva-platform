@@ -29,6 +29,8 @@ import {
   AddEvidenceBody,
   FixIssueBody,
   IssueListQuery,
+  ProjectActivityQuery,
+  type ProjectActivityPage,
   PatchIssueBody,
   RaiseIssueBody,
   ReopenIssueBody,
@@ -63,6 +65,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { ProjectActivityService } from './project-activity.service';
 import { ProjectCloseService } from './project-close.service';
 import { ProjectHandoverService } from './project-handover.service';
 import { ProjectIssuesService } from './project-issues.service';
@@ -124,6 +127,7 @@ export class ProjectRecordController {
     private readonly issues: ProjectIssuesService,
     private readonly handover: ProjectHandoverService,
     private readonly closing: ProjectCloseService,
+    private readonly activity: ProjectActivityService,
   ) {}
 
   @Post('conversations/:id/projects')
@@ -153,6 +157,19 @@ export class ProjectRecordController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<Project> {
     return this.projects.get(actor, id);
+  }
+
+  // P0.2: the job's history, newest first, from `project_events`. Authorised as GET /projects/:id
+  // (either side, NOT_FOUND to anyone else); each row shows only what the reader's side may see.
+  @Get('projects/:id/activity')
+  @WebSession()
+  @Access(READ)
+  listActivity(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Query(new ZodPipe(ProjectActivityQuery)) query: ProjectActivityQuery,
+  ): Promise<ProjectActivityPage> {
+    return this.activity.list(actor, id, query);
   }
 
   @Patch('projects/:id')
