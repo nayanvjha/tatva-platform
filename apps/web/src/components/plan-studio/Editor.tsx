@@ -104,7 +104,8 @@ import { shellWidth } from './editor3d/layout';
 import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
-import { ObjectInspector3D } from './editor3d/ObjectInspector3D';
+import { ObjectInspector3D, type ShowChecks } from './editor3d/ObjectInspector3D';
+import { clearanceOverlay } from './editor3d/clearance-overlay';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
@@ -625,6 +626,29 @@ export function Editor({
           }
         : null,
     [editor3d, selection, pick3dSelect, hidden3d, simple, narrow3d, words3d],
+  );
+  // AHS-P05.5: the clearance engine's zones and shortfalls for the floor shown in 3D, built once per
+  // plan change (one applied command), never per frame; measure and clearances for viewers too.
+  const clearance3d = useMemo(
+    () => (editor3d && view !== '2d' ? clearanceOverlay(plan, activeLevel, analysis) : null),
+    [editor3d, view, plan, activeLevel, analysis],
+  );
+  const [showChecks, setShowChecks] = useState<ShowChecks | null>(null);
+  const overlay3d = useMemo(
+    () =>
+      editor3d
+        ? {
+            units,
+            clearance: clearance3d,
+            zonesToggle: !simple,
+            // A tag selects its piece and brings its checks (the finding's words) into view.
+            onTag: (id: string) => {
+              pick3dSelect([{ kind: 'furniture', id }], false);
+              setShowChecks({ id });
+            },
+          }
+        : null,
+    [editor3d, units, clearance3d, simple, pick3dSelect],
   );
   // BF-100 (section 7 item 12): "See my home in 3D" and the top bar's 3D open "From above".
   const open3d = useCallback(() => {
@@ -1780,7 +1804,15 @@ export function Editor({
                       mode: simple ? ('simple' as const) : ('advanced' as const),
                       onCommands: run,
                       keys: singleKeys,
+                      // AHS-P05.5: Undo and Redo on the 3D toolbar (the same history as 2D).
+                      history: {
+                        canUndo: history.past.length > 0,
+                        canRedo: history.future.length > 0,
+                        undo,
+                        redo,
+                      },
                     },
+                overlay: overlay3d,
               }
             : {})}
         />
@@ -2259,6 +2291,7 @@ export function Editor({
           onSelect={setSelection}
           onBack={() => setView('2d')}
           inspector={shellOn ? <Inspector {...inspectorProps} /> : null}
+          showChecks={showChecks}
         />
       }
     />

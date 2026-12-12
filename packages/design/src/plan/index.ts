@@ -117,6 +117,8 @@ export * from './parts/spec-hash';
 export * from './parts/compile';
 export * from './parts/profiles';
 export { PROFILE_SAMPLER, PROFILE_SAMPLER_PARTS } from './parts/__fixtures__/profile-sampler';
+// AHS-P05.5: the bench-ie-v0 rooms, so the web 3D clearance overlay is checked on the same set.
+export { BENCH_IE_HOME, BENCH_IE_ROOMS, BENCH_IE_SET, buildBenchPlan } from './bench-ie';
 export * from './parts/checks';
 export * from './parts/contacts';
 export * from './parts/assembly-checks';

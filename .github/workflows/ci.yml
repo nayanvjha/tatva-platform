@@ -241,6 +241,27 @@ jobs:
         env:
           CI: 'true'
           PLAN_STUDIO_E2E: 'on'
+      # AHS-P05.2 to P05.5: the web 3D editor (selection, move and turn handles, the object
+      # inspector, measure and clearances) at 1440, 1024 and 768, on the third test server (port
+      # 3011, `editor_3d` on from the stub's stored switch). Stub API only; no secrets. Screenshots
+      # go under test-results, uploaded on failure.
+      - name: 3D editor (Plan Studio)
+        run: pnpm --filter @tatva/web exec playwright test --project=plan-3d-editor --project=plan-3d-editor-1024 --project=plan-3d-editor-768
+        env:
+          CI: 'true'
+          PLAN_STUDIO_E2E: 'on'
+          PLAN_3D_EDITOR_OUT: test-results/plan-3d-editor-shots
+          PLAN_3D_INSPECTOR_OUT: test-results/plan-3d-editor-shots
+          PLAN_3D_MEASURE_OUT: test-results/plan-3d-editor-shots
+      - name: Upload the 3D editor report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-3d-editor-report
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
       # MVP-T16: the homeowner's decisions on a job on the web (accept an estimate, confirm a
       # milestone, reopen a snag). MVP-T28: the estimate itself (lines by room, GST, terms, earlier
       # versions; accept, decline, plan changed). Spine on; the specs answer the job's reads

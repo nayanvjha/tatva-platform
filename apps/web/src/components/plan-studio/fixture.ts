@@ -13,7 +13,8 @@ import {
  * staging the query is ignored, so it can never open there.
  */
 /** AHS-P05.2: `?fixture=furnished` opens two rooms with pieces and a modelled table (parts). */
-export type PlanFixtureId = `grid-${GridPlanSize}` | 'blank' | 'furnished';
+/** AHS-P05.5: `?fixture=clearance` is the same plan with a real sofa (a seat needs a path in front). */
+export type PlanFixtureId = `grid-${GridPlanSize}` | 'blank' | 'furnished' | 'clearance';
 
 const ALLOWED_ENVS = new Set(['local', 'development', 'test']);
 
@@ -25,6 +26,7 @@ export function planFixtureFromQuery(
   if (typeof value !== 'string') return null;
   if (value === 'blank') return 'blank';
   if (value === 'furnished') return 'furnished';
+  if (value === 'clearance') return 'clearance';
   const m = /^grid-(\d+)$/.exec(value);
   const n = m ? Number(m[1]) : NaN;
   return (GRID_PLAN_SIZES as readonly number[]).includes(n) ? (value as PlanFixtureId) : null;
@@ -33,6 +35,7 @@ export function planFixtureFromQuery(
 export function fixturePlan(id: PlanFixtureId): PlanScene {
   if (id === 'blank') return createBlankPlan('Test plan, blank');
   if (id === 'furnished') return furnishedPlan();
+  if (id === 'clearance') return clearancePlan();
   return gridPlan(Number(id.slice('grid-'.length)) as GridPlanSize);
 }
 
@@ -90,4 +93,20 @@ export function furnishedPlan(): PlanScene {
       params: { overall_width: 1200, overall_depth: 600, table_height: 750 },
     },
   ]);
+}
+
+/**
+ * AHS-P05.5: the furnished plan with `sofa_1` as a real sofa (category `sofa`, a seat), so the
+ * clearance engine asks for its walking path in front (`path_width`). Where it stands, the path is
+ * clear; moved towards the Living room's far wall, the path falls short. The other pieces are
+ * unchanged, so the earlier 3D editor tests keep `furnished` as it is.
+ */
+export function clearancePlan(): PlanScene {
+  const p = furnishedPlan();
+  return PlanScene.parse({
+    ...p,
+    furniture: p.furniture.map((f) =>
+      f.id === 'sofa_1' ? { ...f, category: 'sofa', front_access: 'seat' } : f,
+    ),
+  });
 }

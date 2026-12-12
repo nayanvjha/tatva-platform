@@ -236,6 +236,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     when: 'view3d',
     loose: true,
   },
+  // AHS-P05.5: the 2D measure key, in the 3D scope.
+  {
+    id: 'view3d.measure',
+    keys: ['M'],
+    label: 'Measure between two points on surfaces; Escape cancels',
+    group: '3D',
+    when: 'view3d',
+    loose: true,
+  },
   {
     id: 'view3d.escape',
     keys: ['Escape'],

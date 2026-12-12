@@ -90,6 +90,9 @@ import {
 } from './editor3d/gizmo-map';
 import { EDIT3D_COPY, editWords, GIZMO_TOOLS, typingWords } from './editor3d/gizmo-copy';
 import vp from './editor3d/viewport.module.css';
+import { CLEARANCE3D_COPY, type ClearanceOverlay, tagWords } from './editor3d/clearance-overlay';
+import { MEASURE3D_COPY, measuredMm, measureWords } from './editor3d/measure3d';
+import type { Units } from './format';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
 
@@ -169,6 +172,26 @@ export interface View3DEdit {
    * the person turned single keys off (WCAG 2.2 SC 2.1.4); the toolbar buttons do the same.
    */
   keys?: boolean;
+  /**
+   * AHS-P05.5: Undo and Redo on the 3D toolbar, the editor's one history (the same steps as 2D),
+   * so a person can undo without the keyboard, also while a Details field has focus.
+   */
+  history?: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
+}
+
+/**
+ * AHS-P05.5 (doc 23 section 4.3): measure and clearances in the 3D editor. Viewers get them too;
+ * neither changes the plan. The clearance data is the engine's (`clearanceOverlay`), built by the
+ * editor once per plan change; the view only draws it.
+ */
+export interface View3DOverlay {
+  units: Units;
+  /** The floor's clearance zones and shortfall tags (null: none). */
+  clearance: ClearanceOverlay | null;
+  /** Professional: the Clearances toggle, which shows every zone on the floor. */
+  zonesToggle: boolean;
+  /** A tag was pressed: select its piece and show its finding. */
+  onTag: (pieceId: string) => void;
 }
 
 /**
@@ -282,6 +305,7 @@ export function View3D({
   extras = NO_EXTRAS,
   edit = null,
   pick = null,
+  overlay = null,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -318,6 +342,8 @@ export function View3D({
   edit?: View3DEdit | null;
   /** AHS-P05.2: the shared selection while the 3D editor is on (absent: BF-100 rooms only). */
   pick?: View3DPick | null;
+  /** AHS-P05.5: measure and clearances (with the 3D editor on; absent: neither). */
+  overlay?: View3DOverlay | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -417,6 +443,18 @@ export function View3D({
   const typingRef = useRef<Typing | null>(null);
   const [editSaid, setEditSaid] = useState<string | null>(null);
   const [viewMenu, setViewMenu] = useState(false);
+  // AHS-P05.5: the measure tool (M), its points (kept across rebuilds, like the camera), the length
+  // between the last two, the Clearances toggle (Professional) and the tag layer.
+  const [measuring, setMeasuring] = useState(false);
+  const measuringRef = useRef(false);
+  const measurePts = useRef<THREE.Vector3[]>([]);
+  const [measured, setMeasured] = useState<number | null>(null);
+  const [zonesChoice, setZonesOn] = useState(false);
+  const zonesOn = zonesChoice && !!overlay?.zonesToggle;
+  const zonesOnRef = useRef(false);
+  const overlayRef = useRef(overlay);
+  const tagLayer = useRef<HTMLDivElement>(null);
+  const toggleMeasureRef = useRef<(on?: boolean) => void>(() => undefined);
   const editRef = useRef(edit);
   const builds = useRef(0);
   const labelsRef = useRef(shownLabels);
@@ -438,6 +476,20 @@ export function View3D({
       setBoxMode(!boxMode);
       setSaid(!boxMode ? PICK_COPY.boxOn : PICK_COPY.boxOff);
     };
+    measuringRef.current = measuring;
+    zonesOnRef.current = zonesOn;
+    overlayRef.current = overlay;
+    // AHS-P05.5: M and the toolbar button turn measuring on or off and say so. Measuring puts the
+    // handles and box select away (a tap sets a point instead).
+    toggleMeasureRef.current = (on = !measuring) => {
+      setMeasuring(on);
+      if (on) {
+        setBoxMode(false);
+        setGizmoMode('select');
+        setTyping(null);
+      }
+      setSaid(on ? MEASURE3D_COPY.on : MEASURE3D_COPY.off);
+    };
     labelsRef.current = shownLabels;
     cameraRef.current = camera;
     onCameraRef.current = onCameraChange;
@@ -456,6 +508,10 @@ export function View3D({
     /** AHS-P05.3: sends a typed move or turn, or a quarter turn ([ and ]), through the edit path. */
     command: (make: (f: PlanFurniture) => PlanCommand | null | { refused: string }) => void;
     labels: (l: readonly RoomLabel3D[]) => void;
+    /** AHS-P05.5: redraws the clearance zones and places the tags and the measure label again. */
+    overlay: () => void;
+    /** AHS-P05.5: forgets the measure points. */
+    measureClear: () => void;
     follow: (c: LinkedCamera) => void;
     light: (id: LightingId) => void;
     /** G-22: ceilings shown or hidden, the sun at an hour (null: the mood's own sun), the camera now. */
@@ -1415,6 +1471,153 @@ export function View3D({
       }
     };
 
+    // AHS-P05.5: the clearance zones (the engine's polygons, on the floor) and the measure line, in
+    // their own group outside `group`, so taps, hover and the view-agreement check never meet them.
+    // Colours are the status and selection tokens (no new colours).
+    const overlayGroup = new THREE.Group();
+    scene.add(overlayGroup);
+    const tokenColour = (name: string) => {
+      const hex = css.getPropertyValue(name).trim();
+      return hex ? new THREE.Color(hex) : new THREE.Color(floorHex).multiplyScalar(0.6);
+    };
+    const shortColour = tokenColour('--tv-status-warning-text');
+    const clearColour = tokenColour('--tv-status-success-text');
+    const markColour = tokenColour('--tv-border-selected');
+    let zoneParts: { dispose: () => void }[] = [];
+    const zoneGroup = new THREE.Group();
+    overlayGroup.add(zoneGroup);
+    const drawZones = () => {
+      zoneGroup.clear();
+      for (const d of zoneParts) d.dispose();
+      zoneParts = [];
+      const c = overlayRef.current?.clearance;
+      if (!c || !zonesOnRef.current || kind === 'walk' || stacked) return;
+      for (const z of c.zones) {
+        const colour = z.short ? shortColour : clearColour;
+        const geo = new THREE.ShapeGeometry(
+          new THREE.Shape(z.polygon.map((p) => new THREE.Vector2(p.x * k, p.y * k))),
+        );
+        const fill = new THREE.MeshBasicMaterial({
+          color: colour,
+          transparent: true,
+          opacity: 0.25,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const patch = new THREE.Mesh(geo, fill);
+        patch.rotation.x = Math.PI / 2;
+        patch.position.y = 0.012;
+        patch.renderOrder = 2;
+        const edge = new THREE.BufferGeometry().setFromPoints(
+          z.polygon.map((p) => new THREE.Vector3(p.x * k, 0.014, p.y * k)),
+        );
+        const line = new THREE.LineBasicMaterial({ color: colour });
+        zoneGroup.add(patch, new THREE.LineLoop(edge, line));
+        zoneParts.push(geo, fill, edge, line);
+      }
+    };
+    const markGeo = new THREE.SphereGeometry(0.03, 12, 8);
+    const markMat = new THREE.MeshBasicMaterial({ color: markColour, depthTest: false });
+    const measureLineMat = new THREE.LineBasicMaterial({ color: markColour, depthTest: false });
+    disposables.push(markGeo, markMat, measureLineMat);
+    const measureGroup = new THREE.Group();
+    overlayGroup.add(measureGroup);
+    let measureLine: THREE.BufferGeometry | null = null;
+    const drawMeasure = () => {
+      measureGroup.clear();
+      measureLine?.dispose();
+      measureLine = null;
+      const pts = measurePts.current;
+      for (const p of pts) {
+        const m = new THREE.Mesh(markGeo, markMat);
+        m.position.copy(p);
+        m.renderOrder = 3;
+        measureGroup.add(m);
+      }
+      if (pts.length === 2) {
+        measureLine = new THREE.BufferGeometry().setFromPoints(pts);
+        const l = new THREE.Line(measureLine, measureLineMat);
+        l.renderOrder = 3;
+        measureGroup.add(l);
+      }
+      overlayDirty = true;
+    };
+    /** The first hit whose object and every parent are shown (hidden boxes and ceilings skipped). */
+    const shownHit = (hits: THREE.Intersection[]) =>
+      hits.find((h) => {
+        for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false;
+        return true;
+      });
+    /** AHS-P05.5: a tap while measuring sets a point where it meets a surface. */
+    const measureAt = (clientX: number, clientY: number) => {
+      ray.setFromCamera(ndcOf(clientX, clientY), camera);
+      const hit = shownHit(ray.intersectObjects([...group.children, ground], true));
+      if (!hit) {
+        setSaid(MEASURE3D_COPY.missed);
+        return;
+      }
+      if (measurePts.current.length >= 2) measurePts.current = [];
+      measurePts.current = [...measurePts.current, hit.point.clone()];
+      drawMeasure();
+      const [a, b] = measurePts.current;
+      if (a && b) {
+        const mm = measuredMm(a, b);
+        setMeasured(mm);
+        setSaid(measureWords(mm, overlayRef.current?.units ?? 'metric'));
+      } else {
+        setMeasured(null);
+        setSaid(MEASURE3D_COPY.second);
+      }
+    };
+    // Tags and the measure label: buttons and text on the view, placed after the camera moves.
+    let overlayDirty = true;
+    const at3 = new THREE.Vector3();
+    const putAt = (node: HTMLElement, x: number, y: number, z: number, shown: boolean) => {
+      at3.set(x, y, z).project(camera);
+      const sx = ((at3.x + 1) / 2) * el.clientWidth;
+      const sy = ((1 - at3.y) / 2) * el.clientHeight;
+      const inView =
+        shown &&
+        at3.z >= -1 &&
+        at3.z <= 1 &&
+        sx >= 0 &&
+        sy >= 0 &&
+        sx <= el.clientWidth &&
+        sy <= el.clientHeight;
+      node.style.visibility = inView ? 'visible' : 'hidden';
+      if (!inView) return;
+      const w = node.offsetWidth;
+      const h = node.offsetHeight;
+      const left = Math.max(0, Math.min(el.clientWidth - w, sx - w / 2));
+      // Never under the toolbar column (a tag there could not be pressed): below it instead.
+      // Never under the toolbar column or the shell's presets (a tag there could not be pressed).
+      const bar = el.querySelector<HTMLElement>('[data-testid="view3d-top"]');
+      const barBottom = bar ? bar.offsetTop + bar.offsetHeight + 8 : 0;
+      const hud = el.parentElement?.querySelector<HTMLElement>('[data-region="hud"]');
+      const hudTop = hud
+        ? hud.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
+        : el.clientHeight;
+      const top = Math.max(barBottom, Math.min(hudTop - h, el.clientHeight - h, sy - h / 2));
+      node.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    };
+    const placeOverlay = () => {
+      overlayDirty = false;
+      const box = tagLayer.current;
+      if (!box) return;
+      const tags = overlayRef.current?.clearance?.tags ?? [];
+      const onFloor = kind !== 'walk' && !stacked;
+      for (const node of box.querySelectorAll<HTMLElement>('[data-tag]')) {
+        const t = tags.find((x) => x.key === node.dataset.tag);
+        putAt(node, (t?.at.x ?? 0) * k, 0.05, (t?.at.y ?? 0) * k, !!t && onFloor);
+      }
+      const label = box.querySelector<HTMLElement>('[data-measure-label]');
+      const [a, b] = measurePts.current;
+      if (label && a && b)
+        putAt(label, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, kind !== 'walk');
+    };
+    drawZones();
+    drawMeasure();
+
     const ray = new THREE.Raycaster();
     const ndcOf = (clientX: number, clientY: number) => {
       const r = canvas.getBoundingClientRect();
@@ -1445,7 +1648,11 @@ export function View3D({
       // AHS-P05.3 (doc 23 section 4.1): a press on a handle gives the drag to the gizmo; the camera
       // does not turn and the press is not a tap.
       if (gizmo?.dragging) return;
-      if (pointers.size === 1 && gizmo?.down(ndcOf(e.clientX, e.clientY))) {
+      if (
+        pointers.size === 1 &&
+        !measuringRef.current &&
+        gizmo?.down(ndcOf(e.clientX, e.clientY))
+      ) {
         altHeld = e.altKey;
         dragging = null;
         press = null;
@@ -1461,7 +1668,7 @@ export function View3D({
       }
       if (pointers.size > 2) return;
       // AHS-P05.2: with box select on, one pointer draws the box instead of turning the view.
-      if (boxModeRef.current && pickRef.current) {
+      if (boxModeRef.current && pickRef.current && !measuringRef.current) {
         boxStart = { x: e.clientX, y: e.clientY };
         dragging = null;
         press = null;
@@ -1569,6 +1776,13 @@ export function View3D({
         const start = boxStart;
         boxStart = null;
         finishBox(e, start);
+        return;
+      }
+      // AHS-P05.5: while measuring, a tap sets a point (it selects nothing).
+      if (measuringRef.current && press && press.id === e.pointerId && !press.moved) {
+        measureAt(e.clientX, e.clientY);
+        press = null;
+        dragging = null;
         return;
       }
       // AHS-P05.2: with the 3D editor on, a tap (pointer up only) picks from the shared selection.
@@ -1685,7 +1899,39 @@ export function View3D({
     const keys = new Set<string>();
     // DS-030: with "reduce motion" on, each key press jumps one step or a turn of 15 degrees
     // instead of gliding while the key is held. The camera never eases or turns by itself.
+    /**
+     * AHS-P05.5: M (the 2D measure key, here in the 3D scope) turns measuring on or off; while
+     * measuring, Escape cancels the points, and pressed again turns measuring off, before it would
+     * clear the selection. True when the key was used.
+     */
+    const measureKey = (e: KeyboardEvent): boolean => {
+      if (!overlayRef.current || kind === 'walk' || e.metaKey || e.ctrlKey || e.altKey)
+        return false;
+      if (e.key === 'Escape' && measuringRef.current) {
+        if (measurePts.current.length) {
+          measurePts.current = [];
+          drawMeasure();
+          setMeasured(null);
+          setSaid(MEASURE3D_COPY.cancelled);
+        } else toggleMeasureRef.current(false);
+        return true;
+      }
+      if (
+        (e.key === 'm' || e.key === 'M') &&
+        editRef.current?.keys !== false &&
+        !typingRef.current &&
+        !gizmo?.dragging
+      ) {
+        toggleMeasureRef.current();
+        return true;
+      }
+      return false;
+    };
     const kd = (e: KeyboardEvent) => {
+      if (measureKey(e)) {
+        e.preventDefault();
+        return;
+      }
       if (editKey(e)) {
         e.preventDefault();
         return;
@@ -1780,6 +2026,15 @@ export function View3D({
         else if (r) commit([r], f);
       },
       labels: setLabels,
+      overlay: () => {
+        drawZones();
+        overlayDirty = true;
+      },
+      measureClear: () => {
+        measurePts.current = [];
+        drawMeasure();
+        setMeasured(null);
+      },
       follow,
       light,
       ceilings: (on: boolean) => {
@@ -1857,7 +2112,10 @@ export function View3D({
         hoverAt = null;
       }
       renderer.render(scene, camera);
-      if (labelsDirty) updateLabels();
+      if (labelsDirty) {
+        updateLabels();
+        placeOverlay();
+      } else if (overlayDirty) placeOverlay();
       if (first) {
         first = false;
         setReady(true);
@@ -1893,6 +2151,15 @@ export function View3D({
           };
         },
         hoverMs: () => hoverMs,
+        // AHS-P05.5: the last measurement (whole mm, null until two points) and the overlay drawn.
+        measured: () => {
+          const [a, b] = measurePts.current;
+          return a && b ? measuredMm(a, b) : null;
+        },
+        overlay: () => ({
+          zones: zoneGroup.children.length / 2,
+          tags: overlayRef.current?.clearance?.tags.length ?? 0,
+        }),
         // AHS-P05.3: scene builds so far (one per applied release, never one per pointer move),
         // a piece as the plan has it, and where a gizmo handle is on screen (for a real drag).
         builds: () => builds.current,
@@ -1953,6 +2220,8 @@ export function View3D({
       canvas.removeEventListener('keyup', ku);
       canvas.removeEventListener('webglcontextlost', lostCtx);
       removeHook();
+      for (const d of zoneParts) d.dispose();
+      measureLine?.dispose();
       gizmo?.dispose();
       ctrl.current = null;
       for (const d of disposables) d.dispose();
@@ -2010,6 +2279,18 @@ export function View3D({
     ctrl.current?.labels(shownLabels);
   }, [shownLabels]);
 
+  // AHS-P05.5: new clearance data (built once per applied command), the toggle, the units or a new
+  // measurement redraw the overlay without rebuilding the scene.
+  const clearanceNow = overlay?.clearance;
+  const unitsNow = overlay?.units;
+  useEffect(() => {
+    ctrl.current?.overlay();
+  }, [clearanceNow, zonesOn, measured, unitsNow]);
+  // Turning measuring on or off forgets the points.
+  useEffect(() => {
+    ctrl.current?.measureClear();
+  }, [measuring]);
+
   // EC-013: a new light mood changes the lights without rebuilding, and is remembered here.
   useEffect(() => {
     lightingRef.current = lighting;
@@ -2058,6 +2339,8 @@ export function View3D({
     setTyping(null);
     setEditSaid(null);
     setGizmoMode(id);
+    // AHS-P05.5: choosing an edit tool ends measuring.
+    if (measuring) toggleMeasureRef.current(false);
   };
 
   const btn = (label: string, onClick: () => void) => (
@@ -2108,6 +2391,31 @@ export function View3D({
   const editorTop = (
     <div className={vp.top} data-testid="view3d-top">
       <div className={vp.toolbar} role="group" aria-label={EDIT3D_COPY.toolbar}>
+        {/* AHS-P05.5: Undo and Redo, the editor's one history (2D and 3D). */}
+        {edit?.history ? (
+          <div className={vp.group} role="group" aria-label={EDIT3D_COPY.history}>
+            <button
+              type="button"
+              className={`${styles.btn} ${vp.icon}`}
+              aria-label={EDIT3D_COPY.undo}
+              title={EDIT3D_COPY.undoHint}
+              disabled={!edit.history.canUndo}
+              onClick={edit.history.undo}
+            >
+              <Icon name="undo" px={18} />
+            </button>
+            <button
+              type="button"
+              className={`${styles.btn} ${vp.icon}`}
+              aria-label={EDIT3D_COPY.redo}
+              title={EDIT3D_COPY.redoHint}
+              disabled={!edit.history.canRedo}
+              onClick={edit.history.redo}
+            >
+              <Icon name="redo" px={18} />
+            </button>
+          </div>
+        ) : null}
         {edit && mode !== 'walk' ? (
           <div className={vp.group} role="group" aria-label={EDIT3D_COPY.tools}>
             {GIZMO_TOOLS.map((t) => (
@@ -2138,6 +2446,33 @@ export function View3D({
             onClick={() => toggleBoxRef.current()}
           >
             {PICK_COPY.box}
+          </button>
+        ) : null}
+        {/* AHS-P05.5: Measure (M) for everyone; the Clearances toggle in Professional. */}
+        {overlay && mode !== 'walk' ? (
+          <button
+            type="button"
+            className={styles.btn}
+            aria-pressed={measuring}
+            aria-keyshortcuts={edit?.keys !== false ? 'M' : undefined}
+            title={`${MEASURE3D_COPY.hint} (M)`}
+            onClick={() => toggleMeasureRef.current()}
+          >
+            {MEASURE3D_COPY.tool}
+          </button>
+        ) : null}
+        {overlay?.zonesToggle && mode !== 'walk' ? (
+          <button
+            type="button"
+            className={styles.btn}
+            aria-pressed={zonesOn}
+            title={CLEARANCE3D_COPY.toggleHint}
+            onClick={() => {
+              setZonesOn(!zonesOn);
+              setSaid(zonesOn ? CLEARANCE3D_COPY.hidden : CLEARANCE3D_COPY.shown);
+            }}
+          >
+            {CLEARANCE3D_COPY.toggle}
           </button>
         ) : null}
         <div className={vp.group} role="group" aria-label={VIEW3D_COPY['view3d.controls_aria']}>
@@ -2220,6 +2555,13 @@ export function View3D({
             </span>
           ) : null}
           <span>{editStatus}</span>
+        </p>
+      ) : null}
+      {measuring && overlay && mode !== 'walk' ? (
+        <p className={vp.status} data-testid="view3d-measure">
+          <span>
+            {measured !== null ? measureWords(measured, overlay.units) : MEASURE3D_COPY.on}
+          </span>
         </p>
       ) : null}
       {(mode === 'walk' || preset?.camera.kind === 'walk') && shown.walls.length === 0 ? (
@@ -2348,6 +2690,40 @@ export function View3D({
         </ul>
       ) : null}
       {error || editorUi ? null : tools3d}
+      {/* AHS-P05.5: the clearance tags (icon and words; a press selects the piece and shows its
+          finding) and the measured length, placed over the view after each camera move. */}
+      {overlay && !error && mode !== 'walk' ? (
+        <div
+          ref={tagLayer}
+          className={vp.tags}
+          role="group"
+          aria-label={CLEARANCE3D_COPY.tagsAria}
+          data-testid="clearance-tags"
+        >
+          {(overlay.clearance?.tags ?? []).map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={vp.tag}
+              data-tag={t.key}
+              data-testid="clearance-tag"
+              title={t.message}
+              onClick={() => {
+                overlay.onTag(t.piece_id);
+                setSaid(t.message);
+              }}
+            >
+              <Icon name="status-warning" px={16} />
+              <span>{tagWords(t, overlay.units)}</span>
+            </button>
+          ))}
+          {measured !== null ? (
+            <span className={vp.measureLabel} data-measure-label aria-hidden="true">
+              {measureWords(measured, overlay.units)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {error || !editorUi ? null : editorTop}
       {error || editorUi ? null : (
         <div className={styles.v3Controls} data-testid="view3d-controls">
