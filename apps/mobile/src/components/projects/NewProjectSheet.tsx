@@ -62,7 +62,7 @@ export function useNewProject(onCreated?: () => void) {
       // so this gets its own line rather than the generic "try again".
       setFailedText(
         e instanceof ApiError && e.code === 'DESIGN_LIMIT_REACHED'
-          ? SPINE_COPY.createLimitReached
+          ? SPINE_COPY.createLimitReached(Number(e.details.limit ?? 20))
           : SPINE_COPY.createFailed,
       );
     }

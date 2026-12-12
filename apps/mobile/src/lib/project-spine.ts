@@ -148,8 +148,12 @@ export const SPINE_COPY = {
   create: 'Create',
   creating: 'Creating',
   createFailed: 'That did not work. Try again.',
-  /** DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help. */
-  createLimitReached: 'You have reached the most projects you can have. Archive one to add another.',
+  /**
+   * DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help. Same
+   * words as the web's `PROJECTS_COPY.limit` (`plan-studio/account/ProjectsPage.tsx`).
+   */
+  createLimitReached: (n: number) =>
+    `You have ${n} home projects, the most allowed for now. Archive or delete one to start another.`,
 };
 
 export const KIND_LABEL: Record<ProjectAssetKind, string> = {
