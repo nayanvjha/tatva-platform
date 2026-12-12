@@ -21,6 +21,7 @@ export const INSPECTOR_COPY = {
   noneViewOnly: 'Select a piece in the view or the scene list to read its size, position and turn.',
   elsewhere: 'Rooms, walls, doors and windows change on the 2D plan.',
   elsewhereAction: 'Change on the 2D plan',
+  elsewhereViewOnly: 'The size, turn and material of a piece show here when you select one.',
   piece: 'Piece',
   part: 'Part',
   size: 'Size',

@@ -140,6 +140,8 @@ const SHOTS_P054 =
 
 test.describe('3D editor object inspector (AHS-P05.4)', () => {
   test('type a width in the inspector, see it in 3D and 2D, undo', async ({ page }) => {
+    // A long walk (3D, 2D and back, undo, the table): three widths in parallel pass 30 s.
+    test.setTimeout(120_000);
     mkdirSync(SHOTS_P054, { recursive: true });
     const w = page.viewportSize()?.width ?? 0;
     const errors: string[] = [];

@@ -88,9 +88,9 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
       width_mm: 2000,
       depth_mm: 800,
     });
-    // Simple: no height for a plain piece, no position, no lock, no parameters.
+    // Simple: no height for a plain piece, no lock, no parameters; position is typed too.
     expect(field('inspector-height')).toBeNull();
-    expect(field('inspector-x')).toBeNull();
+    expect(field('inspector-x')).not.toBeNull();
     expect(text()).not.toContain(INSPECTOR_COPY.lock);
   });
 
@@ -103,6 +103,12 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
     expect(alerts()).toEqual(['Width must be 100 to 6,000 mm.']);
     expect(width.value).toBe('7000');
     expect(width.getAttribute('aria-invalid')).toBe('true');
+    // Typing the size it already has clears the reason; nothing is sent.
+    setValue(width, '1,800 mm');
+    enter(width);
+    expect(alerts()).toEqual([]);
+    setValue(width, '7000');
+    enter(width);
     setValue(width, 'wide');
     blur(width);
     expect(run).not.toHaveBeenCalled();
@@ -165,7 +171,7 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
     expect(field('inspector-param-overall_width')).not.toBeNull();
     expect(field('inspector-param-table_height')).not.toBeNull();
     expect(host.querySelector('[data-testid="inspector3d-params"]')).toBeNull();
-    expect(field('inspector-x')).toBeNull();
+    expect(field('inspector-source')).toBeNull();
   });
 
   it('position: typed X is one move_furniture to an absolute centre', () => {
@@ -212,7 +218,9 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
     expect(host.querySelectorAll('input:not([type="checkbox"])')).toHaveLength(0);
     expect(host.querySelector('[data-testid="inspector3d-locked"]')!.textContent).toBe('Locked');
     expect(text()).toContain(INSPECTOR_COPY.lockedHint);
-    // The lock itself stays one action away.
+    // The lock itself stays one action away, in Simple too.
+    expect(host.querySelector('input[type="checkbox"]')).not.toBeNull();
+    show({ plan: locked });
     expect(host.querySelector('input[type="checkbox"]')).not.toBeNull();
 
     show({ viewOnly: true, pro: true });
@@ -280,6 +288,8 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
     expect(host.querySelector('[data-testid="inspector-2d"]')).not.toBeNull();
     show({ plan, selection: room, pro: true, viewOnly: true });
     expect(host.querySelector('[data-testid="inspector-2d"]')).toBeNull();
+    expect(host.querySelectorAll('button')).toHaveLength(0);
+    expect(text()).toBe(INSPECTOR_COPY.elsewhereViewOnly);
   });
 
   it('every field has a label', () => {

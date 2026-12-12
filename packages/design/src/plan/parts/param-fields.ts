@@ -43,7 +43,7 @@ function rangeOf(gen: FamilyGenerator, key: string): { min: number | null; max: 
       : gen.family === 'free_cabinet'
         ? FREE_CABINET_RANGES[key as keyof typeof FREE_CABINET_RANGES]
         : gen.family === 'table' && TABLE_RANGES[key]
-          ? { min: TABLE_RANGES[key]![0], max: TABLE_RANGES[key]![1] }
+          ? { min: TABLE_RANGES[key][0], max: TABLE_RANGES[key][1] }
           : undefined;
   return table ? { min: table.min, max: table.max } : { min: null, max: null };
 }

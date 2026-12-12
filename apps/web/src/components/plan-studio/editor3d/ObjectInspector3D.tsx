@@ -74,7 +74,11 @@ function TypedField<T>({
     setSent(null);
   }
   const commit = () => {
-    if (text.trim() === shown.trim() || text === sent) return;
+    if (text.trim() === shown.trim()) {
+      setProblem(null);
+      return;
+    }
+    if (text === sent) return;
     const p = parse(text);
     if (p === null) {
       setProblem(null);
@@ -376,40 +380,39 @@ export function PieceInspector3D({
         )}
       </fieldset>
 
-      {pro ? (
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>{C.position}</legend>
-          <div className={styles.pair}>
-            {readOnly ? (
-              <>
-                <ReadValue label={C.x} value={len(f.x_mm, units)} testId="inspector-x" />
-                <ReadValue label={C.y} value={len(f.y_mm, units)} testId="inspector-y" />
-              </>
-            ) : (
-              <>
-                <TypedField
-                  label={C.x}
-                  shown={len(f.x_mm, units)}
-                  testId="inspector-x"
-                  parse={lengthParser(C.x, units, null, null)}
-                  onCommit={(v) =>
-                    send({ type: 'move_furniture', id: f.id, to: { x_mm: v, y_mm: f.y_mm } })
-                  }
-                />
-                <TypedField
-                  label={C.y}
-                  shown={len(f.y_mm, units)}
-                  testId="inspector-y"
-                  parse={lengthParser(C.y, units, null, null)}
-                  onCommit={(v) =>
-                    send({ type: 'move_furniture', id: f.id, to: { x_mm: f.x_mm, y_mm: v } })
-                  }
-                />
-              </>
-            )}
-          </div>
-        </fieldset>
-      ) : null}
+      {/* Doc 23 section 3 and the D-NS-04 brief: Simple has typed X and Y too. */}
+      <fieldset className={styles.group}>
+        <legend className={styles.legend}>{C.position}</legend>
+        <div className={styles.pair}>
+          {readOnly ? (
+            <>
+              <ReadValue label={C.x} value={len(f.x_mm, units)} testId="inspector-x" />
+              <ReadValue label={C.y} value={len(f.y_mm, units)} testId="inspector-y" />
+            </>
+          ) : (
+            <>
+              <TypedField
+                label={C.x}
+                shown={len(f.x_mm, units)}
+                testId="inspector-x"
+                parse={lengthParser(C.x, units, null, null)}
+                onCommit={(v) =>
+                  send({ type: 'move_furniture', id: f.id, to: { x_mm: v, y_mm: f.y_mm } })
+                }
+              />
+              <TypedField
+                label={C.y}
+                shown={len(f.y_mm, units)}
+                testId="inspector-y"
+                parse={lengthParser(C.y, units, null, null)}
+                onCommit={(v) =>
+                  send({ type: 'move_furniture', id: f.id, to: { x_mm: f.x_mm, y_mm: v } })
+                }
+              />
+            </>
+          )}
+        </div>
+      </fieldset>
 
       {part ? (
         <fieldset className={styles.group} data-testid="inspector3d-part">
@@ -493,22 +496,19 @@ export function PieceInspector3D({
         </fieldset>
       ) : null}
 
-      {pro ? (
-        <>
-          <ReadValue label={C.source} value={sourceWords(f)} testId="inspector-source" />
-          {viewOnly ? null : (
-            <label className={studio.row}>
-              <input
-                type="checkbox"
-                checked={locked}
-                onChange={(e) =>
-                  run({ type: 'set_furniture_lock', id: f.id, locked: e.target.checked })
-                }
-              />
-              <span>{C.lock}</span>
-            </label>
-          )}
-        </>
+      {pro ? <ReadValue label={C.source} value={sourceWords(f)} testId="inspector-source" /> : null}
+      {/* Lock in Professional; in Simple only to unlock a locked piece (no other way there). */}
+      {(pro || locked) && !viewOnly ? (
+        <label className={studio.row}>
+          <input
+            type="checkbox"
+            checked={locked}
+            onChange={(e) =>
+              run({ type: 'set_furniture_lock', id: f.id, locked: e.target.checked })
+            }
+          />
+          <span>{C.lock}</span>
+        </label>
       ) : null}
 
       {readOnly ? null : (
@@ -668,7 +668,8 @@ export function ObjectInspector3D({
         onRemoved={() => onSelect(EMPTY_SELECTION)}
       />
     );
-  if (pro && !viewOnly) return <div className={styles.inspector}>{inspector}</div>;
+  if (viewOnly) return <p className={studio.caption}>{C.elsewhereViewOnly}</p>;
+  if (pro) return <div className={styles.inspector}>{inspector}</div>;
   return (
     <div className={styles.inspector}>
       <p className={studio.caption}>{C.elsewhere}</p>
