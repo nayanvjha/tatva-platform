@@ -8,7 +8,12 @@
     "return_length": 400,
     "return_side": "left"
   },
-  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 0, "elevation_mm": 0 },
+  "placement": {
+    "x_mm": 2500,
+    "y_mm": 2000,
+    "rotation_deg": 0,
+    "elevation_mm": 0
+  },
   "chiral": {
     "feature": "the L return on the left (low x), reaching forward (high y)",
     "parts": ["return_top", "return_end"]
@@ -66,19 +71,33 @@
       [1400, 1100, 740]
     ],
     "volume_mm3": 58527000,
-    "panel_area_m2_by_board": { "18": 1.5015, "25": 1.26 },
+    "panel_area_m2_by_board": {
+      "18": 1.5015,
+      "25": 1.26
+    },
     "edge_len_mm_by_band": null,
     "cut_list_rows": [
-      { "parts": ["top"], "board_mm": 25, "length_mm": 1400, "width_mm": 700, "qty": 1 },
       {
-        "parts": ["side_l", "side_r"],
+        "parts": ["top"],
+        "board_mm": 25,
+        "length_mm": 1400,
+        "width_mm": 700,
+        "qty": 1
+      },
+      {
+        "parts": ["side_l", "side_r", "return_end"],
         "board_mm": 18,
         "length_mm": 715,
         "width_mm": 700,
-        "qty": 2
+        "qty": 3
       },
-      { "parts": ["return_top"], "board_mm": 25, "length_mm": 700, "width_mm": 400, "qty": 1 },
-      { "parts": ["return_end"], "board_mm": 18, "length_mm": 715, "width_mm": 700, "qty": 1 }
+      {
+        "parts": ["return_top"],
+        "board_mm": 25,
+        "length_mm": 700,
+        "width_mm": 400,
+        "qty": 1
+      }
     ],
     "placed": {
       "footprint_bbox_mm": [
@@ -150,7 +169,8 @@
       "18 mm: sides 700 x 715 = 500,500 each, two = 1,001,000; return_end 700 x 715 = 500,500; total 1,501,500 mm2 = 1.5015 m2"
     ],
     "cut_list_rows": [
-      "top 25 mm 1400 x 700 x 1; sides 18 mm 715 x 700 x 2; return_top 25 mm 700 x 400 x 1; return_end 18 mm 715 x 700 x 1 (longer side first)."
+      "top 25 mm 1400 x 700 x 1; sides and return_end 18 mm 715 x 700 x 3 (one row: the draft rule groups parts of the same board and face); return_top 25 mm 700 x 400 x 1 (longer side first).",
+      "Corrected 12 Dec 2026 after the first run: the first hand version listed return_end as its own row, against the grouping rule it states. The hand truth was wrong, not the code (AHS-P04.7 checkpoint)."
     ],
     "placed": [
       "Envelope 1400 x 1100, centre offset (700, 550). r = 0, so plan x = lx - 700 + 2500 = lx + 1800, plan y = ly - 550 + 2000 = ly + 1450.",
