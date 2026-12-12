@@ -134,7 +134,7 @@ export function SpineProjectsScreen() {
   // 018/021 (P2.2): the member's own projects with plan counts, archived included. The routes are
   // owner only and behind the same switch as "New project", so nothing is fetched while it is off;
   // if this list fails the screen still works, just without the row menus and archived section.
-  const [own, setOwn] = useState<Map<string, HomeProjectSummary> | null>(null);
+  const [ownLoaded, setOwn] = useState<Map<string, HomeProjectSummary> | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const actions = useProjectActions(() => setTick((n) => n + 1));
   useEffect(() => {
@@ -148,11 +148,12 @@ export function SpineProjectsScreen() {
         (m) => live && setOwn(m),
         () => live && setOwn(null),
       );
-    else setOwn(null);
     return () => {
       live = false;
     };
   }, [tick, canCreate]);
+  // With the switch off nothing was fetched, so a list from before it went off is not shown.
+  const own = canCreate ? ownLoaded : null;
   const archived = own ? [...own.values()].filter((p) => p.archived) : [];
   const answer = (id: string, accept: boolean) =>
     spineApi.answer(id, accept).then(

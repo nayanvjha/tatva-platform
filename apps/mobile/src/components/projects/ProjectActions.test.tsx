@@ -57,7 +57,7 @@ const summary = (o: Partial<HomeProjectSummary> = {}): HomeProjectSummary => ({
 
 /** The server, kept as a small in-memory list so a refetch shows the change. */
 let projects: HomeProjectSummary[];
-let fail: Record<string, unknown> = {};
+let fail: Record<string, Error> = {};
 function serve() {
   mockRequest.mockImplementation((path, opts) => {
     const method = opts?.method ?? 'GET';
