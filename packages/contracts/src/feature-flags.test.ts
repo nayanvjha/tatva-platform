@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   AppFeatures,
+  FEATURE_FLAG_BY_ID,
   FEATURE_FLAGS,
   FeatureFlagId,
   FeatureFlagsSetting,
   backingPath,
+  flagBase,
   flagDefault,
   resolveFeatureFlags,
   type FeatureNeed,
@@ -81,8 +83,8 @@ describe('feature flag registry (EC-003)', () => {
     // `features.web_member_signin`, SI-002's `features.spatial_index`, SI-003/004/005/006/007's
     // `features.spatial_capture`, `.spatial_findings`, `.spatial_recommendations`, `.spatial_report`
     // and `.spatial_simulation`, G-01's `features.dark_theme`, G-03's `features.web_member_shell`, G-04's `features.site_editorial`, G-05's `features.design_collections`, G-06's `features.design_collections_admin`, G-08's `features.design_collections_app`, G-10's `features.project_spine`, G-11's five `features.image_*`, G-12's `features.studio_workspace_v2`, G-13's `features.canvas_web`, G-14's `features.canvas_interior_tools`, G-15's three `features.canvas_*`, G-16's `features.canvas_realtime`, G-17's `features.canvas_phone`, G-21's `features.plan_input`, G-22's three `features.plan_*`, G-23's two `features.plan_export_*`, G-24's `features.credits`, G-26's `features.admin_job_failures`, Scenario 2 W2.02's `features.board_brief`, AI3-06's `features.ai_project_chat`, AI3-08's `features.design_spec`, AI3-09's `features.furniture_spec`, AI3-10's `features.validation_records`, AI3-11's `features.spatial_plan`, AI3-12's `features.dataset_signals`, AI3-14's `features.studio_ux`, and the 12 AI capabilities
-    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`.
-    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(68);
+    // all have an owner; W3.01 adds `features.plan_specification`, W3.03 `features.plan_modules`, W3.05 `features.plan_panels`, W3.06 `features.estimate_fill_from_plan`, AHS-P02.5 `features.part_model`, AHS-P05.1 `features.editor_3d`.
+    expect([...owners.keys()].filter((k) => k.startsWith('features.')).length).toBe(69);
     // SI-008 adds `ai.capabilities.spatial_explain` (13). G-11's flags are backed by their feature
     // switch only; the gateway checks the capability switch on every request.
     expect([...owners.keys()].filter((k) => k.startsWith('ai.capabilities')).length).toBe(13);
@@ -179,8 +181,52 @@ describe('feature flag registry (EC-003)', () => {
   });
 
   it('an override cannot switch on a feature that is not built', () => {
-    const r = resolveFeatureFlags(input({ overrides: { editor_3d: true } }));
-    expect(r.editor_3d).toMatchObject({ on: false, state: 'off', source: 'not_built' });
+    // No registry flag is unbuilt since AHS-P05.1 built `editor_3d`, so the rule is held on a copy.
+    const unbuilt = { ...FEATURE_FLAG_BY_ID.get('editor_3d')!, built: false };
+    for (const appEnv of ['local', 'staging', 'production', 'test'] as FlagEnv[]) {
+      expect(flagBase(unbuilt, { appEnv, override: true, stored: true })).toEqual({
+        on: false,
+        source: 'not_built',
+      });
+      expect(flagDefault(unbuilt, appEnv)).toBe(false);
+    }
+  });
+
+  it('AHS-P05.1 (C9 option A): editor_3d is the web 3D editor, off everywhere until switched on', () => {
+    const def = FEATURE_FLAG_BY_ID.get('editor_3d')!;
+    expect(def).toMatchObject({
+      built: true,
+      testingDefault: false,
+      requires: ['plan_generation'],
+    });
+    expect(def.backing.map(backingPath)).toEqual(['features.editor_3d#enabled']);
+    expect(`${def.title} ${def.note}`).not.toMatch(/\bAI\b(?<!Tatva AI)/);
+    const plans = new Map([['features.plan_studio#enabled', true]]);
+    // Seed 140 stores false; a missing row reads the same.
+    const seeded = new Map([...plans, ['features.editor_3d#enabled', false]]);
+    for (const appEnv of ['local', 'staging', 'production', 'test'] as FlagEnv[]) {
+      for (const stored of [seeded, plans]) {
+        expect(resolveFeatureFlags(input({ appEnv, stored })).editor_3d).toMatchObject({
+          on: false,
+          state: 'off',
+          source: 'switch',
+        });
+      }
+      expect(flagDefault(def, appEnv)).toBe(false);
+    }
+    // Only the stored switch or an override turns it on, and only with Plan Studio on.
+    const on = new Map([...plans, ['features.editor_3d#enabled', true]]);
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'production', stored: on })).editor_3d,
+    ).toMatchObject({ on: true, source: 'switch' });
+    expect(
+      resolveFeatureFlags(input({ appEnv: 'staging', overrides: { editor_3d: true } })).editor_3d,
+    ).toMatchObject({ on: true, source: 'override' });
+    expect(
+      resolveFeatureFlags(
+        input({ appEnv: 'production', stored: new Map([['features.editor_3d#enabled', true]]) }),
+      ).editor_3d,
+    ).toMatchObject({ on: false, source: 'requires' });
   });
 
   it('EC-010: product matching is built and needs both the catalogue and Tatva AI redesign', () => {

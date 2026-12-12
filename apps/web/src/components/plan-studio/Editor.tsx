@@ -95,7 +95,8 @@ import {
   useState,
 } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
-import { PartModelFlag } from './furniture-flag';
+import { PartModelFlag, useEditor3dOn } from './furniture-flag';
+import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
@@ -263,6 +264,8 @@ export function Editor({
   const simple = simpleAvailable && mode === 'simple';
   // BF-062: under 768 px the simple workspace uses the phone layout (the conversation's sheet).
   const phone = useConversationLayout() === 'sheet';
+  // AHS-P05.1 (`editor_3d`, off everywhere until AHS-P05.2 to P05.5 land): the 3D editor shell.
+  const editor3d = useEditor3dOn();
   // BF-073 (D-BF-0731): BF-070's design history: each entry is the plan and its locks, so Undo
   // and Redo restore both, and every edit (Simple or Advanced) is checked against the locks.
   const [history, setHistory] = useState(() => startDesignHistory(initial, readPlanLocks(planId)));
@@ -1698,6 +1701,15 @@ export function Editor({
                 },
               }
             : {})}
+          // AHS-P05.1: the edit channel, only with the 3D editor on and for a person who may edit.
+          // Commands go through `run`, the same undo and checks as 2D; View3D sends none yet.
+          {...(editor3d
+            ? {
+                edit: account.viewOnly
+                  ? null
+                  : { mode: simple ? ('simple' as const) : ('advanced' as const), onCommands: run },
+              }
+            : {})}
         />
       )}
     </>
@@ -2072,6 +2084,27 @@ export function Editor({
       }}
     />
   );
+
+  // AHS-P05.1: with the 3D editor on, 3D opens in its own workspace around the same View3D. The
+  // editor stays mounted (one history, one selection); "Back to plan" returns to the 2D layout.
+  if (editor3d && !view2d) {
+    return (
+      <EditorShell3D
+        mode={simple ? 'simple' : 'advanced'}
+        modeSwitchAvailable={simpleAvailable}
+        {...(onModeChange ? { onModeChange } : {})}
+        viewOnly={!!account.viewOnly}
+        onBack={() => setView('2d')}
+        viewport={
+          <>
+            {canvasNode}
+            {toastNode}
+          </>
+        }
+        hud={hudItems}
+      />
+    );
+  }
 
   if (simple) {
     // BF-060 (D-BF-0600): the simple workspace wraps the same canvas, history and selection; the

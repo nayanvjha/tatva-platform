@@ -108,10 +108,12 @@ describe('GET /app/features (EC-003)', () => {
     const v = await features();
     expect(v.ai_redesign?.state).toBe('on');
     expect(v.redesign_variations).toEqual({ state: 'on', missing: [] });
-    // Not built stays off whatever an override says.
-    await overrides({ editor_3d: true });
+    // AHS-P05.1: the web 3D editor is off while its stored switch (seed 140) is off, and an
+    // override turns it on (Plan Studio is on here).
+    expect((await features()).editor_3d?.state).toBe('off');
+    await overrides({ plan_generation: true, editor_3d: true });
     const g = await features();
-    expect(g.editor_3d?.state).toBe('off');
+    expect(g.editor_3d?.state).toBe('on');
   });
 });
 
@@ -210,8 +212,14 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
     const room = status.flags.find((f) => f.id === 'photo_analysis')!;
     expect(room.defaults).toEqual({ local: true, staging: true, production: false });
     expect(room.backing).toEqual(['ai.capabilities#room_analysis']);
-    const unbuilt = status.flags.find((f) => f.id === 'editor_3d')!;
-    expect(unbuilt).toMatchObject({ built: false, here: { state: 'off', source: 'not_built' } });
+    // AHS-P05.1 (C9 option A): the web 3D editor keeps its stored switch everywhere (seed 140, off).
+    const editor3d = status.flags.find((f) => f.id === 'editor_3d')!;
+    expect(editor3d).toMatchObject({
+      built: true,
+      backing: ['features.editor_3d#enabled'],
+      defaults: { local: false, staging: false, production: false },
+      here: { state: 'off', source: 'switch' },
+    });
     // EC-010: product matching is built, needs the catalogue and the AI redesign.
     const matching = status.flags.find((f) => f.id === 'product_matching')!;
     expect(matching).toMatchObject({ built: true, requires: ['catalogue', 'ai_redesign'] });

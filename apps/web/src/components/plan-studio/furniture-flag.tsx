@@ -27,6 +27,17 @@ export function usePartModelOn(): boolean {
 }
 
 /**
+ * AHS-P05.1 (`features.editor_3d`, web `EDITOR_3D`): the web 3D editor workspace around the 3D view.
+ * Read on the server by the page (off in every environment unless set) and provided here; off,
+ * Plan Studio's 3D view is exactly as before and the shell's code is never loaded.
+ */
+export const Editor3DFlag = createContext(false);
+
+export function useEditor3dOn(): boolean {
+  return useContext(Editor3DFlag);
+}
+
+/**
  * IE-M1c/d/e: the placement rules from `PLAN_STUDIO_PLACEMENT` (a comma list of `clearance`,
  * `free_standing`, `bathroom_set`), read on the server by the page and passed down like the
  * furniture switch. All off unless named, so the browser cannot turn a rule on by itself. Every

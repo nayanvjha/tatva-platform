@@ -1,0 +1,287 @@
+/*
+ * AHS-P05.1 (doc 23 section 5.4): the web 3D editor shell. Which regions show is decided in
+ * `layout.ts` and set as data attributes; this file only sizes them. Semantic tokens only, no new
+ * colours or radii (CLAUDE.md theme rule). Sizes: toolbar 48 px, scene 320 px (20rem), inspector
+ * 288 px (18rem; 240 px, 15rem, at medium), dock 200 px (160 px at medium) collapsing to a 36 px
+ * strip, Tatva AI column 360 px (22.5rem), narrow inspector sheet about 40 percent high.
+ */
+.shell {
+  position: fixed;
+  inset: 0;
+  z-index: var(--tv-z-dialog);
+  display: grid;
+  grid-template-rows: 3rem auto minmax(0, 1fr) auto;
+  background: var(--tv-bg-page);
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-family-text);
+  font-size: var(--tv-type-body-size);
+  line-height: var(--tv-type-body-line);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-width: 0;
+  padding: 0 var(--tv-space-12);
+  overflow-x: auto;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+}
+
+.toolbar > * {
+  flex: none;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+.segment {
+  display: inline-flex;
+  gap: var(--tv-space-2);
+}
+
+.segment [aria-pressed='true'] {
+  border-color: var(--tv-border-selected);
+  background: var(--tv-surface-selected);
+}
+
+.viewOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  min-height: var(--tv-chip-height);
+  padding: 0 var(--tv-chip-padding-x);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-small-size);
+}
+
+/* Grid row 2: the "Open on a larger screen" line, or nothing (an empty auto row). */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: var(--tv-space-8) var(--tv-space-12);
+  background: var(--tv-status-info-bg);
+  color: var(--tv-status-info-text);
+  font-size: var(--tv-type-small-size);
+}
+
+.body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  min-height: 0;
+}
+
+.body[data-scene='column'] {
+  grid-template-columns: 20rem minmax(0, 1fr) 18rem;
+}
+
+.shell[data-width='medium'] .body {
+  grid-template-columns: minmax(0, 1fr) 15rem;
+}
+
+.shell[data-width='narrow'] .body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tv-bg-sunken);
+}
+
+.hud {
+  position: absolute;
+  inset: auto var(--tv-space-12) var(--tv-space-12) var(--tv-space-12);
+  display: grid;
+  gap: var(--tv-space-8);
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-12);
+  min-height: 0;
+  padding: var(--tv-space-16);
+  overflow: auto;
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+}
+
+.body[data-scene='column'] > .panel:first-child {
+  border-right: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-left: 0;
+}
+
+/* Medium: the scene hierarchy is a 320 px drawer over the viewport. */
+.drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: var(--tv-z-overlay);
+  width: min(20rem, 100%);
+  border-right: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-left: 0;
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.drawer:focus-visible,
+.askSheet:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: calc(-1 * var(--tv-border-width-focus));
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--tv-font-family-display);
+  font-size: var(--tv-type-body-size);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.empty {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+}
+
+.dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22.5rem;
+  height: 12.5rem;
+  min-height: 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: var(--tv-surface-card);
+}
+
+.shell[data-width='medium'] .dock {
+  grid-template-columns: minmax(0, 1fr);
+  height: 10rem;
+}
+
+.shell[data-dock='collapsed'] .dock {
+  height: 2.25rem;
+  overflow: hidden;
+}
+
+.dockMain {
+  display: grid;
+  grid-template-rows: 2.25rem minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.dockBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  min-height: 2.25rem;
+  padding: 0 var(--tv-space-8);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--tv-space-2);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tab {
+  min-height: 2rem;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border: 0;
+  border-radius: var(--tv-radius-xs);
+  background: transparent;
+  color: var(--tv-text-secondary);
+  font: inherit;
+  font-size: var(--tv-type-small-size);
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  background: var(--tv-surface-selected);
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.tab:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+}
+
+.dockPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  overflow: auto;
+}
+
+.dockPanel[hidden],
+.assistant[hidden] {
+  display: none;
+}
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-8) var(--tv-space-16);
+  overflow: auto;
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+/* Narrow: the inspector is a bottom sheet about 40 percent high, with the checks summary line. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  height: 40dvh;
+  padding: var(--tv-space-12) var(--tv-space-16);
+  overflow: auto;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+  background: var(--tv-surface-card);
+  box-shadow: var(--tv-shadow-soft);
+}
+
+.summary {
+  margin: 0;
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+
+/* Narrow: "Ask Tatva AI" opens a full-screen sheet over the editor. */
+.askSheet {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--tv-z-dialog) + 1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-12) var(--tv-space-16);
+  background: var(--tv-surface-card);
+}
+
+.askSheet > .dockBar {
+  align-self: stretch;
+  padding: 0;
+}
