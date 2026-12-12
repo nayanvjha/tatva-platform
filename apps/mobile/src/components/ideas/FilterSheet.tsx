@@ -57,7 +57,9 @@ export function countIdeas(q: string, filters: IdeasSearchFilters): Promise<numb
  * and the button disabled, still naming the last count it knows (A2 T-E11). A third style or a
  * sixth area does not select; the group's helper turns into a warning instead (A2 T-E08). Colour
  * or material is BLOCKED on the sheet and absent here. Mount it only while open: each opening
- * starts from `initial`.
+ * starts from `initial`. Design parity 033 (P1.5): the groups are exactly the fields
+ * `IdeasSearchFilters` accepts; the reference's Colour and City wait on contract fields that do
+ * not exist yet (colour families apply only through saved preferences, `prefs=2`).
  */
 export function FilterSheet({
   q,

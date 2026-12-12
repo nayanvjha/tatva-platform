@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { IdeaDetail, IdeaList, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -125,6 +125,8 @@ const { ApiError } = jest.requireActual<typeof ApiModule>('@/lib/api');
 const netinfo = () => require('@react-native-community/netinfo') as { __emit: (s: object) => void };
 const goOnline = () =>
   act(() => netinfo().__emit({ isConnected: true, isInternetReachable: true }));
+const goOffline = () =>
+  act(() => netinfo().__emit({ isConnected: false, isInternetReachable: false }));
 
 type Handler = (opts?: RequestOpts) => unknown;
 let routes: Record<string, Handler> = {};
@@ -550,6 +552,37 @@ describe('C-02 proof frames (T-D11)', () => {
     fireEvent.press(screen.getByLabelText('Tap to try again'));
     expect(screen.getByTestId('idea-hero')).toBeTruthy();
     expect(screen.queryByText('Tap to try again')).toBeNull();
+  });
+
+  it('034 parity / 390: Save and Message sit in the sticky bar at the foot, outside the scroll', async () => {
+    // Screen 034 draws Save inline under the title. The C-02 sticky bar (tatva-canvas `actbar()`,
+    // IdeaActionBar) is the recorded shape and stays (P1.6): it never scrolls away.
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    const bar = screen.getByTestId('idea-action-bar');
+    expect(within(bar).getByLabelText('Save')).toBeEnabled();
+    expect(within(bar).getByLabelText('Message Kavya')).toBeEnabled();
+    expect(within(screen.getByTestId('idea-scroll')).queryByTestId('idea-action-bar')).toBeNull();
+  });
+
+  it('035 parity / Offline after load / 390: the idea stays readable; the bar says "Connect to save or message." and both wait', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    await show(<IdeaScreen id={D.id} />);
+    expect(screen.queryByText('Connect to save or message.')).toBeNull();
+    goOffline();
+    await flush();
+    expect(screen.getByText('Warm kitchen, Sector 56')).toBeTruthy();
+    expect(screen.getByTestId('idea-hero')).toBeTruthy();
+    const bar = screen.getByTestId('idea-action-bar');
+    expect(within(bar).getByText('Connect to save or message.')).toBeTruthy();
+    expect(within(bar).getByLabelText('Save')).toBeDisabled();
+    expect(within(bar).getByLabelText('Message Kavya')).toBeDisabled();
+    // Back online, both are usable again without a reload.
+    goOnline();
+    await flush();
+    expect(screen.queryByText('Connect to save or message.')).toBeNull();
+    expect(screen.getByLabelText('Save')).toBeEnabled();
+    expect(screen.getByLabelText('Message Kavya')).toBeEnabled();
   });
 
   it('C-02 / Saved / 390: Save reads "Saved" and the Toast says "Saved to Our bedroom" with "See board"', async () => {
