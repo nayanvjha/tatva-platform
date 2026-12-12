@@ -87,6 +87,7 @@ import {
 } from '@tatva/design';
 import { Icon, type IconName } from '@tatva/icons/web';
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useContext,
@@ -103,6 +104,7 @@ import { shellWidth } from './editor3d/layout';
 import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
+import { ObjectInspector3D } from './editor3d/ObjectInspector3D';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
 import { ExportDialog } from './ExportDialog';
@@ -2153,6 +2155,34 @@ export function Editor({
   // an open panel, a scroll position) is still there on the way back. Only the one View3D, the
   // toast and the 3D hints move into the workspace.
   const shellOn = editor3d && !view2d;
+  // AHS-P05.4: one set of inspector props for the 2D inspector and the 3D editor's, which reuses
+  // it for rooms, walls and multi-selections.
+  const inspectorProps: ComponentProps<typeof Inspector> = {
+    plan,
+    analysis,
+    selection,
+    findings,
+    units,
+    run,
+    onSelect: setSelection,
+    onRotate: rotateSelection,
+    onDuplicate: duplicateSelection,
+    onDelete: deleteSelection,
+    snapBack,
+    onSnapBack: setSnapBack,
+    roomSizes,
+    onRoomSizes: setRoomSizes,
+    showSite,
+    onShowSite: setShowSite,
+    wetOverlay: wetOn,
+    onWetOverlay: setWetOn,
+    kitchenPick,
+    onKitchenPick: setKitchenPick,
+    roomDesigner: account.roomDesigner,
+    ceilings: spatial.ceilings === true,
+    modules: spatial.modules === true,
+    readOnly: !!account.viewOnly,
+  };
   const shell = shellOn ? (
     <EditorShell3D
       mode={simple ? 'simple' : 'advanced'}
@@ -2206,6 +2236,20 @@ export function Editor({
             />
           ) : null}
         </>
+      }
+      inspector={
+        <ObjectInspector3D
+          plan={plan}
+          selection={selection}
+          findings={findings}
+          units={units}
+          run={run}
+          pro={!simple && !narrow3d}
+          viewOnly={!!account.viewOnly}
+          onSelect={setSelection}
+          onBack={() => setView('2d')}
+          inspector={shellOn ? <Inspector {...inspectorProps} /> : null}
+        />
       }
     />
   ) : null;
@@ -2747,32 +2791,7 @@ export function Editor({
               onClose={() => setPart(null)}
             />
           ) : null}
-          <Inspector
-            plan={plan}
-            analysis={analysis}
-            selection={selection}
-            findings={findings}
-            units={units}
-            run={run}
-            onSelect={setSelection}
-            onRotate={rotateSelection}
-            onDuplicate={duplicateSelection}
-            onDelete={deleteSelection}
-            snapBack={snapBack}
-            onSnapBack={setSnapBack}
-            roomSizes={roomSizes}
-            onRoomSizes={setRoomSizes}
-            showSite={showSite}
-            onShowSite={setShowSite}
-            wetOverlay={wetOn}
-            onWetOverlay={setWetOn}
-            kitchenPick={kitchenPick}
-            onKitchenPick={setKitchenPick}
-            roomDesigner={account.roomDesigner}
-            ceilings={spatial.ceilings === true}
-            modules={spatial.modules === true}
-            readOnly={!!account.viewOnly}
-          />
+          <Inspector {...inspectorProps} />
         </aside>
       </div>
 

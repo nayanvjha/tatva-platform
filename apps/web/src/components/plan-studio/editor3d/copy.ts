@@ -20,11 +20,6 @@ export const SHELL_COPY = {
   sceneHide: 'Hide scene',
   sceneClose: 'Close scene',
   inspectorTitle: 'Details',
-  inspectorEmpty:
-    'The size, turn and material of what you select in 3D will show here. For now, select and change things on the 2D plan.',
-  inspectorAction: 'Edit on the 2D plan',
-  inspectorViewOnly:
-    'The size, turn and material of what you select in 3D will show here, to read.',
   dockTitle: 'History and checks',
   dockCollapse: 'Hide panel',
   dockExpand: 'Show panel',

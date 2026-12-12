@@ -43,6 +43,7 @@ export function EditorShell3D({
   hud,
   scene,
   selected,
+  inspector,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -61,6 +62,8 @@ export function EditorShell3D({
   scene?: ReactNode;
   /** AHS-P05.2: what is selected, at the top of the inspector (Simple: "In this room" too). */
   selected?: ReactNode;
+  /** AHS-P05.4: the object inspector for the selection (read only for a viewer). */
+  inspector?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -114,22 +117,12 @@ export function EditorShell3D({
   const sceneColumn = layout.scene === 'column' && sceneShown;
   const sceneButton = layout.scene === 'drawer' || (layout.scene === 'column' && !sceneShown);
   const sceneBody = scene ?? <p className={styles.empty}>{SHELL_COPY.sceneEmpty}</p>;
-  // A viewer or commenter is not offered editing: their sentence says what they will see.
-  const inspectorBody = layout.editable ? (
+  // AHS-P05.4: the inspector is the editor's own (`ObjectInspector3D`); a viewer or commenter gets
+  // it read only. The selection line comes first.
+  const inspectorBody = (
     <>
       {selected}
-      <p className={styles.empty}>{SHELL_COPY.inspectorEmpty}</p>
-      <button type="button" className={studio.btn} onClick={onBack}>
-        {SHELL_COPY.inspectorAction}
-      </button>
-    </>
-  ) : (
-    <>
-      {selected}
-      <p className={styles.empty}>{SHELL_COPY.inspectorViewOnly}</p>
-      <button type="button" className={studio.btn} onClick={onBack}>
-        {SHELL_COPY.back}
-      </button>
+      {inspector}
     </>
   );
   const assistantBody = (
