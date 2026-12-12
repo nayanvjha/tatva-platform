@@ -16,6 +16,12 @@ export const EDIT3D_COPY = {
   lockedChip: 'Locked',
   refused: 'Cannot apply this change.',
   pickFirst: 'Select one piece to move, turn or size it.',
+  // AHS-P05.5: the 3D toolbar's Undo and Redo (the shortcut words as the 2D toolbar's).
+  history: 'Undo and redo',
+  undo: 'Undo',
+  redo: 'Redo',
+  undoHint: 'Undo (Ctrl or Cmd + Z)',
+  redoHint: 'Redo (Shift + Ctrl or Cmd + Z)',
 } as const;
 
 /** The gizmo actions on the toolbar, with their keys (R and S stay unbound in 3D). */

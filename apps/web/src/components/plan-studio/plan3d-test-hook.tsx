@@ -28,6 +28,10 @@ export interface Plan3dHook {
   screenPointOfObject?: (id: string, partId?: string) => { x: number; y: number } | null;
   /** AHS-P05.2: how long the last hover raycast took, in milliseconds. */
   hoverMs?: () => number;
+  /** AHS-P05.5: the last 3D measurement in whole mm (null until two points are set). */
+  measured?: () => number | null;
+  /** AHS-P05.5: clearance zones drawn now and tags the overlay holds. */
+  overlay?: () => { zones: number; tags: number };
   /** AHS-P05.3: how many times this view built its scene (one per applied edit). */
   builds?: () => number;
   /** AHS-P05.3: a piece as the plan has it now (mm and degrees), or null. */

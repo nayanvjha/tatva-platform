@@ -19,7 +19,7 @@ import {
   type SelectionSet,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { len, parseTypedLength, type Units } from '../format';
 import { PieceChecks } from '../PartChecks';
 import studio from '../studio.module.css';
@@ -234,6 +234,11 @@ function partAxes(f: PlanFurniture, partId: string): PartAxis[] {
 
 const AXIS_LABEL: Record<PartAxis, string> = { x: C.width, y: C.depth, z: C.height };
 
+/** AHS-P05.5: a request to show one piece's checks (a new object each time a tag is pressed). */
+export interface ShowChecks {
+  id: string;
+}
+
 /**
  * AHS-P05.4 (doc 23 section 5.5): the selected piece, or a part of it, in the 3D editor's
  * inspector. Every committed field is one command through the editor's own `run` (one undo step,
@@ -252,6 +257,7 @@ export function PieceInspector3D({
   pro,
   viewOnly,
   onRemoved,
+  showChecks = null,
 }: {
   plan: PlanScene;
   furnitureId: string;
@@ -262,7 +268,16 @@ export function PieceInspector3D({
   pro: boolean;
   viewOnly: boolean;
   onRemoved: () => void;
+  /** AHS-P05.5: a clearance tag was pressed for this piece: bring its checks into view. */
+  showChecks?: ShowChecks | null;
 }) {
+  const checksRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!showChecks || showChecks.id !== furnitureId) return;
+    const el = checksRef.current;
+    el?.scrollIntoView?.({ block: 'nearest' });
+    el?.focus({ preventScroll: true });
+  }, [showChecks, furnitureId]);
   const f = plan.furniture.find((x) => x.id === furnitureId);
   if (!f) return <p className={studio.muted}>That piece is gone.</p>;
   const spec = f.part_spec;
@@ -525,7 +540,13 @@ export function PieceInspector3D({
         </div>
       )}
 
-      <section aria-label={C.checks} className={styles.group}>
+      <section
+        aria-label={C.checks}
+        className={styles.group}
+        ref={checksRef}
+        tabIndex={-1}
+        data-testid="inspector3d-checks"
+      >
         <h3 className={studio.h3}>{C.checks}</h3>
         {mine.length ? (
           <ul className={studio.list}>
@@ -628,6 +649,7 @@ export function ObjectInspector3D({
   onSelect,
   onBack,
   inspector,
+  showChecks = null,
 }: {
   plan: PlanScene;
   selection: SelectionSet;
@@ -640,6 +662,8 @@ export function ObjectInspector3D({
   onBack: () => void;
   /** Plan Studio's own `Inspector` for this selection (reused, never forked). */
   inspector: ReactNode;
+  /** AHS-P05.5: the piece whose checks a pressed clearance tag asks to show. */
+  showChecks?: ShowChecks | null;
 }) {
   const items = selection.items;
   if (!items.length) return <p className={studio.caption}>{viewOnly ? C.noneViewOnly : C.none}</p>;
@@ -666,6 +690,7 @@ export function ObjectInspector3D({
         pro={pro}
         viewOnly={viewOnly}
         onRemoved={() => onSelect(EMPTY_SELECTION)}
+        showChecks={showChecks}
       />
     );
   if (viewOnly) return <p className={studio.caption}>{C.elsewhereViewOnly}</p>;

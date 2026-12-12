@@ -438,3 +438,127 @@ test.describe('3D editor move and turn (AHS-P05.3)', () => {
     expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
   });
 });
+
+// AHS-P05.5: measure and clearances in a real browser, same server and widths, on the
+// `clearance` fixture (the furnished plan with a real sofa, which needs a walking path in front).
+// Measure (the toolbar button, M on the view) between the table and the sofa: the length reads
+// "... mm, measured in 3D" and equals the view's own measurement. Escape ends measuring. With the
+// path clear there is no warning; the sofa typed 1,300 mm towards the far wall (G, Y, 1300, Enter)
+// shows one clearance tag with the engine's numbers. Pressing the tag selects the sofa and shows
+// its finding in Details; Undo on the 3D toolbar puts the sofa back and the tag goes. Screenshots
+// go to the AHS-P05.5 record folder.
+const SHOTS_P055 =
+  process.env.PLAN_3D_MEASURE_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.5';
+
+interface MeasureHook {
+  measured: () => number | null;
+  overlay: () => { zones: number; tags: number };
+  piece: (id: string) => Piece | null;
+}
+const m3d = (page: Page) =>
+  page.evaluate(() => {
+    const h = (window as unknown as { __plan3d: MeasureHook }).__plan3d;
+    return { measured: h.measured(), overlay: h.overlay(), sofa: h.piece('sofa_1') };
+  });
+
+test.describe('3D editor measure and clearances (AHS-P05.5)', () => {
+  test('measure between two pieces; move one too close and see the clearance warning', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P055, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P055}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=clearance`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: MeasureHook }).__plan3d?.measured,
+    );
+    const canvas = page.locator('[data-testid="view3d"] canvas');
+    await expect(canvas).toBeVisible();
+    const top = page.getByTestId('view3d-top');
+    await expect(top.getByRole('button', { name: 'Undo' })).toBeDisabled();
+
+    // Measure: the toolbar button, then a real click on the table and one on the sofa.
+    const measure = top.getByRole('button', { name: 'Measure', exact: true });
+    await measure.click();
+    await expect(measure).toHaveAttribute('aria-pressed', 'true');
+    const table = await pointOf(page, 'table_1');
+    const sofa = await pointOf(page, 'sofa_1');
+    await page.mouse.click(table!.x, table!.y);
+    await page.mouse.click(sofa!.x, sofa!.y);
+    const readout = page.getByTestId('view3d-measure');
+    await expect(readout).toHaveText(/^[\d,]+ mm, measured in 3D$/);
+    const first = await m3d(page);
+    expect(first.measured).not.toBeNull();
+    // Table centre at x 2,500 and sofa centre at x 7,000 (plan mm): the points are on their tops.
+    expect(first.measured!).toBeGreaterThan(3_000);
+    expect(first.measured!).toBeLessThan(6_000);
+    const words = `${first.measured!.toLocaleString('en-IN')} mm, measured in 3D`;
+    await expect(readout).toHaveText(words);
+    await expect(page.getByTestId('view3d-live')).toHaveText(words);
+    await shot('1-measured');
+    await canvas.focus();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(measure).toHaveAttribute('aria-pressed', 'false');
+    await expect(readout).toHaveCount(0);
+
+    // The path in front of the sofa is clear: no warning. Professional shows the zones.
+    const tags = page.getByTestId('clearance-tag');
+    await expect(tags).toHaveCount(0);
+    const zones = top.getByRole('button', { name: 'Clearances', exact: true });
+    await zones.click();
+    await expect(zones).toHaveAttribute('aria-pressed', 'true');
+    expect((await m3d(page)).overlay).toEqual({ zones: 1, tags: 0 });
+
+    // Move the sofa 1,300 mm towards the far wall: G, Y, 1300, Enter.
+    await page.mouse.click(sofa!.x, sofa!.y);
+    await expect(page.getByTestId('editor3d-selection').first()).toHaveText(/^Sofa selected/);
+    await canvas.focus();
+    await page.keyboard.type('gy1300');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => m3d(page).then((r) => r.sofa!.y_mm)).toBe(3_300);
+    await expect(tags).toHaveCount(1);
+    const tag = tags.first();
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText(/^[\d,]+ mm clear, needs [\d,]+ mm$/);
+    await expect(tag.locator('svg')).toHaveCount(1);
+    expect((await m3d(page)).overlay).toEqual({ zones: 1, tags: 1 });
+    await shot('2-warning');
+    await serious(page, '[data-testid="clearance-tags"]');
+    await serious(page, '[data-testid="view3d-top"]');
+
+    // The tag (keyboard, as a person without a mouse would) selects the sofa and shows its finding.
+    await top.getByRole('button', { name: 'Select', exact: true }).click();
+    await page.mouse.click(table!.x, table!.y);
+    await expect(page.getByTestId('editor3d-selection').first()).toHaveText(/^Table selected/);
+    await tag.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('editor3d-selection').first()).toHaveText(/^Sofa selected/);
+    await expect(page.getByTestId('inspector3d-checks')).toContainText('Not enough walking space');
+    await shot('3-finding');
+
+    // Undo on the 3D toolbar: the sofa goes back and the warning with it.
+    await top.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => m3d(page).then((r) => r.sofa!.y_mm)).toBe(2_000);
+    await expect(tags).toHaveCount(0);
+    await expect(top.getByRole('button', { name: 'Redo' })).toBeEnabled();
+    await shot('4-undone');
+
+    writeFileSync(
+      `${SHOTS_P055}/${w}-record.json`,
+      JSON.stringify({ width: w, measured_mm: first.measured, console_errors: errors }, null, 2),
+    );
+    expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
+  });
+});

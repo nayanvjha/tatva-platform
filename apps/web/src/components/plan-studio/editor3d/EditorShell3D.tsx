@@ -214,7 +214,11 @@ export function EditorShell3D({
         ) : null}
         <main className={styles.viewport} aria-label="3D view" data-region="viewport">
           {viewport}
-          {hud ? <div className={styles.hud}>{hud}</div> : null}
+          {hud ? (
+            <div className={styles.hud} data-region="hud">
+              {hud}
+            </div>
+          ) : null}
         </main>
         {layout.inspector === 'column' ? (
           <aside
