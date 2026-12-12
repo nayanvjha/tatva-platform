@@ -54,7 +54,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `collections` | Boards | Ideas and boards | yes | on | on |
 | `design_canvas` | Room designer | Room design | yes | on | on |
 | `editor_2d` | 2D room editor | Room design | yes | on | on |
-| `editor_3d` | 3D editor | Room design | no | off | off |
+| `editor_3d` | Web 3D editor | House plans | yes | off | off |
 | `furniture_placement` | Placing furniture | Room design | no | on | on |
 | `material_editing` | Changing materials | Room design | no | on | on |
 | `vastu` | Vastu checks | House plans | no | on | on |

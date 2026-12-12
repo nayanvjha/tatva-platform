@@ -22,6 +22,19 @@ describe('web feature switches (EC-003, D-EC-01)', () => {
     ).toBe(false);
   });
 
+  it('AHS-P05.1: the web 3D editor is off by default everywhere and needs Plan Studio', () => {
+    for (const APP_ENV of ['local', 'staging', 'production', 'test', undefined])
+      expect(webFlagOn('editor_3d', { APP_ENV, PLAN_STUDIO: 'on' })).toBe(false);
+    expect(webFlagOn('editor_3d', { APP_ENV: 'staging', EDITOR_3D: 'on' })).toBe(true);
+    expect(webFlagOn('editor_3d', { APP_ENV: 'production', EDITOR_3D: 'on' })).toBe(false);
+    expect(
+      webFlagOn('editor_3d', { APP_ENV: 'production', PLAN_STUDIO: 'on', EDITOR_3D: 'on' }),
+    ).toBe(true);
+    expect(
+      webFlagOn('editor_3d', { APP_ENV: 'staging', PLAN_STUDIO: 'off', EDITOR_3D: 'on' }),
+    ).toBe(false);
+  });
+
   it('reads unknown environments as production', () => {
     expect(webEnv('development')).toBe('local');
     expect(webEnv('preview')).toBe('production');

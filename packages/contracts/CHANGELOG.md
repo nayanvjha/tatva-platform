@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P05.1, the web 3D editor switch; version bump at merge)
+
+- Conflict C9, option A (12 Dec 2026): `feature-flags.ts` redefines `editor_3d` as the web 3D editor switch (title "Web 3D editor", area House plans). It is now `built: true`, backed by `features.editor_3d#enabled` (seed 140, stored false), `requires: ['plan_generation']` and `testingDefault: false`, so local and staging keep the stored switch too and it resolves off in every environment until staff turn it on. No route, nothing in OpenAPI. Phone 3D gets its own switch in AHS-P08.2. `FeatureFlagDef.testingDefault`'s comment now also names a scope gate.
+
 ## Unreleased (12 December 2026, AHS-P10.3, harness evaluation schemas; version bump at merge)
 
 - Additive, test support only: no route, nothing in OpenAPI, no stored column. New `AhsHarnessManifest` (the frozen evaluation set: `set`, `kind` `evaluation` or `test_fixture`, `frame` `piece_local_mm`, `frozen_at`, `authors`, `reviewers`, `blind_scorer`, `arm` `product`, `prompt_version`, `runs_per_command`, `sessions[]`), `AhsHarnessSession` (`family`, `start_params`, `commands[]`), `AhsHarnessCommand` (`category` `edit`, `route`, `clarify` or `adversarial`, `language`, `injection`, `text`, `expect`), `AhsHarnessExpect` (`proposal` with the expected part boxes, `tol_mm` at most 0.01, `preserve` and `after_params`; `route`; `question` with the accepted reasons), `AhsHarnessBox`, `AhsHarnessLock` (the SHA-256 of the manifest's raw bytes, kept beside it, never inside it) and `AhsHarnessToolCall`. Used by `@tatva/design` `scoreObservation` and `scripts/ai-eval.mjs ahs-harness`.

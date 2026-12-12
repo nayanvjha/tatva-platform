@@ -40,6 +40,9 @@ export const WEB_FLAG_VARS = {
   // AHS-P03.3: the read-only Checks section of a modelled furniture piece. AHS-P03.5: its piece
   // exports in the export dialog.
   part_model: 'PART_MODEL',
+  // AHS-P05.1 (C9 option A): the web 3D editor workspace. Off unless `EDITOR_3D=on`: the registry
+  // keeps it off in every environment (testingDefault false), and it needs Plan Studio.
+  editor_3d: 'EDITOR_3D',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
 export type WebFlag = keyof typeof WEB_FLAG_VARS;
@@ -58,8 +61,9 @@ export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>):
       : own === 'off'
         ? false
         : flagDefault(FEATURE_FLAG_BY_ID.get(id)!, webEnv(env.APP_ENV));
-  // Generator v2 needs Plan Studio itself (the registry's `requires`).
-  if (id === 'plan_generator_v2') return on && webFlagOn('plan_generation', env);
+  // Generator v2 and the 3D editor need Plan Studio itself (the registry's `requires`).
+  if (id === 'plan_generator_v2' || id === 'editor_3d')
+    return on && webFlagOn('plan_generation', env);
   return on;
 }
 

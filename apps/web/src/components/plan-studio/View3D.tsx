@@ -35,7 +35,7 @@ import {
   wallSolids,
   walkObstacles,
 } from '@tatva/design';
-import { roomAt } from '@tatva/design';
+import { roomAt, type PlanCommand } from '@tatva/design';
 import {
   failWords,
   loadModel,
@@ -54,6 +54,7 @@ import * as THREE from 'three';
 import { prefersReducedMotion, WALK_STEP_M, WALK_TURN_RAD } from './a11y/motion';
 import { useFurnitureOn } from './furniture-flag';
 import { installPlan3dHook, usePlan3dTestHook } from './plan3d-test-hook';
+import type { PlanMode } from './prefs';
 import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
 import { spread } from './touch';
@@ -122,6 +123,17 @@ const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
  * plan. The point turned about stays each plan's own. Where a walker stands is never shared, only
  * which way they look (D-BF-1021).
  */
+/**
+ * AHS-P05.1 (doc 23 section 2): the edit layer's channel. Present only while the web 3D editor
+ * switch (`editor_3d`) is on and the person may edit; edits leave as PlanCommands through
+ * `onCommands` into the editor's `run`, so 2D and 3D share one undo and one validation. This part
+ * adds the channel only: View3D sends nothing yet (selection and gizmos come in AHS-P05.2, P05.3).
+ */
+export interface View3DEdit {
+  mode: PlanMode;
+  onCommands(cmds: PlanCommand[]): void;
+}
+
 export interface LinkedCamera {
   yaw: number;
   pitch: number;
@@ -189,6 +201,7 @@ export function View3D({
   loadingText = VIEW3D_COPY['view3d.loading'],
   onUseIso,
   extras = NO_EXTRAS,
+  edit = null,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -221,6 +234,8 @@ export function View3D({
   onUseIso?: () => void;
   /** G-22: ceilings, door leaves, the sun by time of day and saved views (each behind its flag). */
   extras?: View3DExtras;
+  /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
+  edit?: View3DEdit | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -1359,7 +1374,13 @@ export function View3D({
   );
 
   return (
-    <div ref={mount} className={styles.fill} data-testid="view3d">
+    <div
+      ref={mount}
+      className={styles.fill}
+      data-testid="view3d"
+      // AHS-P05.1: which edit layer the editor asked for (absent: view only, as before).
+      data-edit-mode={edit ? edit.mode : undefined}
+    >
       {error ? (
         <div className={styles.v3Message} role="status">
           <p className={styles.hint}>{error}</p>

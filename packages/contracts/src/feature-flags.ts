@@ -210,7 +210,10 @@ export interface FeatureFlagDef {
   follows?: FeatureFlagId;
   requires?: readonly FeatureFlagId[];
   needs?: readonly FeatureNeed[];
-  /** False for a legal or consent gate that ON must not bypass (Part 4): staging keeps the stored switch. */
+  /**
+   * False for a legal or consent gate that ON must not bypass (Part 4), or a scope gate the founder
+   * has not opened yet (AHS-P05.1 `editor_3d`): local and staging keep the stored switch.
+   */
   testingDefault?: false;
   /** What staff read on EC-A-01: where it lives, what is missing, which prompt finishes it. */
   note: string;
@@ -331,12 +334,16 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'editor_3d',
-    title: '3D editor',
-    area: 'Room design',
+    title: 'Web 3D editor',
+    area: 'House plans',
     brief: true,
-    built: false,
-    backing: [],
-    note: 'Phone 3D room editor: not built (D-EC-1305), so off everywhere. Whole-house 3D in Plan Studio on the web (EC-013) does not use this switch and is on wherever Plan Studio is.',
+    built: true,
+    backing: [feature('editor_3d')],
+    requires: ['plan_generation'],
+    // Kept by its stored switch in local and staging too, so seed 140's false keeps it off
+    // everywhere until the founder's gates pass (the same rule as a legal gate, used here for scope).
+    testingDefault: false,
+    note: "AHS-P05.1 (conflict C9, option A, 12 Dec 2026): the web 3D editor workspace around Plan Studio's 3D view (toolbar, scene, inspector, dock and Tatva AI column; Simple and Professional modes). Web `EDITOR_3D`. Off everywhere (seed 140, features.editor_3d false) until selection, transforms, the inspector and measurements (AHS-P05.2 to P05.5) land; whole-house 3D viewing in Plan Studio does not use this switch. Phone 3D gets its own switch in AHS-P08.2.",
   },
   {
     id: 'furniture_placement',

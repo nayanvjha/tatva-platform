@@ -394,6 +394,8 @@ export const SETTING = {
   planModulesFeatures: { key: 'features.plan_modules', schema: FeatureSwitchSetting },
   // AHS-P02.5 (seed 117): the furniture part model routes.
   partModelFeatures: { key: 'features.part_model', schema: FeatureSwitchSetting },
+  // AHS-P05.1 (seed 140): the web 3D editor (C9 option A); the web reads its own `EDITOR_3D`.
+  editor3dFeatures: { key: 'features.editor_3d', schema: FeatureSwitchSetting },
   // AHS-P02.4 (seed 119): geometry previews running at once across the workers.
   geometryEval: { key: 'geometry.eval', schema: GeometryEvalSetting },
   // AHS-P02.9 (seed 129): Manifold builds previews only while true; off builds them with ts-box.

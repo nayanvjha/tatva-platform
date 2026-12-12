@@ -117,6 +117,8 @@ export default async function PlanStudioPage({
       modelPath={modelPath}
       // AHS-P03.3: the modelled piece's read-only Checks section (registry default when unset).
       partModel={webFlagOn('part_model', process.env)}
+      // AHS-P05.1: the web 3D editor workspace (off everywhere unless EDITOR_3D=on).
+      editor3d={webFlagOn('editor_3d', process.env)}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
       account={account}

@@ -96,9 +96,9 @@
     },
     {
       "id": "editor_3d",
-      "title": "3D editor",
-      "area": "Room design",
-      "own_switch": false,
+      "title": "Web 3D editor",
+      "area": "House plans",
+      "own_switch": true,
       "staging": "off",
       "production": "off"
     },
