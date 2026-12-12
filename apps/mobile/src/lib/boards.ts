@@ -5,6 +5,7 @@ import {
   BoardDetail,
   BoardExtras,
   BoardItem,
+  BoardLikes,
   BoardLimits,
   BoardList,
   BoardProducts,
@@ -107,6 +108,9 @@ export const boardsApi = {
   /** TC-15 (D-EV-02, D-EV-04): the board's library designs and every item note (B-02). */
   extras: (id: string) =>
     api.request(`/boards/${enc(id)}/extras`, { schema: BoardExtras, screenId: 'B-02' }),
+  /** Design parity P1.3: what the owner likes about each item (C-04), owner only. */
+  likes: (id: string) =>
+    api.request(`/boards/${enc(id)}/likes`, { schema: BoardLikes, screenId: 'C-04' }),
   /** TC-15: the same for a board shared into a conversation (B-06). */
   sharedExtras: (conversationId: string, boardId: string) =>
     api.request(`/shared-boards/by-conversation/${enc(conversationId)}/${enc(boardId)}/extras`, {

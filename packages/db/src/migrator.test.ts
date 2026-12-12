@@ -190,6 +190,8 @@ describe('migrations', () => {
       '0139',
       // P2.5 enquiry project share uses the next free number.
       '0140',
+      // Design parity P1.3 board item likes uses the next free number.
+      '0141',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3738,6 +3740,21 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     await expect(
       temp.sql`INSERT INTO board_items (board_id, kind, added_by_user_id) VALUES (${b!.id}, 'note', ${u})`,
     ).rejects.toThrow(/board_items_source_ck/);
+  });
+
+  it('0141: liked aspects on any item default empty and take only the five reasons', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Kitchen') RETURNING id`;
+    const [item] = await temp.sql<{ id: string; liked_aspects: string[] }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b!.id}, 'note', 'Quartz', ${u}) RETURNING id, liked_aspects`;
+    expect(item!.liked_aspects).toEqual([]);
+    await temp.sql`UPDATE board_items SET liked_aspects = ARRAY['colour', 'material']::text[]
+                    WHERE id = ${item!.id}`;
+    await expect(
+      temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
+    ).rejects.toThrow(/board_items_liked_aspects_ck/);
   });
 
   it('adds studio_preferences: off by default, one row per member, cascades with the user', async () => {

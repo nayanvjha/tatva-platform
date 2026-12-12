@@ -1,9 +1,10 @@
+import { BOARD_LIKED_ASPECTS, type BoardLikedAspect } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
-import { ListRow } from '../Display';
+import { FilterChip, ListRow } from '../Display';
 import { IconButton } from '../IconButton';
 import { BottomSheet } from '../Overlays';
 import { SearchField } from '../SearchField';
@@ -38,6 +39,51 @@ export type SaveSheetResult = 'saved' | 'duplicate' | 'error' | 'gone' | 'remove
 
 /** Why the suggested board is suggested (`GET /boards/suggestion` reason). */
 export type SuggestionReason = 'same_room' | 'last_used' | 'none' | null;
+
+/** A home project the member can save into (owner or editor), for the project row. */
+export interface SaveSheetProject {
+  id: string;
+  name: string;
+}
+
+/**
+ * Design parity P1.3 (screen 037): which project the idea is for. A board joins a project through
+ * the project's board assets (MVP-T15), so "Board in this project" lists the member's boards that
+ * are assets of the chosen project, and a new board made here is added to it. No project chosen
+ * is today's sheet exactly.
+ */
+export interface SaveSheetProjectScope {
+  /** The projects the member can edit; the section is not drawn when there are none. */
+  projects: readonly SaveSheetProject[];
+  selected: SaveSheetProject | null;
+  /** The chosen project's board ids; null while they load. */
+  boardIds: ReadonlySet<string> | null;
+  /** The chosen project's boards could not be read. */
+  failed?: boolean;
+  /** A project id, or null for "Keep it loose (no project)". */
+  onSelect: (projectId: string | null) => void;
+}
+
+/**
+ * Design parity P1.3 (screens 036-037): "What do you like about it?" and the note, kept on the
+ * saved item (`liked_aspects`, `item_note`). Shown once the item is saved somewhere.
+ */
+export interface SaveSheetLikes {
+  value: readonly BoardLikedAspect[];
+  onToggle: (aspect: BoardLikedAspect) => void;
+  note: string;
+  onNoteChange: (text: string) => void;
+  /** The note was refused or the write failed. */
+  error?: string | null;
+}
+
+const LIKE_LABEL: Record<BoardLikedAspect, string> = {
+  colour: COPY['C04.like.colour'],
+  layout: COPY['C04.like.layout'],
+  material: COPY['C04.like.material'],
+  furniture: COPY['C04.like.furniture'],
+  mood: COPY['C04.like.mood'],
+};
 
 /** C-04 Default: one suggested row and three recent rows, then "All boards (n)". */
 const SHOWN = 4;
@@ -79,6 +125,8 @@ export function SaveSheet({
   onSignIn,
   onOpenBoards,
   saveKey = '',
+  projectScope,
+  likes,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -116,8 +164,13 @@ export function SaveSheet({
   undoMs?: number;
   /** Changes with every save, so the sheet returns from the create form to the list. */
   saveKey?: string | number;
+  /** Design parity P1.3: the project row and "Board in this project"; omitted, today's sheet. */
+  projectScope?: SaveSheetProjectScope;
+  /** Design parity P1.3: the likes chips and the note; omitted, today's sheet. */
+  likes?: SaveSheetLikes;
 }) {
-  const [view, setView] = useState<'list' | 'all' | 'creating'>('list');
+  const [view, setView] = useState<'list' | 'all' | 'creating' | 'projects'>('list');
+  const [noteOpen, setNoteOpen] = useState(false);
   const [name, setName] = useState(defaultRoom?.label ?? '');
   const [room, setRoom] = useState<string | null>(defaultRoom?.value ?? null);
   const [touched, setTouched] = useState(false);
@@ -134,6 +187,7 @@ export function SaveSheet({
       setTouched(false);
       setQuery('');
       setRuleOpen(false);
+      setNoteOpen(false);
       setName(defaultRoom?.label ?? '');
       setRoom(defaultRoom?.value ?? null);
     }
@@ -363,8 +417,148 @@ export function SaveSheet({
     </>
   );
 
+  // ------------------------------------------------------------------------------------------
+  // Design parity P1.3: project row, "Board in this project", likes and note
+
+  const scope = projectScope && projectScope.projects.length > 0 ? projectScope : null;
+  const chosen = scope?.selected ?? null;
+  const projectRow = scope ? (
+    <View style={styles.projectRow} testID="save-sheet-project">
+      <View style={styles.flex}>
+        <Text variant="caption" tone="tertiary">
+          {COPY['C04.project']}
+        </Text>
+        <Text variant="label">{chosen?.name ?? COPY['C04.noProject']}</Text>
+      </View>
+      <Button
+        label={COPY['C04.changeProject']}
+        accessibilityLabel={`${COPY['C04.changeProject']} ${COPY['C04.project']}`}
+        variant="tertiary"
+        size="sm"
+        fullWidth={false}
+        disabled={offline}
+        onPress={() => setView('projects')}
+      />
+    </View>
+  ) : null;
+  const keepLoose =
+    scope && chosen ? (
+      <Button
+        label={COPY['C04.keepLoose']}
+        variant="tertiary"
+        disabled={offline}
+        onPress={() => scope.onSelect(null)}
+      />
+    ) : null;
+
+  const likesBlock =
+    likes && named.length > 0 && !failed ? (
+      <View style={styles.block} testID="save-sheet-likes">
+        <Text variant="label" accessibilityRole="header">
+          {COPY['C04.likeTitle']}
+        </Text>
+        <View style={styles.chips}>
+          {BOARD_LIKED_ASPECTS.map((a) => (
+            <FilterChip
+              key={a}
+              label={LIKE_LABEL[a]}
+              selected={likes.value.includes(a)}
+              onPress={() => likes.onToggle(a)}
+              testID={`save-sheet-like-${a}`}
+            />
+          ))}
+        </View>
+        {noteOpen || likes.note.length > 0 ? (
+          <TextField
+            label={COPY['C04.note']}
+            placeholder={COPY['C04.notePlaceholder']}
+            value={likes.note}
+            onChangeText={likes.onNoteChange}
+            maxLength={280}
+            multiline
+            autoFocus={noteOpen && likes.note.length === 0}
+            error={likes.error ?? null}
+          />
+        ) : (
+          <View style={styles.start}>
+            <Button
+              label={COPY['C04.addNote']}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => setNoteOpen(true)}
+            />
+          </View>
+        )}
+        {likes.error && !(noteOpen || likes.note.length > 0) ? (
+          <Text variant="caption" tone="danger">
+            {likes.error}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
+
+  const createRow = (label: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: createOff }}
+      disabled={createOff}
+      onPress={openCreate}
+      style={[styles.createRow, createOff && styles.off]}
+    >
+      <View style={styles.plus}>
+        <Icon name="add" size={size.iconMd} color={color.textPrimary} />
+      </View>
+      <Text variant="label">{label}</Text>
+    </Pressable>
+  );
+
   let body: ReactNode = null;
-  if (shown === 'guest') {
+  if (shown === 'projects' && scope) {
+    body = (
+      <>
+        <View style={styles.allHead}>
+          <IconButton
+            icon="back"
+            label={COPY['C04.backToSuggestions']}
+            onPress={() => setView('list')}
+          />
+          <Text variant="title3" accessibilityRole="header">
+            {COPY['C04.pickProject']}
+          </Text>
+        </View>
+        <View style={styles.list}>
+          {scope.projects.map((p) => (
+            <ListRow
+              key={p.id}
+              icon="project"
+              title={p.name}
+              trailing={
+                p.id === chosen?.id ? (
+                  <Icon name="check" size={size.iconMd} color={color.textPrimary} />
+                ) : undefined
+              }
+              accessibilityLabel={p.id === chosen?.id ? `${p.name}, chosen` : p.name}
+              onPress={() => {
+                scope.onSelect(p.id);
+                setView('list');
+              }}
+              testID={`save-sheet-project-${p.id}`}
+            />
+          ))}
+        </View>
+        <Button
+          label={COPY['C04.keepLoose']}
+          variant="tertiary"
+          onPress={() => {
+            scope.onSelect(null);
+            setView('list');
+          }}
+        />
+      </>
+    );
+  } else if (shown === 'guest') {
     body = <Button label={COPY['C04.signIn']} onPress={onSignIn ?? (() => undefined)} />;
   } else if (result === 'gone') {
     body = null;
@@ -434,6 +628,45 @@ export function SaveSheet({
         </View>
       </>
     );
+  } else if (scope && chosen) {
+    const inProject = scope.boardIds ? boards.filter((b) => scope.boardIds!.has(b.id)) : null;
+    body = (
+      <>
+        {projectRow}
+        {banners}
+        <View style={styles.group} testID="save-sheet-project-boards">
+          <Text variant="eyebrow" tone="tertiary" style={styles.eyebrow}>
+            {COPY['C04.boardsInProject']}
+          </Text>
+          {scope.failed ? (
+            <Text variant="small" tone="danger" style={styles.reasonLine}>
+              {COPY['C04.projectsFailed']}
+            </Text>
+          ) : inProject === null ? (
+            <Text variant="small" tone="tertiary" style={styles.reasonLine}>
+              {COPY['C04.saving']}
+            </Text>
+          ) : inProject.length === 0 ? (
+            <Text variant="small" tone="tertiary" style={styles.reasonLine}>
+              {COPY['C04.noBoardsInProject']}
+            </Text>
+          ) : (
+            inProject.map((b) => rowFor(b))
+          )}
+          {view === 'creating' ? null : createRow(fmt.newBoardIn(chosen.name))}
+        </View>
+        {view === 'creating' ? form : null}
+        {boards.length > (inProject?.length ?? 0) ? (
+          <ListRow
+            title={fmt.allBoards(boards.length)}
+            onPress={() => setView('all')}
+            disabled={offline}
+          />
+        ) : null}
+        {likesBlock}
+        {keepLoose}
+      </>
+    );
   } else {
     const suggested = suggestedBoard
       ? (boards.find((b) => b.id === suggestedBoard.id) ?? null)
@@ -450,6 +683,7 @@ export function SaveSheet({
           : undefined;
     body = (
       <>
+        {projectRow}
         {banners}
         {suggested ? (
           <View style={styles.group}>
@@ -480,21 +714,7 @@ export function SaveSheet({
             </Text>
           ) : null}
           {recent.map((b) => rowFor(b))}
-          {view === 'creating' ? null : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={COPY['C04.newBoard']}
-              accessibilityState={{ disabled: createOff }}
-              disabled={createOff}
-              onPress={openCreate}
-              style={[styles.createRow, createOff && styles.off]}
-            >
-              <View style={styles.plus}>
-                <Icon name="add" size={size.iconMd} color={color.textPrimary} />
-              </View>
-              <Text variant="label">{COPY['C04.newBoard']}</Text>
-            </Pressable>
-          )}
+          {view === 'creating' ? null : createRow(COPY['C04.newBoard'])}
         </View>
         {view === 'creating' ? form : null}
         {boards.length > (suggested ? 1 : 0) + recent.length ? (
@@ -504,6 +724,7 @@ export function SaveSheet({
             disabled={offline}
           />
         ) : null}
+        {likesBlock}
       </>
     );
   }
@@ -567,6 +788,15 @@ const styles = StyleSheet.create({
   reasonLine: { paddingHorizontal: space[8] },
   field: { gap: space[4] },
   helper: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  projectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    paddingVertical: space[8],
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.borderSubtle,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   // C-04 board-row skeleton: the 56 cover square and two text lines, as BoardCard's row draws.
   skRow: {
     flexDirection: 'row',

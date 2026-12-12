@@ -11,6 +11,7 @@ import type * as ApiModule from '@/lib/api';
 import type * as SignInFlowModule from '@/lib/sign-in-flow';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
+import { refreshFeatures, resetFeatures } from './features';
 
 // Phase 9.2 (A2 plan section 11, T-F01 to T-F11 and T-G02): the C-04 save sheet as the
 // tatva-canvas frames draw it, and the guest's Save on C-02. Each test is named after its frame.
@@ -573,5 +574,132 @@ describe('C-02 Save into C-04 (A2 9.2)', () => {
     const { isReturnPath } = jest.requireActual<typeof SignInFlowModule>('@/lib/sign-in-flow');
     expect(isReturnPath(`/ideas/${IDEA.id}`)).toBe(true);
     expect(isReturnPath('/ideas/not-a-uuid')).toBe(false);
+  });
+});
+
+// Design parity P1.3 (screens 036-037): which project the idea is for, and what the member likes
+// about it. The project row only shows with the project spine on; likes and the note are written
+// on Done to every board item of the idea, through the existing PATCH.
+describe('C-04 project scope and likes (P1.3)', () => {
+  const P1 = uuid(0x501);
+  const patches = () =>
+    mockRequest.mock.calls.filter((c) => c[1]?.method === 'PATCH').map((c) => [c[0], c[1]?.body]);
+  const spineRoutes = (boardIds: string[]) => {
+    routes['GET /app/features'] = () => ({ flags: { project_spine: { state: 'on' } } });
+    routes['GET /me/projects'] = () => ({
+      data: [
+        {
+          id: P1,
+          name: 'Rao residence',
+          role: 'owner',
+          invite_id: null,
+          cover_file_id: null,
+          asset_count: 1,
+          last_activity_at: T0,
+          owner_first_name: 'Priya',
+        },
+      ],
+    });
+    routes[`GET /home-projects/${P1}/assets`] = () => ({
+      data: boardIds.map((b, i) => ({ id: uuid(0x600 + i), ref_id: b, kind: 'board' })),
+      next_cursor: null,
+      counts: {},
+      viewer_role: 'owner',
+    });
+  };
+  afterEach(() => {
+    resetFeatures();
+  });
+
+  it('spine off: no project row, and Done without touching the chips writes nothing (regression)', async () => {
+    saveRoutes([card()]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByRole('button', { name: 'open' }));
+    await flush();
+    expect(status('Saved to Our bedroom')).toBeTruthy();
+    expect(screen.queryByTestId('save-sheet-project')).toBeNull();
+    expect(screen.getByText('What do you like about it?')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await flush();
+    expect(patches()).toEqual([]);
+  });
+
+  it('picks a project, lists its boards, and writes the likes and note on Done', async () => {
+    saveRoutes([card(), card({ id: B2, name: 'Kitchen ideas', room_type: 'kitchen' })]);
+    spineRoutes([B1]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    routes[`PATCH /boards/${B1}/items/${uuid(0x101)}`] = () => ideaItem(B1, 1);
+    await refreshFeatures();
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByRole('button', { name: 'open' }));
+    await flush();
+    expect(screen.getByText('No project')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Change Project' }));
+    fireEvent.press(screen.getByTestId(`save-sheet-project-${P1}`));
+    await flush();
+    expect(screen.getByText('Board in this project')).toBeTruthy();
+    expect(row('Our bedroom')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /^Kitchen ideas, / })).toBeNull();
+    fireEvent.press(screen.getByTestId('save-sheet-like-colour'));
+    fireEvent.press(screen.getByTestId('save-sheet-like-material'));
+    fireEvent.press(screen.getByRole('button', { name: 'Add a note' }));
+    fireEvent.changeText(screen.getByPlaceholderText('A short note'), 'Quartz counter');
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await flush();
+    expect(patches()).toEqual([
+      [
+        `/boards/${B1}/items/${uuid(0x101)}`,
+        { liked_aspects: ['colour', 'material'], item_note: 'Quartz counter' },
+      ],
+    ]);
+  });
+
+  it('a new board made with a project chosen joins that project', async () => {
+    saveRoutes([card()]);
+    spineRoutes([B1]);
+    routes[`POST /boards/${B1}/items`] = added(B1, 1);
+    routes['POST /boards'] = () => detail({ id: B2, name: 'Bedroom' });
+    routes[`POST /home-projects/${P1}/assets`] = () => ({ id: uuid(0x700) });
+    routes[`POST /boards/${B2}/items`] = added(B2, 2);
+    await refreshFeatures();
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByRole('button', { name: 'open' }));
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Change Project' }));
+    fireEvent.press(screen.getByTestId(`save-sheet-project-${P1}`));
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'New board in Rao residence' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create and save' }));
+    await flush();
+    const attach = mockRequest.mock.calls.find((c) => c[0] === `/home-projects/${P1}/assets`);
+    expect(attach?.[1]).toMatchObject({ method: 'POST', body: { kind: 'board', board_id: B2 } });
+    // The new board is listed under "Board in this project", checked.
+    expect(screen.getByText('Board in this project')).toBeTruthy();
+    expect(
+      screen.getAllByRole('checkbox').map((c) => String(c.props.accessibilityLabel)),
+    ).toContain('Bedroom, Bedroom, 1 item, saved here');
+  });
+
+  it('shows the likes saved before this visit again', async () => {
+    saveRoutes([card()]);
+    routes['GET /boards/saved-in'] = () => ({ board_ids: [B1] });
+    routes[`GET /boards/${B1}`] = () => detail({ items: [ideaItem(B1, 1)], item_count: 1 });
+    routes[`GET /boards/${B1}/likes`] = () => ({
+      board_id: B1,
+      likes: [{ item_id: uuid(0x101), aspects: ['layout'] }],
+    });
+    routes[`GET /boards/${B1}/extras`] = () => ({
+      board_id: B1,
+      library_items: [],
+      notes: [{ item_id: uuid(0x101), note: 'Teak, not oak' }],
+    });
+    await show(<SaveHarness />);
+    fireEvent.press(screen.getByRole('button', { name: 'open' }));
+    await flush();
+    expect(screen.getByTestId('save-sheet-like-layout').props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(screen.getByDisplayValue('Teak, not oak')).toBeTruthy();
   });
 });

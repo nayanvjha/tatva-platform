@@ -190,6 +190,7 @@ describe('route coverage', () => {
       'GET /api/v1/boards/:id/details session',
       'GET /api/v1/boards/:id/exports/:exportId session',
       'GET /api/v1/boards/:id/extras session',
+      'GET /api/v1/boards/:id/likes session',
       'GET /api/v1/boards/:id/products session',
       'GET /api/v1/boards/:id/shares session',
       'GET /api/v1/boards/limits session',

@@ -5,6 +5,7 @@ import {
   BoardDetail,
   BoardDetails,
   BoardItem,
+  BoardLikes,
   BoardLimits,
   BoardList,
   BoardsQuery,
@@ -425,6 +426,19 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { params: boardParams },
     responses: { 200: ok('Products on the board', products), ...common },
+  });
+  // Design parity P1.3: what the owner likes about each item, on its own path (D-FO-06).
+  const likes = registry.register('BoardLikes', BoardLikes);
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/{id}/likes',
+    operationId: 'getBoardLikes',
+    summary:
+      'What the owner likes about each item on the board (colour, layout and so on), owner only (C-04)',
+    tags,
+    security: session,
+    request: { params: boardParams },
+    responses: { 200: ok('Liked aspects per item', likes), ...common },
   });
   // T2-3b (0.161.0): the private AI pictures of a board, owner only, on their own path (D-FO-06).
   const aiPictures = registry.register('BoardAiPictures', BoardAiPictures);

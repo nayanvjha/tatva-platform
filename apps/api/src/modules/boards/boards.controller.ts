@@ -31,6 +31,7 @@ import {
   type BoardDetails,
   type BoardAiPictures,
   type BoardExtras,
+  type BoardLikes,
   type BoardProducts,
   type BoardExport,
   type CopyBoardResult,
@@ -163,6 +164,13 @@ export class BoardsController {
     @Param('id', boardUuid) id: string,
   ): Promise<BoardExtras> {
     return this.boards.extras(actor, id);
+  }
+
+  /** Design parity P1.3: liked aspects per item, owner only; `BoardExtras` is parsed strictly. */
+  @Get(':id/likes')
+  @Access(READ)
+  likes(@CurrentUser() actor: UserActor, @Param('id', boardUuid) id: string): Promise<BoardLikes> {
+    return this.boards.likes(actor, id);
   }
 
   /** T2-3b: the board's private AI pictures, owner only; `BoardDetail` is parsed strictly. */

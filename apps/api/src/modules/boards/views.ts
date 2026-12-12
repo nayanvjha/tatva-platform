@@ -2,6 +2,8 @@ import type {
   BoardAiPictures,
   BoardCard,
   BoardExtras,
+  BoardLikedAspect,
+  BoardLikes,
   BoardItem,
   BoardProducts,
   CatalogueCard,
@@ -302,6 +304,21 @@ export async function readDetails(
  * library reader (the `library_designs_eligible` rule, D-TC-47), and every item note. A design that
  * is not eligible any more is `unavailable` with its snapshot; nothing says why.
  */
+/** `GET /boards/{id}/likes` (design parity P1.3): items with at least one liked aspect. */
+export async function readLikes(runner: Runner, boardId: string): Promise<BoardLikes> {
+  const rows = (await runner.execute(sql`
+    SELECT id AS item_id, liked_aspects AS aspects FROM board_items
+     WHERE board_id = ${boardId} AND cardinality(liked_aspects) > 0
+     ORDER BY sort_order, created_at, id`)) as unknown as {
+    item_id: string;
+    aspects: BoardLikedAspect[];
+  }[];
+  return {
+    board_id: boardId,
+    likes: rows.map((r) => ({ item_id: r.item_id, aspects: r.aspects })),
+  };
+}
+
 export async function readExtras(
   runner: Runner,
   boardId: string,

@@ -81,6 +81,27 @@ export const COPY = {
   'C04.noMatch': 'No boards match that name.', // PROPOSED
   'C04.connectToSave': 'Connect to save this idea.',
   'C04.seeBoard': 'See board', // PROPOSED
+  // C-04 project scope and likes (design parity P1.3, screens 036-037)
+  'C04.project': 'Project', // PROPOSED
+  'C04.noProject': 'No project', // PROPOSED
+  'C04.changeProject': 'Change', // PROPOSED
+  'C04.pickProject': 'Which project is this for?', // PROPOSED
+  'C04.keepLoose': 'Keep it loose (no project)', // PROPOSED
+  'C04.boardsInProject': 'Board in this project', // PROPOSED
+  'C04.noBoardsInProject': 'No boards in this project yet.', // PROPOSED
+  'C04.projectsFailed': "Couldn't load your projects.", // PROPOSED
+  'C04.likeTitle': 'What do you like about it?', // PROPOSED
+  'C04.like.colour': 'Colour', // PROPOSED
+  'C04.like.layout': 'Layout', // PROPOSED
+  'C04.like.material': 'Material', // PROPOSED
+  'C04.like.furniture': 'Furniture', // PROPOSED
+  'C04.like.mood': 'Mood', // PROPOSED
+  'C04.addNote': 'Add a note', // PROPOSED
+  'C04.note': 'Note', // PROPOSED
+  'C04.notePlaceholder': 'A short note', // PROPOSED
+  'C04.likesFailed': "Couldn't save what you like about it. Try again.", // PROPOSED
+  'C04.attachFailed': "Saved, but couldn't add the new board to the project.", // PROPOSED
+  'C04.noteBlocked': 'Notes cannot hold phone numbers or links.', // PROPOSED
 
   // B-01 My boards (prompt 61.1, component 69.14)
   'B01.empty.eyebrow': 'Boards',
@@ -204,6 +225,8 @@ export const fmt = {
         : `${names[0]}, ${names[1]} and ${names.length - 2} more`,
   /** "All boards (7)" (C-04). PROPOSED */
   allBoards: (n: number) => `All boards (${n})`,
+  /** "New board in Rao residence" (C-04 with a project chosen). PROPOSED */
+  newBoardIn: (project: string) => `New board in ${project}`,
   /** Toast after an inline create, "Board created and saved: Bedroom" (C-04). PROPOSED */
   createdAndSaved: (board: string) => `Board created and saved: ${board}`,
 };
