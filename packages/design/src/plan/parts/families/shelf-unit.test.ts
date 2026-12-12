@@ -36,7 +36,7 @@ const shelves = (params: PartSpecParams) =>
 
 describe('shelf_unit@1', () => {
   it('is registered, with its counts kept out of the length keys', () => {
-    expect(PART_FAMILIES.get('shelf_unit')).toBe(shelfUnitFamily);
+    expect(PART_FAMILIES.get('shelf_unit')?.version).toBe(shelfUnitFamily.version); // AHS-P05.6: wrapped by withPartOps
     expect(shelfUnitFamily.counts).toEqual(['shelves']);
   });
 

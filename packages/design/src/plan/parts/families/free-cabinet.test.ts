@@ -63,7 +63,7 @@ const strip = (parts: { id: string; parent?: string | null }[]) =>
 
 describe('free_cabinet@1', () => {
   it('is registered; every range and default is labelled an estimate', () => {
-    expect(PART_FAMILIES.get('free_cabinet')).toBe(freeCabinetFamily);
+    expect(PART_FAMILIES.get('free_cabinet')?.version).toBe(freeCabinetFamily.version); // AHS-P05.6: wrapped by withPartOps
     for (const [k, r] of Object.entries(FREE_CABINET_RANGES)) expect(r.basis, k).toBe('estimate');
   });
 

@@ -25,6 +25,7 @@ import { freeCabinetFamily } from './families/free-cabinet';
 import { shelfUnitFamily, storageFamily } from './families/shelf-unit';
 import { tableFamily } from './families/table';
 import type { FamilyGenerator } from './families/types';
+import { withPartOps } from './part-ops';
 import { preserveViolations } from './preserve';
 
 /**
@@ -78,18 +79,18 @@ export const PLACEMENT_COMMAND_TYPES = [
 
 /**
  * Family generators that exist (AHS-P04.4 adds shelves, storage and free cabinets; AHS-P04.1 the
- * desk and the chair).
+ * desk and the chair). AHS-P05.6: each takes the modelling operations too (`withPartOps`).
  */
 export const PART_FAMILIES: ReadonlyMap<PartFamily, FamilyGenerator> = new Map<
   PartFamily,
   FamilyGenerator
 >([
-  ['table', tableFamily],
-  ['desk', deskFamily],
-  ['chair', chairFamily],
-  ['shelf_unit', shelfUnitFamily],
-  ['storage', storageFamily],
-  ['free_cabinet', freeCabinetFamily],
+  ['table', withPartOps(tableFamily)],
+  ['desk', withPartOps(deskFamily)],
+  ['chair', withPartOps(chairFamily)],
+  ['shelf_unit', withPartOps(shelfUnitFamily)],
+  ['storage', withPartOps(storageFamily)],
+  ['free_cabinet', withPartOps(freeCabinetFamily)],
 ]);
 
 /**

@@ -783,6 +783,7 @@ export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.fre
   'PS-15': 'Two parts of this piece are in the same place.',
   'PS-16': '{a} has a moulding or turned shape the 3D engine cannot draw yet.',
   'PS-17': '{a} has a moulding or turned shape that does not fit how it is laid out.',
+  'PS-18': 'A modelling operation on this piece (cut-out, mirror or array) does not fit it.',
   'G-12': 'Some parts of this piece would run into each other at these sizes.',
   'CAB-03': 'A cabinet in this run does not fit its place.',
   'CAB-06': 'A cabinet in this run does not fit its place.',

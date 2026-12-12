@@ -16,6 +16,7 @@ import { PART_FAMILIES } from './commands';
 import { compilePart } from './compile';
 import { type AssemblySkip, assemblyFindings, frontSwingFindings } from './assembly-checks';
 import { assemblyMeetings, partPairKey } from './contacts';
+import { assemblyRoots } from './part-ops';
 import type { PartSpecError } from './errors';
 import { containmentFindings } from './hierarchy';
 import { profileVolumeMm3 } from './profiles';
@@ -341,14 +342,8 @@ export function inspectionFindings(
   // the spec's own boxes). A pair or part layer 1 already reported (`skip`) is not reported twice.
   const boxes = inspection.parts.map((p) => [p.part_id, p.bbox_mm] as const);
   const roles = new Map(spec.parts.map((p) => [p.id, p.role as string]));
-  const root = spec.parts.find((p) => (p.parent ?? null) === null)?.id;
-  const m = assemblyMeetings(
-    boxes,
-    PART_FAMILIES.get(spec.family)?.joins,
-    roles,
-    root && got.has(root) ? root : undefined,
-    T,
-  );
+  const roots = assemblyRoots(spec.parts).filter((r) => got.has(r));
+  const m = assemblyMeetings(boxes, PART_FAMILIES.get(spec.family)?.joins, roles, roots, T);
   const skipped = (a: string, b: string) =>
     !!skip && (skip.pairs.has(partPairKey(a, b)) || skip.parts.has(a) || skip.parts.has(b));
   for (const o of m.overlaps)

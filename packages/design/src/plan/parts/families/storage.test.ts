@@ -42,7 +42,7 @@ const ids = (params: PartSpecParams) =>
 
 describe('storage@1', () => {
   it('is registered and keeps both counts out of the length keys', () => {
-    expect(PART_FAMILIES.get('storage')).toBe(storageFamily);
+    expect(PART_FAMILIES.get('storage')?.version).toBe(storageFamily.version); // AHS-P05.6: wrapped by withPartOps
     expect(storageFamily.counts).toEqual(['shelves', 'drawers']);
   });
 

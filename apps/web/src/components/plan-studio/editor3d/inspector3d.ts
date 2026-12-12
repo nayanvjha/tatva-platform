@@ -35,6 +35,8 @@ export const INSPECTOR_COPY = {
   x: 'X (from the left)',
   y: 'Y (from the top)',
   parameters: 'Parameters',
+  modifiers: 'Modifiers',
+  modifiersHint: 'Round edges, arrays, cut-outs and mirrors change in the Operations tab below.',
   lock: FURNITURE_COPY.lock,
   locked: 'Locked',
   lockedHint: FURNITURE_COPY.locked,

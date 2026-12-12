@@ -10,6 +10,7 @@ import { applyPlanCommands } from '../index';
 import { planToolStep } from '../tool-step';
 import { planWithTable } from './__fixtures__/plan-with-table';
 import { PART_FAMILIES } from './commands';
+import { isPartOpKey } from './part-ops';
 import { tableFamily } from './families/table';
 import {
   normalisePartModelStep,
@@ -80,7 +81,9 @@ describe('part_model proposals (recorded steps)', () => {
     const lengths = new Set<string>();
     for (const gen of PART_FAMILIES.values())
       for (const k of gen.keys)
-        if (![...(gen.counts ?? []), ...(gen.choices ?? [])].includes(k)) lengths.add(k);
+        // AHS-P05.6: the modelling operations (`op_*`) are not Tatva AI params yet.
+        if (![...(gen.counts ?? []), ...(gen.choices ?? [])].includes(k) && !isPartOpKey(k))
+          lengths.add(k);
     expect([...PartParamName.options].sort()).toEqual([...lengths].sort());
     expect(tableFamily.keys.every((k) => lengths.has(k))).toBe(true);
   });

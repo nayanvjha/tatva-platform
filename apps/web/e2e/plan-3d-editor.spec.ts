@@ -690,3 +690,95 @@ test.describe('3D editor materials panel (AHS-P05.7)', () => {
     expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
   });
 });
+
+// AHS-P05.6: Professional modelling operations in the Operations tab (1024 and up). On the
+// modelled table: a mirror (left to right) and an array of two, 100 mm apart, each one
+// `edit_part_params`. The array shows in the selection line (2500 wide), in the scene list as
+// "(copy 2)" parts (1440, where the list shows) and in 2D; two undos in 2D put the table back.
+const SHOTS_P056 =
+  process.env.PLAN_3D_OPS_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.6';
+
+test.describe('3D editor modelling operations (AHS-P05.6)', () => {
+  test('mirror and array a piece, see it in the scene list and 2D, undo', async ({ page }) => {
+    test.setTimeout(120_000);
+    const w = page.viewportSize()?.width ?? 0;
+    test.skip(w < 1024, 'Professional operations need 1024 and up (768 says so instead).');
+    mkdirSync(SHOTS_P056, { recursive: true });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P056}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    const open3d = () =>
+      page.getByRole('group', { name: 'View' }).getByRole('button', { name: '3D', exact: true });
+    await open3d().click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    const table = await pointOf(page, 'table_1');
+    expect(table).not.toBeNull();
+    await page.mouse.click(table!.x, table!.y);
+    const line = shell.getByTestId('editor3d-selection').first();
+    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+
+    await shell.getByRole('tab', { name: 'Operations' }).click();
+    const ops = shell.getByTestId('part-ops');
+    await expect(ops).toBeVisible();
+    await expect(shell.getByTestId('part-ops-label')).toHaveText(
+      'Geometry preview, not manufacturing-ready',
+    );
+
+    // A refusal says why and changes nothing.
+    await shell.getByTestId('part-op-round-radius').fill('40');
+    await shell.getByTestId('part-op-round').getByRole('button', { name: 'Apply' }).click();
+    await expect(shell.getByTestId('part-op-round-refusal')).toContainText(
+      'Radius must be 0 to 25 mm',
+    );
+
+    // Mirror left to right: one command; the inspector's Modifiers line says so.
+    await shell.getByTestId('part-op-mirror-axis').selectOption('x');
+    await shell.getByTestId('part-op-mirror').getByRole('button', { name: 'Apply' }).click();
+    await expect(shell.getByTestId('part-op-mirror-status')).toContainText('Mirror applied');
+    await expect(shell.getByTestId('inspector-modifiers').first()).toContainText(
+      'Mirrored left to right',
+    );
+
+    // Array of two, 100 mm apart: 2 x 1200 + 100 = 2500 wide.
+    await shell.getByTestId('part-op-array-count').fill('2');
+    await shell.getByTestId('part-op-array-gap').fill('100');
+    await shell.getByTestId('part-op-array').getByRole('button', { name: 'Apply' }).click();
+    await expect(line).toHaveText('Table selected, 2500 by 600 by 750 millimetres');
+    await expect(shell.getByTestId('part-ops-current')).toContainText('Array of 2, 100 mm apart');
+    if (w >= 1440) {
+      const tree = shell.getByTestId('scene-tree');
+      const row = tree.locator('[data-key="furniture:table_1"]');
+      if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+      await expect(tree.locator('[data-key="part:table_1:copy2_leg_fl"]')).toContainText(
+        'Leg fl (copy 2)',
+      );
+    }
+    await shot('1-ops-applied');
+
+    // The 2D plan has the wider table; two undos in 2D put it back.
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    const t2d = page.locator('polygon[data-kind="furniture"][aria-label^="Table"]');
+    await expect(t2d).toHaveAttribute('aria-label', /2,500 mm by 600 mm/);
+    await shot('2-2d-array');
+    await page.locator('body').press('ControlOrMeta+z');
+    await expect(t2d).toHaveAttribute('aria-label', /1,200 mm by 600 mm/);
+    await page.locator('body').press('ControlOrMeta+z');
+    await open3d().click();
+    await expect(shell).toBeVisible();
+    const again = await pointOf(page, 'table_1');
+    await page.mouse.click(again!.x, again!.y);
+    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+    await shell.getByRole('tab', { name: 'Operations' }).click();
+    await expect(shell.getByTestId('part-ops-current')).toContainText('No operations yet.');
+    await shot('3-undone');
+    expect(crashes).toEqual([]);
+  });
+});

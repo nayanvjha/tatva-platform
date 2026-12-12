@@ -19,6 +19,7 @@ import {
 } from '../furniture/clearance';
 import { PART_FAMILIES } from './commands';
 import { assemblyMeetings, partPairKey } from './contacts';
+import { assemblyRoots } from './part-ops';
 
 /**
  * AHS-P04.6: the family-aware assembly checks (doc 20 layers 1 and 3, doc 21 section 8), an
@@ -207,8 +208,7 @@ export function assemblyFindings(
     }
 
   // AS-01 to AS-03: the G-06 to G-08 routine on the spec's boxes.
-  const root = spec.parts.find((p) => (p.parent ?? null) === null)?.id;
-  const m = assemblyMeetings(boxes, gen.joins, role, root, tol);
+  const m = assemblyMeetings(boxes, gen.joins, role, assemblyRoots(spec.parts), tol);
   const explained = (a: string, b?: string) => parts.has(a) || (b !== undefined && parts.has(b));
   for (const o of m.overlaps) {
     if (explained(o.a, o.b)) continue;

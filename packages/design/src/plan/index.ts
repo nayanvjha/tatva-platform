@@ -109,6 +109,7 @@ export * from './parts/diff';
 export * from './parts/summary';
 export * from './parts/dimension';
 export * from './parts/param-fields';
+export * from './parts/part-ops';
 export * from './parts/errors';
 export * from './parts/families/table';
 export * from './parts/families/types';

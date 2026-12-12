@@ -37,7 +37,7 @@ const compiles = (params: PartSpecParams) => {
 
 describe('chair@1', () => {
   it('is registered; seat ranges come from FUR-CHR-01 to 03 (A), the rest are TBS estimates', () => {
-    expect(PART_FAMILIES.get('chair')).toBe(chairFamily);
+    expect(PART_FAMILIES.get('chair')?.version).toBe(chairFamily.version); // AHS-P05.6: wrapped by withPartOps
     for (const [key, id] of [
       ['seat_height', 'FUR-CHR-01'],
       ['seat_depth', 'FUR-CHR-02'],
