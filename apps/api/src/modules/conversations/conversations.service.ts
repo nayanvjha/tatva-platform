@@ -10,6 +10,7 @@ import type {
   MarkRead,
   BriefCardPayload,
   DocumentCardPayload,
+  EnquiryProjectShare,
   Message,
   MessageList,
   MessagesQuery,
@@ -51,6 +52,7 @@ import { ENV, type Env } from '../../config/env';
 import { DB, MAINTENANCE_JOBS, STORAGE } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { SETTING } from '../settings/keys';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import {
   CONVERSATION_JOINS,
@@ -73,6 +75,11 @@ import {
   type Runner,
   type Viewer,
 } from './conversation-views';
+import {
+  attachProjectShare,
+  loadProjectShare,
+  type ProjectShareGates,
+} from './enquiry-project-share';
 
 const HOUR_MS = 3_600_000;
 /** History page (an estimate, D-P9-33); polls return at most 50 (08 line 1781). */
@@ -105,6 +112,7 @@ export class ConversationsService {
     private readonly events: ServerEventsService,
     private readonly notifications: NotificationService,
     @Inject(MAINTENANCE_JOBS) private readonly maintenance: Queue<FirstReplyStatsData>,
+    private readonly flags: FeatureFlagsService,
   ) {
     // Deployed environments always set the key (env.ts); locally a per-process key keeps
     // cursors working until a restart (D-P9-42).
@@ -139,12 +147,15 @@ export class ConversationsService {
     idempotencyKey: string | undefined,
   ): Promise<{ status: number; body: ConversationCreated; replayed: boolean }> {
     const limits = await this.limits();
+    // P2.5: sharing a project with the enquiry is behind its own switch (a legal gate, seed 141)
+    // and the project spine; the board and plan parts also follow their own share switches.
+    const gates = body.project_share ? await this.projectShareGates() : null;
     return this.db.db.transaction((tx) =>
       this.idempotency.run(
         tx,
         { userId: actor.userId, scope: 'POST /conversations', key: idempotencyKey, body },
         async () => {
-          const result = await this.startEnquiry(tx, actor, body, limits);
+          const result = await this.startEnquiry(tx, actor, body, limits, gates);
           return {
             status: result.status,
             resourceType: 'message',
@@ -164,11 +175,30 @@ export class ConversationsService {
     );
   }
 
+  private async projectShareGates(): Promise<ProjectShareGates> {
+    await this.flags.assertOn('enquiry_project_share');
+    return {
+      boards: await this.flags.isOn('sharing'),
+      plans: await this.flags.isOn('plan_generation'),
+    };
+  }
+
+  /** P2.5: `GET /conversations/:id/project-shares/:shareId`, for either participant. */
+  async projectShare(
+    actor: UserActor,
+    conversationId: string,
+    shareId: string,
+  ): Promise<EnquiryProjectShare> {
+    await this.flags.assertOn('enquiry_project_share');
+    return loadProjectShare(this.db.db, actor.userId, conversationId, shareId);
+  }
+
   private async startEnquiry(
     tx: Tx,
     actor: UserActor,
     body: CreateConversation,
     limits: Awaited<ReturnType<ConversationsService['limits']>>,
+    gates: ProjectShareGates | null = null,
   ) {
     const me = actor.userId;
     const [pro] = (await tx.execute(sql`
@@ -254,13 +284,26 @@ export class ConversationsService {
       text,
       body.first_message.client_msg_id,
     );
-    await tx.execute(sql`
-      UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${messageId}
-       WHERE id = ${conversationId}`);
-
     const [ho] = (await tx.execute(sql`SELECT name FROM users WHERE id = ${me}`)) as unknown as {
       name: string | null;
     }[];
+    // P2.5: the shared project card follows the first message, in the same transaction, so the
+    // enquiry and what it shares exist together or not at all.
+    let lastId = messageId;
+    if (body.project_share && gates) {
+      const shared = await attachProjectShare(tx, {
+        me,
+        conversationId,
+        input: body.project_share,
+        senderFirstName: firstName(ho?.name ?? null),
+        gates,
+      });
+      lastId = shared.messageId;
+    }
+    await tx.execute(sql`
+      UPDATE conversations SET last_message_at = now(), homeowner_last_read_message_id = ${lastId}
+       WHERE id = ${conversationId}`);
+
     if (outcome.action === 'append') {
       await this.notifyMessage(
         tx,

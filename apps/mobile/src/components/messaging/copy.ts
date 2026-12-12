@@ -366,3 +366,46 @@ export const THREAD = {
   /** The 429 wait as "12:40" (minutes and seconds). */
   wait: (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
 } as const;
+
+/**
+ * P2.5 design parity (083 to 087): sharing a home project with an enquiry. The sharing words are
+ * new and wait for counsel, so the whole flow is behind `enquiry_project_share` (off everywhere).
+ * The reference's "If Meera accepts, they join this project ... can see and edit it" and "Join the
+ * project" are not used: no route turns an enquiry into a project membership (reported, P2.5).
+ */
+export const PROJECT_SHARE = {
+  project: 'Project',
+  optional: 'Share a project, optional',
+  projectLabel: 'PROJECT',
+  whatToShare: 'What to share',
+  change: 'Change',
+  remove: 'Remove',
+  pickTitle: 'Choose a project',
+  pickEmpty: 'You have no projects of your own to share yet.',
+  loadFailed: "We couldn't load your projects",
+  loadFailedBody: 'Check your connection and try again.',
+  brief: 'The brief',
+  noBrief: 'This project has no brief yet.',
+  board: 'A board',
+  plan: 'A plan version',
+  planLine: (title: string, v: number) => `${title}, version ${v}`,
+  nothingYet: 'This project has no brief, boards or saved plans yet.',
+  willSee: (first: string) => `${first} will see`,
+  noContact: 'No contact details are shared.',
+  tickOne: 'Tick at least one thing to share.',
+  done: 'Done',
+  cardLabel: 'Shared project',
+  cardOpen: 'See what was shared',
+  sharedTitle: 'Shared project',
+  sharedHeading: (first: string) => `${first} shared a project with you`,
+  sharedHeadingMine: 'You shared a project',
+  sharedWithYou: 'Shared with you',
+  sharedByYou: 'What you shared',
+  briefRow: (project: string) => `Brief, ${project}`,
+  boardRow: (title: string) => `Board, ${title}`,
+  planRow: (v: number, title: string) => `Plan version ${v}, ${title}`,
+  planOnWeb: 'Plans open on the web for now.',
+  noLongerShared: 'No longer shared',
+  readFailed: "We couldn't load what was shared",
+  notFound: 'This share is no longer available.',
+} as const;

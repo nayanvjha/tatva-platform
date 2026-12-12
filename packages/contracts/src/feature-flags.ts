@@ -156,6 +156,8 @@ export const FeatureFlagId = z.enum([
   'board_brief',
   // AHS-P02.2: typed furniture part specs on Plan Studio pieces (not built; off everywhere).
   'part_model',
+  // P2.5 design parity (083 to 087): share parts of a home project with an enquiry.
+  'enquiry_project_share',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -1191,6 +1193,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     backing: [feature('part_model')],
     requires: ['plan_generation'],
     note: "AHS-P02.2 and AHS-P02.5: an optional typed part spec (named parts, frames, cuts, bevels) on a Plan Studio furniture piece, made only by a family generator from params. GET /plans/{id}/parts and POST /plans/{id}/parts/apply (set_part_spec, edit_part_params, set_part_finish, clear_part_spec); 404 while off. AHS-P02.7: POST /plans/{id}/parts/proposals asks Tatva AI for a proposal (also needs ai.capabilities.part_model, seed 120, off everywhere); code builds the parts and nothing is applied. AHS-P03.3: GET /plans/{id}/parts carries each piece's checks, and the web Plan Studio inspector shows a read-only Checks section for a modelled piece (web PART_MODEL). Off in production (seed 117).",
+  },
+  // P2.5 design parity: new data-sharing words ("Meera will see", "No contact details are shared")
+  // that counsel has not read, so the stored switch decides in every environment (seed 141, off).
+  {
+    id: 'enquiry_project_share',
+    title: 'Share a project with an enquiry',
+    area: 'People and projects',
+    brief: false,
+    built: true,
+    backing: [feature('enquiry_project_share')],
+    requires: ['project_spine'],
+    testingDefault: false,
+    note: 'P2.5 design parity (screens 083 to 087): on the phone enquiry screen a homeowner picks one of their home projects and ticks its brief, boards and plans; the professional sees exactly those (a project_share card and the Shared project screen). Grants reuse the board and plan conversation shares; the brief is a snapshot. POST /conversations with project_share and GET /conversations/{id}/project-shares/{shareId} answer 404 while off. A legal gate: the sharing words wait for counsel, so local and staging keep the stored switch too. Off everywhere (seed 141).',
   },
 ];
 

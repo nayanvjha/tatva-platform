@@ -7,6 +7,7 @@ import { DocumentMessageCard } from '../pro-tools/DocumentMessageCard';
 import { BoardMessageCard } from '../canvas/BoardMessageCard';
 import { CallLinkCard } from './CallLink';
 import { ProjectEventCard } from './ProjectEventCard';
+import { ProjectShareCard } from './ProjectShareCard';
 import { BUBBLE, SYSTEM } from './copy';
 import { DeliveryLine, MessageBubble, SystemLine, type Delivery } from './ThreadParts';
 
@@ -33,6 +34,8 @@ export interface RenderContext {
   onOpenBoard?: (card: BoardCardPayload, mine: boolean) => void;
   /** PR-1: a project card opens the project record (PR-01, PR-03 or PR-11). */
   onOpenProject?: (href: string) => void;
+  /** P2.5: a shared-project card opens the Shared project screen (087). */
+  onOpenProjectShare?: (shareId: string) => void;
 }
 
 type Renderer = (message: Message, ctx: RenderContext) => ReactNode;
@@ -204,6 +207,24 @@ const projectEvent: Renderer = (m, ctx) => {
   );
 };
 
+/** P2.5 (087): parts of a home project shared with the enquiry, read from the card's snapshot. */
+const projectShare: Renderer = (m, ctx) => {
+  if (!m.project_share && !m.hidden) {
+    return m.body ? text({ ...m, kind: 'text' }, ctx) : <SystemLine text={BUBBLE.unknown} />;
+  }
+  if (m.hidden || !m.project_share) return <SystemLine text={BUBBLE.hidden} />;
+  const card = m.project_share;
+  return (
+    <ProjectShareCard
+      card={card}
+      mine={m.sender === 'me'}
+      counterpartFirst={ctx.counterpartFirst}
+      time={formatTime(m.created_at)}
+      onOpen={ctx.onOpenProjectShare ? () => ctx.onOpenProjectShare!(card.share_id) : undefined}
+    />
+  );
+};
+
 /**
  * The message renderer registry (P9.10-5, D-P9-37): one renderer per `kind`. Amendment A cards
  * (board, brief, document, product, order) register here in their own phases; an unknown kind
@@ -217,6 +238,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   brief,
   document,
   project_event: projectEvent,
+  project_share: projectShare,
 };
 
 export function renderMessage(message: Message, ctx: RenderContext): ReactNode {

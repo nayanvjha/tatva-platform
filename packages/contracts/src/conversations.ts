@@ -1,6 +1,7 @@
 import { BriefCardPayload } from './ai';
 import { BoardCardPayload } from './boards';
 import { DocumentCardPayload } from './pro-tools';
+import { EnquiryProjectShareInput, ProjectShareCardPayload } from './enquiry-project-share';
 import { ProjectEventCardPayload } from './project-record';
 import { CategoryRef, LocalityRef, PublicImage } from './refs';
 import { z } from './zod';
@@ -61,7 +62,8 @@ export type ConversationOrigin = z.infer<typeof ConversationOrigin>;
  * and never sent yet. `document` since TB-11: a professional's sent document (D-TB-104), under the same
  * header rule as `brief`. `project_event` since PR-1: a change to a project record (D-PR1-05), under the
  * same header rule. `plan` since BF-140 (DS-061): a Plan Studio plan the homeowner sent, under the same
- * header rule.
+ * header rule. `project_share` since P2.5 (design parity 083 to 087): parts of a home project the
+ * homeowner shared with the enquiry, under the same header rule.
  */
 export const MessageKind = z.enum([
   'text',
@@ -73,6 +75,7 @@ export const MessageKind = z.enum([
   'document',
   'project_event',
   'plan',
+  'project_share',
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 export const EnquiryDeclineReason = z.enum([
@@ -309,12 +312,23 @@ export const Message = z
      * `x-tatva-message-kinds: plan`, as `brief` above. Other clients read the plain line as `text`.
      */
     plan: PlanCardPayload.optional(),
+    /**
+     * P2.5: present only on `project_share` messages, and only to a client that sends
+     * `x-tatva-message-kinds: project_share`, as `brief` above.
+     */
+    project_share: ProjectShareCardPayload.optional(),
   })
   .strict();
 export type Message = z.infer<typeof Message>;
 
 /** Message kinds a client can draw beyond the four of MB-3, sent in `x-tatva-message-kinds` (D-TB-31). */
-export const EXTRA_MESSAGE_KINDS = ['brief', 'document', 'project_event', 'plan'] as const;
+export const EXTRA_MESSAGE_KINDS = [
+  'brief',
+  'document',
+  'project_event',
+  'plan',
+  'project_share',
+] as const;
 
 /** History by `cursor` (newest page first) or a poll by `since`, never both (D-P9-11). */
 export const MessagesQuery = z
@@ -357,6 +371,11 @@ export const CreateConversation = z
      * professional" (BF-140, DS-061).
      */
     origin: z.enum(['idea', 'studio_design', 'studio_plan']).optional(),
+    /**
+     * P2.5 (083 to 085): parts of one of the homeowner's home projects shared with this enquiry, in
+     * the same transaction. Behind `features.enquiry_project_share`; refused while it is off.
+     */
+    project_share: EnquiryProjectShareInput.optional(),
   })
   .strict();
 export type CreateConversation = z.infer<typeof CreateConversation>;
