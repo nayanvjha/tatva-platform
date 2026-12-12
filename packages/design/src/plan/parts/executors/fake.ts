@@ -1,4 +1,9 @@
-import type { GeometryExecutor, GeometryJobInput, GeometryResult } from '@tatva/contracts';
+import type {
+  GeometryCapabilities,
+  GeometryExecutor,
+  GeometryJobInput,
+  GeometryResult,
+} from '@tatva/contracts';
 
 /**
  * AHS-P02.1 `fake`: test only. Returns scripted results keyed by the SHA-256 (hex) of the program
@@ -15,11 +20,27 @@ export async function programHash(program: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function createFakeExecutor(script: ReadonlyMap<string, GeometryResult>): GeometryExecutor {
+/**
+ * `capabilities` (AHS-P09.4) lets a test stand for an executor that lacks an op, for example a
+ * fake with `{ sweep: false, loft: false, revolve: false }`. Absent: it declares everything.
+ */
+export function createFakeExecutor(
+  script: ReadonlyMap<string, GeometryResult>,
+  capabilities: Partial<GeometryCapabilities> = {},
+): GeometryExecutor {
   return {
     id: 'fake',
     version: FAKE_VERSION,
-    capabilities: { step: true, png: true, booleans: true, bevel: true },
+    capabilities: {
+      step: true,
+      png: true,
+      booleans: true,
+      bevel: true,
+      sweep: true,
+      loft: true,
+      revolve: true,
+      ...capabilities,
+    },
     async evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
       const none = { wall_ms: 0, cpu_ms: null, peak_rss_kb: null };
       if (signal?.aborted) {

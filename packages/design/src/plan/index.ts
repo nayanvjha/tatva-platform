@@ -114,6 +114,8 @@ export * from './parts/families/types';
 export * from './parts/preserve';
 export * from './parts/spec-hash';
 export * from './parts/compile';
+export * from './parts/profiles';
+export { PROFILE_SAMPLER, PROFILE_SAMPLER_PARTS } from './parts/__fixtures__/profile-sampler';
 export * from './parts/checks';
 export * from './parts/contacts';
 export * from './parts/assembly-checks';

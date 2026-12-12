@@ -2,6 +2,12 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P09.4, profile ops in a part spec; version bump at merge)
+
+- Additive, behind `features.part_model`; still `part-spec-1` (no `upgradePartSpec` step: every older spec parses and compiles unchanged). `PartOp` gains `sweep` `{ profile_id, path }` (2 to 64 points), `loft` `{ profile_ids, stations_mm }` (2 to 4 each) and `revolve` `{ profile_id, axis: 'z', segments: 16 | 32 | 64 }`. A profile is an id from the closed code-held library `profiles@1` (`PART_PROFILES`, `PART_PROFILE_IDS`), never coordinates; every shape is drawn from first principles with estimate sizes (no third-party profile library, D-AHS-12).
+- New rule PS-17 in the `PartSpec` refinement (`profileOpIssue`): the profile must be of the op's kind (`edge`, `section`, `turning`); a sweep path's legs run along x, y or z, are longer than twice the profile's reach, lie in one horizontal plane when there is more than one, never turn back and never close (`sweepLegs`); loft stations start at 0, rise and match the profiles. `partBoxMm` boxes the new ops exactly in whole mm (`partOpBoxMm`, `sweepLegBox`).
+- `GeometryCapabilities` gains required `sweep`, `loft` and `revolve` (TypeScript only, no route). Manifold declares all three (revolve native; sweep as mitred extrusions; loft as the hull of neighbouring convex sections); `ts-box` declares none. The compiler refuses an op the executor lacks with PS-16, or draws its box labelled "profile not shown" where the family allows it.
+
 ## Unreleased (12 December 2026, AHS-P03.5, piece exports: part GLB and STEP draft; version bump at merge)
 
 - Additive, behind `features.part_model`. `PlanExportKind` gains `part_glb` and `step_draft` (`PartExportKind`). New route `POST /plans/{id}/exports/part` with `CreatePartExport` `{ kind, version, object_id }` (strict); 201 a new `PlanExport`, 200 the active export of the same piece and version. Read and remove through the existing `GET` and `DELETE /plans/{id}/exports/{exportId}`.

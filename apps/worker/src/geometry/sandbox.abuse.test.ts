@@ -328,6 +328,130 @@ describe('T3: hostile programs, stopped by the parser (exit 2)', () => {
     ).toThrow(/from 2 to 64 points/);
   });
 
+  it('AHS-P09.4: refuses oversized or malformed profile ops', () => {
+    const p = table();
+    const prog = (op: unknown) =>
+      JSON.stringify({ ...p, parts: [{ name: 'p_t', material: 'm1', ops: [op] }] });
+    const square = [
+      [0, 0],
+      [20, 0],
+      [20, 20],
+      [0, 20],
+    ];
+    const ring = (n: number) =>
+      Array.from({ length: n }, (_, i) => [
+        Math.round(1000 * Math.cos((2 * Math.PI * i) / n)),
+        Math.round(1000 * Math.sin((2 * Math.PI * i) / n)),
+      ]);
+    const line = (n: number) => Array.from({ length: n }, (_, i) => [i * 100, 0, 0]);
+    const frames = (n: number) =>
+      Array.from({ length: n }, () => ({ u: [0, -1, 0], v: [0, 0, 1] }));
+    const sweep = (o: Record<string, unknown> = {}) => ({
+      op: 'sweep',
+      profile: square,
+      path: line(2),
+      frames: frames(1),
+      ...o,
+    });
+    const revolve = (o: Record<string, unknown> = {}) => ({
+      op: 'revolve',
+      min: [0, -40, 0],
+      max: [40, 0, 20],
+      profile: square,
+      segs: 32,
+      ...o,
+    });
+    const loft = (sections: unknown) => ({ op: 'loft', sections });
+    const sec = (z: number, pts: unknown = ring(8)) => ({ z, pts });
+    expect(() => parseProgram(prog(sweep()))).not.toThrow();
+    expect(() => parseProgram(prog(revolve()))).not.toThrow();
+    expect(() => parseProgram(prog(loft([sec(0), sec(100)])))).not.toThrow();
+    // Caps: 65 path points, 65 profile points, 5 sections, segment counts outside 16, 32, 64.
+    expect(() => parseProgram(prog(sweep({ path: line(65), frames: frames(64) })))).toThrow(
+      /from 2 to 64 points/,
+    );
+    expect(() => parseProgram(prog(sweep({ profile: ring(65) })))).toThrow(/from 3 to 64 points/);
+    expect(() => parseProgram(prog(loft([0, 1, 2, 3, 4].map((i) => sec(i * 10)))))).toThrow(
+      /from 2 to 4 sections/,
+    );
+    for (const segs of [8, 48, 128, 256])
+      expect(() => parseProgram(prog(revolve({ segs })))).toThrow(/segs/);
+    // Shapes the runner cannot build exactly.
+    expect(() =>
+      parseProgram(
+        prog(
+          sweep({
+            path: [
+              [0, 0, 0],
+              [100, 100, 0],
+            ],
+          }),
+        ),
+      ),
+    ).toThrow(/legs along x, y or z/);
+    expect(() =>
+      parseProgram(
+        prog(
+          sweep({
+            path: [
+              [0, 0, 0],
+              [40, 0, 0],
+            ],
+          }),
+        ),
+      ),
+    ).toThrow(/twice the profile reach/);
+    expect(() => parseProgram(prog(sweep({ frames: [{ u: [1, 0, 0], v: [0, 0, 1] }] })))).toThrow(
+      /square to each other/,
+    );
+    expect(() => parseProgram(prog(sweep({ frames: [{ u: [0, -2, 0], v: [0, 0, 1] }] })))).toThrow(
+      /unit vector/,
+    );
+    expect(() => parseProgram(prog(sweep({ frames: frames(2) })))).toThrow(/one frame per leg/);
+    expect(() =>
+      parseProgram(
+        prog(
+          sweep({
+            path: [
+              [0, 0, 0],
+              [100, 0, 0],
+              [0, 0, 0],
+            ],
+            frames: frames(2),
+          }),
+        ),
+      ),
+    ).toThrow(/turns back/);
+    expect(() => parseProgram(prog(revolve({ max: [41, 0, 20] })))).toThrow(
+      /turning of the profile/,
+    );
+    expect(() =>
+      parseProgram(prog(revolve({ profile: square.map(([u, v]) => [u! - 30, v]) }))),
+    ).toThrow(/radii of 0 or more/);
+    const notch = [
+      [0, 0],
+      [40, 0],
+      [40, 40],
+      [20, 10],
+      [0, 40],
+    ];
+    expect(() => parseProgram(prog(loft([sec(0), sec(100, notch)])))).toThrow(/convex/);
+    expect(() => parseProgram(prog(loft([sec(100), sec(0)])))).toThrow(/heights must rise/);
+    expect(() =>
+      parseProgram(
+        prog(
+          sweep({
+            profile: [
+              [0, 0],
+              [10, 0],
+              [20, 0],
+            ],
+          }),
+        ),
+      ),
+    ).toThrow(/with an area/);
+  });
+
   it('refuses path-like and odd engine names', () => {
     for (const name of [
       '../etc',
@@ -429,6 +553,43 @@ describe('T3: engine limits on programs the parser accepts', () => {
     const r = await executor.evaluate(jobOf(cylinders(200)));
     expect(r).toMatchObject({ ok: false, exit_code: 3, error_code: 'LIMIT_EXCEEDED' });
   });
+
+  it('AHS-P09.4: the heaviest profile spec the compiler accepts is stopped or stays in its limits', async () => {
+    // Bead 12 along a 64-point stair, copied 64 times by an array: 4,032 mitred legs, the most
+    // the spec caps allow in one part. It must never run past the job's own limits.
+    const path: [number, number, number][] = [[0, 0, 0]];
+    for (let i = 0; i < 63; i++) {
+      const [x, y] = path.at(-1)!;
+      path.push(i % 2 === 0 ? [x + 25, y, 0] : [x, y + 25, 0]);
+    }
+    const { spec } = buildPartSpec('shelf_unit', {});
+    const part = {
+      ...spec.parts[0]!,
+      id: 'coil',
+      parent: null,
+      frame: { at: [0, 0, 0] as [number, number, number], rot_z_deg: 0 as const },
+      ops: [
+        { op: 'sweep' as const, profile_id: 'bead_12' as const, path },
+        { op: 'array' as const, n: 64, step: [0, 0, 13] as [number, number, number] },
+      ],
+    };
+    const heavy = { ...spec, parts: [part], envelope: [800, 787, 831] as [number, number, number] };
+    const c = compilePart({ kind: 'spec', spec: heavy }, 'manifold');
+    expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+    const r = await executor.evaluate(c.job!);
+    const why = `${r.error_code} exit=${r.exit_code} ${r.error_message} ${r.metrics.wall_ms} ms`;
+    if (r.ok) {
+      expect(r.inspection!.parts[0]!.faces, why).toBeLessThanOrEqual(
+        c.job!.limits.max_faces_per_part,
+      );
+    } else {
+      expect(['TIMED_OUT', 'LIMIT_EXCEEDED'], why).toContain(r.error_code);
+      expect(r.outputs, why).toEqual({});
+    }
+    expect(r.metrics.wall_ms, why).toBeLessThan(c.job!.limits.wall_ms + 1_000);
+    // eslint-disable-next-line no-console -- the measured value is recorded from the CI log
+    console.info(`AHS-P09.4 heaviest profile spec: ${why}`);
+  }, 30_000);
 
   it('wall clock: the heaviest accepted program is stopped and its group killed', async () => {
     const text = heaviestTubes();

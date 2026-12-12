@@ -35,6 +35,7 @@ export * from './admin-ops';
 export * from './home';
 export * from './design';
 export * from './plan';
+export * from './part-profiles';
 export * from './home-projects';
 export * from './project-spine';
 export * from './image-engine';

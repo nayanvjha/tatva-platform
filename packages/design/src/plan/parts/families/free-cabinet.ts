@@ -193,6 +193,8 @@ export const freeCabinetFamily: FamilyGenerator<FreeCabinetParams> = {
   contains: { shelf: 'error' },
   drives: DRIVES,
   // AHS-P04.6 (AS-04): a bottom and two sides make the carcass (the rails close the top).
+  // AHS-P09.4: a moulding on a carcass piece is decoration, so it may be drawn as its box.
+  profileFallback: 'bbox',
   requires: [
     { role: 'bottom', min: 1 },
     { role: 'side', min: 2 },

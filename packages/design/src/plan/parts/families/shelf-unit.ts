@@ -348,6 +348,8 @@ function family(
     parts: makeParts(shelvesOf),
     contains: { shelf: 'error', front: 'error' },
     drives,
+    // AHS-P09.4: a moulding on a carcass piece is decoration, so it may be drawn as its box.
+    profileFallback: 'bbox',
     // AHS-P04.6 (AS-04): a bottom, two sides and a top make the carcass.
     requires: [
       { role: 'bottom', min: 1 },

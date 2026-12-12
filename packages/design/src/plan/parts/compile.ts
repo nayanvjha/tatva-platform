@@ -1,5 +1,6 @@
 import type {
   ExecutorLimits,
+  GeometryCapabilities,
   GeometryJobInput,
   PartCheckFinding,
   PartFamily,
@@ -12,6 +13,7 @@ import {
   PartSpec,
   PartSpecParams,
   PlanCabinetRun,
+  PROFILE_OP_KINDS,
   partBoxMm,
   partSpecUnionMm,
 } from '@tatva/contracts';
@@ -23,7 +25,8 @@ import { emitTsBox } from './backends/ts-box';
 import { moduleSolidParts } from './cabinet';
 import { cabinetRunGeometry, type CounterCutoutTemplate } from './cabinet-geometry';
 import { wardrobeRunGeometry } from './wardrobe-geometry';
-import { buildPartSpec } from './commands';
+import { buildPartSpec, generatorFor } from './commands';
+import { MANIFOLD_CAPABILITIES } from './executors/manifold-version';
 import { PartSpecError, finding } from './errors';
 import { partDisplayName } from './name-map';
 
@@ -64,7 +67,17 @@ export type CompileInput =
 export interface CompileOptions {
   limits?: ExecutorLimits;
   want?: { png: boolean; step: boolean };
+  /**
+   * AHS-P09.4: the profile ops the executor builds. Absent: the back end's own executor
+   * (`MANIFOLD_CAPABILITIES` for `manifold`; none for `ts-box`, which draws boxes only).
+   */
+  capabilities?: Pick<GeometryCapabilities, 'sweep' | 'loft' | 'revolve'>;
 }
+
+const TS_BOX_PROFILE_OPS = { sweep: false, loft: false, revolve: false } as const;
+
+/** The words a part's name carries when a profile op is drawn as its box (AHS-P09.4). */
+export const PROFILE_NOT_SHOWN = 'profile not shown';
 
 export interface CompileResult {
   job: GeometryJobInput | null;
@@ -87,6 +100,7 @@ const ruleOf = (m: string) => /^(PS-\d\d)/.exec(m)?.[1] ?? 'PS-01';
 function partsOf(input: CompileInput): {
   parts: PartSpecPart[] | null;
   findings: PartCheckFinding[];
+  family?: PartFamily;
 } {
   switch (input.kind) {
     case 'family': {
@@ -98,7 +112,7 @@ function partsOf(input: CompileInput): {
         };
       try {
         const { spec, warnings } = buildPartSpec(input.family, params.data);
-        return { parts: spec.parts, findings: warnings };
+        return { parts: spec.parts, findings: warnings, family: input.family };
       } catch (e) {
         if (e instanceof PartSpecError)
           return {
@@ -115,7 +129,7 @@ function partsOf(input: CompileInput): {
           parts: null,
           findings: parsed.error.issues.map((i) => finding(ruleOf(i.message), i.message)),
         };
-      return { parts: parsed.data.parts, findings: [] };
+      return { parts: parsed.data.parts, findings: [], family: parsed.data.family };
     }
     case 'cabinet':
     case 'cabinet_run':
@@ -230,6 +244,43 @@ function checkParts(
   return f;
 }
 
+/**
+ * AHS-P09.4 (PS-16): each profile op the executor lacks. Refused (an error, nothing built) unless
+ * the family marks its profiles decorative (`FamilyGenerator.profileFallback`), when the op is
+ * drawn as its box and the part's name says "profile not shown" (a warning).
+ */
+function profileGate(
+  parts: readonly PartSpecPart[],
+  caps: Pick<GeometryCapabilities, 'sweep' | 'loft' | 'revolve'>,
+  family: PartFamily | undefined,
+): { findings: PartCheckFinding[]; boxOnly: Set<string>; notShown: Set<string> } {
+  const findings: PartCheckFinding[] = [];
+  const boxOnly = new Set<string>();
+  const notShown = new Set<string>();
+  const fallback = family ? generatorFor(family).profileFallback === 'bbox' : false;
+  for (const p of parts)
+    for (const op of p.ops) {
+      const kind = PROFILE_OP_KINDS.find((k) => k === op.op);
+      if (!kind || caps[kind]) continue;
+      if (fallback) {
+        boxOnly.add(kind);
+        notShown.add(p.id);
+        findings.push(
+          finding(
+            'PS-16',
+            `the executor does not support ${kind}; ${p.id} is drawn as its box (${PROFILE_NOT_SHOWN})`,
+            'warning',
+            p.id,
+          ),
+        );
+      } else
+        findings.push(
+          finding('PS-16', `the executor does not support ${kind} (${p.id})`, 'error', p.id),
+        );
+    }
+  return { findings, boxOnly, notShown };
+}
+
 export function compilePart(
   input: CompileInput,
   backEnd: CompileBackEnd,
@@ -237,10 +288,14 @@ export function compilePart(
 ): CompileResult {
   if (typeof input !== 'object' || input === null || !('kind' in input))
     throw new TypeError('compilePart needs a family, a part spec or a cabinet module');
-  const { parts, findings } = partsOf(input);
+  const { parts, findings, family } = partsOf(input);
   if (!parts || errorsIn(findings)) return { job: null, findings };
   const colours = new Map<string, string>();
   findings.push(...checkParts(parts, colours));
+  const caps =
+    opts.capabilities ?? (backEnd === 'manifold' ? MANIFOLD_CAPABILITIES : TS_BOX_PROFILE_OPS);
+  const gate = profileGate(parts, caps, family);
+  findings.push(...gate.findings);
   if (errorsIn(findings)) return { job: null, findings };
 
   const order = parts.map((p) => p.id);
@@ -249,11 +304,13 @@ export function compilePart(
   for (const p of parts) {
     const b = partBoxMm(p)!;
     expected[p.id] = [b.min, b.max];
-    names[p.id] = partDisplayName(p.id);
+    names[p.id] = gate.notShown.has(p.id)
+      ? `${partDisplayName(p.id)} (${PROFILE_NOT_SHOWN})`
+      : partDisplayName(p.id);
   }
   const program =
     backEnd === 'manifold'
-      ? emitManifold(parts, (p) => colours.get(p.id)!, findings)
+      ? emitManifold(parts, (p) => colours.get(p.id)!, findings, gate.boxOnly)
       : emitTsBox(expected, order);
   const job = GeometryJobInputSchema.parse({
     program,
