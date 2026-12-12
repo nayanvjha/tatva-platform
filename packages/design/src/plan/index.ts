@@ -128,5 +128,6 @@ export * from './parts/glb-guard';
 export * from './parts/assembly-merge';
 export * from './parts/winding';
 export * from './parts/part-export';
+export * from './parts/reference/harness';
 export * from './parts/backends/manifold';
 export * from './parts/backends/ts-box';

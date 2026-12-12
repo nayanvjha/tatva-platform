@@ -107,6 +107,20 @@ jobs:
       - name: S3 stand-in for the file tests (SeaweedFS; same test-only identities as local)
         run: bash scripts/ci-s3-standin.sh
       - run: pnpm turbo run test --concurrency=2 --filter='!@tatva/api'
+      # AHS-P10.1: the geometry benchmark (doc 20 G-01 to G-12, doc 19 RT-1 to RT-10) on Manifold.
+      # It also runs inside the worker tests above; this explicit run writes the dated report even
+      # when turbo replays the tests from its cache. No secrets; thresholds are proposals (D-AHS-10).
+      - name: Geometry benchmark report (AHS-P10.1, Manifold)
+        env:
+          GEOMETRY_BENCH_OUT: ${{ runner.temp }}/geometry-v1.json
+        run: pnpm --filter @tatva/worker exec vitest run src/geometry/bench
+      - name: Upload the geometry benchmark report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: geometry-bench-report
+          path: ${{ runner.temp }}/geometry-v1.*
+          if-no-files-found: ignore
 
   api-test:
     name: API tests (shard ${{ matrix.shard }} of 6)

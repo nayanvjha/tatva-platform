@@ -1,0 +1,2850 @@
+{
+  "set": "geometry-v1",
+  "label": "AHS-P10.1 geometry benchmark: doc 20 layer 2 and doc 19 round trips on the executor of record",
+  "run_date": "2026-12-12",
+  "runtime_note": "GLB hashes and executor times are machine-specific: G-10 is checked run to run on the machine that ran it; times are for trend only, never a gate.",
+  "platform": "darwin arm64, Node v22.22.0",
+  "executor": {
+    "id": "manifold",
+    "version": "manifold-3d@4.0.0+wasm.9d749c9e04e6+runner.1",
+    "package": "manifold-3d 4.0.0"
+  },
+  "compiler": "parts-compiler@1",
+  "sculta_arm": "not run: D-AHS-02 recorded Manifold, not Sculta",
+  "thresholds_status": "proposed, not adopted (D-AHS-10 open)",
+  "thresholds": {
+    "g03_bbox_mm": 0.01,
+    "g04_envelope_mm": 0.01,
+    "g04_scale": 0.000001,
+    "g05_volume_rel": 1e-9,
+    "g06_intersection_mm3": 1,
+    "g07_contact_gap_mm": 0.5,
+    "g09_faces": 20000,
+    "g11_volume_rel": 0.00001,
+    "rt_fine_mm": 0.0001,
+    "rt_placed_mm": 0.001,
+    "rt9_area_rel": 0.0001
+  },
+  "not_here": {
+    "G-12 refusals": "packages/design/src/plan/parts/negative.test.ts (8 refusals, no job)",
+    "RT-9 per module": "apps/worker/src/geometry/executor/manifold.test.ts (every module and wardrobe inside)",
+    "RT-6 and RT-7 at 100 compiles": "packages/design/src/plan/parts/compile.test.ts"
+  },
+  "summary": {
+    "fixtures": 24,
+    "rows": 408,
+    "pass": 370,
+    "fail": 0,
+    "not_applicable": 38
+  },
+  "controls": [
+    {
+      "id": "mirror x desk_1400x700_left_return",
+      "expect": "RT-2/RT-4 placed truths fail on the chiral parts",
+      "observed": "4 chiral misses, 8 in all",
+      "caught": true
+    },
+    {
+      "id": "mirror y desk_1400x700_left_return",
+      "expect": "RT-2/RT-4 placed truths fail on the chiral parts",
+      "observed": "4 chiral misses, 10 in all",
+      "caught": true
+    },
+    {
+      "id": "mirror x desk_right_pedestal_rot270_elev450",
+      "expect": "RT-2/RT-4 placed truths fail on the chiral parts",
+      "observed": "10 chiral misses, 14 in all",
+      "caught": true
+    },
+    {
+      "id": "mirror y desk_right_pedestal_rot270_elev450",
+      "expect": "RT-2/RT-4 placed truths fail on the chiral parts",
+      "observed": "8 chiral misses, 8 in all",
+      "caught": true
+    },
+    {
+      "id": "offset +1 mm table_1200x600x750",
+      "expect": "G-03 fails",
+      "observed": "worst face 1 mm against 0.01 mm",
+      "caught": true
+    },
+    {
+      "id": "floating leg and sunk block",
+      "expect": "G-06 and G-08 fail",
+      "observed": "failed G-06, G-08",
+      "caught": true
+    }
+  ],
+  "fixtures": [
+    {
+      "set": "doc11",
+      "id": "a_box_1234x679x42",
+      "executor_wall_ms": 179.77041599999995,
+      "glb_sha256": "8764c719a8087f6772bb20ca8801a9db9cf209968abf33dcce000e0cd2eb8ff8",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; size rounded to integer mm from doc 11 (1234.5 x 678.9 x 42.1)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "8764c719a8087f67",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000324249267578125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "b_box_minus_cyl_32",
+      "executor_wall_ms": 189.70233299999995,
+      "glb_sha256": "fcdac523c46653ebb54bfdd1db6be6ea5fab818b01264cbc3694d2d7be7c9464",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.330244646379716e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: against the 32-gon reference (bench.py ngon_area)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 144,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "fcdac523c46653eb",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000014901161193847656,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "b_box_minus_cyl_128",
+      "executor_wall_ms": 195.9943330000001,
+      "glb_sha256": "9bfe7e1f1519b1b07d83d6ef9fe69ddbc78729b60ef2d6fad104012492d5a73a",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: against the 128-gon reference (bench.py ngon_area)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 528,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "9bfe7e1f1519b1b0",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000014901161193847656,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "c_table_1200x600x750",
+      "executor_wall_ms": 182.24966700000027,
+      "glb_sha256": "d1a4a6ef0163b57e3898b7a3545efcec9513a8dfa8cd09a4e900362210b1c23d",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "d1a4a6ef0163b57e",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "d_cabinet_3_drawers",
+      "executor_wall_ms": 188.0124579999997,
+      "glb_sha256": "d85ca522789c16f0f565cecb4ea7aa8fae26085f938fabc87a8a4fa9f0ef4fe4",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "4 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; fronts proud of the carcass by 18 mm (RT-5 shape)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 28,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "d85ca522789c16f0",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.00002384185791015625,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "e_wall_openings",
+      "executor_wall_ms": 187.00012499999957,
+      "glb_sha256": "a436493b8430943b8215bffc1747d7ce41d1d885c6546b49a5fde83071bc484a",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; cutters overshoot the faces"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 48,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "a436493b8430943b",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "e_wall_openings_flush",
+      "executor_wall_ms": 187.50308399999994,
+      "glb_sha256": "414fbfe7d81d4618225720b7da1102863161476c1341261dd7985a2dd51cbfbc",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; cutters exactly flush with the faces and the floor (coplanar cuts)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 48,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "414fbfe7d81d4618",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "doc11",
+      "id": "f_repeat_100_cuts",
+      "executor_wall_ms": 349.0049590000003,
+      "glb_sha256": "9390d69f1b3a68a201a7bf91d27229bd22d978b627c898f71da2c1b465f5e819",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 2.1449275505443844e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: against the 32-gon reference (bench.py ngon_area)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 13212,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "9390d69f1b3a68a2",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 7.748603820800781e-7,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "engine program, not compiled"
+        }
+      ]
+    },
+    {
+      "set": "chiral",
+      "id": "rt1_box_1234x679x42",
+      "executor_wall_ms": 181.02816699999948,
+      "glb_sha256": "8a88ec7e8a9ae72dec087dd0be08f7c06417791cd7ef67c6c8fa18c92ae0cfd2",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; truth from the spec boxes"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "8a88ec7e8a9ae72d",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000324249267578125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-7",
+          "value": "af104a414022dd3f",
+          "threshold": "identical program bytes (and G-10 GLB)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "1 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 1,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-1",
+          "value": 0.000026225624083053845,
+          "threshold": "0.0001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-1 at 2.5 m",
+          "value": 0.00011920975339307915,
+          "threshold": "recorded only",
+          "verdict": "n/a",
+          "note": "float32 metres: half a step at 2.5 m is about 0.00012 mm"
+        }
+      ]
+    },
+    {
+      "set": "chiral",
+      "id": "rt2_chiral_desk_left_return",
+      "executor_wall_ms": 182.74337500000001,
+      "glb_sha256": "dfe52445d358737cdfa4a7180108d099337e33cfd6932607701207e08674e34f",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; truth from the spec boxes"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "dfe52445d358737c",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.00005245208740234375,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-7",
+          "value": "77098a13a9a6b750",
+          "threshold": "identical program bytes (and G-10 GLB)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "5 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 5,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-2",
+          "value": 0.000026225972760585137,
+          "threshold": "part centres within 0.001 mm; return on its side",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3",
+          "value": 0.000026226017780572874,
+          "threshold": "part centres within 0.001 mm; return on its side",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0.000011922599696845282,
+          "threshold": "furnitureFootprint within 0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-4",
+          "value": 0.000026227296984870918,
+          "threshold": "part centres within 0.001 mm; return on its side; bottom at 450",
+          "verdict": "pass"
+        }
+      ]
+    },
+    {
+      "set": "chiral",
+      "id": "rt5_drawer_front_proud_18",
+      "executor_wall_ms": 181.52016699999967,
+      "glb_sha256": "156f5588ccf33fa09468f186b41ed4a629b839da71fe4a9983374fbeb2d37700",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "4 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; truth from the spec boxes"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "156f5588ccf33fa0",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000286102294921875,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-7",
+          "value": "6c4391402de78027",
+          "threshold": "identical program bytes (and G-10 GLB)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "4 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 4,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-5",
+          "value": 597.9999899864195,
+          "threshold": "envelope depth 598 within 0.001 mm, merge scale 1",
+          "verdict": "pass"
+        }
+      ]
+    },
+    {
+      "set": "chiral",
+      "id": "desk_at_1_left_return_right_pedestal",
+      "executor_wall_ms": 191.5184589999999,
+      "glb_sha256": "92c51c49e60f527e83ba376e89bf3f0d98cbf9b336f94a6bfd3c27cc1a903c0a",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "10 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.6319048941512505e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; truth from the spec boxes"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 28,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "92c51c49e60f527e",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000514984130859375,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-7",
+          "value": "652802193345121e",
+          "threshold": "identical program bytes (and G-10 GLB)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "10 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 10,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-2",
+          "value": 0.000027179788958164863,
+          "threshold": "part centres within 0.001 mm; return on its side",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3",
+          "value": 0.00002717899133131141,
+          "threshold": "part centres within 0.001 mm; return on its side",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0.000011922599696845282,
+          "threshold": "furnitureFootprint within 0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-4",
+          "value": 0.000027180225515621714,
+          "threshold": "part centres within 0.001 mm; return on its side; bottom at 450",
+          "verdict": "pass"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "base_600",
+      "executor_wall_ms": 181.45491700000002,
+      "glb_sha256": "2d06fae46d24c050bbc8d0904b9753456b83812d638af558a8a5500d187197d9",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "9 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "2d06fae46d24c050",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000286102294921875,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-9",
+          "value": 0,
+          "threshold": "relative 1e-4 (0.01 per cent)",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 180)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "9 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 9,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "61 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "chair_460x420x450",
+      "executor_wall_ms": 183.79475000000002,
+      "glb_sha256": "c78a1446da4b633ceb4ce589eec65650d8903daed5f28d745e681645ab5a83a5",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "8 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "c78a1446da4b633c",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.00002384185791015625,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 180)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "8 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 8,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "60 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "coffee_table_1",
+      "executor_wall_ms": 182.45379200000025,
+      "glb_sha256": "3bdf382d419c3e73ae965d2bdb1b83f2d06e2b11f0cdf928a1497e85a10a654b",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "3bdf382d419c3e73",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 0)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "5 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 5,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "57 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "desk_1400x700_left_return",
+      "executor_wall_ms": 184.0662910000001,
+      "glb_sha256": "892f48f60efa6260418c9600c3e0360d237b1397e7aea5a91cf8e2bf3871f7df",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 2.5460319500141226e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "892f48f60efa6260",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000030517578125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-2 (rotation 0)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "5 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 5,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "57 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "desk_right_pedestal_rot270_elev450",
+      "executor_wall_ms": 188.91429199999948,
+      "glb_sha256": "1a2fb4c205ffa3f958b723efb3225aa057d5527cb451a2ae2ba6e19de3b42eb8",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "8 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 28,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "1a2fb4c205ffa3f9",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-4 (rotation 270)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "8 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 8,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "60 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "shelf_900x300x1800",
+      "executor_wall_ms": 183.06920900000023,
+      "glb_sha256": "870c6066592c701b951a778489667577f3b4bca25b9791539c98c55c1198654e",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "10 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "870c6066592c701b",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.00005435943603515625,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 90)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "10 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 10,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "62 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "storage_900x450x1200_drawers_3",
+      "executor_wall_ms": 189.972749999999,
+      "glb_sha256": "8682e8943c0f51b9a2b66e3b133894b73b24bd31f60449d13b9ec6bbd245e11c",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "12 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 28,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "8682e8943c0f51b9",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 270)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "12 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 12,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "64 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "table_1200x600x750",
+      "executor_wall_ms": 183.10399999999936,
+      "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "83f632534b642ef7",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no placement in the fixture"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "table_rot90",
+      "executor_wall_ms": 183.38758400000006,
+      "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "5 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "83f632534b642ef7",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.0000476837158203125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths (rotation 90)",
+          "value": 0,
+          "threshold": "every placed part box within 0.001 mm of the hand truth",
+          "verdict": "pass"
+        },
+        {
+          "check": "RT-3 footprint",
+          "value": 0,
+          "threshold": "0.001 mm",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 / RT-10",
+          "value": 0,
+          "threshold": "0 bad part nodes; volume within 0.00001 (float32)",
+          "verdict": "pass",
+          "note": "5 merged part nodes"
+        },
+        {
+          "check": "RT-6",
+          "value": 5,
+          "threshold": "names round trip",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-11 whole plan",
+          "value": 0,
+          "threshold": "0 inconsistent closed nodes (planToGlb walls included)",
+          "verdict": "pass",
+          "note": "57 closed nodes"
+        }
+      ]
+    },
+    {
+      "set": "reference",
+      "id": "wardrobe_2400_3_sections",
+      "executor_wall_ms": 184.40041700000074,
+      "glb_sha256": "130f1a7d9af0af18b62c3f952b4534d04eb080655921ee53d069192163b02e21",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "32 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 0,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "planar; hand truth (AHS-P04.7)"
+        },
+        {
+          "check": "G-06",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-07",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-08",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures"
+        },
+        {
+          "check": "G-09",
+          "value": 12,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "130f1a7d9af0af18",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000095367431640625,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        },
+        {
+          "check": "placed truths",
+          "value": null,
+          "threshold": "n/a",
+          "verdict": "n/a",
+          "note": "a wardrobe run is placed by its wall (AHS-P04.7 gap)"
+        }
+      ]
+    },
+    {
+      "set": "profile",
+      "id": "sweep_ogee_30_u_path",
+      "executor_wall_ms": 200.40066699999988,
+      "glb_sha256": "ecf0b9d23d64f06b4cfd36d08f2302a4e525b3b67be2735807f27283350e795c",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 1.1368683772161603e-13,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 1.1368683772161603e-13,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 2.220446049250313e-16,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.311649025634648e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: the exact volume of the mitred sweep or n-gon turning (profileVolumeMm3)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 92,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "ecf0b9d23d64f06b",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000026226043701171875,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        }
+      ]
+    },
+    {
+      "set": "profile",
+      "id": "revolve_leg_turned_700_32",
+      "executor_wall_ms": 187.92645900000025,
+      "glb_sha256": "05016af2845dd06d54c15255ffdf7f5c4c87f41b1f8d942b0e983078fb61cc24",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.2119890918044415e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: the exact volume of the mitred sweep or n-gon turning (profileVolumeMm3)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 640,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "05016af2845dd06d",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000011920928955078125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        }
+      ]
+    }
+  ]
+}

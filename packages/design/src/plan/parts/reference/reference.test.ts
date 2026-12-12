@@ -24,7 +24,7 @@ import { createTsBoxExecutor } from '../executors';
 import { freeCabinetFamily, freeCabinetRun, freeCabinetSize } from '../families/free-cabinet';
 import { specHash } from '../spec-hash';
 import { wardrobeRunGeometry } from '../wardrobe-geometry';
-import { worldMeshNodes } from '../winding';
+import { mirrorPartSpec, placedBoxMisses, placedPartBoxesMm, referencePiece } from './harness';
 
 /**
  * AHS-P04.7: the reference furniture set (doc 21 section 11). Each JSON file in this folder is one
@@ -197,33 +197,10 @@ const edgeLen = (p: CabinetPart) =>
 
 const LEVEL = planWithTable().levels[0]!.id;
 
-const pieceOf = (spec: PartSpec, at: NonNullable<Fixture['placement']>): PlanFurniture => ({
-  id: 'ref_piece',
-  level_id: LEVEL,
-  item: { kind: 'generic', ref: 'desk', variant_ref: null, label: 'ref_piece' },
-  category: 'desk',
-  x_mm: at.x_mm,
-  y_mm: at.y_mm,
-  rotation_deg: at.rotation_deg,
-  size: {
-    width_mm: spec.envelope[0],
-    depth_mm: spec.envelope[1],
-    height_mm: spec.envelope[2],
-    source: 'generic_standard',
-    note: null,
-  },
-  elevation_mm: at.elevation_mm,
-  front_access: 'none',
-  floor_layer: false,
-  layer_id: null,
-  locked: false,
-  part_spec: spec,
-});
+const pieceOf = (spec: PartSpec, at: NonNullable<Fixture['placement']>): PlanFurniture =>
+  referencePiece(spec, at, LEVEL);
 
-/**
- * Every part's box in plan mm (x east, y down the sheet, z up), measured on the merged plan GLB:
- * glTF (x, y, z) metres is plan (x, z, y) mm (doc 19 section 4, G_T).
- */
+/** Every part's box in plan mm, measured on the merged plan GLB (ts-box executor). */
 async function placedBoxes(
   spec: PartSpec,
   at: NonNullable<Fixture['placement']>,
@@ -237,66 +214,11 @@ async function placedBoxes(
   const scene = PlanScene.parse({ ...base, furniture: [{ ...f, level_id: base.levels[0]!.id }] });
   const assembly = { spec_hash: await specHash(spec), bytes: r.outputs.glb, reason: null };
   const { glb } = planToGlb(scene, new Map(), new Map([[f.id, assembly]]));
-  const out = new Map<string, Bbox>();
-  for (const n of worldMeshNodes(glb)) {
-    const id = n.extras.tatva_part;
-    if (typeof id !== 'string') continue;
-    const lo: Vec3 = [Infinity, Infinity, Infinity];
-    const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
-    for (const t of n.tris)
-      for (const v of t.v) {
-        const p = [v[0] * 1000, v[2] * 1000, v[1] * 1000];
-        for (let a = 0; a < 3; a++) {
-          lo[a] = Math.min(lo[a]!, p[a]!);
-          hi[a] = Math.max(hi[a]!, p[a]!);
-        }
-      }
-    out.set(id, [lo, hi]);
-  }
-  return out;
+  return placedPartBoxesMm(glb);
 }
 
-/** The placed truths that a measured map misses by more than `tol` mm, as readable lines. */
-function placedMisses(
-  truth: NonNullable<Fixture['truths']['placed']>['parts'],
-  got: Map<string, Bbox>,
-  tol = 0.001,
-): string[] {
-  const out: string[] = [];
-  for (const t of truth) {
-    const g = got.get(t.id);
-    if (!g) {
-      out.push(`${t.id}: missing`);
-      continue;
-    }
-    for (let c = 0; c < 2; c++)
-      for (let a = 0; a < 3; a++)
-        if (Math.abs(g[c]![a]! - t.bbox_mm[c]![a]!) > tol)
-          out.push(`${t.id}: ${c ? 'max' : 'min'}[${a}] ${g[c]![a]} vs ${t.bbox_mm[c]![a]}`);
-  }
-  return out;
-}
-
-/** A spec mirrored in frame L along x or y (the reflection a dropped sign would cause). */
-function mirrored(spec: PartSpec, axis: 0 | 1): PartSpec {
-  const E = spec.envelope[axis];
-  const parts = spec.parts.map((p): PartSpecPart => {
-    const [, hi] = boxOf(p);
-    const at = [...p.frame.at] as Vec3;
-    at[axis] = E - hi[axis];
-    const size = (p.ops[0] as { size: Vec3 }).size;
-    const ops = p.ops.map((o) =>
-      o.op === 'cut_box'
-        ? {
-            ...o,
-            at: o.at.map((v, a) => (a === axis ? size[axis] - v - o.size[axis] : v)) as Vec3,
-          }
-        : o,
-    );
-    return { ...p, frame: { ...p.frame, at }, ops };
-  });
-  return { ...spec, parts };
-}
+const placedMisses = placedBoxMisses;
+const mirrored = mirrorPartSpec;
 
 // ---- tests -------------------------------------------------------------------------------------
 

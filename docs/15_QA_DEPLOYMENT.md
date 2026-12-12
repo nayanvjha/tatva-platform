@@ -70,6 +70,7 @@ Rows are the brief's modules; columns are the layers in `TEST_STRATEGY.md`. "U" 
 | Web vitals | `e2e/web-vitals.spec.ts` extended to home and collection pages | CI |
 | Load | `infra/load` scenarios for collection lists and canvas saves | before G-28 |
 | AI eval | `scripts/ai-eval.mjs` (fake in CI; staging runs scripted and capped) | CI and staging |
+| Geometry benchmark (AHS-P10.1): doc 20 G-01 to G-12 and doc 19 RT-1 to RT-10 on Manifold, three fixture sets, thresholds proposed (D-AHS-10) | `apps/worker/src/geometry/bench/geometry-bench.test.ts`; report `pnpm --filter @tatva/worker bench:geometry` (`packages/design/benchmark/reports/geometry-v1.*`); CI uploads `geometry-bench-report` | CI |
 | Restore drill | `docs/deploy.md` Q5 drill, recorded | before G-28 |
 
 ## 6. The journey test

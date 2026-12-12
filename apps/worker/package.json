@@ -13,7 +13,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench:geometry": "GEOMETRY_BENCH_OUT=../../packages/design/benchmark/reports/geometry-v1.json vitest run src/geometry/bench && prettier --write ../../packages/design/benchmark/reports/geometry-v1.*"
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1146.0",
