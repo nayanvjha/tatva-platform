@@ -1,0 +1,214 @@
+{
+  "id": "desk_right_pedestal_rot270_elev450",
+  "family": "desk",
+  "family_version": "desk@1",
+  "params": { "pedestal": "right", "drawers": 2 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 270, "elevation_mm": 450 },
+  "chiral": {
+    "feature": "the drawer pedestal on the right (high x)",
+    "parts": ["pedestal_side", "drawer_1", "drawer_1_box", "drawer_2", "drawer_2_box"]
+  },
+  "basis": {
+    "independent": [],
+    "rule": [
+      "desk@1 header and deskDrawerBands (doc 21 section 3.2 as built by AHS-P04.1): pedestal inner width between the end panel and the pedestal panel; drawer pitch floor((H - T - 100) / n), drawers numbered from the top; each front is inset 3 mm (shutter gap) and stands flush with the desk front; each tray sits behind its front, one gap back",
+      "doc 21 section 6 and doc 22 Q-SLIDE@1: drawer runner (tray depth) floor((D - 50) / 50) x 50",
+      "doc 19 section 4 placement rule; RT-4 (rotation 270, elevation 450)"
+    ],
+    "code_only_inputs": [
+      "defaults overall_width 1200, overall_depth 600, overall_height 740, top_thickness 25, board_thickness 18",
+      "DESK_FIGURES.pedestal_inner_mm 400 and drawer_zone_bottom_mm 100 (Tatva estimates)",
+      "CABINET_FIGURES.shutter_gap_mm 3; DRAWER_WALL_MM 12 and DRAWER_TOP_CLEAR_MM 20 (storage@1 estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "top",
+        "bbox_mm": [
+          [0, 0, 715],
+          [1200, 600, 740]
+        ]
+      },
+      {
+        "id": "side_l",
+        "bbox_mm": [
+          [0, 0, 0],
+          [18, 600, 715]
+        ]
+      },
+      {
+        "id": "side_r",
+        "bbox_mm": [
+          [1182, 0, 0],
+          [1200, 600, 715]
+        ]
+      },
+      {
+        "id": "pedestal_side",
+        "bbox_mm": [
+          [764, 0, 0],
+          [782, 600, 715]
+        ]
+      },
+      {
+        "id": "drawer_1",
+        "bbox_mm": [
+          [785, 582, 408],
+          [1179, 600, 712]
+        ]
+      },
+      {
+        "id": "drawer_1_box",
+        "bbox_mm": [
+          [785, 29, 408],
+          [1179, 579, 692]
+        ]
+      },
+      {
+        "id": "drawer_2",
+        "bbox_mm": [
+          [785, 582, 101],
+          [1179, 600, 405]
+        ]
+      },
+      {
+        "id": "drawer_2_box",
+        "bbox_mm": [
+          [785, 29, 101],
+          [1179, 579, 385]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [1200, 600, 740]
+    ],
+    "volume_mm3": 62690256,
+    "panel_area_m2_by_board": { "18": 1.526552, "25": 0.72 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      { "parts": ["top"], "board_mm": 25, "length_mm": 1200, "width_mm": 600, "qty": 1 },
+      {
+        "parts": ["side_l", "side_r", "pedestal_side"],
+        "board_mm": 18,
+        "length_mm": 715,
+        "width_mm": 600,
+        "qty": 3
+      },
+      {
+        "parts": ["drawer_1", "drawer_2"],
+        "board_mm": 18,
+        "length_mm": 394,
+        "width_mm": 304,
+        "qty": 2
+      }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2200, 1400],
+        [2800, 2600]
+      ],
+      "parts": [
+        {
+          "id": "top",
+          "bbox_mm": [
+            [2200, 1400, 1165],
+            [2800, 2600, 1190]
+          ]
+        },
+        {
+          "id": "side_l",
+          "bbox_mm": [
+            [2200, 2582, 450],
+            [2800, 2600, 1165]
+          ]
+        },
+        {
+          "id": "side_r",
+          "bbox_mm": [
+            [2200, 1400, 450],
+            [2800, 1418, 1165]
+          ]
+        },
+        {
+          "id": "pedestal_side",
+          "bbox_mm": [
+            [2200, 1818, 450],
+            [2800, 1836, 1165]
+          ]
+        },
+        {
+          "id": "drawer_1",
+          "bbox_mm": [
+            [2782, 1421, 858],
+            [2800, 1815, 1162]
+          ]
+        },
+        {
+          "id": "drawer_1_box",
+          "bbox_mm": [
+            [2229, 1421, 858],
+            [2779, 1815, 1142]
+          ]
+        },
+        {
+          "id": "drawer_2",
+          "bbox_mm": [
+            [2782, 1421, 551],
+            [2800, 1815, 855]
+          ]
+        },
+        {
+          "id": "drawer_2_box",
+          "bbox_mm": [
+            [2229, 1421, 551],
+            [2779, 1815, 835]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "desk@1 declares no edge banding and no production formula computes one for family pieces",
+    "tray_panel_area": "the drawer trays (12 mm walls) are drawn as one solid each, not as cut panels; no code lists their walls, so their panel area is not a truth and they are left out of panel_area_m2_by_board and cut_list_rows"
+  },
+  "working": {
+    "parts": [
+      "W 1200, D 600, H 740, T 25, B 18 (defaults); pedestal right, 2 drawers, no return.",
+      "Checks: knee = 1200 - 2 x 18 - (400 + 18) = 746 >= 500 (no warning).",
+      "Uprights L = H - T = 715 tall. top x 0..1200, y 0..600, z 715..740. side_l x 0..18; side_r x 1182..1200.",
+      "Pedestal right: inner x0 = W - B - 400 = 782; pedestal_side stands at x0 - B = 764 .. 782.",
+      "Bands: top = H - T = 715; pitch = floor((715 - 100) / 2) = floor(307.5) = 307; drawer_1 band from 715 - 307 = 408, drawer_2 from 715 - 614 = 101.",
+      "Front: x x0 + 3 = 785 .. 785 + (400 - 6) = 1179; y D - B = 582 .. 600; height pitch - 3 = 304: drawer_1 z 408..712, drawer_2 z 101..405.",
+      "Tray: runner floor((600 - 50) / 50) x 50 = 550 deep; y from 582 - 3 - 550 = 29 to 579; height pitch - 3 - 20 = 284: drawer_1_box z 408..692, drawer_2_box z 101..385; x 785..1179."
+    ],
+    "envelope_mm": ["x 0..1200, y 0..600 (fronts end flush at 600), z 0..740."],
+    "volume_mm3": [
+      "top 1200 x 600 x 25 = 18,000,000",
+      "uprights 18 x 600 x 715 = 7,722,000; three = 23,166,000",
+      "fronts 394 x 18 x 304 = 2,155,968; two = 4,311,936",
+      "tray outer 394 x 550 x 284 = 61,542,800; inner cut inside the part (394 - 24) x (550 - 24) x (284 - 12) = 370 x 526 x 272 = 52,936,640 (the cutter overshoots the open top, so only 272 of its height is inside); tray = 8,606,160; two = 17,212,320",
+      "total 18,000,000 + 23,166,000 + 4,311,936 + 17,212,320 = 62,690,256 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "25 mm: top 1200 x 600 = 720,000 mm2 = 0.72 m2",
+      "18 mm: uprights 600 x 715 = 429,000 x 3 = 1,287,000; fronts 394 x 304 = 119,776 x 2 = 239,552; total 1,526,552 mm2 = 1.526552 m2",
+      "Trays left out (see not_a_truth)."
+    ],
+    "cut_list_rows": [
+      "top 25 mm 1200 x 600 x 1; uprights 18 mm 715 x 600 x 3; fronts 18 mm 394 x 304 x 2."
+    ],
+    "placed": [
+      "Envelope 1200 x 600, centre offset (600, 300). r = 270: cos 0, sin -1, so (u, v) -> (v, -u).",
+      "Plan x = (ly - 300) + 2500 = ly + 2200; plan y = -(lx - 600) + 2000 = 2600 - lx; z = lz + 450.",
+      "Footprint x 2200..2800, y 1400..2600.",
+      "top: x 2200..2800, y 1400..2600, z 1165..1190.",
+      "side_l (lx 0..18): y 2582..2600. side_r (lx 1182..1200): y 1400..1418. pedestal_side (lx 764..782): y 1818..1836. All x 2200..2800, z 450..1165.",
+      "drawer_1 (lx 785..1179, ly 582..600, lz 408..712): x 2782..2800, y 1421..1815, z 858..1162.",
+      "drawer_1_box (ly 29..579, lz 408..692): x 2229..2779, y 1421..1815, z 858..1142.",
+      "drawer_2 (lz 101..405): z 551..855; drawer_2_box (lz 101..385): z 551..835; x and y as drawer_1 and its box.",
+      "So the right pedestal lands north (low plan y) and the fronts face east. Mirrored in x the fronts would sit at y 2185..2579 and pedestal_side at y 2164..2182, and fail."
+    ]
+  }
+}

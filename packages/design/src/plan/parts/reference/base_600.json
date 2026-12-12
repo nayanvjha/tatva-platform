@@ -1,0 +1,235 @@
+{
+  "id": "base_600",
+  "family": "free_cabinet",
+  "family_version": "free_cabinet@1",
+  "params": { "overall_width": 600 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 180, "elevation_mm": 0 },
+  "basis": {
+    "independent": [
+      "doc 22 section 8a: a 600 mm base module, 18 mm carcass, 720 high, 560 deep; carcass area 1.5396 m2, back 0.4320 m2, shutter 0.4259 m2, carcass band 3,132 mm, shutter band 4,056 mm ([Inference] in doc 22 until matched to moduleParts; this fixture is that match)"
+    ],
+    "rule": [
+      "modules/parts.ts header (W3.03 construction rules): sides H by D, front long edge banded; bottom (W - 2t) by D, front banded; two top rails (W - 2t) by 100, the front one banded; 6 mm back W by H, no band; one shelf (W - 2t) by (D - 20), front banded; shutters: two above 450 wide, each floor(W / 2) - 3 by H - 3, all four edges banded",
+      "plan/parts/cabinet.ts header (AHS-P02.3 placement): the 6 mm back behind the carcass, carcass from y = 6, fronts in front of it; shelves evenly in the clear height; fronts inset by floor(3 / 2) = 1",
+      "free_cabinet@1 (AHS-P04.4): carcass depth = overall_depth - 6 - 18; bottom at z = 0",
+      "doc 19 section 4 placement rule"
+    ],
+    "code_only_inputs": [
+      "defaults overall_depth 584 (= 560 + 6 + 18), overall_height 720, board_thickness 18 (free_cabinet@1, Tatva estimates)",
+      "CABINET_FIGURES back 6, shutter 18, shutter gap 3, shelf setback 20, rail 100 (Tatva assumptions)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "bottom",
+        "bbox_mm": [
+          [18, 6, 0],
+          [582, 566, 18]
+        ]
+      },
+      {
+        "id": "side_l",
+        "bbox_mm": [
+          [0, 6, 0],
+          [18, 566, 720]
+        ]
+      },
+      {
+        "id": "side_r",
+        "bbox_mm": [
+          [582, 6, 0],
+          [600, 566, 720]
+        ]
+      },
+      {
+        "id": "rail_front",
+        "bbox_mm": [
+          [18, 466, 702],
+          [582, 566, 720]
+        ]
+      },
+      {
+        "id": "rail_back",
+        "bbox_mm": [
+          [18, 6, 702],
+          [582, 106, 720]
+        ]
+      },
+      {
+        "id": "back",
+        "bbox_mm": [
+          [0, 0, 0],
+          [600, 6, 720]
+        ]
+      },
+      {
+        "id": "shelf_1",
+        "bbox_mm": [
+          [18, 6, 351],
+          [582, 546, 369]
+        ]
+      },
+      {
+        "id": "door_1",
+        "bbox_mm": [
+          [1, 566, 1],
+          [298, 584, 718]
+        ]
+      },
+      {
+        "id": "door_2",
+        "bbox_mm": [
+          [301, 566, 1],
+          [598, 584, 718]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [600, 584, 720]
+    ],
+    "volume_mm3": 37970964,
+    "panel_area_m2_by_board": { "carcass_18": 1.5396, "back_6": 0.432, "shutter_18": 0.425898 },
+    "edge_len_mm_by_band": { "carcass": 3132, "shutter": 4056 },
+    "cut_list_rows": [
+      {
+        "name": "Side",
+        "class": "carcass_18",
+        "length_mm": 720,
+        "width_mm": 560,
+        "quantity": 2,
+        "edges": "l1"
+      },
+      {
+        "name": "Bottom",
+        "class": "carcass_18",
+        "length_mm": 564,
+        "width_mm": 560,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "name": "Front rail",
+        "class": "carcass_18",
+        "length_mm": 564,
+        "width_mm": 100,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "name": "Back rail",
+        "class": "carcass_18",
+        "length_mm": 564,
+        "width_mm": 100,
+        "quantity": 1,
+        "edges": ""
+      },
+      {
+        "name": "Back",
+        "class": "back_6",
+        "length_mm": 720,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": ""
+      },
+      {
+        "name": "Shelf",
+        "class": "carcass_18",
+        "length_mm": 564,
+        "width_mm": 540,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "name": "Shutter",
+        "class": "shutter_18",
+        "length_mm": 717,
+        "width_mm": 297,
+        "quantity": 2,
+        "edges": "l1 l2 w1 w2"
+      }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2200, 1708],
+        [2800, 2292]
+      ],
+      "parts": [
+        {
+          "id": "side_l",
+          "bbox_mm": [
+            [2782, 1726, 0],
+            [2800, 2286, 720]
+          ]
+        },
+        {
+          "id": "back",
+          "bbox_mm": [
+            [2200, 2286, 0],
+            [2800, 2292, 720]
+          ]
+        },
+        {
+          "id": "door_1",
+          "bbox_mm": [
+            [2502, 1708, 1],
+            [2799, 1726, 718]
+          ]
+        },
+        {
+          "id": "door_2",
+          "bbox_mm": [
+            [2202, 1708, 1],
+            [2499, 1726, 718]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {},
+  "doc_22_difference": "doc 22 section 8a writes the rails as one row 'Top rails 564 x 100, qty 2, front one banded'. moduleParts writes two rows, Front rail (banded) and Back rail (not banded). Same area (0.1128 m2) and same band length (564 mm); only the row split differs. Doc 22 is a summary; the parts.ts rule (two rails, front banded) gives the two rows used here.",
+  "working": {
+    "parts": [
+      "W 600, H 720, t 18, carcass depth D = 584 - 6 - 18 = 560; back b = 6; gap 3, inset g0 = floor(3 / 2) = 1; carcass front y = b + D = 566.",
+      "side_l x 0..18, side_r x 582..600; both y 6..566, z 0..720.",
+      "bottom x 18..582 (W - 2t = 564), y 6..566, z 0..18.",
+      "rail_front: 100 deep at the front: y 566 - 100 = 466 .. 566; rail_back y 6..106; both z 720 - 18 = 702 .. 720, x 18..582.",
+      "back x 0..600, y 0..6, z 0..720.",
+      "shelf_1: clear height H - 2t - 1 x 18 = 666; z = 18 + floor(666 / 2) = 351 .. 369; depth D - 20 = 540 so y 6..546.",
+      "Shutters: 2 (600 > 450), each floor(600 / 2) - 3 = 297 wide, 720 - 3 = 717 high; pitch floor(600 / 2) = 300; door_1 x 1..298, door_2 x 301..598; y 566..584; z 1..718."
+    ],
+    "envelope_mm": ["x 0..600, y 0..584 (door front), z 0..720."],
+    "volume_mm3": [
+      "sides 18 x 560 x 720 = 7,257,600; two = 14,515,200",
+      "bottom 564 x 560 x 18 = 5,685,120",
+      "rails 564 x 100 x 18 = 1,015,200; two = 2,030,400",
+      "back 600 x 6 x 720 = 2,592,000",
+      "shelf 564 x 540 x 18 = 5,482,080",
+      "doors 297 x 18 x 717 = 3,833,082; two = 7,666,164",
+      "total 14,515,200 + 5,685,120 + 2,030,400 + 2,592,000 + 5,482,080 + 7,666,164 = 37,970,964 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "carcass 18: sides 720 x 560 x 2 = 806,400; bottom 564 x 560 = 315,840; rails 564 x 100 x 2 = 112,800; shelf 564 x 540 = 304,560; total 1,539,600 mm2 = 1.5396 m2 (doc 22: 1.5396)",
+      "back 6: 720 x 600 = 432,000 mm2 = 0.432 m2 (doc 22: 0.4320)",
+      "shutter 18: 717 x 297 x 2 = 425,898 mm2 = 0.425898 m2 (doc 22: 0.4259, rounded)"
+    ],
+    "edge_len_mm_by_band": [
+      "Q-EDGE-LEN@1: (l1 + l2) x length + (w1 + w2) x width, times quantity (no allowance).",
+      "carcass: sides 720 x 2 = 1,440; bottom 564; front rail 564; shelf 564; back rail 0; total 3,132 mm (doc 22: 3,132)",
+      "shutter: 2 x (717 + 297) = 2,028 per shutter; two = 4,056 mm (doc 22: 4,056)"
+    ],
+    "cut_list_rows": [
+      "From the parts.ts rules above, in its order: Side 720 x 560 x 2 (l1); Bottom 564 x 560 (l1); Front rail 564 x 100 (l1); Back rail 564 x 100 (none); Back 720 x 600 (none, 6 mm); Shelf 564 x 540 (l1); Shutter 717 x 297 x 2 (all four)."
+    ],
+    "placed": [
+      "Envelope 600 x 584, centre offset (300, 292). r = 180: (u, v) -> (-u, -v).",
+      "Plan x = -(lx - 300) + 2500 = 2800 - lx; plan y = -(ly - 292) + 2000 = 2292 - ly.",
+      "Footprint x 2200..2800, y 1708..2292.",
+      "side_l (lx 0..18, ly 6..566): x 2782..2800, y 1726..2286.",
+      "back (lx 0..600, ly 0..6): x 2200..2800, y 2286..2292.",
+      "door_1 (lx 1..298, ly 566..584): x 2502..2799, y 1708..1726; door_2 (lx 301..598): x 2202..2499.",
+      "Doors face north after a half turn."
+    ]
+  }
+}

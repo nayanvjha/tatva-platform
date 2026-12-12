@@ -1,0 +1,142 @@
+{
+  "id": "chair_460x420x450",
+  "family": "chair",
+  "family_version": "chair@1",
+  "params": {},
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 180, "elevation_mm": 0 },
+  "basis": {
+    "independent": [],
+    "rule": [
+      "chair@1 (doc 21 section 3.3 as built by AHS-P04.1, geometry only): a seat on four legs at the seat corners, two back posts standing on the seat over the back legs, and a back rail between the post tops; back_height is measured from the seat top to the top of the back",
+      "doc 19 section 4 placement rule"
+    ],
+    "code_only_inputs": [
+      "defaults seat_height 450, seat_depth 420, seat_width 460, back_height 400, seat_thickness 25, leg_section 40 (CHAIR_PARAMS, Tatva estimates or assumptions read through FUR-CHR-01 to 03)",
+      "CHAIR_FIGURES back rail 150 high and 20 thick (Tatva estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "seat",
+        "bbox_mm": [
+          [0, 0, 425],
+          [460, 420, 450]
+        ]
+      },
+      {
+        "id": "leg_bl",
+        "bbox_mm": [
+          [0, 0, 0],
+          [40, 40, 425]
+        ]
+      },
+      {
+        "id": "leg_br",
+        "bbox_mm": [
+          [420, 0, 0],
+          [460, 40, 425]
+        ]
+      },
+      {
+        "id": "leg_fl",
+        "bbox_mm": [
+          [0, 380, 0],
+          [40, 420, 425]
+        ]
+      },
+      {
+        "id": "leg_fr",
+        "bbox_mm": [
+          [420, 380, 0],
+          [460, 420, 425]
+        ]
+      },
+      {
+        "id": "post_l",
+        "bbox_mm": [
+          [0, 0, 450],
+          [40, 40, 850]
+        ]
+      },
+      {
+        "id": "post_r",
+        "bbox_mm": [
+          [420, 0, 450],
+          [460, 40, 850]
+        ]
+      },
+      {
+        "id": "back_rail",
+        "bbox_mm": [
+          [40, 0, 700],
+          [420, 20, 850]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [460, 420, 850]
+    ],
+    "volume_mm3": 9970000,
+    "panel_area_m2_by_board": { "20": 0.057, "25": 0.1932 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      { "parts": ["seat"], "board_mm": 25, "length_mm": 460, "width_mm": 420, "qty": 1 },
+      { "parts": ["back_rail"], "board_mm": 20, "length_mm": 380, "width_mm": 150, "qty": 1 }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2270, 1790],
+        [2730, 2210]
+      ],
+      "parts": [
+        {
+          "id": "back_rail",
+          "bbox_mm": [
+            [2310, 2190, 700],
+            [2690, 2210, 850]
+          ]
+        },
+        {
+          "id": "leg_fl",
+          "bbox_mm": [
+            [2690, 1790, 0],
+            [2730, 1830, 425]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "chair@1 declares no edge banding and no production formula computes one for family pieces"
+  },
+  "working": {
+    "parts": [
+      "W 460, D 420, Hs 450, T 25, S 40, B 400; rail RH 150, RT = min(20, S) = 20.",
+      "seat z Hs - T = 425 .. 450, x 0..460, y 0..420.",
+      "legs Hs - T = 425 tall at x in {0, W - S = 420}, y in {0, D - S = 380}.",
+      "posts over the back legs, z Hs = 450 .. 450 + 400 = 850.",
+      "back_rail between the posts: x S = 40 .. W - S = 420, y 0..20, z Hs + B - RH = 700 .. 850."
+    ],
+    "envelope_mm": ["x 0..460, y 0..420, z 0..850 (post tops)."],
+    "volume_mm3": [
+      "seat 460 x 420 x 25 = 4,830,000",
+      "legs 40 x 40 x 425 = 680,000; four = 2,720,000",
+      "posts 40 x 40 x 400 = 640,000; two = 1,280,000",
+      "back_rail 380 x 20 x 150 = 1,140,000",
+      "total 9,970,000 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "25 mm: seat 460 x 420 = 193,200 mm2 = 0.1932 m2",
+      "20 mm: back_rail 380 x 150 = 57,000 mm2 = 0.057 m2 (legs and posts have no board)"
+    ],
+    "cut_list_rows": ["seat 25 mm 460 x 420 x 1; back_rail 20 mm 380 x 150 x 1."],
+    "placed": [
+      "Centre offset (230, 210). r = 180: plan x = 2500 - (lx - 230) = 2730 - lx; plan y = 2000 - (ly - 210) = 2210 - ly.",
+      "Footprint x 2270..2730, y 1790..2210.",
+      "back_rail (lx 40..420, ly 0..20): x 2310..2690, y 2190..2210 (the back faces south).",
+      "leg_fl (lx 0..40, ly 380..420): x 2690..2730, y 1790..1830."
+    ]
+  }
+}

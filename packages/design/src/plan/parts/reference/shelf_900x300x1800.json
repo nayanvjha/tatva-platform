@@ -1,0 +1,178 @@
+{
+  "id": "shelf_900x300x1800",
+  "family": "shelf_unit",
+  "family_version": "shelf_unit@1",
+  "params": { "overall_width": 900, "overall_depth": 300, "overall_height": 1800 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 90, "elevation_mm": 0 },
+  "basis": {
+    "independent": [],
+    "rule": [
+      "shelf_unit@1 header and shelfLayout (doc 21 section 3.6 as built by AHS-P04.4): open carcass, bottom and top between the sides, the 6 mm back behind the carcass; derived shelf count = the fewest so no board-to-board spacing exceeds shelf_pitch (n = ceil((zone + t) / pitch) - 1); shelves evenly in the clear zone, z_k = z0 + floor(k x clear / (n + 1)) + (k - 1) t",
+      "doc 19 section 4 placement rule"
+    ],
+    "code_only_inputs": [
+      "shelf_pitch default 320 and board_thickness 18 (SHELF_UNIT_RANGES, Tatva estimates); back 6 (CABINET_FIGURES)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "bottom",
+        "bbox_mm": [
+          [18, 6, 0],
+          [882, 300, 18]
+        ]
+      },
+      {
+        "id": "side_l",
+        "bbox_mm": [
+          [0, 6, 0],
+          [18, 300, 1800]
+        ]
+      },
+      {
+        "id": "side_r",
+        "bbox_mm": [
+          [882, 6, 0],
+          [900, 300, 1800]
+        ]
+      },
+      {
+        "id": "top",
+        "bbox_mm": [
+          [18, 6, 1782],
+          [882, 300, 1800]
+        ]
+      },
+      {
+        "id": "back",
+        "bbox_mm": [
+          [0, 0, 0],
+          [900, 6, 1800]
+        ]
+      },
+      {
+        "id": "shelf_1",
+        "bbox_mm": [
+          [18, 6, 297],
+          [882, 300, 315]
+        ]
+      },
+      {
+        "id": "shelf_2",
+        "bbox_mm": [
+          [18, 6, 594],
+          [882, 300, 612]
+        ]
+      },
+      {
+        "id": "shelf_3",
+        "bbox_mm": [
+          [18, 6, 891],
+          [882, 300, 909]
+        ]
+      },
+      {
+        "id": "shelf_4",
+        "bbox_mm": [
+          [18, 6, 1188],
+          [882, 300, 1206]
+        ]
+      },
+      {
+        "id": "shelf_5",
+        "bbox_mm": [
+          [18, 6, 1485],
+          [882, 300, 1503]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [900, 300, 1800]
+    ],
+    "volume_mm3": 60777216,
+    "panel_area_m2_by_board": { "6": 1.62, "18": 2.836512 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      {
+        "parts": ["bottom", "top", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "shelf_5"],
+        "board_mm": 18,
+        "length_mm": 864,
+        "width_mm": 294,
+        "qty": 7
+      },
+      {
+        "parts": ["side_l", "side_r"],
+        "board_mm": 18,
+        "length_mm": 1800,
+        "width_mm": 294,
+        "qty": 2
+      },
+      { "parts": ["back"], "board_mm": 6, "length_mm": 1800, "width_mm": 900, "qty": 1 }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2350, 1550],
+        [2650, 2450]
+      ],
+      "parts": [
+        {
+          "id": "back",
+          "bbox_mm": [
+            [2644, 1550, 0],
+            [2650, 2450, 1800]
+          ]
+        },
+        {
+          "id": "side_l",
+          "bbox_mm": [
+            [2350, 1550, 0],
+            [2644, 1568, 1800]
+          ]
+        },
+        {
+          "id": "shelf_5",
+          "bbox_mm": [
+            [2350, 1568, 1485],
+            [2644, 2432, 1503]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "shelf_unit@1 declares no edge banding and no production formula computes one for family pieces"
+  },
+  "working": {
+    "parts": [
+      "W 900, D 300, H 1800, t 18, pitch 320, no drawers; back 6; inner width W - 2t = 864; carcass depth D - 6 = 294 (y 6..300).",
+      "Layout: top board at H - t = 1782; no drawers so z0 = t = 18; zone = 1782 - 18 = 1764.",
+      "Derived count n = min(12, ceil((1764 + 18) / 320) - 1) = ceil(5.569) - 1 = 5. (Four would leave (1764 - 72) / 5 = 338.4 clear, 356.4 board to board, over 320.)",
+      "clear = 1764 - 5 x 18 = 1674 >= 6 x 50 (fits); 1674 / 6 = 279 exactly.",
+      "z_k = 18 + 279k + 18(k - 1): 297, 594, 891, 1188, 1485 (every gap 279, board to board 297 <= 320).",
+      "bottom x 18..882, z 0..18; top z 1782..1800; sides x 0..18 and 882..900, full height; back x 0..900, y 0..6."
+    ],
+    "envelope_mm": ["x 0..900, y 0..300, z 0..1800."],
+    "volume_mm3": [
+      "horizontal boards (bottom, top, five shelves) 864 x 294 x 18 = 4,572,288; seven = 32,006,016",
+      "sides 18 x 294 x 1800 = 9,525,600; two = 19,051,200",
+      "back 900 x 6 x 1800 = 9,720,000",
+      "total 32,006,016 + 19,051,200 + 9,720,000 = 60,777,216 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "18 mm: horizontals 864 x 294 = 254,016 x 7 = 1,778,112; sides 1800 x 294 = 529,200 x 2 = 1,058,400; total 2,836,512 mm2 = 2.836512 m2",
+      "6 mm: back 900 x 1800 = 1,620,000 mm2 = 1.62 m2"
+    ],
+    "cut_list_rows": [
+      "18 mm 864 x 294 x 7 (bottom, top, shelves); 18 mm 1800 x 294 x 2 (sides); 6 mm 1800 x 900 x 1 (back)."
+    ],
+    "placed": [
+      "Centre offset (450, 150). r = 90: plan x = -(ly - 150) + 2500 = 2650 - ly; plan y = (lx - 450) + 2000 = 1550 + lx.",
+      "Footprint x 2650 - 300 = 2350 .. 2650, y 1550..2450.",
+      "back (ly 0..6): x 2644..2650, y 1550..2450 (the back faces east).",
+      "side_l (lx 0..18, ly 6..300): x 2350..2644, y 1550..1568.",
+      "shelf_5 (lx 18..882, ly 6..300, z 1485..1503): x 2350..2644, y 1568..2432."
+    ]
+  }
+}

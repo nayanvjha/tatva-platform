@@ -1,0 +1,116 @@
+{
+  "id": "coffee_table_1",
+  "family": "table",
+  "family_version": "table@1",
+  "params": { "overall_width": 1200, "overall_depth": 600, "table_height": 450 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 0, "elevation_mm": 0 },
+  "basis": {
+    "independent": [
+      "R/SCULTA-BENCHMARKS/ir/state/step1.state.json coffee_table_1: length 1200, width 600, height 450, top 25, leg section 50, leg centre offset 50; emitted top box(1200, 600, 25, z0=425) and legs box(50, 50, 425) centred at (+-550, +-250, 212.5) in a centred frame"
+    ],
+    "rule": ["table@1 header, as table_1200x600x750", "doc 19 section 4 placement rule"],
+    "code_only_inputs": []
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "top",
+        "bbox_mm": [
+          [0, 0, 425],
+          [1200, 600, 450]
+        ]
+      },
+      {
+        "id": "leg_bl",
+        "bbox_mm": [
+          [25, 25, 0],
+          [75, 75, 425]
+        ]
+      },
+      {
+        "id": "leg_br",
+        "bbox_mm": [
+          [1125, 25, 0],
+          [1175, 75, 425]
+        ]
+      },
+      {
+        "id": "leg_fl",
+        "bbox_mm": [
+          [25, 525, 0],
+          [75, 575, 425]
+        ]
+      },
+      {
+        "id": "leg_fr",
+        "bbox_mm": [
+          [1125, 525, 0],
+          [1175, 575, 425]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [1200, 600, 450]
+    ],
+    "volume_mm3": 22250000,
+    "panel_area_m2_by_board": { "25": 0.72 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      { "parts": ["top"], "board_mm": 25, "length_mm": 1200, "width_mm": 600, "qty": 1 }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [1900, 1700],
+        [3100, 2300]
+      ],
+      "parts": [
+        {
+          "id": "top",
+          "bbox_mm": [
+            [1900, 1700, 425],
+            [3100, 2300, 450]
+          ]
+        },
+        {
+          "id": "leg_bl",
+          "bbox_mm": [
+            [1925, 1725, 0],
+            [1975, 1775, 425]
+          ]
+        },
+        {
+          "id": "leg_fr",
+          "bbox_mm": [
+            [3025, 2225, 0],
+            [3075, 2275, 425]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "table@1 declares no edge banding and no production formula computes one for family pieces",
+    "leg_identity": "the state file's leg1..leg4 map to leg ids only up to symmetry (the table is symmetric in x and y), so the cross-check is on the set of leg boxes, not on which id is which"
+  },
+  "working": {
+    "parts": [
+      "W 1200, D 600, H 450, T 25, S 50, C 50 (all given in the state file). Inset round(50 - 25) = 25.",
+      "top z H - T = 425 .. 450. Legs 425 tall at x in {25, 1125}, y in {25, 525}, 50 wide.",
+      "State file in a centred frame: leg centres (+-550, +-250); add (600, 300) for the back-left origin: x 50 or 1150, y 50 or 550; faces 25..75, 1125..1175 and 25..75, 525..575; z 212.5 +- 212.5 = 0..425. Top z0 = 425, 25 thick. Same as above."
+    ],
+    "envelope_mm": ["x 0..1200, y 0..600, z 0..450."],
+    "volume_mm3": [
+      "top 1200 x 600 x 25 = 18,000,000",
+      "legs 50 x 50 x 425 = 1,062,500; four = 4,250,000",
+      "total 22,250,000 mm3"
+    ],
+    "panel_area_m2_by_board": ["top 1200 x 600 = 0.72 m2 at 25 mm."],
+    "cut_list_rows": ["top: 25 mm, 1200 x 600, qty 1; legs have no board."],
+    "placed": [
+      "r = 0, centre offset (600, 300): plan x = lx + 1900, plan y = ly + 1700.",
+      "Footprint x 1900..3100, y 1700..2300. top z 425..450.",
+      "leg_bl x 1925..1975, y 1725..1775; leg_fr x 3025..3075, y 2225..2275."
+    ]
+  }
+}

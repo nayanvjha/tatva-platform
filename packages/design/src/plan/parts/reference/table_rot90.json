@@ -1,0 +1,135 @@
+{
+  "id": "table_rot90",
+  "family": "table",
+  "family_version": "table@1",
+  "params": { "overall_width": 1200, "overall_depth": 600, "table_height": 750 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 90, "elevation_mm": 0 },
+  "basis": {
+    "independent": [
+      "R/FURNITURE-FIXTURES/c_table_1200x600x750.sculta (the same piece as table_1200x600x750)"
+    ],
+    "rule": [
+      "table@1 header, as table_1200x600x750",
+      "doc 19 section 4: frame P has x east and y down the sheet; a piece's local frame L is centred on (x_mm, y_mm) by (x - width / 2, y - depth / 2) and turned by rotatePoint: (x, y) -> (x cos r - y sin r, x sin r + y cos r)"
+    ],
+    "code_only_inputs": [
+      "defaults top_thickness 25, leg_section 50, leg_centre_offset 50 (Tatva estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "top",
+        "bbox_mm": [
+          [0, 0, 725],
+          [1200, 600, 750]
+        ]
+      },
+      {
+        "id": "leg_bl",
+        "bbox_mm": [
+          [25, 25, 0],
+          [75, 75, 725]
+        ]
+      },
+      {
+        "id": "leg_br",
+        "bbox_mm": [
+          [1125, 25, 0],
+          [1175, 75, 725]
+        ]
+      },
+      {
+        "id": "leg_fl",
+        "bbox_mm": [
+          [25, 525, 0],
+          [75, 575, 725]
+        ]
+      },
+      {
+        "id": "leg_fr",
+        "bbox_mm": [
+          [1125, 525, 0],
+          [1175, 575, 725]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [1200, 600, 750]
+    ],
+    "volume_mm3": 25250000,
+    "panel_area_m2_by_board": { "25": 0.72 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      { "parts": ["top"], "board_mm": 25, "length_mm": 1200, "width_mm": 600, "qty": 1 }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2200, 1400],
+        [2800, 2600]
+      ],
+      "parts": [
+        {
+          "id": "top",
+          "bbox_mm": [
+            [2200, 1400, 725],
+            [2800, 2600, 750]
+          ]
+        },
+        {
+          "id": "leg_bl",
+          "bbox_mm": [
+            [2725, 1425, 0],
+            [2775, 1475, 725]
+          ]
+        },
+        {
+          "id": "leg_br",
+          "bbox_mm": [
+            [2725, 2525, 0],
+            [2775, 2575, 725]
+          ]
+        },
+        {
+          "id": "leg_fl",
+          "bbox_mm": [
+            [2225, 1425, 0],
+            [2275, 1475, 725]
+          ]
+        },
+        {
+          "id": "leg_fr",
+          "bbox_mm": [
+            [2225, 2525, 0],
+            [2275, 2575, 725]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "table@1 declares no edge banding and no production formula computes one for family pieces"
+  },
+  "working": {
+    "parts": [
+      "Same piece as table_1200x600x750; see its working (frame L does not change with placement)."
+    ],
+    "envelope_mm": ["x 0..1200, y 0..600, z 0..750, as table_1200x600x750."],
+    "volume_mm3": ["18,000,000 (top) + 4 x 1,812,500 (legs) = 25,250,000 mm3."],
+    "panel_area_m2_by_board": ["top 1200 x 600 = 0.72 m2 at 25 mm."],
+    "cut_list_rows": ["top: 25 mm, 1200 x 600, qty 1; legs have no board."],
+    "placed": [
+      "Centre offset (width / 2, depth / 2) = (600, 300). r = 90: cos 0, sin 1, so (u, v) -> (-v, u).",
+      "Plan x = -(ly - 300) + 2500 = 2800 - ly; plan y = (lx - 600) + 2000 = 1400 + lx; z unchanged (elevation 0).",
+      "So a box's plan x range is 2800 - ly_max .. 2800 - ly_min and its y range 1400 + lx_min .. 1400 + lx_max.",
+      "Footprint (the envelope 1200 x 600 turned): x 2800 - 600 = 2200 .. 2800, y 1400 .. 2600.",
+      "top: x 2200..2800, y 1400..2600, z 725..750.",
+      "leg_bl (lx 25..75, ly 25..75): x 2725..2775, y 1425..1475.",
+      "leg_br (lx 1125..1175, ly 25..75): x 2725..2775, y 2525..2575.",
+      "leg_fl (lx 25..75, ly 525..575): x 2225..2275, y 1425..1475.",
+      "leg_fr (lx 1125..1175, ly 525..575): x 2225..2275, y 2525..2575.",
+      "So the table's front (ly = 600) faces west (plan x 2200) after a clockwise quarter turn on the sheet."
+    ]
+  }
+}

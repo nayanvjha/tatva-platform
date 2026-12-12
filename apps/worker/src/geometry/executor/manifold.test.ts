@@ -363,6 +363,81 @@ describe('AHS-P04.3 RT-9: wardrobe sections measured on the built geometry', () 
   });
 });
 
+describe('AHS-P04.7 reference set: hand truths against the Manifold output (G-03 to G-05)', () => {
+  // The fixtures in `packages/design/src/plan/parts/reference` hold per-part boxes, the envelope
+  // and the volume computed by hand. Here the executor of record (D-AHS-02) builds each piece
+  // and its inspection is held to the proposed doc 20 section 8b tolerances: every part box
+  // within 0.01 mm (G-03), the envelope within 0.01 mm (G-04) and the total volume within a
+  // relative 1e-9 (G-05, every reference part is planar). Proposed tolerances, not release gates
+  // (D-AHS-10).
+  type Bbox = [[number, number, number], [number, number, number]];
+  type Ref = {
+    id: string;
+    family: string;
+    params: Record<string, unknown>;
+    truths: { parts: { id: string; bbox_mm: Bbox }[]; envelope_mm: Bbox; volume_mm3: number };
+  };
+  const REF_DIR = join(__dirname, '../../../../../packages/design/src/plan/parts/reference');
+  const refs = readdirSync(REF_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(join(REF_DIR, f), 'utf8')) as Ref);
+
+  function compileRef(fx: Ref) {
+    if (fx.family !== 'wardrobe_run')
+      return compilePart(
+        { kind: 'family', family: fx.family as never, params: fx.params },
+        'manifold',
+      );
+    const run: Record<string, unknown> = {
+      level_id: BENCHMARK_HOME.levels[0]!.id,
+      wall_id: 'no-wall',
+      side: 'left',
+      ...(fx.params.run as Record<string, unknown>),
+    };
+    const scene = PlanScene.parse({ ...BENCHMARK_HOME, cabinet_runs: [run] });
+    return compilePart(
+      {
+        kind: 'wardrobe_run',
+        scene,
+        run_id: run.id as string,
+        visual: fx.params.visual !== false,
+      },
+      'manifold',
+    );
+  }
+
+  it('reads all ten reference fixtures', () => {
+    expect(refs).toHaveLength(10);
+  });
+
+  it.each(refs.map((r) => [r.id, r] as const))('%s', async (_id, fx) => {
+    const c = compileRef(fx);
+    expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+    const r = await executor.evaluate({ ...c.job!, limits: { ...c.job!.limits, wall_ms: 15_000 } });
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    const got = new Map(r.inspection!.parts.map((p) => [p.part_id, p]));
+    expect([...got.keys()].sort()).toEqual(fx.truths.parts.map((p) => p.id).sort());
+    let worst = 0;
+    for (const t of fx.truths.parts)
+      for (let c2 = 0; c2 < 2; c2++)
+        for (let a = 0; a < 3; a++)
+          worst = Math.max(worst, Math.abs(got.get(t.id)!.bbox_mm[c2]![a]! - t.bbox_mm[c2]![a]!));
+    expect(worst, 'G-03 worst part box face (mm)').toBeLessThanOrEqual(0.01);
+    const lo = [0, 1, 2].map((a) => Math.min(...r.inspection!.parts.map((p) => p.bbox_mm[0][a]!)));
+    const hi = [0, 1, 2].map((a) => Math.max(...r.inspection!.parts.map((p) => p.bbox_mm[1][a]!)));
+    for (let a = 0; a < 3; a++) {
+      expect(Math.abs(lo[a]! - fx.truths.envelope_mm[0][a]!), 'G-04 min').toBeLessThanOrEqual(0.01);
+      expect(Math.abs(hi[a]! - fx.truths.envelope_mm[1][a]!), 'G-04 max').toBeLessThanOrEqual(0.01);
+    }
+    const volume = r.inspection!.parts.reduce((t, p) => t + p.volume_mm3, 0);
+    expect(
+      Math.abs(volume - fx.truths.volume_mm3) / fx.truths.volume_mm3,
+      'G-05',
+    ).toBeLessThanOrEqual(1e-9);
+  });
+});
+
 describe('limits', () => {
   it('runs the 100-cut plate inside the default limits', async () => {
     const r = await executor.evaluate(

@@ -1,0 +1,184 @@
+{
+  "id": "desk_1400x700_left_return",
+  "family": "desk",
+  "family_version": "desk@1",
+  "params": {
+    "overall_width": 1400,
+    "overall_depth": 700,
+    "return_length": 400,
+    "return_side": "left"
+  },
+  "placement": {
+    "x_mm": 2500,
+    "y_mm": 2000,
+    "rotation_deg": 0,
+    "elevation_mm": 0
+  },
+  "chiral": {
+    "feature": "the L return on the left (low x), reaching forward (high y)",
+    "parts": ["return_top", "return_end"]
+  },
+  "basis": {
+    "independent": [],
+    "rule": [
+      "desk@1 header (doc 21 section 3.2 as built by AHS-P04.1): top on two end panels; the return reaches forward from the main top (y from overall_depth to overall_depth + return_length) on return_side; its width (x) equals overall_depth; return_end is a board at the far end of the return",
+      "doc 19 section 4 placement rule (centre offset, rotatePoint)"
+    ],
+    "code_only_inputs": [
+      "defaults overall_height 740, top_thickness 25, board_thickness 18 (desk@1 DESK_PARAMS, Tatva estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "top",
+        "bbox_mm": [
+          [0, 0, 715],
+          [1400, 700, 740]
+        ]
+      },
+      {
+        "id": "side_l",
+        "bbox_mm": [
+          [0, 0, 0],
+          [18, 700, 715]
+        ]
+      },
+      {
+        "id": "side_r",
+        "bbox_mm": [
+          [1382, 0, 0],
+          [1400, 700, 715]
+        ]
+      },
+      {
+        "id": "return_top",
+        "bbox_mm": [
+          [0, 700, 715],
+          [700, 1100, 740]
+        ]
+      },
+      {
+        "id": "return_end",
+        "bbox_mm": [
+          [0, 1082, 0],
+          [700, 1100, 715]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [1400, 1100, 740]
+    ],
+    "volume_mm3": 58527000,
+    "panel_area_m2_by_board": {
+      "18": 1.5015,
+      "25": 1.26
+    },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      {
+        "parts": ["top"],
+        "board_mm": 25,
+        "length_mm": 1400,
+        "width_mm": 700,
+        "qty": 1
+      },
+      {
+        "parts": ["side_l", "side_r", "return_end"],
+        "board_mm": 18,
+        "length_mm": 715,
+        "width_mm": 700,
+        "qty": 3
+      },
+      {
+        "parts": ["return_top"],
+        "board_mm": 25,
+        "length_mm": 700,
+        "width_mm": 400,
+        "qty": 1
+      }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [1800, 1450],
+        [3200, 2550]
+      ],
+      "parts": [
+        {
+          "id": "top",
+          "bbox_mm": [
+            [1800, 1450, 715],
+            [3200, 2150, 740]
+          ]
+        },
+        {
+          "id": "side_l",
+          "bbox_mm": [
+            [1800, 1450, 0],
+            [1818, 2150, 715]
+          ]
+        },
+        {
+          "id": "side_r",
+          "bbox_mm": [
+            [3182, 1450, 0],
+            [3200, 2150, 715]
+          ]
+        },
+        {
+          "id": "return_top",
+          "bbox_mm": [
+            [1800, 2150, 715],
+            [2500, 2550, 740]
+          ]
+        },
+        {
+          "id": "return_end",
+          "bbox_mm": [
+            [1800, 2532, 0],
+            [2500, 2550, 715]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "desk@1 declares no edge banding and no production formula computes one for family pieces"
+  },
+  "working": {
+    "parts": [
+      "W 1400, D 700, H 740, T 25, B 18, R 400, return on the left; no pedestal, no drawers, no cut-out.",
+      "Checks: R = 400 is at least 400 (not refused); D 700 <= W 1400 (return not wider than the desk); knee = 1400 - 2 x 18 = 1364 >= 500 (no warning).",
+      "Upright height L = H - T = 715.",
+      "top: x 0..1400, y 0..700, z 715..740.",
+      "side_l: x 0..18, y 0..700, z 0..715. side_r: x 1400 - 18 = 1382 .. 1400.",
+      "return_top: left, so x0 = 0; width D = 700 so x 0..700; y from D = 700 to D + R = 1100; z 715..740.",
+      "return_end: x 0..700, y D + R - B = 1082 .. 1100, z 0..715."
+    ],
+    "envelope_mm": ["x 0..1400 (top), y 0..1100 (return reaches to D + R), z 0..740."],
+    "volume_mm3": [
+      "top 1400 x 700 x 25 = 24,500,000",
+      "side 18 x 700 x 715 = 9,009,000; two = 18,018,000",
+      "return_top 700 x 400 x 25 = 7,000,000",
+      "return_end 700 x 18 x 715 = 9,009,000",
+      "total 24,500,000 + 18,018,000 + 7,000,000 + 9,009,000 = 58,527,000 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "25 mm: top 1400 x 700 = 980,000 + return_top 700 x 400 = 280,000 = 1,260,000 mm2 = 1.26 m2",
+      "18 mm: sides 700 x 715 = 500,500 each, two = 1,001,000; return_end 700 x 715 = 500,500; total 1,501,500 mm2 = 1.5015 m2"
+    ],
+    "cut_list_rows": [
+      "top 25 mm 1400 x 700 x 1; sides and return_end 18 mm 715 x 700 x 3 (one row: the draft rule groups parts of the same board and face); return_top 25 mm 700 x 400 x 1 (longer side first).",
+      "Corrected 12 Dec 2026 after the first run. The draft rule groups parts of the same board and face into one row; the first hand version did not write that rule down and applied it to the sides but not to return_end. The measured side is the test-side draft helper reading the generator boxes, not production code (no production cut list exists for family pieces); the boxes and areas were right. Recorded in the AHS-P04.7 checkpoint."
+    ],
+    "placed": [
+      "Envelope 1400 x 1100, centre offset (700, 550). r = 0, so plan x = lx - 700 + 2500 = lx + 1800, plan y = ly - 550 + 2000 = ly + 1450.",
+      "Footprint x 1800..3200, y 1450..2550.",
+      "top x 1800..3200, y 1450..2150. side_l x 1800..1818. side_r x 3182..3200.",
+      "return_top: x 1800..2500 (west half), y 2150..2550 (south, the plan's front), z 715..740.",
+      "return_end: x 1800..2500, y 1082 + 1450 = 2532 .. 2550, z 0..715.",
+      "Mirrored in x the return would sit at x 2500..3200; mirrored in y it would sit at y 1450..1850. Either fails these truths."
+    ]
+  }
+}
