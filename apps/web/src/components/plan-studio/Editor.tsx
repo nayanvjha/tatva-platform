@@ -1133,11 +1133,15 @@ export function Editor({
       const el = e.target instanceof Element ? e.target : null;
       if (el?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="menu"]'))
         return;
-      if (view !== '2d' && el?.tagName === 'CANVAS') return;
+      const in3d = view !== '2d' && el?.tagName === 'CANVAS';
+      if (in3d && !editor3d) return;
       const has = selection.items.length > 0 && view === '2d';
       // BF-011 (D-BF-0114): single-key tool shortcuts are off in Simple mode.
       const s = matchShortcut(e, { selection: has, singleKeys: singleKeys && !simple });
       if (!s) return;
+      // AHS-P05.3: on the 3D editor's view only undo and redo come here (one history with 2D);
+      // the view handles its own keys.
+      if (in3d && s.id !== 'edit.undo' && s.id !== 'edit.redo') return;
       switch (s.id) {
         case 'selection.duplicate':
           e.preventDefault();
@@ -1223,6 +1227,7 @@ export function Editor({
     redo,
     stepLevel,
     pickTool,
+    editor3d,
   ]);
 
   const applyCalibration = () => {
@@ -1765,12 +1770,17 @@ export function Editor({
               }
             : {})}
           // AHS-P05.1: the edit channel, only with the 3D editor on and for a person who may edit.
-          // Commands go through `run`, the same undo and checks as 2D; View3D sends none yet.
+          // Commands go through `run`, the same undo and checks as 2D (AHS-P05.3: the handles' moves,
+          // turns and sizes). Single keys follow the shortcut sheet's switch.
           {...(editor3d
             ? {
                 edit: account.viewOnly
                   ? null
-                  : { mode: simple ? ('simple' as const) : ('advanced' as const), onCommands: run },
+                  : {
+                      mode: simple ? ('simple' as const) : ('advanced' as const),
+                      onCommands: run,
+                      keys: singleKeys,
+                    },
               }
             : {})}
         />

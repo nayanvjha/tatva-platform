@@ -28,6 +28,25 @@ export interface Plan3dHook {
   screenPointOfObject?: (id: string, partId?: string) => { x: number; y: number } | null;
   /** AHS-P05.2: how long the last hover raycast took, in milliseconds. */
   hoverMs?: () => number;
+  /** AHS-P05.3: how many times this view built its scene (one per applied edit). */
+  builds?: () => number;
+  /** AHS-P05.3: a piece as the plan has it now (mm and degrees), or null. */
+  piece?: (id: string) => {
+    x_mm: number;
+    y_mm: number;
+    rotation_deg: number;
+    width_mm: number;
+    depth_mm: number;
+  } | null;
+  /** AHS-P05.3: a point on a gizmo handle (local handle units) on screen, in page pixels. */
+  gizmoPoint?: (
+    handle: 'X' | 'Z' | 'XZ' | 'Y',
+    local: [number, number, number],
+  ) => { x: number; y: number } | null;
+  /** AHS-P05.3: the gizmo now: action, whether a handle is held, which, and the turn so far. */
+  gizmoState?: () => { mode: string; dragging: boolean; axis: string | null; yaw: number };
+  /** AHS-P05.3: a floor point of the plan (mm) on screen, in page pixels. */
+  screenPointOfPlan?: (x_mm: number, y_mm: number) => { x: number; y: number };
 }
 
 /** BF-102: the views open now, newest last; `window.__plan3d` speaks for the newest one. */

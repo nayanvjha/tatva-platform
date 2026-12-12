@@ -17,14 +17,28 @@ const BASE = 'http://localhost:3011';
 const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core/axe.min.js');
 const SHOTS =
   process.env.PLAN_3D_EDITOR_OUT ??
-  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.2';
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.3';
 
 interface AxeResult {
   violations: { id: string; impact: string | null; help: string; nodes: { target: string[] }[] }[];
 }
+interface Pt {
+  x: number;
+  y: number;
+}
+interface Piece {
+  x_mm: number;
+  y_mm: number;
+  rotation_deg: number;
+}
 interface Hook {
-  screenPointOfObject: (id: string, part?: string) => { x: number; y: number } | null;
+  screenPointOfObject: (id: string, part?: string) => Pt | null;
   hoverMs: () => number;
+  builds: () => number;
+  piece: (id: string) => Piece | null;
+  gizmoPoint: (handle: string, local: [number, number, number]) => Pt | null;
+  screenPointOfPlan: (x: number, y: number) => Pt;
+  gizmoState: () => { mode: string; dragging: boolean; axis: string | null; yaw: number };
 }
 
 async function serious(page: Page, selector: string) {
@@ -238,5 +252,187 @@ test.describe('3D editor object inspector (AHS-P05.4)', () => {
     // that request is the only one allowed to fail.
     expect(crashes).toEqual([]);
     expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
+  });
+});
+
+// AHS-P05.3: move and turn the sofa in 3D with the real handles and with typed values, see it in
+// 2D, and undo it there (one history). No two visible viewport controls overlap at this width.
+type W = { __plan3d: Hook };
+const piece = (page: Page) =>
+  page.evaluate(() => (window as unknown as W).__plan3d.piece('sofa_1')!);
+const builds = (page: Page) => page.evaluate(() => (window as unknown as W).__plan3d.builds());
+const gizmoAt = (page: Page, handle: string, local: [number, number, number]) =>
+  page.evaluate(([h, l]) => (window as unknown as W).__plan3d.gizmoPoint(h, l), [
+    handle,
+    local,
+  ] as const);
+const planAt = (page: Page, x: number, y: number) =>
+  page.evaluate(([px, py]) => (window as unknown as W).__plan3d.screenPointOfPlan(px, py), [
+    x,
+    y,
+  ] as const);
+
+/** Visible controls and notes in the 3D viewport whose boxes overlap (containers excluded). */
+async function overlaps(page: Page) {
+  return page.evaluate(() => {
+    const area = document.querySelector('[data-region="viewport"]')!;
+    const els = [...area.querySelectorAll<HTMLElement>('button, p, [role="status"]')].filter(
+      (e) => {
+        const r = e.getBoundingClientRect();
+        const cs = getComputedStyle(e);
+        return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && !!e.offsetParent;
+      },
+    );
+    const bad: string[] = [];
+    els.forEach((a, i) =>
+      els.slice(i + 1).forEach((b) => {
+        if (a.contains(b) || b.contains(a)) return;
+        const p = a.getBoundingClientRect();
+        const q = b.getBoundingClientRect();
+        if (
+          p.left < q.right - 1 &&
+          q.left < p.right - 1 &&
+          p.top < q.bottom - 1 &&
+          q.top < p.bottom - 1
+        )
+          bad.push(`${a.textContent?.trim().slice(0, 30)} / ${b.textContent?.trim().slice(0, 30)}`);
+      }),
+    );
+    return bad;
+  });
+}
+
+async function drag(page: Page, from: Pt, to: Pt, log?: unknown[]) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  log?.push(await page.evaluate(() => (window as unknown as W).__plan3d.gizmoState()));
+  for (let i = 1; i <= 12; i++)
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+  log?.push(await page.evaluate(() => (window as unknown as W).__plan3d.gizmoState()));
+  await page.mouse.up();
+}
+
+test.describe('3D editor move and turn (AHS-P05.3)', () => {
+  test('drag and type a move and a turn in 3D, see it in 2D, undo it there', async ({ page }) => {
+    // Software WebGL in CI is slow at 1440 wide; each pointer move draws a frame.
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      // A missing optional asset (a 404) is recorded, not a script error.
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${w}-gizmo-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    const sofa2d = page.locator('polygon[data-kind="furniture"][aria-label^="Sofa"]');
+    const points0 = await sofa2d.getAttribute('points');
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    await page.waitForFunction(() => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.builds);
+    const canvas = page.locator('[data-testid="view3d"] canvas');
+    await expect(canvas).toBeVisible();
+    const sofa = await pointOf(page, 'sofa_1');
+    await page.mouse.click(sofa!.x, sofa!.y);
+    await expect(page.getByTestId('editor3d-selection').first()).toHaveText(/^Sofa selected/);
+
+    // Nothing in the viewport overlaps (P05.2 open item), with the View menu closed.
+    expect(await overlaps(page)).toEqual([]);
+    await shot('1-toolbar');
+
+    // Move: a real drag on the plan-x handle, released once.
+    await page.getByRole('button', { name: 'Move', exact: true }).click();
+    const start = await piece(page);
+    const builds0 = await builds(page);
+    await page.waitForFunction(
+      () => !!(window as unknown as W).__plan3d.gizmoPoint('X', [0.3, 0, 0]),
+    );
+    const handle = (await gizmoAt(page, 'X', [0.3, 0, 0]))!;
+    const a = await planAt(page, 7000, 2000);
+    const b = await planAt(page, 6600, 2000);
+    await shot('2-move-handles');
+    await drag(page, handle, { x: handle.x + (b.x - a.x), y: handle.y + (b.y - a.y) });
+    await page.waitForFunction(
+      (x0) => (window as unknown as { __plan3d: Hook }).__plan3d.piece('sofa_1')!.x_mm !== x0,
+      start.x_mm,
+    );
+    const dragged = await piece(page);
+    expect(dragged.x_mm).toBeLessThan(start.x_mm);
+    expect(dragged.y_mm).toBe(start.y_mm);
+    // Twelve pointer moves, one release: one rebuild.
+    expect(await builds(page)).toBe(builds0 + 1);
+    await expect(page.getByTestId('view3d-edit-status')).toHaveText(/^Sofa moved \d+ mm left\.$/);
+
+    // Undo on the 3D view (the same history as 2D) puts it back.
+    await canvas.focus();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => piece(page).then((p) => p.x_mm)).toBe(start.x_mm);
+
+    // Typed: G, 500, Enter moves it exactly 500 mm right.
+    await canvas.focus();
+    await page.keyboard.type('g500');
+    await expect(page.getByTestId('view3d-edit-status')).toHaveText(/^Move along plan X: 500 mm/);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => piece(page).then((p) => p.x_mm)).toBe(start.x_mm + 500);
+    await shot('3-typed-move');
+
+    // Turn: a real drag on the turning ring, quarter turns only.
+    await page.getByRole('button', { name: 'Turn', exact: true }).click();
+    await page.waitForFunction(
+      () => !!(window as unknown as W).__plan3d.gizmoPoint('Y', [0.5, 0, 0]),
+    );
+    const ring = (await gizmoAt(page, 'Y', [0.5, 0, 0]))!;
+    await shot('4-turn-ring');
+    // Drag across the ring in small steps and let go once the handles show one quarter turn
+    // (TransformControls turns by the drag across the screen; far enough wraps a full turn).
+    const turnLog: unknown[] = [];
+    await page.mouse.move(ring.x, ring.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 60; i++) {
+      await page.mouse.move(ring.x - i * 8, ring.y);
+      const g = await page.evaluate(() => (window as unknown as W).__plan3d.gizmoState());
+      turnLog.push(g);
+      if (Math.abs(Math.round(g.yaw / (Math.PI / 2))) === 1) break;
+    }
+    await page.mouse.up();
+    await expect.poll(() => piece(page).then((p) => p.rotation_deg)).not.toBe(0);
+    const turned = await piece(page);
+    expect([90, 270]).toContain(turned.rotation_deg);
+    expect(await overlaps(page)).toEqual([]);
+    await shot('5-turned');
+
+    // In 2D the sofa shows where 3D left it; two undos in 2D put it back.
+    await page
+      .getByTestId('editor3d-shell')
+      .getByRole('button', { name: 'Back to plan' })
+      .first()
+      .click();
+    await expect(page.getByTestId('editor3d-shell')).toBeHidden();
+    await expect(sofa2d).not.toHaveAttribute('points', points0!);
+    await shot('6-in-2d');
+    await page.locator('body').press('ControlOrMeta+z');
+    await page.locator('body').press('ControlOrMeta+z');
+    await expect(sofa2d).toHaveAttribute('points', points0!);
+
+    writeFileSync(
+      `${SHOTS}/${w}-gizmo-record.json`,
+      JSON.stringify(
+        {
+          width: w,
+          start,
+          dragged,
+          turned,
+          turn_drag: turnLog,
+          builds_before_drag: builds0,
+          console_errors: errors,
+        },
+        null,
+        2,
+      ),
+    );
+    expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
   });
 });
