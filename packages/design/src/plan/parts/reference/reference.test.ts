@@ -383,6 +383,12 @@ describe.each(FIXTURES.map((f) => [f.id, f] as const))('AHS-P04.7 %s: generator'
     const areas = fx.truths.panel_area_m2_by_board;
     if (fx.family === 'free_cabinet' || fx.family === 'wardrobe_run') {
       const cut = cabinetCut(fx);
+      if (fx.family === 'free_cabinet') {
+        // The free cabinet at its defaults is the kitchen base module itself (doc 22 section 8a):
+        // `moduleParts` with the library size gives the same rows.
+        const run = freeCabinetRun(freeCabinetFamily.resolve(fx.params as never).params!);
+        expect(moduleParts(run, run.modules[0]!)).toEqual(cut);
+      }
       const rows: CabinetRow[] = cut.map((p) => ({
         ...(fx.family === 'wardrobe_run' ? { module: p.module_id } : {}),
         name: p.name,
@@ -440,10 +446,21 @@ describe.each(FIXTURES.map((f) => [f.id, f] as const))('AHS-P04.7 %s: generator'
 
     if (fx.chiral)
       it('acceptance 4: mirrored in x or in y (a dropped sign), the placed truths fail', async () => {
+        const ids = [...(await placedBoxes(spec, at)).keys()].sort();
         for (const axis of [0, 1] as const) {
-          const misses = placedMisses(placed.parts, await placedBoxes(mirrored(spec, axis), at));
+          const got = await placedBoxes(mirrored(spec, axis), at);
+          // The mirrored piece is built and merged: every part is there, so a miss is a position.
+          expect([...got.keys()].sort(), `axis ${axis}`).toEqual(ids);
+          const misses = placedMisses(placed.parts, got);
+          expect(misses.filter((m) => m.endsWith('missing'))).toEqual([]);
           const chiral = misses.filter((m) => fx.chiral!.parts.some((p) => m.startsWith(`${p}:`)));
           expect(chiral.length, `axis ${axis}`).toBeGreaterThan(0);
+          // A mirror across the width leaves the full-width top where it was.
+          if (axis === 0)
+            expect(
+              misses.filter((m) => m.startsWith('top:')),
+              'top under an x mirror',
+            ).toEqual([]);
         }
       });
   }

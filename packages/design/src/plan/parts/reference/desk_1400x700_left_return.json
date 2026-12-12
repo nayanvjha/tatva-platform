@@ -170,7 +170,7 @@
     ],
     "cut_list_rows": [
       "top 25 mm 1400 x 700 x 1; sides and return_end 18 mm 715 x 700 x 3 (one row: the draft rule groups parts of the same board and face); return_top 25 mm 700 x 400 x 1 (longer side first).",
-      "Corrected 12 Dec 2026 after the first run: the first hand version listed return_end as its own row, against the grouping rule it states. The hand truth was wrong, not the code (AHS-P04.7 checkpoint)."
+      "Corrected 12 Dec 2026 after the first run. The draft rule groups parts of the same board and face into one row; the first hand version did not write that rule down and applied it to the sides but not to return_end. The measured side is the test-side draft helper reading the generator boxes, not production code (no production cut list exists for family pieces); the boxes and areas were right. Recorded in the AHS-P04.7 checkpoint."
     ],
     "placed": [
       "Envelope 1400 x 1100, centre offset (700, 550). r = 0, so plan x = lx - 700 + 2500 = lx + 1800, plan y = ly - 550 + 2000 = ly + 1450.",
