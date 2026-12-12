@@ -25,7 +25,7 @@ export const SHELL_COPY = {
   dockExpand: 'Show panel',
   assistantTitle: 'Tatva AI',
   assistantEmpty:
-    'Describe a change in words and Tatva AI will show a proposal here; nothing changes until you approve it.',
+    'Describe a change in words and Tatva AI will show a proposal here; nothing changes until you accept it.',
   assistantAction: 'Ask Tatva AI on the 2D plan',
   askOpen: 'Ask Tatva AI',
   largerScreen:

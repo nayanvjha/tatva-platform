@@ -1,7 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
+import type { PartProposalResult, PlanScene } from '@tatva/contracts';
+import { applyPlanCommands } from '@tatva/design';
+import { furnishedPlan } from '../src/components/plan-studio/fixture';
 
 // AHS-P05.2 walk in a real browser (projects plan-3d-editor at 1440 by 900, -1024 at 1024 by 768
 // and -768 at 768 by 1024), on the third test server (port 3011) whose API answers the stored
@@ -688,5 +691,286 @@ test.describe('3D editor materials panel (AHS-P05.7)', () => {
     );
     expect(crashes).toEqual([]);
     expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
+  });
+});
+
+// AHS-P05.9: the Tatva AI panel on an account plan (web sign-in is on at this server; fixture
+// pages never read it), opened by `?plan=` with the account API answered in the browser
+// (page.route; the stand-in Tatva AI answer is a fixed proposal built by the same engine). Select the
+// table in 3D, ask for a wider table, see the change in words and in the 3D preview with nothing
+// saved, accept it (one approve with an Idempotency-Key, no second version from the editor), see
+// it in 2D, undo it in 3D, and see the undo saved as the next version through the normal path.
+const SHOTS_P059 =
+  process.env.PLAN_3D_EDITOR_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.9';
+const AI_USER = '22222222-2222-4222-8222-222222222222';
+const AI_PLAN = '44444444-4444-4444-8444-444444444444';
+const AI_PID = '55555555-5555-4555-8555-555555555555';
+const AI_NOW = '2026-12-12T10:00:00.000Z';
+
+interface AiStub {
+  version: number;
+  scene: PlanScene;
+  proposals: { body: unknown; key: string | null }[];
+  approvals: { body: unknown; key: string | null }[];
+  puts: number[];
+  /** Reads of the account plan (accept reads it again only when the editor refused the step). */
+  gets: number;
+}
+
+async function stubAccount(page: Page): Promise<AiStub> {
+  const start = furnishedPlan();
+  const s: AiStub = {
+    version: 1,
+    scene: start,
+    proposals: [],
+    approvals: [],
+    puts: [],
+    gets: 0,
+  };
+  const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const detail = () => ({
+    id: AI_PLAN,
+    title: 'Home',
+    current_version: s.version,
+    status: 'user_edited',
+    errors: 0,
+    warnings: 0,
+    updated_at: AI_NOW,
+    project_id: null,
+    scene: s.scene,
+    findings: [],
+    ladder: [],
+  });
+  const table = start.furniture.find((f) => f.id === 'table_1')!;
+  const wider = applyPlanCommands(start, [
+    {
+      type: 'edit_part_params',
+      furniture_id: 'table_1',
+      params: { ...table.part_spec!.params, overall_width: 1500 },
+    },
+  ]);
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace('/api/v1', '');
+    const method = req.method();
+    if (path === '/auth/web/status') return json(route, 200, { enabled: true });
+    if (path === '/me')
+      return json(route, 200, {
+        id: AI_USER,
+        name: null,
+        phone_last2: '10',
+        email: null,
+        email_verified: false,
+        email_pending: false,
+        locale: 'en-IN',
+        roles: ['homeowner'],
+        active_role: 'homeowner',
+        status: 'active',
+        push_quiet_hours: false,
+        contact_warning_seen: false,
+        consent: { required: false, reason: null, notice_ids: [] },
+        onboarding: {
+          name_done: true,
+          role_done: true,
+          homeowner_done: true,
+          professional_step: null,
+          professional_done: null,
+        },
+        suspension: null,
+        deletion: null,
+        professional: null,
+        created_at: AI_NOW,
+      });
+    if (path === `/plans/${AI_PLAN}/parts/proposals` && method === 'POST') {
+      s.proposals.push({ body: req.postDataJSON(), key: req.headers()['idempotency-key'] ?? null });
+      const answer: PartProposalResult = {
+        kind: 'proposal',
+        proposal: {
+          proposal_id: AI_PID,
+          plan_id: AI_PLAN,
+          base_version: s.version,
+          object_id: 'table_1',
+          spec: wider.furniture.find((f) => f.id === 'table_1')!.part_spec!,
+          spec_hash: 'a'.repeat(64),
+          diff: [],
+          missing: [],
+          expires_at: '2030-01-01T00:00:00.000Z',
+        },
+        summary: 'Table wider.',
+        checks: {
+          status: 'incomplete',
+          checks_version: 'part-checks@1',
+          pieces: [{ object_id: 'table_1', status: 'incomplete', layers: [1, 3] }],
+          findings: [],
+        },
+        repairs: 0,
+      };
+      return json(route, 201, answer);
+    }
+    if (path === `/plans/${AI_PLAN}/parts/proposals/${AI_PID}/approve` && method === 'POST') {
+      s.approvals.push({ body: req.postDataJSON(), key: req.headers()['idempotency-key'] ?? null });
+      s.version += 1;
+      s.scene = wider;
+      return json(route, 200, {
+        version: s.version,
+        validation_record_ids: [],
+        diff: [],
+        piece: null,
+      });
+    }
+    if (path === `/plans/${AI_PLAN}/locks` && method === 'GET')
+      return json(route, 200, { items: [] });
+    if (path === `/plans/${AI_PLAN}` && method === 'PUT') {
+      const body = req.postDataJSON() as { base_version: number; scene: PlanScene };
+      s.puts.push(body.base_version);
+      s.version += 1;
+      s.scene = body.scene;
+      return json(route, 200, detail());
+    }
+    if (path === `/plans/${AI_PLAN}` && method === 'GET') {
+      s.gets += 1;
+      return json(route, 200, detail());
+    }
+    return route.fallback();
+  });
+  // The first-sign-in "move your designs" question was already answered on this browser.
+  await page.addInitScript((user) => {
+    localStorage.setItem('tatva.plans.move-asked.v1', JSON.stringify([user]));
+  }, AI_USER);
+  return s;
+}
+
+test.describe('3D editor Tatva AI panel (AHS-P05.9)', () => {
+  test('ask for a change, see the preview, accept it, see it in 2D, undo', async ({ page }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P059, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const missing: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) missing.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P059}/${w}-${name}.png` });
+    const s = await stubAccount(page);
+    // The account plan opens from its address (`?plan=`), as from the home projects page.
+    await page.goto(`${BASE}/studio/plan?plan=${AI_PLAN}`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    const open3d = () =>
+      page.getByRole('group', { name: 'View' }).getByRole('button', { name: '3D', exact: true });
+    await open3d().click();
+    const shell = page.getByTestId('editor3d-shell');
+    // The first 3D build of an opened account plan can pass 5 s with three widths in parallel.
+    await expect(shell).toBeVisible({ timeout: 30_000 });
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    const table = await pointOf(page, 'table_1');
+    expect(table).not.toBeNull();
+    await page.mouse.click(table!.x, table!.y);
+    const line = shell.getByTestId('editor3d-selection').first();
+    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+
+    // The panel: the column (1440), the dock tab (1024) or the "Ask Tatva AI" sheet (768).
+    const openPanel = async () => {
+      if (w < 1024)
+        await shell.getByRole('button', { name: 'Ask Tatva AI', exact: true }).first().click();
+      else if (w < 1440) await shell.getByRole('tab', { name: 'Tatva AI' }).click();
+    };
+    await openPanel();
+    // At 768 the sheet closes with its own button (Escape in the view would also clear the pick).
+    const closeSheet = () =>
+      page.getByRole('dialog', { name: 'Tatva AI' }).getByRole('button', { name: 'Close' }).click();
+    const panel = page.getByTestId('assist3d');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId('assist3d-piece')).toHaveText('For: Table');
+    await panel.getByRole('textbox', { name: 'Your change' }).fill('Make the table 1500 mm wide');
+    await panel.getByRole('button', { name: 'Ask Tatva AI' }).click();
+
+    // The proposal: the change from code, the checks with words, and a preview in 3D.
+    const proposal = panel.getByTestId('assist3d-proposal');
+    await expect(proposal).toBeVisible();
+    await expect(proposal.getByTestId('assist3d-lines')).toHaveText(
+      'Table length 1200 mm to 1500 mm',
+    );
+    await expect(proposal.getByTestId('assist3d-checks')).toContainText('Checked on the plan.');
+    await expect(shell.getByTestId('assist3d-hud')).toHaveText(
+      'The 3D view shows this change as a preview. Nothing has changed yet.',
+    );
+    expect(s.proposals).toHaveLength(1);
+    expect(s.proposals[0]!.body).toEqual({
+      base_version: 1,
+      object_id: 'table_1',
+      message: 'Make the table 1500 mm wide',
+    });
+    expect(s.proposals[0]!.key).toBeTruthy();
+    // Nothing saved and nothing applied yet: the details still say 1200.
+    expect(s.approvals).toHaveLength(0);
+    expect(s.puts).toHaveLength(0);
+    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+    await serious(page, '[data-testid="assist3d"]');
+    await shot('1-proposal');
+    if (w < 1024) {
+      // The sheet closes to show the preview; the proposal is still there when it opens again.
+      await closeSheet();
+      await expect(panel).toBeHidden();
+      await shot('2-preview');
+      await openPanel();
+      await expect(proposal).toBeVisible();
+    } else await shot('2-preview');
+
+    // Accept: one approve with its Idempotency-Key; the editor sends no second version.
+    const getsBefore = s.gets;
+    await proposal.getByRole('button', { name: 'Accept change' }).click();
+    await expect(panel.getByTestId('assist3d-done')).toContainText('Change accepted');
+    await expect(page.getByTestId('undo-toast')).toContainText('Changed: Table length');
+    expect(s.approvals).toEqual([{ body: { base_version: 1 }, key: `accept-${AI_PID}` }]);
+    if (w < 1024) await closeSheet();
+    await expect(line).toHaveText('Table selected, 1500 by 600 by 750 millimetres');
+    // The editor ran the same command as one undo step (no reload of the server's scene).
+    expect(s.gets).toBe(getsBefore);
+    await expect(shell.getByTestId('assist3d-hud')).toHaveCount(0);
+    await shot('3-accepted');
+
+    // The 2D plan has it.
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    const marked = page.locator('polygon[data-kind="furniture"][data-selected="true"]');
+    await expect(marked).toHaveAttribute('aria-label', /^Table.*1,500 mm by 600 mm/);
+    await shot('4-2d');
+    expect(s.puts).toHaveLength(0);
+
+    // Back in 3D, one undo puts 1200 back, saved as the next version through the normal path.
+    await open3d().click();
+    await expect(shell).toBeVisible();
+    await shell.getByRole('heading', { name: 'Details' }).first().click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+    await expect.poll(() => s.puts, { timeout: 30_000 }).toEqual([2]);
+    await shot('5-undone');
+
+    writeFileSync(
+      `${SHOTS_P059}/${w}-record.json`,
+      JSON.stringify(
+        {
+          width: w,
+          proposals: s.proposals.length,
+          approvals: s.approvals,
+          puts: s.puts,
+          console_errors: errors,
+          failed_requests: missing,
+        },
+        null,
+        2,
+      ),
+    );
+    expect(crashes).toEqual([]);
+    expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
   });
 });

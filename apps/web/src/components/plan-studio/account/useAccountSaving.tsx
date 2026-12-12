@@ -101,6 +101,17 @@ export function useAccountSaving(input: {
    * Nothing is sent to the account, saving and sharing are not offered, and a line says why.
    */
   viewOnly: boolean;
+  /**
+   * AHS-P05.9: the account version this browser last saved (read fresh), the `base_version` a
+   * Tatva AI part proposal and its acceptance are made on. Null when not linked.
+   */
+  savedVersion: () => number | null;
+  /**
+   * AHS-P05.9: the server wrote `version` itself (an accepted Tatva AI suggestion). The link moves
+   * to it and the editor's next state is not sent back, as for "Restore this version"; with a
+   * `scene`, the editor loads it (one undo step).
+   */
+  adoptVersion: (version: number, scene?: PlanScene) => void;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -225,6 +236,23 @@ export function useAccountSaving(input: {
       : null;
   }, [link, me, planId, state]);
 
+  const savedVersion = useCallback(
+    () => (me ? (readLink(planId, me.id)?.version ?? null) : null),
+    [me, planId],
+  );
+  const adoptVersion = useCallback(
+    (version: number, scene?: PlanScene) => {
+      const now = me ? readLink(planId, me.id) : null;
+      if (!now) return;
+      writeLink(planId, { ...now, version });
+      // The editor's next state came from the account: it is not sent back as a new version.
+      if (scene) fromAccount(scene);
+      else skipNext.current = true;
+      setLinkTick((t) => t + 1);
+    },
+    [me, planId, fromAccount],
+  );
+
   const startSave = useCallback(() => {
     if (member.kind === 'signed_in') setMoveOpen(true);
     else setSignInOpen(true);
@@ -245,6 +273,8 @@ export function useAccountSaving(input: {
       sheets: null,
       roomDesigner: null,
       viewOnly: false,
+      savedVersion,
+      adoptVersion,
     };
 
   const offer = showAccountOffer({
@@ -405,5 +435,7 @@ export function useAccountSaving(input: {
       ? null
       : { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
     viewOnly: Boolean(viewOnly),
+    savedVersion,
+    adoptVersion,
   };
 }
