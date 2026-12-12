@@ -31,9 +31,9 @@
     "RT-6 and RT-7 at 100 compiles": "packages/design/src/plan/parts/compile.test.ts"
   },
   "summary": {
-    "fixtures": 22,
-    "rows": 378,
-    "pass": 340,
+    "fixtures": 24,
+    "rows": 408,
+    "pass": 370,
     "fail": 0,
     "not_applicable": 38
   },
@@ -79,7 +79,7 @@
     {
       "set": "doc11",
       "id": "a_box_1234x679x42",
-      "executor_wall_ms": 180.4397499999999,
+      "executor_wall_ms": 179.77041599999995,
       "glb_sha256": "8764c719a8087f6772bb20ca8801a9db9cf209968abf33dcce000e0cd2eb8ff8",
       "rows": [
         {
@@ -172,7 +172,7 @@
     {
       "set": "doc11",
       "id": "b_box_minus_cyl_32",
-      "executor_wall_ms": 189.5927499999998,
+      "executor_wall_ms": 189.70233299999995,
       "glb_sha256": "fcdac523c46653ebb54bfdd1db6be6ea5fab818b01264cbc3694d2d7be7c9464",
       "rows": [
         {
@@ -265,7 +265,7 @@
     {
       "set": "doc11",
       "id": "b_box_minus_cyl_128",
-      "executor_wall_ms": 192.151208,
+      "executor_wall_ms": 195.9943330000001,
       "glb_sha256": "9bfe7e1f1519b1b07d83d6ef9fe69ddbc78729b60ef2d6fad104012492d5a73a",
       "rows": [
         {
@@ -358,7 +358,7 @@
     {
       "set": "doc11",
       "id": "c_table_1200x600x750",
-      "executor_wall_ms": 179.07675000000017,
+      "executor_wall_ms": 182.24966700000027,
       "glb_sha256": "d1a4a6ef0163b57e3898b7a3545efcec9513a8dfa8cd09a4e900362210b1c23d",
       "rows": [
         {
@@ -451,7 +451,7 @@
     {
       "set": "doc11",
       "id": "d_cabinet_3_drawers",
-      "executor_wall_ms": 185.93145800000002,
+      "executor_wall_ms": 188.0124579999997,
       "glb_sha256": "d85ca522789c16f0f565cecb4ea7aa8fae26085f938fabc87a8a4fa9f0ef4fe4",
       "rows": [
         {
@@ -544,7 +544,7 @@
     {
       "set": "doc11",
       "id": "e_wall_openings",
-      "executor_wall_ms": 185.76416699999982,
+      "executor_wall_ms": 187.00012499999957,
       "glb_sha256": "a436493b8430943b8215bffc1747d7ce41d1d885c6546b49a5fde83071bc484a",
       "rows": [
         {
@@ -637,7 +637,7 @@
     {
       "set": "doc11",
       "id": "e_wall_openings_flush",
-      "executor_wall_ms": 184.61579200000006,
+      "executor_wall_ms": 187.50308399999994,
       "glb_sha256": "414fbfe7d81d4618225720b7da1102863161476c1341261dd7985a2dd51cbfbc",
       "rows": [
         {
@@ -730,7 +730,7 @@
     {
       "set": "doc11",
       "id": "f_repeat_100_cuts",
-      "executor_wall_ms": 336.79312500000015,
+      "executor_wall_ms": 349.0049590000003,
       "glb_sha256": "9390d69f1b3a68a201a7bf91d27229bd22d978b627c898f71da2c1b465f5e819",
       "rows": [
         {
@@ -823,7 +823,7 @@
     {
       "set": "chiral",
       "id": "rt1_box_1234x679x42",
-      "executor_wall_ms": 182.27108300000054,
+      "executor_wall_ms": 181.02816699999948,
       "glb_sha256": "8a88ec7e8a9ae72dec087dd0be08f7c06417791cd7ef67c6c8fa18c92ae0cfd2",
       "rows": [
         {
@@ -956,7 +956,7 @@
     {
       "set": "chiral",
       "id": "rt2_chiral_desk_left_return",
-      "executor_wall_ms": 180.20100000000002,
+      "executor_wall_ms": 182.74337500000001,
       "glb_sha256": "dfe52445d358737cdfa4a7180108d099337e33cfd6932607701207e08674e34f",
       "rows": [
         {
@@ -1100,7 +1100,7 @@
     {
       "set": "chiral",
       "id": "rt5_drawer_front_proud_18",
-      "executor_wall_ms": 182.3304590000007,
+      "executor_wall_ms": 181.52016699999967,
       "glb_sha256": "156f5588ccf33fa09468f186b41ed4a629b839da71fe4a9983374fbeb2d37700",
       "rows": [
         {
@@ -1226,7 +1226,7 @@
     {
       "set": "chiral",
       "id": "desk_at_1_left_return_right_pedestal",
-      "executor_wall_ms": 188.63137499999993,
+      "executor_wall_ms": 191.5184589999999,
       "glb_sha256": "92c51c49e60f527e83ba376e89bf3f0d98cbf9b336f94a6bfd3c27cc1a903c0a",
       "rows": [
         {
@@ -1370,7 +1370,7 @@
     {
       "set": "reference",
       "id": "base_600",
-      "executor_wall_ms": 180.44474999999966,
+      "executor_wall_ms": 181.45491700000002,
       "glb_sha256": "2d06fae46d24c050bbc8d0904b9753456b83812d638af558a8a5500d187197d9",
       "rows": [
         {
@@ -1509,7 +1509,7 @@
     {
       "set": "reference",
       "id": "chair_460x420x450",
-      "executor_wall_ms": 179.70729199999914,
+      "executor_wall_ms": 183.79475000000002,
       "glb_sha256": "c78a1446da4b633ceb4ce589eec65650d8903daed5f28d745e681645ab5a83a5",
       "rows": [
         {
@@ -1642,7 +1642,7 @@
     {
       "set": "reference",
       "id": "coffee_table_1",
-      "executor_wall_ms": 180.69124999999985,
+      "executor_wall_ms": 182.45379200000025,
       "glb_sha256": "3bdf382d419c3e73ae965d2bdb1b83f2d06e2b11f0cdf928a1497e85a10a654b",
       "rows": [
         {
@@ -1775,7 +1775,7 @@
     {
       "set": "reference",
       "id": "desk_1400x700_left_return",
-      "executor_wall_ms": 182.5087080000003,
+      "executor_wall_ms": 184.0662910000001,
       "glb_sha256": "892f48f60efa6260418c9600c3e0360d237b1397e7aea5a91cf8e2bf3871f7df",
       "rows": [
         {
@@ -1908,7 +1908,7 @@
     {
       "set": "reference",
       "id": "desk_right_pedestal_rot270_elev450",
-      "executor_wall_ms": 186.84437500000058,
+      "executor_wall_ms": 188.91429199999948,
       "glb_sha256": "1a2fb4c205ffa3f958b723efb3225aa057d5527cb451a2ae2ba6e19de3b42eb8",
       "rows": [
         {
@@ -2041,7 +2041,7 @@
     {
       "set": "reference",
       "id": "shelf_900x300x1800",
-      "executor_wall_ms": 184.16070799999943,
+      "executor_wall_ms": 183.06920900000023,
       "glb_sha256": "870c6066592c701b951a778489667577f3b4bca25b9791539c98c55c1198654e",
       "rows": [
         {
@@ -2174,7 +2174,7 @@
     {
       "set": "reference",
       "id": "storage_900x450x1200_drawers_3",
-      "executor_wall_ms": 190.18629200000032,
+      "executor_wall_ms": 189.972749999999,
       "glb_sha256": "8682e8943c0f51b9a2b66e3b133894b73b24bd31f60449d13b9ec6bbd245e11c",
       "rows": [
         {
@@ -2307,7 +2307,7 @@
     {
       "set": "reference",
       "id": "table_1200x600x750",
-      "executor_wall_ms": 179.8095830000002,
+      "executor_wall_ms": 183.10399999999936,
       "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
       "rows": [
         {
@@ -2415,7 +2415,7 @@
     {
       "set": "reference",
       "id": "table_rot90",
-      "executor_wall_ms": 182.8493750000016,
+      "executor_wall_ms": 183.38758400000006,
       "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
       "rows": [
         {
@@ -2548,7 +2548,7 @@
     {
       "set": "reference",
       "id": "wardrobe_2400_3_sections",
-      "executor_wall_ms": 183.39849999999933,
+      "executor_wall_ms": 184.40041700000074,
       "glb_sha256": "130f1a7d9af0af18b62c3f952b4534d04eb080655921ee53d069192163b02e21",
       "rows": [
         {
@@ -2641,6 +2641,208 @@
           "threshold": "n/a",
           "verdict": "n/a",
           "note": "a wardrobe run is placed by its wall (AHS-P04.7 gap)"
+        }
+      ]
+    },
+    {
+      "set": "profile",
+      "id": "sweep_ogee_30_u_path",
+      "executor_wall_ms": 200.40066699999988,
+      "glb_sha256": "ecf0b9d23d64f06b4cfd36d08f2302a4e525b3b67be2735807f27283350e795c",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 1.1368683772161603e-13,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 1.1368683772161603e-13,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 2.220446049250313e-16,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.311649025634648e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: the exact volume of the mitred sweep or n-gon turning (profileVolumeMm3)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 92,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "ecf0b9d23d64f06b",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000026226043701171875,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
+        }
+      ]
+    },
+    {
+      "set": "profile",
+      "id": "revolve_leg_turned_700_32",
+      "executor_wall_ms": 187.92645900000025,
+      "glb_sha256": "05016af2845dd06d54c15255ffdf7f5c4c87f41b1f8d942b0e983078fb61cc24",
+      "rows": [
+        {
+          "check": "G-01",
+          "value": 0,
+          "threshold": "exit 0",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02",
+          "value": 0,
+          "threshold": "0 open or non-manifold edges",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-02 re-import",
+          "value": 0,
+          "threshold": "0 unpaired, flipped or inward nodes",
+          "verdict": "pass",
+          "note": "1 nodes read back from the GLB"
+        },
+        {
+          "check": "G-03",
+          "value": 0,
+          "threshold": "0.01 mm per face (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04",
+          "value": 0,
+          "threshold": "0.01 mm (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-04 scale",
+          "value": 0,
+          "threshold": "|scale - 1| <= 0.000001 (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-05",
+          "value": 1.2119890918044415e-16,
+          "threshold": "relative 1e-9 (proposed)",
+          "verdict": "pass",
+          "note": "faceted: the exact volume of the mitred sweep or n-gon turning (profileVolumeMm3)"
+        },
+        {
+          "check": "G-06",
+          "value": 0,
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-07",
+          "value": 0,
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-08",
+          "value": 0,
+          "threshold": "no floating part; any finding, error or warning, fails",
+          "verdict": "pass"
+        },
+        {
+          "check": "layer 2 errors",
+          "value": 0,
+          "threshold": "0 (G-02 to G-09 by inspectionFindings)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-09",
+          "value": 640,
+          "threshold": "20000 faces per part (proposed)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-10",
+          "value": "05016af2845dd06d",
+          "threshold": "identical SHA-256 run to run",
+          "verdict": "pass",
+          "note": "hashes are machine-specific; the check is run to run on one machine"
+        },
+        {
+          "check": "RT-8",
+          "value": 0.000011920928955078125,
+          "threshold": "0.0001 mm per face (doc 19)",
+          "verdict": "pass"
+        },
+        {
+          "check": "G-12",
+          "value": 0,
+          "threshold": "0 compiler errors",
+          "verdict": "pass"
         }
       ]
     }

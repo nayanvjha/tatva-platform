@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_EXECUTOR_LIMITS,
   partBoxMm,
+  partSpecUnionMm,
   PlanScene,
   type GeometryBBoxMm,
   type GeometryJobInput,
@@ -80,7 +81,7 @@ interface Row {
   note?: string;
 }
 interface FixtureReport {
-  set: 'doc11' | 'chiral' | 'reference';
+  set: 'doc11' | 'chiral' | 'reference' | 'profile';
   id: string;
   executor_wall_ms: number | null;
   glb_sha256: string | null;
@@ -635,7 +636,7 @@ const boxOf = (p: PartSpecPart): GeometryBBoxMm => {
 function specTruth(spec: PartSpec): Truth {
   const parts = new Map(spec.parts.map((p) => [p.id, boxOf(p)]));
   const v = spec.parts.map((p) => analyticVolume(p));
-  if (v.some((x) => x === null)) throw new Error('not planar');
+  if (v.some((x) => x === null)) throw new Error('no analytic volume');
   return {
     parts,
     envelope: union([...parts.values()]),
@@ -1020,6 +1021,70 @@ describe('AHS-P10.1 set 3: the AHS-P04.7 reference set against its hand truths',
   );
 });
 
+// ---- set 4: profile ops (AHS-P09.4), one part each so no pair check is involved ------------------
+
+/** One profile part at the origin, as a `shelf_unit` spec (decorative profiles). */
+function profileSpec(op: PartSpecPart['ops'][number]): PartSpec {
+  const p: PartSpecPart = {
+    id: 'profile',
+    role: 'other',
+    frame: { at: [0, 0, 0], rot_z_deg: 0 },
+    ops: [op],
+    finish_id: null,
+    board_mm: null,
+    grain: 'none',
+  };
+  const u = partSpecUnionMm([p])!;
+  return {
+    schema: 'part-spec-1',
+    family: 'shelf_unit',
+    family_version: 'shelf_unit@1',
+    params: {},
+    parts: [p],
+    envelope: [0, 1, 2].map((a) => u.max[a]! - u.min[a]!) as V3,
+  };
+}
+
+describe('AHS-P10.1 set 4: profile ops (sweep and revolve) against their analytic volume', () => {
+  const cases: [string, PartSpec][] = [
+    [
+      'sweep_ogee_30_u_path',
+      profileSpec({
+        op: 'sweep',
+        profile_id: 'ogee_30',
+        path: [
+          [600, 400, 0],
+          [600, 0, 0],
+          [0, 0, 0],
+          [0, 400, 0],
+        ],
+      }),
+    ],
+    [
+      'revolve_leg_turned_700_32',
+      profileSpec({ op: 'revolve', profile_id: 'leg_turned_700', axis: 'z', segments: 32 }),
+    ],
+  ];
+  it.each(cases)(
+    '%s',
+    async (id, spec) => {
+      const u = partSpecUnionMm(spec.parts)!;
+      expect(u.min).toEqual([0, 0, 0]);
+      const c = compilePart({ kind: 'spec', spec }, 'manifold');
+      expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+      const errors = c.findings.filter((f) => f.severity === 'error').length;
+      const truth: Truth = {
+        ...specTruth(spec),
+        volume_note:
+          'faceted: the exact volume of the mitred sweep or n-gon turning (profileVolumeMm3)',
+      };
+      const { report } = await layer2('profile', id, c.job!, truth, spec, errors);
+      expect(report.rows.filter((r) => r.verdict === 'fail')).toEqual([]);
+    },
+    BENCH_TIMEOUT,
+  );
+});
+
 // ---- negative controls: the suite must catch a mirror and a 1 mm offset ---------------------------
 
 describe('AHS-P10.1 negative controls', () => {
@@ -1111,6 +1176,7 @@ describe('AHS-P10.1 report', () => {
   it('covers every fixture of the three sets, and writes the report when asked', () => {
     expect(REPORT.filter((r) => r.set === 'doc11')).toHaveLength(DOC11.length);
     expect(REPORT.filter((r) => r.set === 'chiral')).toHaveLength(4);
+    expect(REPORT.filter((r) => r.set === 'profile')).toHaveLength(2);
     expect(REPORT.filter((r) => r.set === 'reference')).toHaveLength(REFS.length);
     const out = process.env.GEOMETRY_BENCH_OUT;
     if (!out) return;
