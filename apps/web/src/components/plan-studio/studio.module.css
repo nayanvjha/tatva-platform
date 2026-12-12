@@ -3808,7 +3808,7 @@
 .v3Box {
   position: absolute;
   z-index: 2;
-  border: 1px dashed var(--tv-border-selected);
+  border: var(--tv-border-width-hairline) dashed var(--tv-border-selected);
   pointer-events: none;
 }
 
