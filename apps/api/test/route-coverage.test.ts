@@ -227,6 +227,7 @@ describe('route coverage', () => {
       'GET /api/v1/conversations/:id/messages session',
       'GET /api/v1/conversations/:id/pro-documents session',
       'GET /api/v1/conversations/:id/pro-tools session',
+      'GET /api/v1/conversations/:id/project-shares/:shareId session',
       'GET /api/v1/design-assets optional',
       'GET /api/v1/design-assets/:id/link optional',
       'GET /api/v1/design/library session',

@@ -263,7 +263,7 @@ describe('the card and the message kind (D-PR1-05)', () => {
 
   it('adds project_event as an extra kind drawn only by clients that list it', () => {
     expect(MessageKind.options).toContain('project_event');
-    expect(EXTRA_MESSAGE_KINDS).toEqual(['brief', 'document', 'project_event', 'plan']);
+    expect(EXTRA_MESSAGE_KINDS).toEqual(['brief', 'document', 'project_event', 'plan', 'project_share']);
     expect(ProjectEventCardPayload.safeParse(card).success).toBe(true);
     const message = {
       id: ID,

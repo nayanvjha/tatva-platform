@@ -1919,6 +1919,11 @@ export const W4_02_HANDOVER_TABLES = ['project_handover_lines', 'project_exports
 
 /** AHS-P02.4 (0129): one geometry evaluation of a furniture piece's part spec. */
 export const AHS_GEOMETRY_TABLES = ['geometry_jobs'] as const;
+/** P2.5 design parity (0140): what a homeowner shared from a home project with an enquiry. */
+export const P2_5_ENQUIRY_SHARE_TABLES = [
+  'enquiry_project_shares',
+  'enquiry_project_share_items',
+] as const;
 
 export const ALL_TABLES = [
   ...M1_TABLES,
@@ -1996,6 +2001,7 @@ export const ALL_TABLES = [
   ...W4_01_ISSUE_TABLES,
   ...W4_02_HANDOVER_TABLES,
   ...AHS_GEOMETRY_TABLES,
+  ...P2_5_ENQUIRY_SHARE_TABLES,
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -5062,4 +5068,39 @@ export const geometryJobs = pgTable('geometry_jobs', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   startedAt: tstz('started_at'),
   finishedAt: tstz('finished_at'),
+});
+
+/**
+ * P2.5 design parity (0140): one act of sharing parts of a home project into an enquiry. Grants
+ * nothing: boards and plans are opened through their own conversation share rows; the brief is a
+ * snapshot frozen at send.
+ */
+export const enquiryProjectShares = pgTable('enquiry_project_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  conversationId: uuid('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => homeProjects.id, { onDelete: 'cascade' }),
+  sharedBy: uuid('shared_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectName: text('project_name').notNull(),
+  brief: jsonb('brief'),
+  sharedAt: tstz('shared_at').notNull().defaultNow(),
+});
+
+/** P2.5 (0140): the boards and plans of one enquiry project share, each through its share row. */
+export const enquiryProjectShareItems = pgTable('enquiry_project_share_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shareId: uuid('share_id')
+    .notNull()
+    .references(() => enquiryProjectShares.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  boardShareId: uuid('board_share_id').references(() => boardShares.id, { onDelete: 'cascade' }),
+  planShareId: uuid('plan_share_id').references(() => planShares.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  planVersion: integer('plan_version'),
+  position: integer('position').notNull(),
 });

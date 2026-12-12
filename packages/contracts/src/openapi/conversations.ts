@@ -12,6 +12,7 @@ import {
   MessagesQuery,
   SendMessage,
 } from '../conversations';
+import { EnquiryProjectShare } from '../enquiry-project-share';
 import { z } from '../zod';
 
 interface Helpers {
@@ -97,6 +98,24 @@ export function registerConversations(
       401: error('Signed out'),
       403: error('ROLE_REQUIRED (the other role is active)'),
       404: error('Not found or not a participant'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/conversations/{id}/project-shares/{shareId}',
+    operationId: 'getEnquiryProjectShare',
+    summary: 'What the homeowner shared from a project with this enquiry (P2.5, screen 087)',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid(), shareId: z.uuid() }) },
+    responses: {
+      200: ok(
+        'The project name, the brief snapshot, and each board or plan with whether it still opens',
+        registry.register('EnquiryProjectShare', EnquiryProjectShare),
+      ),
+      401: error('Signed out'),
+      404: error('Not a participant, no such share, or features.enquiry_project_share is off'),
     },
   });
 
