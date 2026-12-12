@@ -44,6 +44,7 @@ export function EditorShell3D({
   scene,
   selected,
   inspector,
+  library,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -64,6 +65,8 @@ export function EditorShell3D({
   selected?: ReactNode;
   /** AHS-P05.4: the object inspector for the selection (read only for a viewer). */
   inspector?: ReactNode;
+  /** AHS-P05.10: the furniture library, over the viewport while it is open. */
+  library?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -219,6 +222,7 @@ export function EditorShell3D({
               {hud}
             </div>
           ) : null}
+          {library}
         </main>
         {layout.inspector === 'column' ? (
           <aside

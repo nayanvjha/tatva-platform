@@ -4,7 +4,13 @@ import { PLACEMENT_OFF, type PlacementConfig, type VastuEngineVersion } from '@t
 import dynamic from 'next/dynamic';
 import type { PlanFixtureId } from './fixture';
 import { AccountFlag } from './account/account-flag';
-import { Editor3DFlag, FurnitureFlag, PartModelFlag, PlacementFlag } from './furniture-flag';
+import {
+  Editor3DFlag,
+  Editor3DStart,
+  FurnitureFlag,
+  PartModelFlag,
+  PlacementFlag,
+} from './furniture-flag';
 import { PlanInterpretersProvider } from './model-path';
 import { Plan3dTestHook } from './plan3d-test-hook';
 import type { SpatialFlags } from './SpatialSection';
@@ -38,6 +44,7 @@ export function PlanStudio({
   modelPath = false,
   partModel = false,
   editor3d = false,
+  start3d = false,
   spatial,
 }: {
   fixture?: PlanFixtureId | null;
@@ -67,6 +74,8 @@ export function PlanStudio({
   partModel?: boolean;
   /** AHS-P05.1: `features.editor_3d` (web `EDITOR_3D`), the web 3D editor workspace. */
   editor3d?: boolean;
+  /** AHS-P05.10: `?view=3d` (the dashboard's "Open in 3D"); only with `editor3d` on. */
+  start3d?: boolean;
 }) {
   if (fixture)
     return (
@@ -87,23 +96,28 @@ export function PlanStudio({
       <FurnitureFlag.Provider value={furniture}>
         <PartModelFlag.Provider value={partModel}>
           <Editor3DFlag.Provider value={editor3d}>
-            <PlacementFlag.Provider value={placement}>
-              <AccountFlag.Provider
-                value={{ enabled: account, openAccountPlanId: account ? openAccountPlanId : null }}
-              >
-                <PlanInterpretersProvider modelPath={modelPath}>
-                  <PlanStudioApp
-                    generatorV2={generatorV2}
-                    simpleAvailable={simple}
-                    openPlanId={openPlanId}
-                    vastuEngine={vastuEngine}
-                    {...(spatial ? { spatial } : {})}
-                  />
-                  {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
-                  {simple ? <TimingReadout /> : null}
-                </PlanInterpretersProvider>
-              </AccountFlag.Provider>
-            </PlacementFlag.Provider>
+            <Editor3DStart.Provider value={start3d && editor3d}>
+              <PlacementFlag.Provider value={placement}>
+                <AccountFlag.Provider
+                  value={{
+                    enabled: account,
+                    openAccountPlanId: account ? openAccountPlanId : null,
+                  }}
+                >
+                  <PlanInterpretersProvider modelPath={modelPath}>
+                    <PlanStudioApp
+                      generatorV2={generatorV2}
+                      simpleAvailable={simple}
+                      openPlanId={openPlanId}
+                      vastuEngine={vastuEngine}
+                      {...(spatial ? { spatial } : {})}
+                    />
+                    {/* BF-150: the hidden timing readout (`?timing=1` only), for the Simple journey. */}
+                    {simple ? <TimingReadout /> : null}
+                  </PlanInterpretersProvider>
+                </AccountFlag.Provider>
+              </PlacementFlag.Provider>
+            </Editor3DStart.Provider>
           </Editor3DFlag.Provider>
         </PartModelFlag.Provider>
       </FurnitureFlag.Provider>

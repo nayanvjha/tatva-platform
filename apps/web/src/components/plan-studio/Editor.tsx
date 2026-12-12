@@ -98,13 +98,19 @@ import {
   useState,
 } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
-import { PartModelFlag, useEditor3dOn, useFurnitureOn } from './furniture-flag';
+import { PartModelFlag, useEditor3dOn, useEditor3dStart, useFurnitureOn } from './furniture-flag';
 import { InThisRoom, SceneTree } from './editor3d/SceneTree';
 import { shellWidth } from './editor3d/layout';
 import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { ObjectInspector3D, type ShowChecks } from './editor3d/ObjectInspector3D';
+import {
+  FurnitureLibrary3D,
+  LIBRARY3D_COPY,
+  LIBRARY_DRAG_TYPE,
+  libraryDropCommands,
+} from './editor3d/FurnitureLibrary3D';
 import { clearanceOverlay } from './editor3d/clearance-overlay';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -298,7 +304,9 @@ export function Editor({
   // DS-014: the Column tool's size, empty until the person types one (kept while the editor is open).
   const [columnText, setColumnText] = useState<ColumnSizeText>({ width: '', depth: '' });
   const [selectionState, setSelection] = useState<SelectionSet>(EMPTY_SELECTION);
-  const [view, setView] = useState<ViewMode>('2d');
+  // AHS-P05.10: the dashboard's "Open in 3D" (`?view=3d`) opens the plan in the 3D editor.
+  const start3d = useEditor3dStart();
+  const [view, setView] = useState<ViewMode>(() => (editor3d && start3d ? 'orbit' : '2d'));
   // BF-100: the 3D preset chosen (null: the mode's own view, as Advanced's buttons give).
   const [preset3d, setPreset3d] = useState<PresetChoice | null>(null);
   const pickPreset = useCallback(
@@ -994,6 +1002,21 @@ export function Editor({
         return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
       }),
   });
+  // AHS-P05.10 (doc 23 section 5.9): the furniture library, for a person who may edit, with the
+  // furniture switch on. Opened by "+ Add", the empty-room line or Shift+A; closing it gives focus
+  // back to whatever opened it.
+  const libraryAllowed = editor3d && furnitureOn && !account.viewOnly;
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const libraryOpener = useRef<HTMLElement | null>(null);
+  const openLibrary = useCallback(() => {
+    libraryOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setLibraryOpen(true);
+  }, []);
+  const closeLibrary = useCallback(() => {
+    setLibraryOpen(false);
+    requestAnimationFrame(() => libraryOpener.current?.focus());
+  }, []);
   // SI-003 server path: an uploaded account plan keeps its confirmations and image on the server.
   useServerCapture({
     accountPlanId: account.accountPlanId,
@@ -1159,6 +1182,22 @@ export function Editor({
         return;
       const in3d = view !== '2d' && el?.tagName === 'CANVAS';
       if (in3d && !editor3d) return;
+      // AHS-P05.10: Shift+A opens the furniture library anywhere in the 3D editor (not while typing),
+      // with the other character keys (off when the person turned them off).
+      if (
+        libraryAllowed &&
+        view !== '2d' &&
+        singleKeys &&
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'a'
+      ) {
+        e.preventDefault();
+        openLibrary();
+        return;
+      }
       const has = selection.items.length > 0 && view === '2d';
       // BF-011 (D-BF-0114): single-key tool shortcuts are off in Simple mode.
       const s = matchShortcut(e, { selection: has, singleKeys: singleKeys && !simple });
@@ -1252,6 +1291,8 @@ export function Editor({
     stepLevel,
     pickTool,
     editor3d,
+    libraryAllowed,
+    openLibrary,
   ]);
 
   const applyCalibration = () => {
@@ -1813,6 +1854,17 @@ export function Editor({
                       },
                     },
                 overlay: overlay3d,
+                // AHS-P05.10: a library item dropped on the view, placed by the engine there.
+                drop: libraryAllowed
+                  ? {
+                      type: LIBRARY_DRAG_TYPE,
+                      onDrop: (raw: string, at: { x_mm: number; y_mm: number }) => {
+                        const r = libraryDropCommands(plan, raw, activeLevel, at);
+                        if (r.ok) run(r.commands);
+                        else fail(r.message);
+                      },
+                    }
+                  : null,
               }
             : {})}
         />
@@ -2225,6 +2277,22 @@ export function Editor({
     modules: spatial.modules === true,
     readOnly: !!account.viewOnly,
   };
+  const addButton = libraryAllowed ? (
+    <div className={editor3dStyles.addRow}>
+      <button
+        type="button"
+        className={styles.btn}
+        aria-haspopup="true"
+        aria-expanded={libraryOpen}
+        aria-keyshortcuts="Shift+A"
+        title={`${LIBRARY3D_COPY.openLong} (Shift+A)`}
+        data-testid="library-open"
+        onClick={openLibrary}
+      >
+        {LIBRARY3D_COPY.open}
+      </button>
+    </div>
+  ) : null;
   const shell = shellOn ? (
     <EditorShell3D
       mode={simple ? 'simple' : 'advanced'}
@@ -2244,25 +2312,28 @@ export function Editor({
         ? {}
         : {
             scene: (
-              <SceneTree
-                tree={sceneTree}
-                selection={selection}
-                onSelect={pick3dSelect}
-                hidden={hidden3d}
-                onToggleHidden={toggleHidden3d}
-                locked={lockedPieces}
-                {...(account.viewOnly
-                  ? {}
-                  : {
-                      onToggleLock: (id: string) =>
-                        run({
-                          type: 'set_furniture_lock',
-                          id,
-                          locked: !lockedPieces.has(id),
-                        }),
-                    })}
-                onOpenLevel={goToLevel}
-              />
+              <>
+                <SceneTree
+                  tree={sceneTree}
+                  selection={selection}
+                  onSelect={pick3dSelect}
+                  hidden={hidden3d}
+                  onToggleHidden={toggleHidden3d}
+                  locked={lockedPieces}
+                  {...(account.viewOnly
+                    ? {}
+                    : {
+                        onToggleLock: (id: string) =>
+                          run({
+                            type: 'set_furniture_lock',
+                            id,
+                            locked: !lockedPieces.has(id),
+                          }),
+                      })}
+                  onOpenLevel={goToLevel}
+                />
+                {narrow3d ? null : addButton}
+              </>
             ),
           })}
       selected={
@@ -2277,6 +2348,7 @@ export function Editor({
               onSelect={pick3dSelect}
             />
           ) : null}
+          {simple || narrow3d ? addButton : null}
         </>
       }
       inspector={
@@ -2293,6 +2365,19 @@ export function Editor({
           inspector={shellOn ? <Inspector {...inspectorProps} /> : null}
           showChecks={showChecks}
         />
+      }
+      library={
+        libraryAllowed && libraryOpen ? (
+          <FurnitureLibrary3D
+            plan={plan}
+            levelId={activeLevel}
+            roomId={roomPieces(plan, analysis, selection)?.roomId ?? null}
+            units={units}
+            run={run}
+            pro={!simple && !narrow3d}
+            onClose={closeLibrary}
+          />
+        ) : null
       }
     />
   ) : null;

@@ -121,6 +121,8 @@ export default async function PlanStudioPage({
       // AHS-P05.1, P05.2: the web 3D editor workspace. The stored `editor_3d` switch from the API
       // decides; EDITOR_3D=on or off on this server overrides it (precedence in `editor3dOn`).
       editor3d={editor3dOn((await readAppFeatures())?.flags.editor_3d?.state ?? null, process.env)}
+      // AHS-P05.10: `?view=3d` (the Tatva AI dashboard's "Open in 3D"); nothing without the switch.
+      start3d={query.view === '3d'}
       // BF-100 (D-BF-1004): the read-only 3D test hook, only in the Playwright test server.
       testHook={process.env.APP_ENV === 'test'}
       account={account}

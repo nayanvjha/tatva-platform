@@ -226,6 +226,17 @@ interface PickTag {
   part_id?: string;
 }
 
+/**
+ * AHS-P05.10 (doc 23 section 5.9): a library item dragged onto the view. The drop point is where
+ * the pointer meets the floor plane, in plan millimetres; the editor asks the placement engine for
+ * the free spot there (the view itself places nothing).
+ */
+export interface View3DDrop {
+  /** The drag data type accepted (other drags are ignored). */
+  type: string;
+  onDrop(data: string, point: { x_mm: number; y_mm: number }): void;
+}
+
 export interface LinkedCamera {
   yaw: number;
   pitch: number;
@@ -306,6 +317,7 @@ export function View3D({
   edit = null,
   pick = null,
   overlay = null,
+  drop = null,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -340,6 +352,8 @@ export function View3D({
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
   edit?: View3DEdit | null;
+  /** AHS-P05.10: library items dropped on the view (the 3D editor, for a person who may edit). */
+  drop?: View3DDrop | null;
   /** AHS-P05.2: the shared selection while the 3D editor is on (absent: BF-100 rooms only). */
   pick?: View3DPick | null;
   /** AHS-P05.5: measure and clearances (with the 3D editor on; absent: neither). */
@@ -456,6 +470,7 @@ export function View3D({
   const tagLayer = useRef<HTMLDivElement>(null);
   const toggleMeasureRef = useRef<(on?: boolean) => void>(() => undefined);
   const editRef = useRef(edit);
+  const dropRef = useRef(drop);
   const builds = useRef(0);
   const labelsRef = useRef(shownLabels);
   const cameraRef = useRef(camera);
@@ -468,6 +483,7 @@ export function View3D({
     onSelectRef.current = onSelectRoom;
     pickRef.current = pick;
     editRef.current = edit;
+    dropRef.current = drop;
     gizmoModeRef.current = gizmoMode;
     typingRef.current = typing;
     boxModeRef.current = boxMode;
@@ -1989,6 +2005,31 @@ export function View3D({
     canvas.addEventListener('keydown', kd);
     canvas.addEventListener('keyup', ku);
     canvas.addEventListener('webglcontextlost', lostCtx);
+    // AHS-P05.10: a library item dropped on the view, at the floor plane under the pointer.
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const dropWanted = (e: globalThis.DragEvent) => {
+      const d = dropRef.current;
+      return d && e.dataTransfer?.types.includes(d.type) ? d : null;
+    };
+    const dragOver = (e: globalThis.DragEvent) => {
+      if (!dropWanted(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    };
+    const dropped = (e: globalThis.DragEvent) => {
+      const d = dropWanted(e);
+      if (!d) return;
+      e.preventDefault();
+      ray.setFromCamera(ndcOf(e.clientX, e.clientY), camera);
+      const hit = ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
+      if (!hit) return;
+      d.onDrop(e.dataTransfer?.getData(d.type) ?? '', {
+        x_mm: Math.round(hit.x / k),
+        y_mm: Math.round(hit.z / k),
+      });
+    };
+    canvas.addEventListener('dragover', dragOver);
+    canvas.addEventListener('drop', dropped);
 
     // G-22: the sun at an hour of today for this plan (null puts the mood's own sun back).
     const moodSun = sun.position.clone();
@@ -2219,6 +2260,8 @@ export function View3D({
       canvas.removeEventListener('keydown', kd);
       canvas.removeEventListener('keyup', ku);
       canvas.removeEventListener('webglcontextlost', lostCtx);
+      canvas.removeEventListener('dragover', dragOver);
+      canvas.removeEventListener('drop', dropped);
       removeHook();
       for (const d of zoneParts) d.dispose();
       measureLine?.dispose();

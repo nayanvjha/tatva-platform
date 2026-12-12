@@ -690,3 +690,79 @@ test.describe('3D editor materials panel (AHS-P05.7)', () => {
     expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
   });
 });
+
+// AHS-P05.10: the furniture library in a real browser, same server and widths. Shift+A opens it
+// in the 3D editor; with the keyboard alone (focus and Enter) a desk is added: the "Desk, made to
+// size" family where Professional shows (1024 and up), the generic study table at 768. It is
+// listed in the scene tree (1440 column, 1024 drawer; 768 has no tree, so the count is checked in
+// 2D only there), drawn on the 2D plan, and one Mod+Z removes it again (one undo step). axe-core
+// checks the library. Screenshots go to the AHS-P05.10 record folder.
+const SHOTS_P0510 =
+  process.env.PLAN_3D_LIBRARY_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.10';
+
+test.describe('3D editor furniture library (AHS-P05.10)', () => {
+  test('Shift+A, add a desk, see it in the scene tree and in 2D, undo', async ({ page }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P0510, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P0510}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    const pieces2d = page.locator('polygon[data-kind="furniture"]');
+    await expect(pieces2d).toHaveCount(3);
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await expect(page.locator('[data-testid="view3d"] canvas')).toBeVisible();
+
+    await page.keyboard.press('Shift+A');
+    const lib = page.getByTestId('furniture-library');
+    await expect(lib).toBeVisible();
+    await expect(lib.getByTestId('library-room')).toBeFocused();
+    await serious(page, '[data-testid="furniture-library"]');
+    await shot('1-library');
+
+    const pro = w >= 1024;
+    await expect(lib.getByTestId('library-families')).toHaveCount(pro ? 1 : 0);
+    const desk = pro
+      ? lib.getByTestId('library-family-desk')
+      : lib.getByTestId('furniture-item-study_table');
+    await desk.focus();
+    await page.keyboard.press('Enter');
+    await expect(lib.getByRole('status')).toContainText(
+      pro ? 'Added Desk, made to size.' : 'Added Study table.',
+    );
+    await shot('2-added');
+
+    await page.keyboard.press('Escape');
+    await expect(lib).toBeHidden();
+    if (w >= 1024) {
+      const tree = page.getByRole('tree', { name: 'Scene' });
+      if (!(await tree.isVisible()))
+        await shell.getByRole('button', { name: 'Scene', exact: true }).click();
+      await expect(tree.locator('[data-key^="furniture:"]')).toHaveCount(4);
+      await shot('3-in-tree');
+    }
+
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    await expect(pieces2d).toHaveCount(4);
+    await shot('4-in-2d');
+
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(pieces2d).toHaveCount(3);
+    await shot('5-undone');
+
+    writeFileSync(
+      `${SHOTS_P0510}/${w}-record.json`,
+      JSON.stringify({ width: w, professional: pro, console_errors: errors }, null, 2),
+    );
+  });
+});

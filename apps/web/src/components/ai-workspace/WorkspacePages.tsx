@@ -179,11 +179,14 @@ export function WorkspaceHomePage({
   sample,
   fresh,
   plan = false,
+  editor3d = false,
 }: {
   sample: string | null;
   fresh: boolean;
   /** AI3-14: Plan Studio's server switch, for the "From a floor plan" start. */
   plan?: boolean;
+  /** AHS-P05.10: `editor_3d` as the page resolved it on the server (the dashboard rows). */
+  editor3d?: boolean;
 }) {
   const valid = sampleOf(sample)?.file ?? null;
   const here = valid
@@ -207,6 +210,7 @@ export function WorkspaceHomePage({
           <WorkspaceHome
             idea={<IdeaEntry features={ctx.features} />}
             start={studioUxOn(ctx.features) ? <StudioStart plan={plan} /> : null}
+            dashboard={editor3d}
           />
         );
       }}

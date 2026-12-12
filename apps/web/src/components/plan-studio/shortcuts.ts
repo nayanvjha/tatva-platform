@@ -245,6 +245,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     when: 'view3d',
     loose: true,
   },
+  // AHS-P05.10 (doc 23 section 4.4, Blender "Add"): in the 3D editor, wherever focus is (not while
+  // typing); handled by the editor, and off with the other character keys when they are turned off.
+  {
+    id: 'view3d.library',
+    keys: ['Shift+A'],
+    label: 'Open the furniture library',
+    group: '3D',
+    when: 'view3d',
+  },
   {
     id: 'view3d.escape',
     keys: ['Escape'],
