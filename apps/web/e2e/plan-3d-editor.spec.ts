@@ -690,3 +690,95 @@ test.describe('3D editor materials panel (AHS-P05.7)', () => {
     expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
   });
 });
+
+// AHS-P05.8: the dock's History and Validation tabs. Two edits in the inspector show in History,
+// newest first; "Undo back to here" on the newest takes it back; Validation lists a finding, and
+// a row selects what it names and brings it into view in 3D. At 768 the tabs sit in the sheet.
+const SHOTS_P058 =
+  process.env.PLAN_3D_EDITOR_OUT_P058 ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.8';
+
+test.describe('3D editor dock: history and validation (AHS-P05.8)', () => {
+  test('two edits show in History, undo from the list, and Validation shows a finding', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P058, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const missing: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) missing.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS_P058}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    await expect(page.locator('[data-testid="view3d"] canvas')).toBeVisible();
+
+    // 1. Two edits: the sofa's width, twice.
+    const sofa = await pointOf(page, 'sofa_1');
+    expect(sofa).not.toBeNull();
+    await page.mouse.click(sofa!.x, sofa!.y);
+    const line = shell.getByTestId('editor3d-selection').first();
+    await expect(line).toHaveText('Sofa selected, 1800 by 800 by 750 millimetres');
+    const width = shell.getByTestId('inspector-width');
+    await width.fill('2000');
+    await width.press('Enter');
+    await expect(line).toHaveText('Sofa selected, 2000 by 800 by 750 millimetres');
+    await width.fill('2200');
+    await width.press('Enter');
+    await expect(line).toHaveText('Sofa selected, 2200 by 800 by 750 millimetres');
+
+    // 2. History lists both, newest first.
+    await shell.getByRole('tab', { name: 'History' }).click();
+    const rows = shell.getByTestId('editor3d-history-rows').locator('li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('Sofa resized to 2200 by 800 by 750 mm');
+    await expect(rows.nth(1)).toContainText('Sofa resized to 2000 by 800 by 750 mm');
+    await rows.nth(0).scrollIntoViewIfNeeded();
+    await shot('1-history');
+
+    // 3. Undo from the list: the newest change is taken back, and stays listed as undone.
+    await shell
+      .getByRole('button', { name: 'Undo back to here: Sofa resized to 2200 by 800 by 750 mm' })
+      .click();
+    await expect(line).toHaveText('Sofa selected, 2000 by 800 by 750 millimetres');
+    await expect(rows.nth(0)).toContainText('Undone');
+    await expect(
+      shell.getByRole('button', { name: 'Redo up to here: Sofa resized to 2200 by 800 by 750 mm' }),
+    ).toBeVisible();
+    await shot('2-undone-from-history');
+
+    // 4. Validation: a finding, and a row selects what it names.
+    await shell.getByRole('tab', { name: 'Validation' }).click();
+    const panel = shell.getByTestId('editor3d-validation');
+    await expect(panel).toContainText(/\d+ checks? needs? a look/);
+    const finding = panel.getByTestId('editor3d-finding').and(page.locator(':enabled')).first();
+    await expect(finding).toBeVisible();
+    await finding.click();
+    await expect(line).not.toHaveText(/^Sofa selected/);
+    await finding.scrollIntoViewIfNeeded();
+    await shot('3-validation');
+    await serious(page, '[data-testid="editor3d-validation"]');
+
+    writeFileSync(
+      `${SHOTS_P058}/${w}-record.json`,
+      JSON.stringify({ width: w, console_errors: errors, failed_requests: missing }, null, 2),
+    );
+    expect(crashes).toEqual([]);
+  });
+});

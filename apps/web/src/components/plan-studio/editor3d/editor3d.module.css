@@ -384,3 +384,111 @@
 .keep2d {
   display: contents;
 }
+
+/* AHS-P05.8: the History, Validation and Jobs tab bodies (one list style for all three). */
+.dockBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  width: 100%;
+  min-width: 0;
+}
+
+.dockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  margin: 0;
+}
+
+.dockActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-4) 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.row[data-done='false'] {
+  color: var(--tv-text-secondary);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-2);
+  min-width: 0;
+  text-align: left;
+}
+
+.tag {
+  margin-right: var(--tv-space-4);
+  color: var(--tv-text-tertiary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}
+
+/* A finding row: the whole row selects and frames (44 px tall for touch). */
+.findingBtn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--tv-space-4) var(--tv-space-8);
+  border: 0;
+  border-radius: var(--tv-radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.findingBtn:hover:not(:disabled) {
+  background: var(--tv-surface-selected);
+}
+
+.findingBtn:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+}
+
+.findingBtn:disabled {
+  cursor: default;
+}
+
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+}
+
+/* Narrow: History and Validation under the details in the sheet. */
+.sheetDock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}

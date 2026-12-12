@@ -37,7 +37,16 @@ export const PART_EXPORT_COPY = {
   forbidden: 'You cannot export this piece from this plan.',
   off: 'Piece exports are not switched on.',
   error: 'The file could not be made. Try again.',
+  // AHS-P05.8 (doc 23 section 5.14): a file of an older saved version is not handed out.
+  stale: (made: number, now: number) =>
+    `This file was made from version ${made}; the plan is now version ${now}. Make it again to download it.`,
+  makeAgain: 'Make again',
 } as const;
+
+/** AHS-P05.8: a ready export of an older saved version than the plan's now is stale. */
+export function exportIsStale(exp: Pick<PlanExport, 'version'>, savedVersion: number): boolean {
+  return exp.version < savedVersion;
+}
 
 /** What `createPart` answers besides an export (one per refusal the card words differently). */
 export type PartExportRefusal = 'off' | 'forbidden' | 'not_ready' | 'busy' | 'failed' | 'no_step';
@@ -111,6 +120,7 @@ export function PartExportCard({
   };
 
   const busy = view.kind === 'running';
+  const stale = view.kind === 'ready' && exportIsStale(view.exp, account.savedVersion);
   return (
     <div className={styles.card} data-testid="part-export-card" ref={cardRef} tabIndex={-1}>
       <span className={styles.cardTitle}>{PART_EXPORT_COPY.title}</span>
@@ -144,17 +154,19 @@ export function PartExportCard({
         ))}
       </fieldset>
       <p className={styles.muted} role="status">
-        {view.kind === 'running' || view.kind === 'ready'
-          ? sheetsStageText(view.exp)
-          : view.kind === 'failed'
-            ? view.text
-            : view.kind === 'gone'
-              ? SHEETS_REMOVED
-              : view.kind === 'delivered'
-                ? SHEETS_DELIVERED
-                : ''}
+        {stale && view.kind === 'ready'
+          ? PART_EXPORT_COPY.stale(view.exp.version, account.savedVersion)
+          : view.kind === 'running' || view.kind === 'ready'
+            ? sheetsStageText(view.exp)
+            : view.kind === 'failed'
+              ? view.text
+              : view.kind === 'gone'
+                ? SHEETS_REMOVED
+                : view.kind === 'delivered'
+                  ? SHEETS_DELIVERED
+                  : ''}
       </p>
-      {view.kind === 'ready' && view.exp.url ? (
+      {view.kind === 'ready' && view.exp.url && !stale ? (
         <a
           className={styles.btnPrimary}
           href={view.exp.url}
@@ -163,6 +175,11 @@ export function PartExportCard({
         >
           {`Download (${view.exp.label ?? PART_EXPORT_LABELS[kind]})`}
         </a>
+      ) : null}
+      {stale ? (
+        <button type="button" className={styles.btn} onClick={() => void make()}>
+          {PART_EXPORT_COPY.makeAgain}
+        </button>
       ) : null}
       {view.kind === 'idle' ||
       view.kind === 'failed' ||

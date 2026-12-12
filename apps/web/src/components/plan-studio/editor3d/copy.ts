@@ -28,6 +28,7 @@ export const SHELL_COPY = {
     'Describe a change in words and Tatva AI will show a proposal here; nothing changes until you approve it.',
   assistantAction: 'Ask Tatva AI on the 2D plan',
   askOpen: 'Ask Tatva AI',
+  export: 'Export',
   largerScreen:
     'Professional modelling tools need a larger screen. Open on a larger screen to use them; the simple view is shown here.',
   checksSummary: "A short summary of this design's checks will show here.",

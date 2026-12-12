@@ -39,7 +39,8 @@ export interface ShellLayout {
   scene: 'column' | 'drawer' | 'hidden';
   /** Inspector: a docked column (288 px wide, 240 px medium) or a bottom sheet at narrow. */
   inspector: 'column' | 'sheet';
-  /** Bottom dock: tabs at wide and medium; at narrow a one-line checks summary in the sheet. */
+  /** Bottom dock: tabs at wide and medium; at narrow the checks summary and the Simple tabs sit in
+   * the sheet (AHS-P05.8). */
   dock: 'tabs' | 'summary';
   dockTabs: readonly DockTab[];
   /** Tatva AI: a column at the dock's right end (wide), a dock tab (medium), a sheet (narrow). */
@@ -91,7 +92,8 @@ export function shellLayout({
     scene: !pro ? 'hidden' : width === 'wide' ? 'column' : 'drawer',
     inspector: narrow ? 'sheet' : 'column',
     dock: narrow ? 'summary' : 'tabs',
-    dockTabs: narrow ? [] : assistant === 'tab' ? [...tabs, 'assistant'] : tabs,
+    // AHS-P05.8: narrow keeps the Simple tabs (History and Validation) inside the sheet.
+    dockTabs: assistant === 'tab' ? [...tabs, 'assistant'] : tabs,
     // D-P05.1-05: asking Tatva AI proposes a change, so it is not offered to a view-only person.
     assistant,
     editable,
