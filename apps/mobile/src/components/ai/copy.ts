@@ -10,6 +10,7 @@ import {
   aiFailureOfRun,
   type AiCapability,
   type AiFailureKind,
+  type AiFeedback,
 } from '@tatva/contracts';
 
 /**
@@ -706,6 +707,71 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   // AHS-P02.7: furniture part model proposals.
   part_model: { title: 'Furniture parts', noun: 'proposal' },
 };
+
+/**
+ * Design parity P2.7 (screens 042-043): Tatva AI credits. Credits are counted, never priced in
+ * rupees (D-EC-0601); no buy or top-up (MVP-D-002). Kind words match the web credits page.
+ */
+export const CREDITS = {
+  title: 'Tatva AI credits',
+  hubRow: 'Tatva AI credits',
+  balance: 'Balance',
+  held: 'Held by runs going now',
+  ready: 'Ready to use',
+  entries: 'Entries',
+  empty: 'Nothing yet.',
+  off: 'Tatva AI does not use credits at the moment.',
+  refresh: 'Refresh',
+  showMore: 'Show more',
+  offlineTitle: "You're offline.",
+  offlineBody: (time: string) => `Showing what was last read, at ${time}.`,
+  cachedTitle: "Couldn't refresh.",
+  offlineRefresh: "You're offline. Try again when connected",
+  loadFailedTitle: "We couldn't load your Tatva AI credits",
+  loadFailedBody: 'Check your connection and try again.',
+  kind: {
+    grant: 'Added by Tatva support',
+    revoke: 'Taken back by Tatva support',
+    starter: 'Starter credits',
+    charge: 'Used',
+    refund: 'Given back',
+  },
+  pill: {
+    grant: (n: number) => `Added ${n}`,
+    revoke: (n: number) => `Taken back ${n}`,
+    starter: (n: number) => `Added ${n}`,
+    charge: (n: number) => `Used ${n}`,
+    refund: (n: number) => `Given back ${n}`,
+  },
+  openRun: 'Opens it in My Tatva AI designs',
+} as const;
+
+/**
+ * Design parity P2.8 (screens 052, 059): feedback on one Tatva AI result. One label per
+ * `AiFeedback` value; 052's "It changed too much" has no value in the enum, so it is not offered.
+ */
+export const FEEDBACK = {
+  problemTitle: 'What is wrong?',
+  usefulTitle: 'Was this useful?',
+  useful: 'Feedback',
+  sentLine: 'Feedback sent. Change it',
+  send: 'Send',
+  pickOne: 'Pick one reason.',
+  offline: "You're offline. Try again when connected.",
+  failed: "Couldn't send. Nothing was lost. Try again.",
+  noteLabel: 'Anything else',
+  noteLabelUseful: 'What was wrong?',
+  notePlaceholder: 'A short note',
+  thanks: 'Thanks. Your note was sent.',
+  reason: {
+    liked: 'This is good',
+    wrong_room: 'It is not my room',
+    changed_structure: 'The shape or windows moved',
+    wrong_style: 'Not the style I asked for',
+    low_quality: 'Not good enough',
+    other: 'Something else',
+  } satisfies Record<AiFeedback, string>,
+} as const;
 
 export const ACCOUNT_ROWS = {
   processing: 'Tatva AI processing',

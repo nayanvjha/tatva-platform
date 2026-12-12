@@ -29,11 +29,13 @@ import { useIsOffline } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
 import { color, radius, size, space } from '@/theme';
 import { AIConsentSheet } from './AIConsentSheet';
+import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { AITagCorner } from './AITag';
 import {
   AI_TAG,
   CAPABILITY_NAME,
   deleteTitle,
+  FEEDBACK,
   HISTORY,
   HISTORY_FILTERS,
   type AiRole,
@@ -84,6 +86,7 @@ function HistoryRow({
   onKeep,
   onDiscard,
   onDelete,
+  onFeedback,
 }: {
   run: AiRunSummary;
   /** Opened from H-11 or a link at this design (A1, D-A1-29): drawn selected. */
@@ -93,6 +96,8 @@ function HistoryRow({
   onKeep: () => void;
   onDiscard: () => void;
   onDelete: () => void;
+  /** P2.8 (screen 059): "Was this useful?" on a finished result with an output to note it on. */
+  onFeedback?: () => void;
 }) {
   const name = CAPABILITY_NAME[run.capability];
   const date = formatDay(run.created_at);
@@ -143,6 +148,17 @@ function HistoryRow({
           )}
         </View>
       </Pressable>
+      {onFeedback ? (
+        <Button
+          label={FEEDBACK.useful}
+          accessibilityLabel={`${FEEDBACK.usefulTitle} ${what}`}
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          disabled={offline}
+          onPress={onFeedback}
+        />
+      ) : null}
       {kept ? (
         <IconButton
           icon="delete"
@@ -201,6 +217,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
   const [target, setTarget] = useState<AiRunSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [feedbackFor, setFeedbackFor] = useState<AiRunSummary | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
@@ -328,6 +345,9 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         setDeleteError(null);
         setTarget(run);
       }}
+      onFeedback={
+        run.status === 'done' && run.cover_output_id ? () => setFeedbackFor(run) : undefined
+      }
     />
   );
 
@@ -491,6 +511,17 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setTarget(null)}
       />
+      {feedbackFor?.cover_output_id ? (
+        <AiFeedbackSheet
+          key={feedbackFor.id}
+          visible
+          onClose={() => setFeedbackFor(null)}
+          runId={feedbackFor.id}
+          outputId={feedbackFor.cover_output_id}
+          mode="useful"
+          onSent={() => toast(FEEDBACK.thanks)}
+        />
+      ) : null}
       <AIConsentSheet {...consent.sheet} />
     </PushedScreen>
   );
