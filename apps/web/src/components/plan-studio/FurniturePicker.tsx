@@ -6,20 +6,26 @@ import {
   type CatalogueFurnitureEntry,
   catalogueItem,
   cataloguePiece,
+  familyAddCommands,
+  familyLibrary,
+  type FamilyLibraryItem,
   FURNITURE_BADGES,
+  genericFurniture,
   genericPiece,
   type GenericFurnitureItem,
   genericFurnitureFor,
   genericSizeLine,
+  libraryFits,
   type OwnFurnitureInput,
   ownItemProblem,
   ownPiece,
+  type PlanAnalysis,
   type PlanCommand,
   placeFurniture,
   placementOptions,
   productLine,
 } from '@tatva/design';
-import { useId, useState } from 'react';
+import { type DragEvent, useId, useMemo, useState } from 'react';
 import { REAL_PRODUCTS_COPY as R } from '@/lib/catalogue';
 import { len, type Units } from './format';
 import { FURNITURE_COPY as C, furnitureSize } from './furniture-copy';
@@ -68,6 +74,41 @@ function roomBox(plan: PlanScene, roomId: string): { w: number; d: number } | nu
   return { w: Math.max(...xs) - Math.min(...xs), d: Math.max(...ys) - Math.min(...ys) };
 }
 
+/**
+ * AHS-P05.10 (doc 23 section 5.9): the picker as the 3D editor's furniture library. Adds a type
+ * filter and "Fits this space" over every section (each answer is the placement engine's own,
+ * `libraryFits`, for the items in the list only), the parametric families (Professional), and
+ * dragging an item onto the 3D view (`dragType`). Absent: the picker is exactly as before.
+ */
+export interface FurnitureLibraryOptions {
+  /** Professional: the parametric families ("Made to size", AHS-P04.1 and P04.4). */
+  families: boolean;
+  /** The editor's analysis of the floor, so the fit answers share one analysis. */
+  analysis?: PlanAnalysis;
+  /** The drag data type the 3D view accepts; absent, items are not draggable. */
+  dragType?: string;
+}
+
+/** AHS-P05.10: what a dragged library item carries (the 3D view's drop reads it back). */
+export interface LibraryDragData {
+  kind: 'generic' | 'family';
+  key: string;
+}
+
+export const LIBRARY_COPY = {
+  type: 'Type',
+  anyType: 'Any type',
+  fits: 'Fits this space',
+  fitsHint: 'Tatva checks each piece against the free floor of this room.',
+  families: 'Made to size',
+  familiesNote:
+    'Pieces Tatva builds from their parts. Change any size afterwards in Details. Sizes are Tatva estimates.',
+  familyBadge: 'Made to size',
+  defaults: 'Starts at',
+  noMatch: 'Nothing here fits these filters. Try another type or room.',
+  drag: 'Drag onto the 3D view to place it there, or choose it to let Tatva place it.',
+} as const;
+
 const fits = (e: CatalogueFurnitureEntry, box: { w: number; d: number }) =>
   (e.width_mm <= box.w && e.depth_mm <= box.d) || (e.width_mm <= box.d && e.depth_mm <= box.w);
 
@@ -88,6 +129,7 @@ export function FurniturePicker({
   run,
   onClose,
   placement = 'beside',
+  library,
 }: {
   plan: PlanScene;
   roomId: string;
@@ -96,6 +138,8 @@ export function FurniturePicker({
   onClose: () => void;
   /** `beside`: next to the selected-room card (laptop); `sheet`: inside the phone's bottom sheet. */
   placement?: 'beside' | 'sheet';
+  /** AHS-P05.10: the 3D editor's library (filters, families, drag); absent, as before. */
+  library?: FurnitureLibraryOptions;
 }) {
   const on = useFurnitureOn();
   const placementRules = useFurniturePlacement();
@@ -110,13 +154,50 @@ export function FurniturePicker({
   const [sizeFilter, setSizeFilter] = useState<'any' | 'fits'>('any');
   const [ownOpen, setOwnOpen] = useState(false);
   const [own, setOwn] = useState({ label: '', category: 'other', w: '', d: '', h: '' });
+  const [typeFilter, setTypeFilter] = useState('');
+  const [fitsOnly, setFitsOnly] = useState(false);
   const room = plan.rooms.find((r) => r.id === roomId);
+  const families = useMemo(() => (library?.families ? familyLibrary() : []), [library?.families]);
+  // AHS-P05.10: "Fits this space" asks the placement engine, once per item and plan change.
+  const fitCache = useMemo(() => new Map<string, boolean>(), [plan, roomId, library?.analysis]);
   if (!on || !room) return null;
   const { first, other } = genericFurnitureFor(room.type);
+  const fitsHere = (x: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>) => {
+    const k = `${x.label}|${x.width_mm}|${x.depth_mm}`;
+    let v = fitCache.get(k);
+    if (v === undefined) {
+      v = libraryFits(plan, x, room.id, library?.analysis);
+      fitCache.set(k, v);
+    }
+    return v;
+  };
+  const shown = <T extends Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>>(
+    items: readonly T[],
+    category: (x: T) => string,
+  ) =>
+    library
+      ? items.filter(
+          (x) => (!typeFilter || category(x) === typeFilter) && (!fitsOnly || fitsHere(x)),
+        )
+      : items;
+  const dragProps = (data: LibraryDragData) =>
+    library?.dragType
+      ? {
+          draggable: true,
+          onDragStart: (ev: DragEvent<HTMLButtonElement>) => {
+            ev.dataTransfer.setData(library.dragType!, JSON.stringify(data));
+            ev.dataTransfer.effectAllowed = 'copy';
+          },
+        }
+      : {};
 
   const placeWith = (
     size: Pick<GenericFurnitureItem, 'label' | 'width_mm' | 'depth_mm'>,
-    command: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanCommand,
+    command: (at: {
+      x_mm: number;
+      y_mm: number;
+      rotation_deg: number;
+    }) => PlanCommand | PlanCommand[],
     /** IE-M1c/d: the piece at a candidate spot and its category, for the placement rules. */
     piece: {
       build: (at: { x_mm: number; y_mm: number; rotation_deg: number }) => PlanFurniture;
@@ -147,6 +228,22 @@ export function FurniturePicker({
   const choose = (item: GenericFurnitureItem) =>
     placeWith(item, (at) => ({ type: 'add_furniture', key: item.key, room_id: room.id, at }), {
       build: (at) => genericPiece(item, '__candidate', room.level_id, at),
+      category: item.category,
+    });
+
+  // AHS-P05.10: a family is its generic piece, placed by the engine at the family's own size, then
+  // its parts; both commands go in one array, so one undo step.
+  const chooseFamily = (item: FamilyLibraryItem) =>
+    placeWith(item, (at) => familyAddCommands(plan, item, room.id, at).commands, {
+      build: (at) => {
+        const base = genericFurniture(item.base)!;
+        return genericPiece(
+          { ...base, width_mm: item.width_mm, depth_mm: item.depth_mm, height_mm: item.height_mm },
+          '__candidate',
+          room.level_id,
+          at,
+        );
+      },
       category: item.category,
     });
 
@@ -196,8 +293,9 @@ export function FurniturePicker({
     return full.slice(0, full.length - productSizes(e).length).trimEnd();
   };
 
-  const group = (label: string, items: GenericFurnitureItem[]) =>
-    items.length ? (
+  const group = (label: string, all: GenericFurnitureItem[]) => {
+    const items = shown(all, (x) => x.category);
+    return items.length ? (
       <section className={styles.furnGroup} aria-label={label}>
         <h5 className={styles.furnGroupTitle}>{label}</h5>
         <ul className={styles.furnList}>
@@ -208,6 +306,7 @@ export function FurniturePicker({
                 className={styles.furnItem}
                 data-testid={`furniture-item-${item.key}`}
                 onClick={() => choose(item)}
+                {...dragProps({ kind: 'generic', key: item.key })}
               >
                 <span className={styles.furnLabel}>{item.label}</span>
                 <span className={styles.furnSize}>
@@ -221,6 +320,51 @@ export function FurniturePicker({
         </ul>
       </section>
     ) : null;
+  };
+
+  const familySection = () => {
+    const items = shown(families, (x) => x.category);
+    return (
+      <section aria-label={LIBRARY_COPY.families} data-testid="library-families">
+        <h4 className={styles.furnGroupTitle}>{LIBRARY_COPY.families}</h4>
+        <p className={styles.furnNote}>{LIBRARY_COPY.familiesNote}</p>
+        {items.length ? (
+          <ul className={styles.furnList}>
+            {items.map((item) => (
+              <li key={item.family}>
+                <button
+                  type="button"
+                  className={styles.furnItem}
+                  data-testid={`library-family-${item.family}`}
+                  onClick={() => chooseFamily(item)}
+                  {...dragProps({ kind: 'family', key: item.family })}
+                >
+                  <span className={styles.furnLabel}>{item.label}</span>
+                  <span className={styles.furnSize}>
+                    {LIBRARY_COPY.defaults} {furnitureSize(item.width_mm, item.depth_mm, units)},{' '}
+                    {len(item.height_mm, units)} high
+                  </span>
+                  <span className={styles.furnBadge}>{LIBRARY_COPY.familyBadge}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.furnNote}>{LIBRARY_COPY.noMatch}</p>
+        )}
+      </section>
+    );
+  };
+
+  const libraryTypes = library
+    ? [
+        ...new Set([
+          ...first.map((x) => x.category),
+          ...other.map((x) => x.category),
+          ...families.map((x) => x.category),
+        ]),
+      ].sort()
+    : [];
 
   const realSection = () => {
     if (real.state === 'loading') return <p className={styles.furnNote}>{R.loading}</p>;
@@ -238,8 +382,12 @@ export function FurniturePicker({
       );
     const box = sizeFilter === 'fits' ? roomBox(plan, room.id) : null;
     const kinds = [...new Set(real.entries.map((e) => e.category))].sort();
-    const shown = real.entries.filter(
-      (e) => (!category || e.category === category) && (!box || fits(e, box)),
+    const products = real.entries.filter(
+      (e) =>
+        (!category || e.category === category) &&
+        (!box || fits(e, box)) &&
+        (!library || !typeFilter || e.category === typeFilter) &&
+        (!library || !fitsOnly || fitsHere(catalogueItem(e))),
     );
     return (
       <>
@@ -271,9 +419,9 @@ export function FurniturePicker({
             </select>
           </label>
         </div>
-        {shown.length ? (
+        {products.length ? (
           <ul className={styles.furnList}>
-            {shown.map((e) => (
+            {products.map((e) => (
               <li key={e.catalogue_id}>
                 <button
                   type="button"
@@ -331,7 +479,37 @@ export function FurniturePicker({
           {state.message}
         </p>
       ) : null}
+      {library ? (
+        <div className={styles.furnFilters} data-testid="library-filters">
+          <label className={styles.furnFilter}>
+            <span>{LIBRARY_COPY.type}</span>
+            <select
+              className={styles.select}
+              value={typeFilter}
+              onChange={(ev) => setTypeFilter(ev.target.value)}
+            >
+              <option value="">{LIBRARY_COPY.anyType}</option>
+              {libraryTypes.map((k) => (
+                <option key={k} value={k}>
+                  {k.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.furnRadio} title={LIBRARY_COPY.fitsHint}>
+            <input
+              type="checkbox"
+              checked={fitsOnly}
+              data-testid="library-fits"
+              onChange={(ev) => setFitsOnly(ev.target.checked)}
+            />
+            <span>{LIBRARY_COPY.fits}</span>
+          </label>
+        </div>
+      ) : null}
+      {library?.dragType ? <p className={styles.furnNote}>{LIBRARY_COPY.drag}</p> : null}
       <div className={styles.furnScroll}>
+        {library?.families ? familySection() : null}
         <section aria-label={R.generic} data-testid="generic-pieces">
           <h4 className={styles.furnGroupTitle}>{R.generic}</h4>
           {group(C.forRoom, first)}

@@ -20,6 +20,7 @@ import { Banner } from '@/components/ui/Status';
 import { useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { fileSrc } from '@/components/wall-studio/paths';
+import { HomeDashboard } from './HomeDashboard';
 import { SampleRooms } from './PhotoIntake';
 import { WORKSPACE_PATH, workspacePath } from './paths';
 import { deleteProject, listProjects, updateProject } from './workspace-client';
@@ -91,10 +92,16 @@ type Load =
 export function WorkspaceHome({
   idea = null,
   start = null,
+  dashboard = false,
 }: {
   idea?: ReactNode;
   /** AI3-14: "Start a design" (the Studio layout), above the idea starts. */
   start?: ReactNode;
+  /**
+   * AHS-P05.10: the Tatva AI dashboard rows (plans, 3D, pictures and "Waiting for you"), only
+   * where the page found `editor_3d` on.
+   */
+  dashboard?: boolean;
 } = {}) {
   const toast = useToast();
   const online = useOnline();
@@ -147,6 +154,11 @@ export function WorkspaceHome({
     <div className={styles.home} data-tatva-theme="workspace">
       <Header guest={false} />
       {!online ? <Banner tone="neutral" title={t('ws.state.offline')} /> : null}
+      {dashboard ? (
+        <HomeDashboard
+          pictures={load.k === 'ready' ? load.items : load.k === 'failed' ? [] : null}
+        />
+      ) : null}
       {start}
       {idea}
       <section className={styles.dialogFields} aria-labelledby="ws-recent">

@@ -109,6 +109,8 @@ export * from './parts/diff';
 export * from './parts/summary';
 export * from './parts/dimension';
 export * from './parts/param-fields';
+// AHS-P05.10: the furniture library's parametric families.
+export * from './parts/library';
 export * from './parts/errors';
 export * from './parts/families/table';
 export * from './parts/families/types';
