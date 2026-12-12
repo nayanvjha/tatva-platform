@@ -76,13 +76,19 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
     page,
   }) => {
     await openSample(page);
+    // G-03: the studio sits in the public site frame, so the site's own skip link comes first
+    // (WCAG 2.4.1) and the site header follows it. The first stop inside the page's content
+    // (`#content`) must be the studio's "Skip to the plan", before any studio control.
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content', exact: true })).toBeFocused();
+    const inContent = () => page.evaluate(() => !!document.activeElement?.closest('#content'));
+    for (let i = 0; i < 40 && !(await inContent()); i++) await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Skip to the plan', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('svg[role="application"]')).toBeFocused();
-    // Shift+Tab from the plan reaches the left panel, Tab after the plan reaches the inspector.
+    // From the studio's top bar, Tab reaches the left panel, the plan, the inspector, the toolbar.
     const order: string[] = [];
-    await page.locator('header button').first().focus();
+    await page.locator('#content header button').first().focus();
     for (let i = 0; i < 80; i++) {
       await page.keyboard.press('Tab');
       const where = await page.evaluate(() => {
@@ -119,7 +125,9 @@ test.describe('Plan Studio accessibility (DS-030)', () => {
     await expect(page.getByRole('menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(svg).toBeFocused();
-    await page.keyboard.press('Shift+/');
+    // `?` is the key a keyboard reports for Shift+/ (US layout); Playwright's 'Shift+/' sends
+    // key '/' with Shift held, which no browser does, so the key itself is pressed here.
+    await page.keyboard.press('?');
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(svg).toBeFocused();
