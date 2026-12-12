@@ -1,6 +1,6 @@
 'use client';
 
-import type { PlanCamera, PlanScene } from '@tatva/contracts';
+import type { PlanCamera, PlanFurniture, PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
   ceilingSlabs,
@@ -36,12 +36,14 @@ import {
   walkObstacles,
 } from '@tatva/design';
 import {
+  applyPlanCommands,
   partPlanBoxes,
   roomAt,
   type PlanCommand,
   type SelectionItem,
   type SelectionSet,
 } from '@tatva/design';
+import { Icon } from '@tatva/icons/web';
 import {
   failWords,
   loadModel,
@@ -65,6 +67,29 @@ import styles from './studio.module.css';
 import { fromPlanCamera, toPlanCamera, View3DTools } from './3d/View3DTools';
 import { spread } from './touch';
 import { setWalkFloor, useWalkFloor, VIEW3D_COPY } from './View3DPresets';
+import { PieceGizmo } from './editor3d/gizmo';
+import {
+  type GizmoMode,
+  moveCommand,
+  pieceRect,
+  quarterTurnsOfYaw,
+  scaleOfSize,
+  sceneToPlan,
+  sizeCommand,
+  sizeOfScale,
+  sizeRefusal,
+  SNAP_STEP_MM,
+  snapFaces,
+  type SnapFace,
+  snapMove,
+  turnCommand,
+  typedMove,
+  typedNext,
+  typedTurn,
+  typedValue,
+} from './editor3d/gizmo-map';
+import { EDIT3D_COPY, editWords, GIZMO_TOOLS, typingWords } from './editor3d/gizmo-copy';
+import vp from './editor3d/viewport.module.css';
 
 export type Mode3D = 'orbit' | 'iso' | 'walk';
 
@@ -132,12 +157,18 @@ const NO_EXTRAS: View3DExtras = { ceilings: false, cameras: false };
 /**
  * AHS-P05.1 (doc 23 section 2): the edit layer's channel. Present only while the web 3D editor
  * switch (`editor_3d`) is on and the person may edit; edits leave as PlanCommands through
- * `onCommands` into the editor's `run`, so 2D and 3D share one undo and one validation. This part
- * adds the channel only: View3D sends nothing yet (selection and gizmos come in AHS-P05.2, P05.3).
+ * `onCommands` into the editor's `run`, so 2D and 3D share one undo and one validation.
+ * AHS-P05.3: the move, turn and size handles send `move_furniture`, `rotate_furniture` and
+ * `resize_furniture` here, one array (one undo step) per release, and nothing else.
  */
 export interface View3DEdit {
   mode: PlanMode;
   onCommands(cmds: PlanCommand[]): void;
+  /**
+   * AHS-P05.3: single-character keys (G, E, X, Y, [ and ]) while the 3D view has focus. Off when
+   * the person turned single keys off (WCAG 2.2 SC 2.1.4); the toolbar buttons do the same.
+   */
+  keys?: boolean;
 }
 
 /**
@@ -156,6 +187,13 @@ export interface View3DPick {
   boxSelect: boolean;
   /** The canvas's words for the selection ("Wardrobe selected, 1800 by 600 by 2100 millimetres"). */
   words: string | null;
+}
+
+/** AHS-P05.3: a typed value in progress after G (move along one plan axis) or E (turn). */
+interface Typing {
+  kind: 'move' | 'turn';
+  axis: 'x' | 'y';
+  text: string;
 }
 
 /** AHS-P05.2: the item a scene object stands for (pick layer tag, `userData.tatva`). */
@@ -370,6 +408,17 @@ export function View3D({
   const [boxRect, setBoxRect] = useState<{ x: number; y: number; w: number; h: number } | null>(
     null,
   );
+  // AHS-P05.3: the gizmo action chosen (Select shows no handles), a typed value in progress (G or
+  // E, then a number), the words under the toolbar, the View menu, and the scene builds so far
+  // (the test hook checks one rebuild per release, never one per pointer move).
+  const [gizmoMode, setGizmoMode] = useState<GizmoMode>('select');
+  const gizmoModeRef = useRef<GizmoMode>('select');
+  const [typing, setTyping] = useState<Typing | null>(null);
+  const typingRef = useRef<Typing | null>(null);
+  const [editSaid, setEditSaid] = useState<string | null>(null);
+  const [viewMenu, setViewMenu] = useState(false);
+  const editRef = useRef(edit);
+  const builds = useRef(0);
   const labelsRef = useRef(shownLabels);
   const cameraRef = useRef(camera);
   const onCameraRef = useRef(onCameraChange);
@@ -380,6 +429,9 @@ export function View3D({
     selectionRef.current = selection;
     onSelectRef.current = onSelectRoom;
     pickRef.current = pick;
+    editRef.current = edit;
+    gizmoModeRef.current = gizmoMode;
+    typingRef.current = typing;
     boxModeRef.current = boxMode;
     // AHS-P05.2: B and the toolbar button turn box select on or off and say so.
     toggleBoxRef.current = () => {
@@ -399,6 +451,10 @@ export function View3D({
     select: (ids: readonly string[]) => void;
     /** AHS-P05.2: the shared selection, the hidden pieces and the canvas's selection words. */
     pick: (p: View3DPick | null) => void;
+    /** AHS-P05.3: puts the handles on the selected piece for the chosen action (or takes them off). */
+    gizmo: () => void;
+    /** AHS-P05.3: sends a typed move or turn, or a quarter turn ([ and ]), through the edit path. */
+    command: (make: (f: PlanFurniture) => PlanCommand | null | { refused: string }) => void;
     labels: (l: readonly RoomLabel3D[]) => void;
     follow: (c: LinkedCamera) => void;
     light: (id: LightingId) => void;
@@ -423,6 +479,7 @@ export function View3D({
     const el = mount.current;
     if (!el || error) return;
     const plan = shown;
+    builds.current += 1;
     // W2.09: a model that loads after this scene was torn down is dropped.
     let gone = false;
     const lvl = shownLevel;
@@ -1130,6 +1187,128 @@ export function View3D({
         if (m) outlineGroup.add(outlineOf(m, lineHover));
       }
     };
+    // AHS-P05.3 (doc 23 sections 4.1 and 4.3): the move, turn and size handles, on one selected
+    // piece only, for a person who may edit, never while walking, on a floor reached by the stairs,
+    // with every floor stacked, or on a hidden or locked piece. Colours from existing tokens.
+    const tok = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+    const gizmo = furnitureOn
+      ? new PieceGizmo(camera, scene, {
+          x: tok('--tv-color-brand', wallHex),
+          y: tok('--tv-color-olive', wallHex),
+          ring: tok('--tv-color-brand', wallHex),
+          active: selHex || wallHex,
+        })
+      : null;
+    let gizmoPiece: PlanFurniture | null = null;
+    let faces: SnapFace[] = [];
+    let altHeld = false;
+    const pieceOfSelection = (): PlanFurniture | null => {
+      const items = pickNow?.selection.items ?? [];
+      const only = items.length === 1 ? items[0]! : null;
+      if (!only || (only.kind !== 'furniture' && only.kind !== 'part')) return null;
+      return plan.furniture.find((f) => f.id === only.id) ?? null;
+    };
+    const syncGizmo = () => {
+      if (!gizmo || gizmo.dragging) return;
+      const f = pieceOfSelection();
+      const mode = gizmoModeRef.current;
+      const off =
+        !editRef.current ||
+        !f ||
+        mode === 'select' ||
+        kind === 'walk' ||
+        stacked ||
+        lvl !== levelId ||
+        !!pickNow?.hidden.has(f.id) ||
+        f.locked ||
+        (mode === 'size' && sizeRefusal(f) !== null);
+      gizmoPiece = off ? null : f;
+      gizmo.attach(
+        off || !f
+          ? null
+          : {
+              x: f.x_mm * k,
+              y: meshById.get(f.id)?.position.y ?? 0,
+              z: f.y_mm * k,
+              objects: () =>
+                [
+                  meshById.get(f.id),
+                  modelById.get(f.id),
+                  ...proxies.filter((m) => (m.userData.tatva as PickTag).id === f.id),
+                  outlineGroup,
+                ].filter((o): o is THREE.Object3D => !!o),
+            },
+        mode,
+      );
+    };
+    /**
+     * Sends commands only when they apply: a dry run on this plan first (the same package `run`
+     * uses), so a refused change snaps back here with its reason in words and nothing is sent, and
+     * a change that changes nothing sends nothing. One release is one array: one undo step.
+     */
+    const commit = (cmds: PlanCommand[], f: PlanFurniture): boolean => {
+      const e = editRef.current;
+      if (!e || !cmds.length) return false;
+      try {
+        if (applyPlanCommands(plan, cmds) === plan) return false;
+      } catch (err) {
+        setEditSaid(err instanceof Error ? err.message : EDIT3D_COPY.refused);
+        return false;
+      }
+      setEditSaid(editWords(f.item.label, cmds));
+      e.onCommands(cmds);
+      return true;
+    };
+    if (gizmo) {
+      gizmo.onStart = () => {
+        hoverTag = null;
+        hoverAt = null;
+        drawOutlines();
+        faces = gizmoPiece ? snapFaces(plan, gizmoPiece.id) : [];
+        setEditSaid(null);
+      };
+      const step = () => SNAP_STEP_MM[editRef.current?.mode === 'simple' ? 'simple' : 'advanced'];
+      gizmo.onChange = () => {
+        const f = gizmoPiece;
+        if (!f) return;
+        const d = gizmo.delta();
+        const start = new THREE.Vector3().setFromMatrixPosition(gizmo.startMatrix());
+        if (gizmo.active === 'move') {
+          const raw = sceneToPlan(d.sx, d.sz);
+          const ax = gizmo.axis;
+          const s = snapMove({
+            rect: pieceRect(f),
+            dx: raw.dx,
+            dy: raw.dy,
+            faces,
+            step: step(),
+            snap: !altHeld,
+            axis: ax === 'x' || ax === 'y' ? ax : null,
+          });
+          gizmo.pivot.position.set(start.x + s.dx * k, start.y, start.z + s.dy * k);
+        } else if (gizmo.active === 'size') {
+          const size = sizeOfScale(f, d.scaleX, d.scaleZ, step(), !altHeld);
+          const sc = scaleOfSize(f, size);
+          gizmo.pivot.scale.set(sc.sx, 1, sc.sz);
+        }
+      };
+      gizmo.onRelease = () => {
+        const f = gizmoPiece;
+        if (!f) return gizmo.restore();
+        const d = gizmo.delta();
+        let cmd: PlanCommand | null = null;
+        if (gizmo.active === 'move') {
+          const m = sceneToPlan(d.sx, d.sz);
+          cmd = moveCommand(f.id, m.dx, m.dy);
+        } else if (gizmo.active === 'turn') {
+          cmd = turnCommand(f, quarterTurnsOfYaw(d.yaw));
+        } else if (gizmo.active === 'size') {
+          cmd = sizeCommand(f, sizeOfScale(f, d.scaleX, d.scaleZ, step(), !altHeld));
+        }
+        if (cmd && commit([cmd], f)) gizmo.keep();
+        else gizmo.restore();
+      };
+    }
     const applyPick = (p: View3DPick | null) => {
       pickNow = p;
       if (!p) return;
@@ -1138,6 +1317,7 @@ export function View3D({
       for (const [id, g] of modelById) g.visible = !p.hidden.has(id);
       drawOutlines();
       setAria(p.words);
+      syncGizmo();
     };
     applyPick(pickNow);
     /** The piece (or, on a piece already selected alone, the part) under a ray's hits. */
@@ -1262,6 +1442,15 @@ export function View3D({
       }
       canvas.focus();
       glide = null;
+      // AHS-P05.3 (doc 23 section 4.1): a press on a handle gives the drag to the gizmo; the camera
+      // does not turn and the press is not a tap.
+      if (gizmo?.dragging) return;
+      if (pointers.size === 1 && gizmo?.down(ndcOf(e.clientX, e.clientY))) {
+        altHeld = e.altKey;
+        dragging = null;
+        press = null;
+        return;
+      }
       if (pointers.size === 2) {
         const [a, b] = pts() as [{ x: number; y: number }, { x: number; y: number }];
         const s = spread(a, b);
@@ -1283,6 +1472,12 @@ export function View3D({
     };
     const move = (e: PointerEvent) => {
       if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (gizmo?.dragging) {
+        altHeld = e.altKey;
+        gizmo.move(ndcOf(e.clientX, e.clientY));
+        return;
+      }
+      if (!dragging && e.pointerType !== 'touch') gizmo?.hover(ndcOf(e.clientX, e.clientY));
       if (pinch && pointers.size === 2) {
         const [a, b] = pts() as [{ x: number; y: number }, { x: number; y: number }];
         const s = spread(a, b);
@@ -1362,6 +1557,14 @@ export function View3D({
     const up = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
+      if (gizmo?.dragging) {
+        altHeld = e.altKey;
+        if (e.type === 'pointercancel') gizmo.cancel();
+        else gizmo.up(ndcOf(e.clientX, e.clientY));
+        press = null;
+        dragging = null;
+        return;
+      }
       if (boxStart) {
         const start = boxStart;
         boxStart = null;
@@ -1407,10 +1610,86 @@ export function View3D({
         drawOutlines();
       }
     };
+    /**
+     * AHS-P05.3 (doc 23 section 4.4, 3D scope): G moves (then X or Y, a number in millimetres and
+     * Enter), E turns (a number of degrees in quarter turns and Enter), [ and ] turn a quarter, and
+     * Escape cancels the action in progress, then clears the selection. R and S stay unbound here
+     * (they are Room box and Stair in 2D; the founder has not recorded a 3D meaning). True when the
+     * key was used.
+     */
+    const editKey = (e: KeyboardEvent): boolean => {
+      const ed = editRef.current;
+      if (!gizmo || !ed || kind === 'walk' || e.metaKey || e.ctrlKey) return false;
+      const t = typingRef.current;
+      if (e.key === 'Escape') {
+        if (gizmo.dragging) {
+          gizmo.cancel();
+          return true;
+        }
+        if (t) {
+          setTyping(null);
+          return true;
+        }
+        if (pickNow?.selection.items.length) {
+          pickNow.onSelect([], false);
+          return true;
+        }
+        return false;
+      }
+      const f = pieceOfSelection();
+      if (t) {
+        if (e.key === 'Enter') {
+          setTyping(null);
+          const n = typedValue(t.text);
+          if (f && n !== null) {
+            const r = t.kind === 'move' ? { cmd: typedMove(f.id, t.axis, n) } : typedTurn(f, n);
+            if ('refused' in r) setEditSaid(r.refused);
+            else if (r.cmd) commit([r.cmd], f);
+          }
+          return true;
+        }
+        if (
+          t.kind === 'move' &&
+          (e.key === 'x' || e.key === 'X' || e.key === 'y' || e.key === 'Y')
+        ) {
+          setTyping({ ...t, axis: e.key.toLowerCase() as 'x' | 'y' });
+          return true;
+        }
+        const next = typedNext(t.text, e.key);
+        if (next !== null) {
+          setTyping({ ...t, text: next });
+          return true;
+        }
+      }
+      if (ed.keys === false || e.altKey) return false;
+      const k1 = e.key.toLowerCase();
+      if ((k1 === 'g' || k1 === 'e' || k1 === '[' || k1 === ']') && f) {
+        const refusal = f.locked ? EDIT3D_COPY.locked(f.item.label) : null;
+        if (refusal) {
+          setEditSaid(refusal);
+          return true;
+        }
+        if (k1 === '[' || k1 === ']') {
+          const c = turnCommand(f, k1 === ']' ? 1 : -1);
+          if (c) commit([c], f);
+          return true;
+        }
+        const mode = k1 === 'g' ? 'move' : 'turn';
+        setGizmoMode(mode);
+        setTyping({ kind: mode, axis: 'x', text: '' });
+        setEditSaid(null);
+        return true;
+      }
+      return false;
+    };
     const keys = new Set<string>();
     // DS-030: with "reduce motion" on, each key press jumps one step or a turn of 15 degrees
     // instead of gliding while the key is held. The camera never eases or turns by itself.
     const kd = (e: KeyboardEvent) => {
+      if (editKey(e)) {
+        e.preventDefault();
+        return;
+      }
       // AHS-P05.2: B turns box select on or off (Professional, with the 3D editor on).
       if ((e.key === 'b' || e.key === 'B') && pickRef.current?.boxSelect && kind !== 'walk') {
         e.preventDefault();
@@ -1488,6 +1767,18 @@ export function View3D({
       reset,
       select,
       pick: applyPick,
+      gizmo: syncGizmo,
+      command: (make) => {
+        const f = pieceOfSelection();
+        if (!f || !editRef.current) return;
+        if (f.locked) {
+          setEditSaid(EDIT3D_COPY.locked(f.item.label));
+          return;
+        }
+        const r = make(f);
+        if (r && 'refused' in r) setEditSaid(r.refused);
+        else if (r) commit([r], f);
+      },
       labels: setLabels,
       follow,
       light,
@@ -1602,6 +1893,41 @@ export function View3D({
           };
         },
         hoverMs: () => hoverMs,
+        // AHS-P05.3: scene builds so far (one per applied release, never one per pointer move),
+        // a piece as the plan has it, and where a gizmo handle is on screen (for a real drag).
+        builds: () => builds.current,
+        piece: (id: string) => {
+          const f = plan.furniture.find((x) => x.id === id);
+          return f
+            ? {
+                x_mm: f.x_mm,
+                y_mm: f.y_mm,
+                rotation_deg: f.rotation_deg,
+                width_mm: f.size.width_mm,
+                depth_mm: f.size.depth_mm,
+              }
+            : null;
+        },
+        gizmoPoint: (handle: 'X' | 'Z' | 'XZ' | 'Y', local: [number, number, number]) => {
+          const w = gizmo?.handlePoint(handle, local);
+          if (!w) return null;
+          w.project(camera);
+          if (w.z < -1 || w.z > 1) return null;
+          const r = canvas.getBoundingClientRect();
+          return { x: r.left + ((w.x + 1) / 2) * r.width, y: r.top + ((1 - w.y) / 2) * r.height };
+        },
+        gizmoState: () => ({
+          mode: gizmo?.active ?? 'select',
+          dragging: gizmo?.dragging ?? false,
+          axis: gizmo?.axis ?? null,
+          yaw: gizmo?.delta().yaw ?? 0,
+        }),
+        // Where a plan point on the floor (mm) is on screen, to drag a handle by a known distance.
+        screenPointOfPlan: (x_mm: number, y_mm: number) => {
+          const w = new THREE.Vector3(x_mm * k, 0, y_mm * k).project(camera);
+          const r = canvas.getBoundingClientRect();
+          return { x: r.left + ((w.x + 1) / 2) * r.width, y: r.top + ((1 - w.y) / 2) * r.height };
+        },
         screenPointOfRoom: (roomId: string) => {
           const l = labelsRef.current.find((x) => x.roomId === roomId);
           const p = l ? toScreen(l.x, l.z) : null;
@@ -1627,6 +1953,7 @@ export function View3D({
       canvas.removeEventListener('keyup', ku);
       canvas.removeEventListener('webglcontextlost', lostCtx);
       removeHook();
+      gizmo?.dispose();
       ctrl.current = null;
       for (const d of disposables) d.dispose();
       renderer.dispose();
@@ -1695,10 +2022,233 @@ export function View3D({
     if (camera) ctrl.current?.follow(camera);
   }, [camera]);
 
+  // AHS-P05.3: the handles follow the chosen action and whether the person may edit.
+  const editOn = !!edit;
+  const editMode = edit?.mode;
+  useEffect(() => {
+    ctrl.current?.gizmo();
+  }, [gizmoMode, editOn, editMode]);
+  // A new selection drops a typed value and the last change's words.
+  // (React's "adjust state when a prop changes" pattern: during render, not in an effect.)
+  const selectionNow = pick?.selection;
+  const [selectionSeen, setSelectionSeen] = useState(selectionNow);
+  if (selectionSeen !== selectionNow) {
+    setSelectionSeen(selectionNow);
+    setTyping(null);
+    setEditSaid(null);
+  }
+  const editorUi = !!pick;
+  const selPiece = useMemo(() => {
+    const items = pick?.selection.items ?? [];
+    const it = items.length === 1 ? items[0]! : null;
+    if (!it || (it.kind !== 'furniture' && it.kind !== 'part')) return null;
+    return shown.furniture.find((f) => f.id === it.id) ?? null;
+  }, [pick, shown]);
+  const sizeOff = selPiece ? sizeRefusal(selPiece) : null;
+  const editStatus = !edit
+    ? null
+    : typing
+      ? typingWords(typing)
+      : selPiece?.locked && gizmoMode !== 'select'
+        ? EDIT3D_COPY.locked(selPiece.item.label)
+        : gizmoMode === 'size' && sizeOff
+          ? sizeOff
+          : editSaid;
+  const chooseTool = (id: GizmoMode) => {
+    setTyping(null);
+    setEditSaid(null);
+    setGizmoMode(id);
+  };
+
   const btn = (label: string, onClick: () => void) => (
     <button type="button" className={styles.btn} onClick={onClick}>
       {label}
     </button>
+  );
+
+  // EC-013: the floor shown, with the switch to every floor (multi-floor homes only).
+  const floorNote =
+    doc && doc.levels.length > 1 ? (
+      <>
+        {(() => {
+          const floor = doc.levels.find((l) => l.id === shownLevel)?.name ?? 'floor';
+          return stacked ? EC013_COPY.stacked_note(floor) : EC013_COPY.one_floor_note(floor);
+        })()}{' '}
+        {mode !== 'walk' && !walkLevel
+          ? btn(allFloors ? EC013_COPY.one_floor : EC013_COPY.all_floors, () =>
+              setAllFloors((v) => !v),
+            )
+          : null}
+      </>
+    ) : null;
+  const tools3d = (
+    <View3DTools
+      ceilings={extras.ceilings}
+      cameras={extras.cameras}
+      walk={mode === 'walk'}
+      saved={extras.saved ?? []}
+      onCeilings={(on) => ctrl.current?.ceilings(on)}
+      onSun={(h) => ctrl.current?.sun(h) ?? null}
+      onSave={(name) => {
+        const c = ctrl.current?.snapshot();
+        if (c) extras.onSaveCamera?.(toPlanCamera(name, shownLevel ?? null, c));
+      }}
+      onGo={(c) => ctrl.current?.apply(fromPlanCamera(c), true)}
+      onDelete={(n) => extras.onDeleteCamera?.(n)}
+    />
+  );
+  /**
+   * AHS-P05.3 (closes the P05.2 overlap): in the 3D editor every viewport control sits in one
+   * column at the top left, in the page's flow, so nothing overlaps at any width. One row holds the
+   * edit tools (with the editor's edit channel), box select (Professional), zoom and a View menu;
+   * the View menu holds turn, reset, the light moods and the extra 3D tools. Below it, the edit
+   * words, the slow-device note, the floor note and the hovered piece's name. The shell's presets
+   * and hint stay at the bottom. Simple shows fewer: no box select.
+   */
+  const editorTop = (
+    <div className={vp.top} data-testid="view3d-top">
+      <div className={vp.toolbar} role="group" aria-label={EDIT3D_COPY.toolbar}>
+        {edit && mode !== 'walk' ? (
+          <div className={vp.group} role="group" aria-label={EDIT3D_COPY.tools}>
+            {GIZMO_TOOLS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={styles.btn}
+                aria-pressed={gizmoMode === t.id}
+                aria-keyshortcuts={t.key && edit.keys !== false ? t.key : undefined}
+                title={
+                  t.id === 'size' && sizeOff ? sizeOff : `${t.hint}${t.key ? ` (${t.key})` : ''}`
+                }
+                disabled={t.id === 'size' && !!sizeOff}
+                onClick={() => chooseTool(t.id)}
+                data-gizmo={t.id}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {pick?.boxSelect && mode !== 'walk' ? (
+          <button
+            type="button"
+            className={styles.btn}
+            aria-pressed={boxMode}
+            aria-keyshortcuts="B"
+            onClick={() => toggleBoxRef.current()}
+          >
+            {PICK_COPY.box}
+          </button>
+        ) : null}
+        <div className={vp.group} role="group" aria-label={VIEW3D_COPY['view3d.controls_aria']}>
+          <button
+            type="button"
+            className={`${styles.btn} ${vp.icon}`}
+            aria-label={EDIT3D_COPY.zoomIn}
+            title={EDIT3D_COPY.zoomIn}
+            onClick={() => ctrl.current?.zoom(0.8)}
+          >
+            <Icon name="zoom-in" px={18} />
+          </button>
+          <button
+            type="button"
+            className={`${styles.btn} ${vp.icon}`}
+            aria-label={EDIT3D_COPY.zoomOut}
+            title={EDIT3D_COPY.zoomOut}
+            onClick={() => ctrl.current?.zoom(1.25)}
+          >
+            <Icon name="zoom-out" px={18} />
+          </button>
+          <button
+            type="button"
+            className={styles.btn}
+            aria-expanded={viewMenu}
+            aria-controls="view3d-view-menu"
+            onClick={() => setViewMenu((v) => !v)}
+          >
+            {EDIT3D_COPY.view}
+            <Icon name="chevron-down" px={16} />
+          </button>
+        </div>
+      </div>
+      {viewMenu ? (
+        <div
+          id="view3d-view-menu"
+          className={vp.menu}
+          role="group"
+          aria-label={EDIT3D_COPY.viewMenu}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setViewMenu(false);
+            }
+          }}
+        >
+          <div className={vp.group}>
+            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(1)}>
+              {VIEW3D_COPY['view3d.turn_left']}
+            </button>
+            <button type="button" className={styles.btn} onClick={() => ctrl.current?.turn(-1)}>
+              {VIEW3D_COPY['view3d.turn_right']}
+            </button>
+            <button type="button" className={styles.btn} onClick={() => ctrl.current?.reset()}>
+              {VIEW3D_COPY['view3d.reset']}
+            </button>
+          </div>
+          <div className={vp.group} role="group" aria-label={LIGHTING_COPY.group}>
+            {LIGHTING_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={styles.btn}
+                aria-pressed={lighting === p.id}
+                onClick={() => setLighting(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {tools3d}
+        </div>
+      ) : null}
+      {editStatus ? (
+        <p className={vp.status} role="status" data-testid="view3d-edit-status">
+          {selPiece?.locked && edit ? (
+            <span className={vp.chip}>
+              <Icon name="locked" px={14} />
+              {EDIT3D_COPY.lockedChip}
+            </span>
+          ) : null}
+          <span>{editStatus}</span>
+        </p>
+      ) : null}
+      {(mode === 'walk' || preset?.camera.kind === 'walk') && shown.walls.length === 0 ? (
+        <p className={styles.v3Note} role="note">
+          {VIEW3D_COPY['view3d.no_walls']}
+        </p>
+      ) : null}
+      {tooSlow ? (
+        <p className={styles.v3Note} role="note" data-testid="view3d-slow">
+          {EC013_COPY.slow}{' '}
+          {onUseIso
+            ? btn(EC013_COPY.use_iso, () => {
+                setTooSlow(false);
+                onUseIso();
+              })
+            : null}
+        </p>
+      ) : null}
+      {floorNote ? (
+        <p className={styles.v3Note} role="note">
+          {floorNote}
+        </p>
+      ) : null}
+      {hoverLabel ? (
+        <p className={vp.status} data-testid="furniture-3d-label">
+          {hoverLabel}
+        </p>
+      ) : null}
+    </div>
   );
 
   return (
@@ -1762,7 +2312,7 @@ export function View3D({
           {onBack ? btn(VIEW3D_COPY['plan.back_2d'], onBack) : null}
         </div>
       ) : null}
-      {tooSlow ? (
+      {tooSlow && !editorUi ? (
         <p className={styles.v3Note} role="note" data-testid="view3d-slow">
           {EC013_COPY.slow}{' '}
           {onUseIso
@@ -1773,12 +2323,13 @@ export function View3D({
             : null}
         </p>
       ) : null}
-      {hoverLabel ? (
+      {hoverLabel && !editorUi ? (
         <p className={styles.furn3dLabel} role="status" data-testid="furniture-3d-label">
           {hoverLabel}
         </p>
       ) : null}
-      {boxes.length ? (
+      {/* AHS-P05.3: in the 3D editor the scene list (or "In this room") names the pieces. */}
+      {boxes.length && !editorUi ? (
         <ul className={styles.furn3dList} aria-label="Furniture in 3D">
           {boxes.map((b) => (
             <li key={b.id}>
@@ -1796,23 +2347,9 @@ export function View3D({
           ))}
         </ul>
       ) : null}
-      {error ? null : (
-        <View3DTools
-          ceilings={extras.ceilings}
-          cameras={extras.cameras}
-          walk={mode === 'walk'}
-          saved={extras.saved ?? []}
-          onCeilings={(on) => ctrl.current?.ceilings(on)}
-          onSun={(h) => ctrl.current?.sun(h) ?? null}
-          onSave={(name) => {
-            const c = ctrl.current?.snapshot();
-            if (c) extras.onSaveCamera?.(toPlanCamera(name, shownLevel ?? null, c));
-          }}
-          onGo={(c) => ctrl.current?.apply(fromPlanCamera(c), true)}
-          onDelete={(n) => extras.onDeleteCamera?.(n)}
-        />
-      )}
-      {error ? null : (
+      {error || editorUi ? null : tools3d}
+      {error || !editorUi ? null : editorTop}
+      {error || editorUi ? null : (
         <div className={styles.v3Controls} data-testid="view3d-controls">
           {(mode === 'walk' || preset?.camera.kind === 'walk') && shown.walls.length === 0 ? (
             <p className={styles.v3Note} role="note">
@@ -1839,17 +2376,6 @@ export function View3D({
             <button type="button" className={styles.btn} onClick={() => ctrl.current?.reset()}>
               {VIEW3D_COPY['view3d.reset']}
             </button>
-            {pick?.boxSelect && mode !== 'walk' ? (
-              <button
-                type="button"
-                className={styles.btn}
-                aria-pressed={boxMode}
-                aria-keyshortcuts="B"
-                onClick={() => toggleBoxRef.current()}
-              >
-                {PICK_COPY.box}
-              </button>
-            ) : null}
           </div>
           <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
             {LIGHTING_PRESETS.map((p) => (
@@ -1866,17 +2392,9 @@ export function View3D({
           </div>
         </div>
       )}
-      {doc && doc.levels.length > 1 ? (
+      {floorNote && !editorUi ? (
         <p className={styles.honestNote} role="note">
-          {(() => {
-            const floor = doc.levels.find((l) => l.id === shownLevel)?.name ?? 'floor';
-            return stacked ? EC013_COPY.stacked_note(floor) : EC013_COPY.one_floor_note(floor);
-          })()}{' '}
-          {mode !== 'walk' && !walkLevel
-            ? btn(allFloors ? EC013_COPY.one_floor : EC013_COPY.all_floors, () =>
-                setAllFloors((v) => !v),
-              )
-            : null}
+          {floorNote}
         </p>
       ) : null}
       <p className={styles.srOnly} role="status" data-testid="view3d-live">
