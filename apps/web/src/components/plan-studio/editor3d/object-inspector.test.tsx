@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PlanScene } from '@tatva/contracts';
+import type * as DesignModule from '@tatva/design';
 import {
   applyPlanCommands,
   EMPTY_SELECTION,
@@ -13,6 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { furnishedPlan } from '../fixture';
 import { INSPECTOR_COPY } from './inspector3d';
 import { ObjectInspector3D } from './ObjectInspector3D';
+
+vi.mock('../real-products', async () => {
+  const d = await vi.importActual<typeof DesignModule>('@tatva/design');
+  return { useCatalogueFinishes: () => d.CODE_FINISHES };
+});
 
 /**
  * AHS-P05.4: the 3D editor's object inspector. Every committed field is exactly one `run` call
@@ -238,12 +244,10 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
       pro: true,
     });
     expect(host.querySelector('[data-testid="inspector3d-part"]')).not.toBeNull();
-    const finish = field('inspector-part-finish') as HTMLSelectElement;
-    const first = [...finish.options].find((o) => !o.disabled)!.value;
-    act(() => {
-      finish.value = first;
-      finish.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    // AHS-P05.7: the part's finish is in the materials panel, on the selected part.
+    const swatch = host.querySelector<HTMLButtonElement>('[data-testid^="swatch-"]')!;
+    const first = swatch.dataset.testid!.slice(7);
+    act(() => swatch.click());
     expect(run).toHaveBeenCalledTimes(1);
     expect(run).toHaveBeenCalledWith({
       type: 'set_part_finish',
@@ -283,13 +287,16 @@ describe('ObjectInspector3D (AHS-P05.4)', () => {
     const plan = furnishedPlan();
     const room: SelectionSet = { items: [{ kind: 'room', id: plan.rooms[0]!.id }], primary: 0 };
     show({ plan, selection: room });
-    expect(text()).toContain(INSPECTOR_COPY.elsewhere);
+    expect(text()).toContain(INSPECTOR_COPY.elsewhereRoom);
+    // AHS-P05.7: a room's finishes are in the materials panel, in both modes.
+    expect(host.querySelector('[data-testid="materials-panel"]')).not.toBeNull();
     show({ plan, selection: room, pro: true });
     expect(host.querySelector('[data-testid="inspector-2d"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="materials-panel"]')).not.toBeNull();
     show({ plan, selection: room, pro: true, viewOnly: true });
     expect(host.querySelector('[data-testid="inspector-2d"]')).toBeNull();
-    expect(host.querySelectorAll('button')).toHaveLength(0);
-    expect(text()).toBe(INSPECTOR_COPY.elsewhereViewOnly);
+    expect(host.querySelectorAll('button, input')).toHaveLength(0);
+    expect(text()).toContain(INSPECTOR_COPY.elsewhereViewOnly);
   });
 
   it('every field has a label', () => {

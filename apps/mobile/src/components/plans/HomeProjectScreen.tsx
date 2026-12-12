@@ -15,10 +15,14 @@ import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useFeatures } from '@/lib/features';
+import { spineApi, spineOn } from '@/lib/project-spine';
 import { space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
+import { ProjectModeBar } from '../projects/ProjectModeBar';
+import type { ProjectModeContext, ProjectModeKey } from '../projects/project-modes';
 import { PushedScreen } from '../PushedScreen';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -226,6 +230,10 @@ function stepLine(s: HomeProjectStep): string | undefined {
  * they own the project) and the jobs linked to the project. "Who" is words, never a phone number; Tatva never sets a date, and the phone adds
  * steps without one for now (dates are typed on a laptop or tablet). Invitations are made from a
  * plan's Share button on the web.
+ *
+ * P0.3 (design parity 006, 007, 023): this is the home project hub, so it carries the mode bar
+ * (`ProjectModeBar`, modes in `projects/project-modes.ts`). Brief shows inline (back returns to
+ * this overview); Board, Plan, Estimate, Files and Milestones open their existing screens.
  */
 export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const offline = useOffline();
@@ -238,6 +246,24 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   const [who, setWho] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
+  const [mode, setMode] = useState<ProjectModeKey | null>(null);
+  const spine = spineOn(useFeatures());
+  // Without the project spine a board is not tied to a home project, so Board is not offered.
+  const boards = useLoad(
+    () =>
+      spine
+        ? spineApi
+            .assets(id, 'kind=board&limit=24')
+            .then((r) =>
+              r.data
+                .filter((a) => a.kind === 'board' && a.available && a.ref_id)
+                .map((a) => a.ref_id!),
+            )
+        : Promise.resolve(null),
+    `hp-boards:${id}:${spine ? 1 : 0}`,
+  );
+  const boardIds = spine && !boards.error ? boards.data : null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.
   const canStep =
@@ -273,8 +299,60 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   };
 
   const failed = (people.error && !people.data) || (steps.error && !steps.data);
+  const modeCtx: ProjectModeContext = {
+    projectId: id,
+    planIds: detail.data ? detail.data.plans.map((p) => p.id) : null,
+    jobs: jobs.data?.data ?? null,
+    boardIds,
+    spine,
+  };
+  const modeBar = <ProjectModeBar ctx={modeCtx} active={mode} onInline={setMode} />;
+  const brief = (
+    <>
+      {detail.data ? (
+        <View style={styles.block} testID="project-brief">
+          <Text variant="title3" accessibilityRole="header">
+            {TEAM_APP.brief}
+          </Text>
+          <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
+          <Text variant="caption" tone="tertiary">
+            {TEAM_APP.requirements(requirementCount(detail.data))}
+            {owner ? '' : ` ${TEAM_APP.briefReadOnly}`}
+          </Text>
+        </View>
+      ) : null}
+      {/* MVP-T18: the project's requirement list (Met, Open, Conflict), as on the web project page. */}
+      {people.data ? <RequirementsList projectId={id} canConfirm={canStep} owner={owner} /> : null}
+    </>
+  );
+
+  if (mode === 'brief') {
+    return (
+      <PushedScreen
+        title={name ?? TEAM_APP.title}
+        onBack={() => setMode(null)}
+        footer={modeBar}
+        footerEdge
+      >
+        <View testID="mode-body-brief">
+          {!detail.data && !detail.error ? <Skeleton preset="row" /> : null}
+          {detail.error && !detail.data ? (
+            <View style={styles.block}>
+              <Banner
+                tone="neutral"
+                title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed}
+              />
+              <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={detail.reload} />
+            </View>
+          ) : null}
+          {brief}
+        </View>
+      </PushedScreen>
+    );
+  }
+
   return (
-    <PushedScreen title={name ?? TEAM_APP.title}>
+    <PushedScreen title={name ?? TEAM_APP.title} footer={modeBar} footerEdge>
       <Text variant="title2" accessibilityRole="header">
         {TEAM_APP.title}
       </Text>
@@ -292,20 +370,7 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
         </View>
       ) : null}
       {!failed && (!people.data || !steps.data) ? <Skeleton preset="row" /> : null}
-      {detail.data ? (
-        <View style={styles.block} testID="project-brief">
-          <Text variant="title3" accessibilityRole="header">
-            {TEAM_APP.brief}
-          </Text>
-          <Text variant="body">{briefLine(detail.data) ?? TEAM_APP.briefNone}</Text>
-          <Text variant="caption" tone="tertiary">
-            {TEAM_APP.requirements(requirementCount(detail.data))}
-            {owner ? '' : ` ${TEAM_APP.briefReadOnly}`}
-          </Text>
-        </View>
-      ) : null}
-      {/* MVP-T18: the project's requirement list (Met, Open, Conflict), as on the web project page. */}
-      {people.data ? <RequirementsList projectId={id} canConfirm={canStep} owner={owner} /> : null}
+      {brief}
       {jobs.data ? (
         <View style={styles.block} testID="project-jobs">
           <Text variant="title3" accessibilityRole="header">

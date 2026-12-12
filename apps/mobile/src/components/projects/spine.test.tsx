@@ -181,8 +181,7 @@ describe('HP-01 Projects', () => {
     };
     mockRequest.mockImplementation((path, opts) => {
       if (path === '/me/projects') return Promise.resolve({ data: [project()] });
-      if (path === '/home-projects' && opts?.method === 'POST')
-        return Promise.resolve(newDetail);
+      if (path === '/home-projects' && opts?.method === 'POST') return Promise.resolve(newDetail);
       return Promise.reject(new Error(`unexpected ${path}`));
     });
     wrap(<SpineProjectsScreen />);

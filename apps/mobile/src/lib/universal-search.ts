@@ -7,9 +7,9 @@ import { ideasApi } from './ideas';
 
 /**
  * Universal search (design parity 038-040, `.wt-dp-search`): one query fanned out, client-side,
- * across the search reads Tatva already has — `POST /ideas/search` (MB-5), `POST
+ * across the search reads Tatva already has, `POST /ideas/search` (MB-5), `POST
  * /professionals/search` (DISCOVERY-002) and, now that they take an optional `q`, `GET
- * /home-projects` and `GET /boards` — the same pattern the website's `siteSearch` (`apps/web/src/
+ * /home-projects` and `GET /boards`, the same pattern the website's `siteSearch` (`apps/web/src/
  * lib/site-search.ts`) already uses for designs, products and professionals. No new endpoint, no
  * new index: `q` on the two list routes is a plain escaped `ILIKE` on a small per-owner table
  * (`apps/api/src/common/database/like.ts`), not a search engine.
@@ -125,18 +125,14 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
   }>({ token: '', status: 'idle', problem: null, hits: [] });
   const seq = useRef(0);
 
+  const text = q.trim();
+  const token = `${attempt}#${text}`;
+  const idle = text.length < SEARCH_MIN_LENGTH;
+
+  // Only the fetch lives in the effect; idle, offline and loading are read from the inputs below,
+  // so no state is set synchronously during the effect.
   useEffect(() => {
-    const text = q.trim();
-    const token = `${attempt}#${text}`;
-    if (text.length < SEARCH_MIN_LENGTH) {
-      setState({ token, status: 'idle', problem: null, hits: [] });
-      return;
-    }
-    if (offline) {
-      setState({ token, status: 'failed', problem: { kind: 'offline' }, hits: [] });
-      return;
-    }
-    setState((prev) => ({ ...prev, token, status: 'loading', problem: null }));
+    if (idle || offline) return;
     const my = ++seq.current;
     const t = setTimeout(() => {
       FETCHERS[kind](text)
@@ -150,23 +146,31 @@ function useSearchSection(kind: SearchEntityKind, q: string, offline: boolean): 
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [kind, q, offline, attempt]);
+  }, [kind, text, token, idle, offline]);
+
+  const view: Pick<typeof state, 'status' | 'problem' | 'hits'> = idle
+    ? { status: 'idle', problem: null, hits: [] }
+    : offline
+      ? { status: 'failed', problem: { kind: 'offline' }, hits: [] }
+      : state.token === token
+        ? state
+        : { status: 'loading', problem: null, hits: state.hits };
 
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   return {
     kind,
     title: SEARCH_SECTION_TITLE[kind],
-    status: state.status,
-    problem: state.problem,
-    hits: state.hits,
+    status: view.status,
+    problem: view.problem,
+    hits: view.hits,
     retry,
   };
 }
 
 /** The four groups for one query, each independent (one offline/failed group never blocks the rest). */
 export function useUniversalSearch(q: string, offline: boolean): SearchSection[] {
-  // Hooks are called unconditionally, once per fixed kind — never inside a loop over a changing
-  // list — so this is as stable as four separate `useSearchSection` call sites.
+  // Hooks are called unconditionally, once per fixed kind, never inside a loop over a changing
+  // list, so this is as stable as four separate `useSearchSection` call sites.
   const projects = useSearchSection('projects', q, offline);
   const ideas = useSearchSection('ideas', q, offline);
   const people = useSearchSection('people', q, offline);
