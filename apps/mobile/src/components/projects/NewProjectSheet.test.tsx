@@ -2,6 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import type { HomeProjectDetail } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { Text } from '../Text';
 import { useNewProject } from './NewProjectSheet';
@@ -102,6 +103,20 @@ it('shows a banner and keeps the sheet open (and the typed name) when the API ca
   expect(router.push).not.toHaveBeenCalled();
 });
 
+it('shows the limit line, not "Try again", when the account is at its project limit', async () => {
+  mockRequest.mockRejectedValueOnce(new ApiError('DESIGN_LIMIT_REACHED', 409, 'r1'));
+  wrap(<Harness />);
+  fireEvent.press(screen.getByText('open'));
+  await flush();
+  fireEvent.changeText(screen.getByTestId('new-project-name'), 'Our flat');
+  fireEvent.press(screen.getByTestId('new-project-create'));
+  await flush();
+  expect(
+    screen.getByText('You have reached the most projects you can have. Archive one to add another.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('That did not work. Try again.')).toBeNull();
+});
+
 it('disables Create while offline, with the shared offline reason', async () => {
   mockOffline.mockReturnValue(true);
   wrap(<Harness />);
@@ -113,5 +128,5 @@ it('disables Create while offline, with the shared offline reason', async () => 
   fireEvent.press(create);
   await flush();
   expect(mockRequest).not.toHaveBeenCalled();
-  expect(screen.getAllByText('You are offline').length).toBeGreaterThan(0);
+  expect(screen.getByText('You are offline')).toBeTruthy();
 });

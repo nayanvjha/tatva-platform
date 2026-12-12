@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ApiError } from '@/lib/api';
 import { useOfflineGate } from '@/lib/connection';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
@@ -17,21 +18,22 @@ import { TextField } from '../TextField';
  * once the field has been touched and emptied, not before a first press, same as Save to board's
  * C-04 "New board" row); offline disables Create with the shared A-15 reason; a failed create
  * shows a banner and keeps the sheet open with the name kept; success closes the sheet and opens
- * the new project's hub.
+ * the new project's hub. `onCreated` runs just before the navigation, so a caller still mounted
+ * when the member comes back (the Projects list) can refetch instead of showing a stale list.
  */
-export function useNewProject() {
+export function useNewProject(onCreated?: () => void) {
   const [visible, setVisible] = useState(false);
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedText, setFailedText] = useState<string | null>(null);
   const gate = useOfflineGate();
 
   const open = () => {
     setVisible(true);
     setName('');
     setTouched(false);
-    setFailed(false);
+    setFailedText(null);
   };
   const close = () => {
     if (creating) return;
@@ -47,15 +49,22 @@ export function useNewProject() {
       return;
     }
     setCreating(true);
-    setFailed(false);
+    setFailedText(null);
     try {
       const project = await spineApi.create(trimmed);
       setCreating(false);
       setVisible(false);
+      onCreated?.();
       router.push(`/home-projects/${project.id}` as never);
-    } catch {
+    } catch (e) {
       setCreating(false);
-      setFailed(true);
+      // DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help,
+      // so this gets its own line rather than the generic "try again".
+      setFailedText(
+        e instanceof ApiError && e.code === 'DESIGN_LIMIT_REACHED'
+          ? SPINE_COPY.createLimitReached
+          : SPINE_COPY.createFailed,
+      );
     }
   };
 
@@ -67,10 +76,7 @@ export function useNewProject() {
       dismissible={!creating}
     >
       <View style={styles.body}>
-        {gate.disabled && gate.reason ? (
-          <Banner tone="neutral" icon="offline" title={gate.reason} />
-        ) : null}
-        {failed ? <Banner tone="danger" title={SPINE_COPY.createFailed} /> : null}
+        {failedText ? <Banner tone="danger" title={failedText} /> : null}
         <TextField
           testID="new-project-name"
           label={SPINE_COPY.projectName}

@@ -26,6 +26,15 @@ export function spineOn(f: Features): boolean {
   return featureState(f, 'project_spine') === 'on';
 }
 
+/**
+ * HP-01 "New project": `POST /home-projects` is gated server-side by `features.plan_studio`, a
+ * different switch from `project_spine` (the member can see the spine with plans off). The
+ * client-facing id for it is `plan_generation` (it backs `plan_studio`, `feature-flags.ts`).
+ */
+export function planCreateOn(f: Features): boolean {
+  return featureState(f, 'plan_generation') === 'on';
+}
+
 export const spineApi = {
   projects: () => api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' }),
   /**
@@ -139,6 +148,8 @@ export const SPINE_COPY = {
   create: 'Create',
   creating: 'Creating',
   createFailed: 'That did not work. Try again.',
+  /** DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help. */
+  createLimitReached: 'You have reached the most projects you can have. Archive one to add another.',
 };
 
 export const KIND_LABEL: Record<ProjectAssetKind, string> = {

@@ -1,10 +1,12 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import type {
+  HomeProjectDetail,
   ProjectAsset,
   ProjectAssetList,
   ProjectMemberList,
   SpineProject,
 } from '@tatva/contracts';
+import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/project-spine';
@@ -24,6 +26,13 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useFocusEffect: (fn: () => void) => fn(),
   useLocalSearchParams: () => ({}),
+}));
+/** HP-01 "New project": whether `features.plan_generation` reads on for the "+" (020). */
+const mockCanCreate = jest.fn(() => false);
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatureSnapshot: () =>
+    mockCanCreate() ? { plan_generation: { state: 'on', missing: [] } } : {},
 }));
 
 const T = '2026-11-25T06:00:00.000Z';
@@ -84,7 +93,11 @@ const people = (o: Partial<ProjectMemberList> = {}): ProjectMemberList => ({
   ...o,
 });
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => {
+  mockRequest.mockReset();
+  mockCanCreate.mockReturnValue(false);
+  jest.mocked(router.push).mockClear();
+});
 
 describe('helpers (same words as the web)', () => {
   it('needs the spine switch; labels the source, Tatva AI and availability; opens only boards and plans', () => {
@@ -142,6 +155,50 @@ describe('HP-01 Projects', () => {
     wrap(<SpineProjectsScreen />);
     await flush();
     expect(screen.getByText('No projects yet')).toBeTruthy();
+  });
+
+  it('hides the "+" while features.plan_generation reads off', async () => {
+    mockRequest.mockResolvedValueOnce({ data: [] });
+    wrap(<SpineProjectsScreen />);
+    await flush();
+    expect(screen.queryByLabelText('New project')).toBeNull();
+  });
+
+  it('020 "New project": the "+" opens the sheet; creating refetches the list and opens the new project', async () => {
+    mockCanCreate.mockReturnValue(true);
+    const NEW_ID = '00000000-0000-4000-8000-0000000000a9';
+    const newDetail: HomeProjectDetail = {
+      id: NEW_ID,
+      name: 'Our new flat',
+      archived: false,
+      plan_count: 0,
+      updated_at: T,
+      cover: null,
+      brief: null,
+      requirements: null,
+      design: null,
+      plans: [],
+    };
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/me/projects') return Promise.resolve({ data: [project()] });
+      if (path === '/home-projects' && opts?.method === 'POST')
+        return Promise.resolve(newDetail);
+      return Promise.reject(new Error(`unexpected ${path}`));
+    });
+    wrap(<SpineProjectsScreen />);
+    await flush();
+    fireEvent.press(screen.getByLabelText('New project'));
+    await flush();
+    fireEvent.changeText(screen.getByTestId('new-project-name'), 'Our new flat');
+    fireEvent.press(screen.getByTestId('new-project-create'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/home-projects',
+      expect.objectContaining({ method: 'POST', body: { name: 'Our new flat' } }),
+    );
+    expect(router.push).toHaveBeenCalledWith(`/home-projects/${NEW_ID}`);
+    // The list behind the sheet refetches on success, so going back never shows a stale list.
+    expect(mockRequest.mock.calls.filter(([p]) => p === '/me/projects').length).toBeGreaterThan(1);
   });
 });
 

@@ -8,12 +8,14 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
+import { useFeatureSnapshot } from '@/lib/features';
 import {
   assetMeta,
   assetRoute,
   KIND_ICON,
   KIND_LABEL,
   kindsWithItems,
+  planCreateOn,
   ROLE_LABEL,
   SPINE_COPY,
   spineApi,
@@ -94,7 +96,8 @@ function KindChips({
 export function SpineProjectsScreen() {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
-  const newProject = useNewProject();
+  const canCreate = planCreateOn(useFeatureSnapshot());
+  const newProject = useNewProject(() => setTick((n) => n + 1));
   useEffect(() => {
     let live = true;
     spineApi.projects().then(
@@ -113,15 +116,19 @@ export function SpineProjectsScreen() {
   return (
     <PushedScreen
       title={SPINE_COPY.projects}
-      actions={[
-        {
-          icon: 'add',
-          label: SPINE_COPY.newProjectEntry,
-          onPress: newProject.open,
-        },
-      ]}
+      actions={
+        canCreate
+          ? [
+              {
+                icon: 'add',
+                label: SPINE_COPY.newProjectEntry,
+                onPress: newProject.open,
+              },
+            ]
+          : undefined
+      }
     >
-      {newProject.sheet}
+      {canCreate ? newProject.sheet : null}
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
         <ErrorState
