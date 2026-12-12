@@ -67,13 +67,19 @@
       "expect": "G-03 fails",
       "observed": "worst face 1 mm against 0.01 mm",
       "caught": true
+    },
+    {
+      "id": "floating leg and sunk block",
+      "expect": "G-06 and G-08 fail",
+      "observed": "failed G-06, G-08",
+      "caught": true
     }
   ],
   "fixtures": [
     {
       "set": "doc11",
       "id": "a_box_1234x679x42",
-      "executor_wall_ms": 181.106083,
+      "executor_wall_ms": 180.4397499999999,
       "glb_sha256": "8764c719a8087f6772bb20ca8801a9db9cf209968abf33dcce000e0cd2eb8ff8",
       "rows": [
         {
@@ -166,7 +172,7 @@
     {
       "set": "doc11",
       "id": "b_box_minus_cyl_32",
-      "executor_wall_ms": 187.14133399999992,
+      "executor_wall_ms": 189.5927499999998,
       "glb_sha256": "fcdac523c46653ebb54bfdd1db6be6ea5fab818b01264cbc3694d2d7be7c9464",
       "rows": [
         {
@@ -259,7 +265,7 @@
     {
       "set": "doc11",
       "id": "b_box_minus_cyl_128",
-      "executor_wall_ms": 195.20858399999997,
+      "executor_wall_ms": 192.151208,
       "glb_sha256": "9bfe7e1f1519b1b07d83d6ef9fe69ddbc78729b60ef2d6fad104012492d5a73a",
       "rows": [
         {
@@ -352,7 +358,7 @@
     {
       "set": "doc11",
       "id": "c_table_1200x600x750",
-      "executor_wall_ms": 180.88508300000012,
+      "executor_wall_ms": 179.07675000000017,
       "glb_sha256": "d1a4a6ef0163b57e3898b7a3545efcec9513a8dfa8cd09a4e900362210b1c23d",
       "rows": [
         {
@@ -445,7 +451,7 @@
     {
       "set": "doc11",
       "id": "d_cabinet_3_drawers",
-      "executor_wall_ms": 186.225958,
+      "executor_wall_ms": 185.93145800000002,
       "glb_sha256": "d85ca522789c16f0f565cecb4ea7aa8fae26085f938fabc87a8a4fa9f0ef4fe4",
       "rows": [
         {
@@ -538,7 +544,7 @@
     {
       "set": "doc11",
       "id": "e_wall_openings",
-      "executor_wall_ms": 198.33608300000014,
+      "executor_wall_ms": 185.76416699999982,
       "glb_sha256": "a436493b8430943b8215bffc1747d7ce41d1d885c6546b49a5fde83071bc484a",
       "rows": [
         {
@@ -631,7 +637,7 @@
     {
       "set": "doc11",
       "id": "e_wall_openings_flush",
-      "executor_wall_ms": 194.64887499999986,
+      "executor_wall_ms": 184.61579200000006,
       "glb_sha256": "414fbfe7d81d4618225720b7da1102863161476c1341261dd7985a2dd51cbfbc",
       "rows": [
         {
@@ -724,7 +730,7 @@
     {
       "set": "doc11",
       "id": "f_repeat_100_cuts",
-      "executor_wall_ms": 346.50587499999983,
+      "executor_wall_ms": 336.79312500000015,
       "glb_sha256": "9390d69f1b3a68a201a7bf91d27229bd22d978b627c898f71da2c1b465f5e819",
       "rows": [
         {
@@ -817,7 +823,7 @@
     {
       "set": "chiral",
       "id": "rt1_box_1234x679x42",
-      "executor_wall_ms": 186.19750000000022,
+      "executor_wall_ms": 182.27108300000054,
       "glb_sha256": "8a88ec7e8a9ae72dec087dd0be08f7c06417791cd7ef67c6c8fa18c92ae0cfd2",
       "rows": [
         {
@@ -867,19 +873,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -950,7 +956,7 @@
     {
       "set": "chiral",
       "id": "rt2_chiral_desk_left_return",
-      "executor_wall_ms": 182.74824999999964,
+      "executor_wall_ms": 180.20100000000002,
       "glb_sha256": "dfe52445d358737cdfa4a7180108d099337e33cfd6932607701207e08674e34f",
       "rows": [
         {
@@ -1000,19 +1006,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1094,7 +1100,7 @@
     {
       "set": "chiral",
       "id": "rt5_drawer_front_proud_18",
-      "executor_wall_ms": 185.1323339999999,
+      "executor_wall_ms": 182.3304590000007,
       "glb_sha256": "156f5588ccf33fa09468f186b41ed4a629b839da71fe4a9983374fbeb2d37700",
       "rows": [
         {
@@ -1144,19 +1150,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1220,7 +1226,7 @@
     {
       "set": "chiral",
       "id": "desk_at_1_left_return_right_pedestal",
-      "executor_wall_ms": 192.80862500000057,
+      "executor_wall_ms": 188.63137499999993,
       "glb_sha256": "92c51c49e60f527e83ba376e89bf3f0d98cbf9b336f94a6bfd3c27cc1a903c0a",
       "rows": [
         {
@@ -1270,19 +1276,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1364,7 +1370,7 @@
     {
       "set": "reference",
       "id": "base_600",
-      "executor_wall_ms": 194.76470900000004,
+      "executor_wall_ms": 180.44474999999966,
       "glb_sha256": "2d06fae46d24c050bbc8d0904b9753456b83812d638af558a8a5500d187197d9",
       "rows": [
         {
@@ -1414,19 +1420,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1503,7 +1509,7 @@
     {
       "set": "reference",
       "id": "chair_460x420x450",
-      "executor_wall_ms": 193.5010829999992,
+      "executor_wall_ms": 179.70729199999914,
       "glb_sha256": "c78a1446da4b633ceb4ce589eec65650d8903daed5f28d745e681645ab5a83a5",
       "rows": [
         {
@@ -1553,19 +1559,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1636,7 +1642,7 @@
     {
       "set": "reference",
       "id": "coffee_table_1",
-      "executor_wall_ms": 178.55249999999978,
+      "executor_wall_ms": 180.69124999999985,
       "glb_sha256": "3bdf382d419c3e73ae965d2bdb1b83f2d06e2b11f0cdf928a1497e85a10a654b",
       "rows": [
         {
@@ -1686,19 +1692,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1769,7 +1775,7 @@
     {
       "set": "reference",
       "id": "desk_1400x700_left_return",
-      "executor_wall_ms": 177.46200000000044,
+      "executor_wall_ms": 182.5087080000003,
       "glb_sha256": "892f48f60efa6260418c9600c3e0360d237b1397e7aea5a91cf8e2bf3871f7df",
       "rows": [
         {
@@ -1819,19 +1825,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -1902,7 +1908,7 @@
     {
       "set": "reference",
       "id": "desk_right_pedestal_rot270_elev450",
-      "executor_wall_ms": 187.56516600000032,
+      "executor_wall_ms": 186.84437500000058,
       "glb_sha256": "1a2fb4c205ffa3f958b723efb3225aa057d5527cb451a2ae2ba6e19de3b42eb8",
       "rows": [
         {
@@ -1952,19 +1958,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -2035,7 +2041,7 @@
     {
       "set": "reference",
       "id": "shelf_900x300x1800",
-      "executor_wall_ms": 182.47862499999974,
+      "executor_wall_ms": 184.16070799999943,
       "glb_sha256": "870c6066592c701b951a778489667577f3b4bca25b9791539c98c55c1198654e",
       "rows": [
         {
@@ -2085,19 +2091,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -2168,7 +2174,7 @@
     {
       "set": "reference",
       "id": "storage_900x450x1200_drawers_3",
-      "executor_wall_ms": 188.63387499999953,
+      "executor_wall_ms": 190.18629200000032,
       "glb_sha256": "8682e8943c0f51b9a2b66e3b133894b73b24bd31f60449d13b9ec6bbd245e11c",
       "rows": [
         {
@@ -2218,19 +2224,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -2301,7 +2307,7 @@
     {
       "set": "reference",
       "id": "table_1200x600x750",
-      "executor_wall_ms": 181.34262499999932,
+      "executor_wall_ms": 179.8095830000002,
       "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
       "rows": [
         {
@@ -2351,19 +2357,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -2409,7 +2415,7 @@
     {
       "set": "reference",
       "id": "table_rot90",
-      "executor_wall_ms": 181.33908300000076,
+      "executor_wall_ms": 182.8493750000016,
       "glb_sha256": "83f632534b642ef72dfd3c1ebbbd58e978079198e0753de5006fdea588d5bfd9",
       "rows": [
         {
@@ -2459,19 +2465,19 @@
         {
           "check": "G-06",
           "value": 0,
-          "threshold": "1 mm3 per undeclared pair (proposed)",
+          "threshold": "1 mm3 per undeclared pair (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-07",
           "value": 0,
-          "threshold": "0.5 mm declared contact gap (proposed)",
+          "threshold": "0.5 mm declared contact gap (proposed); any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
           "check": "G-08",
           "value": 0,
-          "threshold": "no floating part (warning)",
+          "threshold": "no floating part; any finding, error or warning, fails",
           "verdict": "pass"
         },
         {
@@ -2542,7 +2548,7 @@
     {
       "set": "reference",
       "id": "wardrobe_2400_3_sections",
-      "executor_wall_ms": 186.28379099999984,
+      "executor_wall_ms": 183.39849999999933,
       "glb_sha256": "130f1a7d9af0af18b62c3f952b4534d04eb080655921ee53d069192163b02e21",
       "rows": [
         {

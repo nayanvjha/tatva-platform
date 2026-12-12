@@ -16,6 +16,7 @@ import {
   type GeometryBBoxMm,
   type GeometryJobInput,
   type GeometryResult,
+  type InspectionReport,
   type PartSpec,
   type PartSpecPart,
 } from '@tatva/contracts';
@@ -138,6 +139,46 @@ interface Truth {
 }
 
 /**
+ * G-06 to G-08 and the other layer 2 errors, from the product's `inspectionFindings`. The product
+ * grades G-08 (and G-07 off a load path) as a warning; the benchmark fails on any finding, so a
+ * floating or edge-only part in a fixture turns CI red.
+ */
+function pairRows(id: string, spec: PartSpec, inspection: InspectionReport): Row[] {
+  const f = inspectionFindings(id, spec, inspection);
+  const rows: Row[] = [];
+  for (const [rule, thr] of [
+    ['G-06', `${T.intersection_mm3} mm3 per undeclared pair (proposed)`],
+    ['G-07', `${T.contact_gap_mm} mm declared contact gap (proposed)`],
+    ['G-08', 'no floating part'],
+  ] as const) {
+    const hits = f.filter((x) => x.rule_id === rule);
+    const errors = hits.filter((x) => x.severity === 'error').length;
+    rows.push({
+      check: rule,
+      value: hits.length,
+      threshold: `${thr}; any finding, error or warning, fails`,
+      verdict: le(hits.length, 0),
+      ...(hits.length
+        ? {
+            note: `${errors} error(s), ${hits.length - errors} warning(s): ${hits.map((x) => x.message).join('; ')}`,
+          }
+        : {}),
+    });
+  }
+  const other = f.filter(
+    (x) => x.severity === 'error' && !['G-06', 'G-07', 'G-08'].includes(x.rule_id),
+  );
+  rows.push({
+    check: 'layer 2 errors',
+    value: other.length,
+    threshold: '0 (G-02 to G-09 by inspectionFindings)',
+    verdict: le(other.length, 0),
+    ...(other.length ? { note: other.map((x) => x.message).join('; ') } : {}),
+  });
+  return rows;
+}
+
+/**
  * Layer 2 on one fixture: G-01 to G-05, G-09, G-10 and RT-8 from two real runs; G-06 to G-08 and
  * the G-04 merge scale from `inspectionFindings` when the fixture is a part spec; G-12 from the
  * compiler's findings. Returns the first run's result for the merge checks.
@@ -244,32 +285,7 @@ async function layer2(
 
   // G-06 to G-08 on the separate parts (the product's own layer 2 code).
   if (spec) {
-    const f = inspectionFindings(id, spec, r.inspection);
-    for (const [rule, thr] of [
-      ['G-06', `${T.intersection_mm3} mm3 per undeclared pair (proposed)`],
-      ['G-07', `${T.contact_gap_mm} mm declared contact gap (proposed)`],
-      ['G-08', 'no floating part (warning)'],
-    ] as const) {
-      const errors = f.filter((x) => x.rule_id === rule && x.severity === 'error').length;
-      const warnings = f.filter((x) => x.rule_id === rule && x.severity !== 'error').length;
-      add({
-        check: rule,
-        value: errors,
-        threshold: thr,
-        verdict: le(errors, 0),
-        ...(warnings ? { note: `${warnings} warning(s)` } : {}),
-      });
-    }
-    const other = f.filter(
-      (x) => x.severity === 'error' && !['G-06', 'G-07', 'G-08'].includes(x.rule_id),
-    );
-    add({
-      check: 'layer 2 errors',
-      value: other.length,
-      threshold: '0 (G-02 to G-09 by inspectionFindings)',
-      verdict: le(other.length, 0),
-      ...(other.length ? { note: other.map((x) => x.message).join('; ') } : {}),
-    });
+    for (const row of pairRows(id, spec, r.inspection)) add(row);
   } else
     for (const rule of ['G-06', 'G-07', 'G-08'])
       add({
@@ -1061,6 +1077,29 @@ describe('AHS-P10.1 negative controls', () => {
         caught: dev > T.bbox_mm,
       });
       expect(dev).toBeGreaterThan(T.bbox_mm);
+    },
+    BENCH_TIMEOUT,
+  );
+  it(
+    'a floating part and an overlapping pair fail G-08 and G-06',
+    async () => {
+      // The RT-1 box with a leg hung 100 mm below it (floating) and a block sunk 10 mm into it.
+      const spec = specOf('table', [
+        part('top', 'top', [0, 0, 700], [1234, 679, 42]),
+        part('leg', 'leg', [0, 0, 0], [50, 50, 600]),
+        part('block', 'rail', [600, 300, 690], [50, 50, 50]),
+      ]);
+      const r = await run(compilePart({ kind: 'spec', spec }, 'manifold').job!);
+      expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+      const rows = pairRows('control', spec, r.inspection!);
+      const failed = rows.filter((x) => x.verdict === 'fail').map((x) => x.check);
+      CONTROLS.push({
+        id: 'floating leg and sunk block',
+        expect: 'G-06 and G-08 fail',
+        observed: `failed ${failed.join(', ') || 'nothing'}`,
+        caught: failed.includes('G-06') && failed.includes('G-08'),
+      });
+      expect(failed).toEqual(expect.arrayContaining(['G-06', 'G-08']));
     },
     BENCH_TIMEOUT,
   );
