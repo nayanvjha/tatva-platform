@@ -3,18 +3,26 @@
 // cost estimate and a sha256 of the output; plus totals. MB-8 registers only the `fake` adapter
 // (D-MB8-01); real adapters join the registry when the T21 gate is met. Needs `@tatva/ai` built.
 // Run: node scripts/ai-eval.mjs <adapter> [manifest.json] [outDir]
+// AHS-P10.3: `node scripts/ai-eval.mjs ahs-harness staging <manifest.json> [flags]` drives the frozen
+// harness set through the Tatva AI part path on staging (dry run by default; see
+// scripts/ai-eval-ahs-harness.mjs for every gate). It needs `@tatva/contracts`, `@tatva/design` and
+// `@tatva/db` built, so it is loaded only in that mode.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ai from '../packages/ai/dist/index.js';
 
+if (process.argv[2] === 'ahs-harness') {
+  const { main } = await import('./ai-eval-ahs-harness.mjs');
+  process.exit(await main(process.argv.slice(3)));
+}
+const { default: ai } = await import('../packages/ai/dist/index.js');
 const { FakeAdapter, stripPii, validateOutput, checkBusinessRules } = ai;
 const [adapterName, manifestPath = 'apps/api/test/ai/dev/manifest.json', outDir = '.'] =
   process.argv.slice(2);
 const ADAPTERS = { fake: () => new FakeAdapter() };
 if (!adapterName || !ADAPTERS[adapterName]) {
   console.error(
-    `usage: node scripts/ai-eval.mjs <${Object.keys(ADAPTERS).join('|')}> [manifest] [outDir]`,
+    `usage: node scripts/ai-eval.mjs <${Object.keys(ADAPTERS).join('|')}> [manifest] [outDir], or ai-eval.mjs ahs-harness staging <manifest> [flags]`,
   );
   process.exit(2);
 }
