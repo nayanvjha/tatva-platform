@@ -562,3 +562,131 @@ test.describe('3D editor measure and clearances (AHS-P05.5)', () => {
     expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
   });
 });
+
+// AHS-P05.7: the materials panel. In 3D, a floor finish by keyboard (Enter on a swatch) and a finish
+// for the whole modelled table by mouse; each shows at once in the panel's schedule rows, then in
+// 2D under Quantities, By room, Finish schedule (rooms and the furniture section). Back in 3D, one
+// undo takes back the table and a second the floor (one undo step each).
+const SHOTS_P057 =
+  process.env.PLAN_3D_MATERIALS_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.7';
+
+test.describe('3D editor materials panel (AHS-P05.7)', () => {
+  test('assign a floor and a piece finish in 3D, see them in the schedule and in 2D, undo', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    mkdirSync(SHOTS_P057, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const crashes: string[] = [];
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const missing: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) missing.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
+    const shot = (name: string) =>
+      page.screenshot({ path: `${SHOTS_P057}/${w}-materials-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    const open3d = () =>
+      page.getByRole('group', { name: 'View' }).getByRole('button', { name: '3D', exact: true });
+    await open3d().click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfPlan,
+    );
+    const line = shell.getByTestId('editor3d-selection').first();
+    const panel = shell.getByTestId('materials-panel');
+    const scheduleRows = panel.getByTestId('materials-schedule').locator('tbody tr');
+
+    // 1. The Dining floor, away from every piece; the floor place is chosen first.
+    const floorAt = await planAt(page, 800, 800);
+    await page.mouse.click(floorAt.x, floorAt.y);
+    await expect(line).toHaveText('Dining selected');
+    await expect(panel.getByTestId('material-target-floor').locator('input')).toBeChecked();
+    await expect(panel.getByTestId('swatch-kota-stone')).toContainText('Colour sample');
+    const floorBefore = (await scheduleRows.first().textContent()) ?? '';
+    expect(floorBefore).not.toContain('Kota stone');
+    // Keyboard: focus the swatch, Enter.
+    await panel.getByTestId('swatch-kota-stone').focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByTestId('materials-status')).toHaveText(
+      'Floor: Kota stone. Undo puts it back.',
+    );
+    await expect(scheduleRows.first()).toContainText('Kota stone');
+    await expect(panel.getByTestId('swatch-kota-stone')).toHaveAttribute('aria-pressed', 'true');
+    await serious(page, '[data-testid="materials-panel"]');
+    await shot('1-floor-kota-stone');
+
+    // 2. The modelled table as a whole: every part row takes the finish, in one step.
+    const table = await pointOf(page, 'table_1');
+    expect(table).not.toBeNull();
+    await page.mouse.click(table!.x, table!.y);
+    await expect(line).toHaveText(/^Table selected/);
+    await expect(panel.getByTestId('material-target-piece').locator('input')).toBeChecked();
+    const partRows = await scheduleRows.count();
+    expect(partRows).toBeGreaterThan(1);
+    const tableBefore = await scheduleRows.allTextContents();
+    await panel.getByTestId('swatch-oak-natural').click();
+    await expect(panel.getByTestId('materials-status')).toHaveText(
+      'Whole piece: Natural oak laminate. Undo puts it back.',
+    );
+    for (let i = 0; i < partRows; i += 1)
+      await expect(scheduleRows.nth(i)).toContainText('Natural oak laminate');
+    await serious(page, '[data-testid="materials-panel"]');
+    await shot('2-table-oak');
+
+    // 3. The 2D plan's finish schedule has both.
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    const quantities = page.getByRole('tab', { name: 'Quantities' });
+    // At narrower widths the tabs sit in the left drawer.
+    if (!(await quantities.isVisible()))
+      await page.getByRole('button', { name: 'Assistant and checks panel' }).click();
+    await quantities.click();
+    await page.getByRole('button', { name: 'By room' }).click();
+    const boq = page.getByTestId('boq-view');
+    await boq.getByRole('tab', { name: 'Finish schedule' }).click();
+    const diningFloor = boq
+      .getByRole('table', { name: 'Finish schedule' })
+      .locator('tr', { hasText: 'Dining' })
+      .filter({ hasText: 'Floor' });
+    await expect(diningFloor).toContainText('Kota stone');
+    const furniture = boq.getByTestId('furniture-finish-table').locator('tbody tr');
+    await expect(furniture).toHaveCount(partRows);
+    for (let i = 0; i < partRows; i += 1)
+      await expect(furniture.nth(i)).toContainText('Natural oak laminate');
+    // Scroll the drawer only up and down, so the page is not pushed sideways for the picture.
+    await furniture.first().evaluate((e) => {
+      e.scrollIntoView({ block: 'center', inline: 'start' });
+      window.scrollTo(0, window.scrollY);
+    });
+    await shot('3-2d-finish-schedule');
+
+    // 4. Back in 3D, one undo takes back the table, a second the floor.
+    await open3d().click();
+    await expect(shell).toBeVisible();
+    await expect(line).toHaveText(/^Table selected/);
+    await shell.getByRole('heading', { name: 'Details' }).first().click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(scheduleRows).toHaveText(tableBefore);
+    await page.keyboard.press('ControlOrMeta+z');
+    const floorAgain = await planAt(page, 800, 800);
+    await page.mouse.click(floorAgain.x, floorAgain.y);
+    await expect(line).toHaveText('Dining selected');
+    await expect(scheduleRows.first()).toHaveText(floorBefore);
+    await shot('4-undone');
+
+    writeFileSync(
+      `${SHOTS_P057}/${w}-materials-record.json`,
+      JSON.stringify({ width: w, console_errors: errors, failed_requests: missing }, null, 2),
+    );
+    expect(crashes).toEqual([]);
+    expect(missing.filter((m) => !m.endsWith('/api/v1/catalogue/finishes'))).toEqual([]);
+  });
+});
