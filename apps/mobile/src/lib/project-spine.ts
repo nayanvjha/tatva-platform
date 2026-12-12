@@ -1,4 +1,5 @@
 import {
+  HomeProjectDetail,
   ProjectAsset,
   ProjectAssetList,
   ProjectMember,
@@ -25,8 +26,30 @@ export function spineOn(f: Features): boolean {
   return featureState(f, 'project_spine') === 'on';
 }
 
+/**
+ * HP-01 "New project": `POST /home-projects` is gated server-side by `features.plan_studio`, a
+ * different switch from `project_spine` (the member can see the spine with plans off). The
+ * client-facing id for it is `plan_generation` (it backs `plan_studio`, `feature-flags.ts`).
+ */
+export function planCreateOn(f: Features): boolean {
+  return featureState(f, 'plan_generation') === 'on';
+}
+
 export const spineApi = {
   projects: () => api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' }),
+  /**
+   * HP-01 "New project": the same `POST /home-projects` the web plan studio already uses
+   * (DS-009, BF-081). Name only; the beginner requirements/brief/design fields stay unset until
+   * the member goes through the plan conversation. That route takes no idempotency key (unlike
+   * the asset routes); the sheet guards a double tap by disabling Create while one is in flight.
+   */
+  create: (name: string) =>
+    api.request('/home-projects', {
+      method: 'POST',
+      body: { name },
+      schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
   answer: (inviteId: string, accept: boolean) =>
     api.request(`/me/project-invites/${enc(inviteId)}/${accept ? 'accept' : 'decline'}`, {
       method: 'POST',
@@ -117,6 +140,20 @@ export const SPINE_COPY = {
   noProjectToSave: 'You have no project to save into yet.',
   numberEnding: (last4: string) => `Number ending ${last4}`,
   invitedNotJoined: 'Invited, not joined yet',
+  /** 020: the "New project" sheet. */
+  newProject: 'New project',
+  newProjectEntry: 'New project',
+  projectName: 'Project name',
+  projectNameEmpty: 'Give the project a name.',
+  create: 'Create',
+  creating: 'Creating',
+  createFailed: 'That did not work. Try again.',
+  /**
+   * DESIGN_LIMIT_REACHED (`limits.home_projects.projects_per_user`): retrying cannot help. Same
+   * words as the web's `PROJECTS_COPY.limit` (`plan-studio/account/ProjectsPage.tsx`).
+   */
+  createLimitReached: (n: number) =>
+    `You have ${n} home projects, the most allowed for now. Archive or delete one to start another.`,
 };
 
 export const KIND_LABEL: Record<ProjectAssetKind, string> = {
