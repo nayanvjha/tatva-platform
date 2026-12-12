@@ -256,6 +256,7 @@ describe('openapi', () => {
       '/conversations/{id}/pro-documents',
       '/conversations/{id}/pro-tools',
       '/conversations/{id}/pro-tools/{tool}/drafts',
+      '/conversations/{id}/project-shares/{shareId}',
       '/conversations/{id}/projects',
       '/conversations/{id}/read',
       '/design-assets',
