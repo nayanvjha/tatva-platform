@@ -35,7 +35,13 @@ import {
   wallSolids,
   walkObstacles,
 } from '@tatva/design';
-import { roomAt, type PlanCommand } from '@tatva/design';
+import {
+  partPlanBoxes,
+  roomAt,
+  type PlanCommand,
+  type SelectionItem,
+  type SelectionSet,
+} from '@tatva/design';
 import {
   failWords,
   loadModel,
@@ -134,6 +140,31 @@ export interface View3DEdit {
   onCommands(cmds: PlanCommand[]): void;
 }
 
+/**
+ * AHS-P05.2: the editor's one selection, shared with 2D. Present only while the web 3D editor
+ * switch is on (for viewers too: selecting changes nothing). With it, a tap picks a room, a piece
+ * or, on a piece already selected, the part under the pointer; Shift, Ctrl or Cmd adds; a tap on
+ * nothing clears. Without it, the BF-100 room-only path (`selection`, `onSelectRoom`) is unchanged.
+ */
+export interface View3DPick {
+  selection: SelectionSet;
+  /** The items picked (empty: clear). `add` is true for Shift, Ctrl or Cmd. */
+  onSelect(items: SelectionItem[], add: boolean): void;
+  /** Pieces hidden in this view only (the plan and its checks keep them). */
+  hidden: ReadonlySet<string>;
+  /** Professional: box select (B, or the toolbar button). */
+  boxSelect: boolean;
+  /** The canvas's words for the selection ("Wardrobe selected, 1800 by 600 by 2100 millimetres"). */
+  words: string | null;
+}
+
+/** AHS-P05.2: the item a scene object stands for (pick layer tag, `userData.tatva`). */
+interface PickTag {
+  kind: 'furniture' | 'part';
+  id: string;
+  part_id?: string;
+}
+
 export interface LinkedCamera {
   yaw: number;
   pitch: number;
@@ -158,11 +189,21 @@ interface CamState {
 }
 
 /** The canvas's name: the rooms counted, and how to move the view (section 7 item 11). */
-export function view3dAria(rooms: number): string {
-  return rooms === 1
-    ? VIEW3D_COPY['view3d.aria_one']
-    : VIEW3D_COPY['view3d.aria'].replace('{n}', String(rooms));
+export function view3dAria(rooms: number, selected?: string | null): string {
+  const base =
+    rooms === 1
+      ? VIEW3D_COPY['view3d.aria_one']
+      : VIEW3D_COPY['view3d.aria'].replace('{n}', String(rooms));
+  // AHS-P05.2: the canvas names what is selected (sizes from the plan, never the mesh).
+  return selected ? `${base} ${selected}.` : base;
 }
+
+/** AHS-P05.2 (doc 23 section 2): the words for box select, on the toolbar and in the live region. */
+export const PICK_COPY = {
+  box: 'Box select',
+  boxOn: 'Box select is on. Drag a box around pieces to select them. Press B to stop.',
+  boxOff: 'Box select is off.',
+} as const;
 
 /**
  * 3D from the same plan (spec §5, D-PS-08): walls with their openings cut, floors per room,
@@ -202,6 +243,7 @@ export function View3D({
   onUseIso,
   extras = NO_EXTRAS,
   edit = null,
+  pick = null,
 }: {
   plan: PlanScene;
   mode: Mode3D;
@@ -236,6 +278,8 @@ export function View3D({
   extras?: View3DExtras;
   /** AHS-P05.1: the 3D editor's edit channel (absent or null: today's view, nothing editable). */
   edit?: View3DEdit | null;
+  /** AHS-P05.2: the shared selection while the 3D editor is on (absent: BF-100 rooms only). */
+  pick?: View3DPick | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   // BF-090: generic furniture as plain boxes, only while PLAN_STUDIO_FURNITURE is on.
@@ -317,6 +361,15 @@ export function View3D({
   const presetRef = useRef(preset);
   const selectionRef = useRef(selection);
   const onSelectRef = useRef(onSelectRoom);
+  const pickRef = useRef(pick);
+  const [boxChoice, setBoxMode] = useState(false);
+  // Box select is Professional only (it reads as off whenever `pick` does not offer it).
+  const boxMode = boxChoice && !!pick?.boxSelect;
+  const boxModeRef = useRef(false);
+  const toggleBoxRef = useRef<() => void>(() => undefined);
+  const [boxRect, setBoxRect] = useState<{ x: number; y: number; w: number; h: number } | null>(
+    null,
+  );
   const labelsRef = useRef(shownLabels);
   const cameraRef = useRef(camera);
   const onCameraRef = useRef(onCameraChange);
@@ -326,6 +379,13 @@ export function View3D({
     presetRef.current = preset;
     selectionRef.current = selection;
     onSelectRef.current = onSelectRoom;
+    pickRef.current = pick;
+    boxModeRef.current = boxMode;
+    // AHS-P05.2: B and the toolbar button turn box select on or off and say so.
+    toggleBoxRef.current = () => {
+      setBoxMode(!boxMode);
+      setSaid(!boxMode ? PICK_COPY.boxOn : PICK_COPY.boxOff);
+    };
     labelsRef.current = shownLabels;
     cameraRef.current = camera;
     onCameraRef.current = onCameraChange;
@@ -337,6 +397,8 @@ export function View3D({
     zoom: (factor: number) => void;
     reset: () => void;
     select: (ids: readonly string[]) => void;
+    /** AHS-P05.2: the shared selection, the hidden pieces and the canvas's selection words. */
+    pick: (p: View3DPick | null) => void;
     labels: (l: readonly RoomLabel3D[]) => void;
     follow: (c: LinkedCamera) => void;
     light: (id: LightingId) => void;
@@ -379,15 +441,24 @@ export function View3D({
     canvas.setAttribute('role', 'img');
     const an = analysePlan(plan);
     const roomCount = an.rooms.filter((r) => r.polygon).length;
-    canvas.setAttribute(
-      'aria-label',
+    const ariaBase =
       ariaLabel ??
-        (mode === 'walk'
-          ? 'Walkthrough view. Arrow keys walk, drag to look.'
-          : mode === 'iso'
-            ? '3D view of the plan. Drag to turn, scroll to zoom.'
-            : view3dAria(roomCount)),
-    );
+      (mode === 'walk'
+        ? 'Walkthrough view. Arrow keys walk, drag to look.'
+        : mode === 'iso'
+          ? '3D view of the plan. Drag to turn, scroll to zoom.'
+          : view3dAria(roomCount));
+    // AHS-P05.2: the canvas's name says what is selected, updated without a rebuild.
+    const setAria = (words: string | null) =>
+      canvas.setAttribute(
+        'aria-label',
+        !ariaLabel && mode !== 'walk' && mode !== 'iso'
+          ? view3dAria(roomCount, words)
+          : words
+            ? `${ariaBase} ${words}.`
+            : ariaBase,
+      );
+    setAria(null);
     canvas.tabIndex = 0;
     el.appendChild(canvas);
     // BF-100: the label layer (plain text, never HTML), above the canvas, hidden from screen
@@ -479,6 +550,12 @@ export function View3D({
     // the same plan as the 2D view. Its label shows on hover (and on focus in the list below).
     const furnMeshes: THREE.Mesh[] = [];
     const meshById = new Map<string, THREE.Mesh>();
+    // AHS-P05.2: loaded real models by piece, the part pick layer and the selection now.
+    const modelById = new Map<string, THREE.Object3D>();
+    const proxies: THREE.Mesh[] = [];
+    const proxyByKey = new Map<string, THREE.Mesh>();
+    const partKey = (id: string, part: string) => `${id}\u0000${part}`;
+    let pickNow: View3DPick | null = pickRef.current;
     if (furnitureOn) {
       const furnMat = new THREE.MeshStandardMaterial({
         color: SCENE_COLOURS.furniture,
@@ -490,6 +567,8 @@ export function View3D({
         // BF-092: a verified product with no checked model says so ("No 3D model yet").
         mesh.userData.label = b.model_line ? `${b.label}. ${b.model_line}` : b.label;
         mesh.userData.solid = { id: `furniture:${b.id}`, kind: 'furniture', label: b.label };
+        // AHS-P05.2: the pick layer's tag.
+        mesh.userData.tatva = { kind: 'furniture', id: b.id } satisfies PickTag;
         addSolid(mesh, b.z1, true);
         furnMeshes.push(mesh);
         meshById.set(b.id, mesh);
@@ -531,6 +610,9 @@ export function View3D({
               g.userData.modelOf = f.id;
               group.add(g);
               mesh.visible = false;
+              // AHS-P05.2: a piece hidden in this view stays hidden once its model arrives.
+              modelById.set(f.id, g);
+              g.visible = !(pickNow?.hidden.has(f.id) ?? false);
               say(mesh, f.item.label, MODEL_COPY.real, f.id);
             }
             setPieceNotes(new Map(notes));
@@ -546,6 +628,28 @@ export function View3D({
         if (!gone) setPieceNotes(new Map(notes));
       });
     }
+    // AHS-P05.2 (doc 23 section 2): each part of a modelled piece as an unseen pick box, placed
+    // from the plan's own part spec (never from a mesh). Kept out of `group`, so the view
+    // agreement check and the label occlusion see only what 2D places.
+    const pickGroup = new THREE.Group();
+    if (furnitureOn) {
+      const proxyMat = new THREE.MeshBasicMaterial();
+      disposables.push(proxyMat);
+      for (const f of plan.furniture) {
+        if (!f.part_spec || !meshById.has(f.id)) continue;
+        for (const b of partPlanBoxes(f)) {
+          const m = new THREE.Mesh(extrude([...b.polygon], b.z0, b.z1), proxyMat);
+          m.rotation.x = Math.PI / 2;
+          m.position.y = b.z1 * k;
+          m.visible = false;
+          m.userData.tatva = { kind: 'part', id: f.id, part_id: b.part_id } satisfies PickTag;
+          pickGroup.add(m);
+          proxies.push(m);
+          proxyByKey.set(partKey(f.id, b.part_id), m);
+        }
+      }
+    }
+    scene.add(pickGroup);
     // BF-100: each floor is tagged with its room id, for a tap to select it.
     // DS-033 task 14 (BF-092, D-DS-313): a room with its own floor finish shows that swatch colour;
     // walls keep the plan's one wall colour (a wall between two rooms has no single owner).
@@ -972,6 +1076,91 @@ export function View3D({
       labelsDirty = true;
     };
     select(selectionRef.current);
+
+    // AHS-P05.2: selection and hover outlines, an edge overlay drawn over the scene in the
+    // selection token's colour (`--tv-border-selected`, read above); hover is the same colour,
+    // fainter. Selected rows in the scene list also say "Selected" (not colour alone).
+    const outlineGroup = new THREE.Group();
+    scene.add(outlineGroup);
+    const lineColour = selHex
+      ? new THREE.Color(selHex)
+      : new THREE.Color(floorHex).multiplyScalar(0.6);
+    const lineSel = new THREE.LineBasicMaterial({
+      color: lineColour,
+      depthTest: false,
+      transparent: true,
+    });
+    const lineHover = new THREE.LineBasicMaterial({
+      color: lineColour,
+      depthTest: false,
+      transparent: true,
+      opacity: 0.5,
+    });
+    disposables.push(lineSel, lineHover);
+    const edges = new Map<THREE.Mesh, THREE.EdgesGeometry>();
+    const outlineOf = (mesh: THREE.Mesh, mat: THREE.Material) => {
+      let g = edges.get(mesh);
+      if (!g) {
+        g = new THREE.EdgesGeometry(mesh.geometry);
+        edges.set(mesh, g);
+        disposables.push(g);
+      }
+      const line = new THREE.LineSegments(g, mat);
+      line.position.copy(mesh.position);
+      line.rotation.copy(mesh.rotation);
+      line.renderOrder = 10;
+      return line;
+    };
+    const meshOfTag = (t: PickTag) =>
+      t.kind === 'part' ? proxyByKey.get(partKey(t.id, t.part_id ?? '')) : meshById.get(t.id);
+    const sameTag = (a: PickTag, b: { kind: string; id: string; part_id?: string }) =>
+      a.kind === b.kind && a.id === b.id && (a.part_id ?? null) === (b.part_id ?? null);
+    let hoverTag: PickTag | null = null;
+    const drawOutlines = () => {
+      outlineGroup.clear();
+      const items = pickNow?.selection.items ?? [];
+      const hidden = pickNow?.hidden;
+      for (const it of items) {
+        if ((it.kind !== 'furniture' && it.kind !== 'part') || hidden?.has(it.id)) continue;
+        const m = meshOfTag(it as PickTag);
+        if (m) outlineGroup.add(outlineOf(m, lineSel));
+      }
+      if (hoverTag && !hidden?.has(hoverTag.id) && !items.some((x) => sameTag(hoverTag!, x))) {
+        const m = meshOfTag(hoverTag);
+        if (m) outlineGroup.add(outlineOf(m, lineHover));
+      }
+    };
+    const applyPick = (p: View3DPick | null) => {
+      pickNow = p;
+      if (!p) return;
+      select(p.selection.items.filter((x) => x.kind === 'room').map((x) => x.id));
+      for (const [id, m] of meshById) m.visible = !p.hidden.has(id) && !modelById.has(id);
+      for (const [id, g] of modelById) g.visible = !p.hidden.has(id);
+      drawOutlines();
+      setAria(p.words);
+    };
+    applyPick(pickNow);
+    /** The piece (or, on a piece already selected alone, the part) under a ray's hits. */
+    const tagOfHits = (hits: THREE.Intersection[]): PickTag | null => {
+      const hidden = pickNow?.hidden;
+      const visible = hits.filter((h) => {
+        const t = h.object.userData.tatva as PickTag | undefined;
+        return !(t && hidden?.has(t.id));
+      });
+      const t = visible[0]?.object.userData.tatva as PickTag | undefined;
+      if (!t) return null;
+      const items = pickNow?.selection.items ?? [];
+      const only = items.length === 1 ? items[0]! : null;
+      const drill =
+        !!only && (only.kind === 'furniture' || only.kind === 'part') && only.id === t.id;
+      if (drill) {
+        const part = visible
+          .map((h) => h.object.userData.tatva as PickTag | undefined)
+          .find((x) => x?.kind === 'part' && x.id === t.id);
+        if (part) return part;
+      }
+      return { kind: 'furniture', id: t.id };
+    };
     let labelEls: { l: RoomLabel3D; el: HTMLDivElement; w: number; h: number }[] = [];
     const setLabels = (list: readonly RoomLabel3D[]) => {
       layer.replaceChildren();
@@ -1059,6 +1248,10 @@ export function View3D({
     let dragging: { x: number; y: number; yaw: number; pitch: number } | null = null;
     let press: { id: number; x: number; y: number; moved: boolean } | null = null;
     let pinch: { spread: number; dist: number; last: number } | null = null;
+    // AHS-P05.2: box select's start corner, and the pointer to hover at on the next frame.
+    let boxStart: { x: number; y: number } | null = null;
+    let hoverAt: { x: number; y: number } | null = null;
+    let hoverMs = 0;
     const pts = () => [...pointers.values()];
     const down = (e: PointerEvent) => {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1078,6 +1271,13 @@ export function View3D({
         return;
       }
       if (pointers.size > 2) return;
+      // AHS-P05.2: with box select on, one pointer draws the box instead of turning the view.
+      if (boxModeRef.current && pickRef.current) {
+        boxStart = { x: e.clientX, y: e.clientY };
+        dragging = null;
+        press = null;
+        return;
+      }
       dragging = { x: e.clientX, y: e.clientY, yaw, pitch };
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     };
@@ -1098,11 +1298,19 @@ export function View3D({
       }
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX)
         press.moved = true;
+      if (boxStart) {
+        const r = canvas.getBoundingClientRect();
+        setBoxRect({
+          x: Math.min(boxStart.x, e.clientX) - r.left,
+          y: Math.min(boxStart.y, e.clientY) - r.top,
+          w: Math.abs(e.clientX - boxStart.x),
+          h: Math.abs(e.clientY - boxStart.y),
+        });
+        return;
+      }
       if (!dragging) {
-        if (!furnMeshes.length) return;
-        ray.setFromCamera(ndcOf(e.clientX, e.clientY), camera);
-        const hit = ray.intersectObjects(furnMeshes, false)[0];
-        setHoverLabel(hit ? (hit.object.userData.label as string) : null);
+        // AHS-P05.2 (doc 23 section 2): hover is one raycast per animation frame, in `tick`.
+        if (furnMeshes.length) hoverAt = { x: e.clientX, y: e.clientY };
         return;
       }
       const dx = (e.clientX - dragging.x) / 200;
@@ -1118,10 +1326,64 @@ export function View3D({
       }
       moved();
     };
+    /** AHS-P05.2: selects the pieces whose whole box is inside the dragged screen box. */
+    const finishBox = (e: PointerEvent, start: { x: number; y: number }) => {
+      const p = pickRef.current;
+      setBoxRect(null);
+      if (!p) return;
+      const r = canvas.getBoundingClientRect();
+      const x0 = Math.min(start.x, e.clientX) - r.left;
+      const x1 = Math.max(start.x, e.clientX) - r.left;
+      const y0 = Math.min(start.y, e.clientY) - r.top;
+      const y1 = Math.max(start.y, e.clientY) - r.top;
+      const add = e.shiftKey || e.ctrlKey || e.metaKey;
+      if (x1 - x0 < TAP_SLOP_PX && y1 - y0 < TAP_SLOP_PX) return;
+      const b3 = new THREE.Box3();
+      const c = new THREE.Vector3();
+      const items: SelectionItem[] = [];
+      for (const [id, m] of meshById) {
+        if (p.hidden.has(id)) continue;
+        b3.setFromObject(m);
+        let inside = true;
+        for (let i = 0; i < 8 && inside; i++) {
+          c.set(
+            i & 1 ? b3.max.x : b3.min.x,
+            i & 2 ? b3.max.y : b3.min.y,
+            i & 4 ? b3.max.z : b3.min.z,
+          ).project(camera);
+          const sx = ((c.x + 1) / 2) * el.clientWidth;
+          const sy = ((1 - c.y) / 2) * el.clientHeight;
+          inside = c.z >= -1 && c.z <= 1 && sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1;
+        }
+        if (inside) items.push({ kind: 'furniture', id });
+      }
+      if (items.length || !add) p.onSelect(items, add);
+    };
     const up = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinch = null;
-      if (press && press.id === e.pointerId && !press.moved && onSelectRef.current) {
+      if (boxStart) {
+        const start = boxStart;
+        boxStart = null;
+        finishBox(e, start);
+        return;
+      }
+      // AHS-P05.2: with the 3D editor on, a tap (pointer up only) picks from the shared selection.
+      const p = pickRef.current;
+      if (p && press && press.id === e.pointerId && !press.moved) {
+        ray.setFromCamera(ndcOf(e.clientX, e.clientY), camera);
+        const hits = ray.intersectObjects([...group.children, ...proxies, ground], false);
+        const add = e.shiftKey || e.ctrlKey || e.metaKey;
+        const tag = tagOfHits(hits);
+        const first = hits.find((h) => {
+          const t = h.object.userData.tatva as PickTag | undefined;
+          return !(t && p.hidden.has(t.id));
+        });
+        const roomId = first?.object.userData.roomId as string | undefined;
+        if (tag) p.onSelect([tag], add);
+        else if (roomId) p.onSelect([{ kind: 'room', id: roomId }], add);
+        else if ((!first || first.object === ground) && !add) p.onSelect([], false);
+      } else if (press && press.id === e.pointerId && !press.moved && onSelectRef.current) {
         ray.setFromCamera(ndcOf(e.clientX, e.clientY), camera);
         const hit = ray.intersectObjects([...group.children, ground], false)[0];
         const roomId = hit?.object.userData.roomId as string | undefined;
@@ -1138,10 +1400,23 @@ export function View3D({
       dist = Math.max(2, Math.min(span * 6, dist * Math.exp(Math.sign(e.deltaY) * 0.1)));
       moved();
     };
+    const leave = () => {
+      hoverAt = null;
+      if (hoverTag) {
+        hoverTag = null;
+        drawOutlines();
+      }
+    };
     const keys = new Set<string>();
     // DS-030: with "reduce motion" on, each key press jumps one step or a turn of 15 degrees
     // instead of gliding while the key is held. The camera never eases or turns by itself.
     const kd = (e: KeyboardEvent) => {
+      // AHS-P05.2: B turns box select on or off (Professional, with the 3D editor on).
+      if ((e.key === 'b' || e.key === 'B') && pickRef.current?.boxSelect && kind !== 'walk') {
+        e.preventDefault();
+        toggleBoxRef.current();
+        return;
+      }
       // BF-100: plus and minus zoom (a step in the walk view) in every view.
       if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
         e.preventDefault();
@@ -1184,6 +1459,7 @@ export function View3D({
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointerleave', leave);
     canvas.addEventListener('wheel', wheel, { passive: false });
     canvas.addEventListener('keydown', kd);
     canvas.addEventListener('keyup', ku);
@@ -1211,6 +1487,7 @@ export function View3D({
       zoom: zoomBy,
       reset,
       select,
+      pick: applyPick,
       labels: setLabels,
       follow,
       light,
@@ -1264,6 +1541,30 @@ export function View3D({
       // D-BF-1012: standing on a stair's zone for 400 ms (an estimate) changes the floor.
       if (pending && kind === 'walk' && now - pending.since >= STAIR_SWITCH_PAUSE_MS)
         switchFloor(pending.s);
+      if (hoverAt) {
+        // AHS-P05.2: at most one hover raycast per frame (timed for the record).
+        const t0 = performance.now();
+        ray.setFromCamera(ndcOf(hoverAt.x, hoverAt.y), camera);
+        const hits = ray.intersectObjects(
+          pickNow ? [...furnMeshes, ...proxies] : furnMeshes,
+          false,
+        );
+        const hit = hits.find((h) => !pickNow?.hidden.has((h.object.userData.tatva as PickTag).id));
+        const label = hit
+          ? ((meshById.get((hit.object.userData.tatva as PickTag).id)?.userData.label as string) ??
+            null)
+          : null;
+        setHoverLabel(label);
+        if (pickNow) {
+          const tag = tagOfHits(hits);
+          if (!(tag && hoverTag && sameTag(tag, hoverTag)) && (tag || hoverTag)) {
+            hoverTag = tag;
+            drawOutlines();
+          }
+        }
+        hoverMs = performance.now() - t0;
+        hoverAt = null;
+      }
       renderer.render(scene, camera);
       if (labelsDirty) updateLabels();
       if (first) {
@@ -1287,6 +1588,20 @@ export function View3D({
           dist: dist * 1000,
           eye: { x: eye.x * 1000, y: eye.y * 1000, z: eye.z * 1000 },
         }),
+        // AHS-P05.2: where a piece (or one of its parts) is on screen, and the last hover's cost.
+        screenPointOfObject: (id: string, partId?: string) => {
+          const m = partId ? proxyByKey.get(partKey(id, partId)) : meshById.get(id);
+          if (!m) return null;
+          const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+          c.project(camera);
+          if (c.z < -1 || c.z > 1) return null;
+          const r = canvas.getBoundingClientRect();
+          return {
+            x: r.left + ((c.x + 1) / 2) * r.width,
+            y: r.top + ((1 - c.y) / 2) * r.height,
+          };
+        },
+        hoverMs: () => hoverMs,
         screenPointOfRoom: (roomId: string) => {
           const l = labelsRef.current.find((x) => x.roomId === roomId);
           const p = l ? toScreen(l.x, l.z) : null;
@@ -1306,6 +1621,7 @@ export function View3D({
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('pointerleave', leave);
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('keydown', kd);
       canvas.removeEventListener('keyup', ku);
@@ -1348,8 +1664,20 @@ export function View3D({
   }, [preset]);
 
   useEffect(() => {
-    ctrl.current?.select(selection);
+    // AHS-P05.2: with the shared selection, rooms come from `pick` instead.
+    if (!pickRef.current) ctrl.current?.select(selection);
   }, [selection]);
+
+  // AHS-P05.2: the shared selection, hidden pieces and the canvas's words, without a rebuild; the
+  // live region says the new selection.
+  const saidWords = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    ctrl.current?.pick(pick);
+    if (!pick) return;
+    if (saidWords.current !== undefined && saidWords.current !== pick.words)
+      setSaid(pick.words ?? 'Nothing selected.');
+    saidWords.current = pick.words;
+  }, [pick]);
 
   useEffect(() => {
     ctrl.current?.labels(shownLabels);
@@ -1380,7 +1708,17 @@ export function View3D({
       data-testid="view3d"
       // AHS-P05.1: which edit layer the editor asked for (absent: view only, as before).
       data-edit-mode={edit ? edit.mode : undefined}
+      // AHS-P05.2: box select is on (the cursor and the toolbar say so).
+      data-box-select={boxMode ? 'on' : undefined}
     >
+      {boxRect ? (
+        <div
+          className={styles.v3Box}
+          aria-hidden="true"
+          data-testid="view3d-box"
+          style={{ left: boxRect.x, top: boxRect.y, width: boxRect.w, height: boxRect.h }}
+        />
+      ) : null}
       {error ? (
         <div className={styles.v3Message} role="status">
           <p className={styles.hint}>{error}</p>
@@ -1501,6 +1839,17 @@ export function View3D({
             <button type="button" className={styles.btn} onClick={() => ctrl.current?.reset()}>
               {VIEW3D_COPY['view3d.reset']}
             </button>
+            {pick?.boxSelect && mode !== 'walk' ? (
+              <button
+                type="button"
+                className={styles.btn}
+                aria-pressed={boxMode}
+                aria-keyshortcuts="B"
+                onClick={() => toggleBoxRef.current()}
+              >
+                {PICK_COPY.box}
+              </button>
+            ) : null}
           </div>
           <div className={styles.v3Group} role="group" aria-label={LIGHTING_COPY.group}>
             {LIGHTING_PRESETS.map((p) => (

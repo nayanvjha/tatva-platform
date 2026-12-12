@@ -18,11 +18,30 @@ export type SelectionKind =
   /** DS-014. */
   | 'column'
   /** BF-090: a furniture piece (shown and picked only while furniture is switched on). */
-  | 'furniture';
+  | 'furniture'
+  /**
+   * AHS-P05.2: one part of a modelled piece, by the stable part id from its part spec (AHS-P03.1).
+   * The item's `id` is the piece's id (the `object_id`) and `part_id` names the part, so 2D, which
+   * draws pieces only, shows a selected part as its piece.
+   */
+  | 'part';
 
 export interface SelectionItem {
   readonly kind: SelectionKind;
+  /** The element's id; for a `part`, the piece's id (its `object_id`). */
   readonly id: string;
+  /** AHS-P05.2: kind `part` only, the part's stable id inside the piece's part spec. */
+  readonly part_id?: string;
+}
+
+/** AHS-P05.2: the selection item for one part of a modelled piece. */
+export function partItem(object_id: string, part_id: string): SelectionItem {
+  return { kind: 'part', id: object_id, part_id };
+}
+
+/** AHS-P05.2: the piece a selected item stands for (a piece, or a part of it), else null. */
+export function pieceOf(item: SelectionItem | null | undefined): string | null {
+  return item && (item.kind === 'furniture' || item.kind === 'part') ? item.id : null;
 }
 
 export interface SelectionSet {
@@ -36,7 +55,8 @@ export const EMPTY_SELECTION: SelectionSet = { items: [], primary: null };
 /** The gap between an original and its duplicate, which lands to its right (D-DS-041). */
 export const DUPLICATE_GAP_MM = 1_000;
 
-const same = (a: SelectionItem, b: SelectionItem) => a.kind === b.kind && a.id === b.id;
+const same = (a: SelectionItem, b: SelectionItem) =>
+  a.kind === b.kind && a.id === b.id && (a.part_id ?? null) === (b.part_id ?? null);
 
 export function selectOne(item: SelectionItem | null): SelectionSet {
   return item ? { items: [item], primary: 0 } : EMPTY_SELECTION;
@@ -119,8 +139,13 @@ export function pruneSelection(plan: PlanScene, set: SelectionSet): SelectionSet
     dimension: new Set(plan.dimensions.map((x) => x.id)),
     column: new Set(plan.columns.map((x) => x.id)),
     furniture: new Set(plan.furniture.map((x) => x.id)),
+    // AHS-P05.2: a part stays while its piece still has that part in its spec.
+    part: new Set(
+      plan.furniture.flatMap((f) => (f.part_spec?.parts ?? []).map((p) => `${f.id}\u0000${p.id}`)),
+    ),
   };
-  const items = set.items.filter((x) => have[x.kind].has(x.id));
+  const key = (x: SelectionItem) => (x.kind === 'part' ? `${x.id}\u0000${x.part_id ?? ''}` : x.id);
+  const items = set.items.filter((x) => have[x.kind].has(key(x)));
   if (items.length === set.items.length) return set;
   if (!items.length) return EMPTY_SELECTION;
   const p = set.primary !== null ? set.items[set.primary] : undefined;
@@ -179,6 +204,7 @@ export function selectionSummary(plan: PlanScene, set: SelectionSet): string {
     [count('dimension'), 'dimension', 'dimensions'],
     [count('column'), 'column', 'columns'],
     [count('furniture'), 'piece of furniture', 'pieces of furniture'],
+    [count('part'), 'part', 'parts'],
   ] as const;
   const text = parts
     .filter(([n]) => n > 0)

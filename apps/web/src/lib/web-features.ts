@@ -40,8 +40,8 @@ export const WEB_FLAG_VARS = {
   // AHS-P03.3: the read-only Checks section of a modelled furniture piece. AHS-P03.5: its piece
   // exports in the export dialog.
   part_model: 'PART_MODEL',
-  // AHS-P05.1 (C9 option A): the web 3D editor workspace. Off unless `EDITOR_3D=on`: the registry
-  // keeps it off in every environment (testingDefault false), and it needs Plan Studio.
+  // AHS-P05.1 (C9 option A): the web 3D editor workspace. AHS-P05.2: read through `editor3dOn`,
+  // which follows the stored switch from `GET /app/features` unless this variable says on or off.
   editor_3d: 'EDITOR_3D',
 } as const satisfies Partial<Record<FeatureFlagId, string>>;
 
@@ -65,6 +65,27 @@ export function webFlagOn(id: WebFlag, env: Record<string, string | undefined>):
   if (id === 'plan_generator_v2' || id === 'editor_3d')
     return on && webFlagOn('plan_generation', env);
   return on;
+}
+
+/**
+ * AHS-P05.2: whether the web 3D editor is on, so staff can switch it in the console without a web
+ * redeploy. Precedence, first match wins:
+ * 1. Plan Studio off on this server (`PLAN_STUDIO`, as `webFlagOn` reads it): off.
+ * 2. `EDITOR_3D=on` or `EDITOR_3D=off` on this server: that (a per-server override, kept for the
+ *    Playwright test servers and as a web-side kill switch).
+ * 3. Otherwise the API's resolved state of `editor_3d` from `GET /app/features` (the stored
+ *    `features.editor_3d` switch with its needs): on only when that state is `on`.
+ * 4. The API could not be read (`apiState` null): off.
+ */
+export function editor3dOn(
+  apiState: string | null | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!webFlagOn('plan_generation', env)) return false;
+  const own = env[WEB_FLAG_VARS.editor_3d];
+  if (own === 'on') return true;
+  if (own === 'off') return false;
+  return apiState === 'on';
 }
 
 /**

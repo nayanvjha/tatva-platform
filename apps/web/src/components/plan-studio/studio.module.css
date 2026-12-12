@@ -3804,6 +3804,18 @@
   color: var(--tv-text-primary);
 }
 
+/* AHS-P05.2: the box being dragged in box select, in the selection token (no new colour). */
+.v3Box {
+  position: absolute;
+  z-index: 2;
+  border: 1px dashed var(--tv-border-selected);
+  pointer-events: none;
+}
+
+.fill[data-box-select='on'] canvas {
+  cursor: crosshair;
+}
+
 /* Room names and sizes over the scene: a surface chip with ink-1 text (contrast AA). */
 .v3Labels {
   position: absolute;

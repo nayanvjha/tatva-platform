@@ -8,6 +8,7 @@ import {
 } from '@tatva/contracts';
 import {
   addToSelection,
+  toggleSelection,
   checksView,
   type ViewPresetId,
   viewPresets,
@@ -49,6 +50,7 @@ import {
   pruneSelection,
   rotateSelectionCommand,
   selectionSummary,
+  type SelectionItem,
   type SelectionSet,
   singleItem,
   statusLadder,
@@ -95,7 +97,11 @@ import {
   useState,
 } from 'react';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
-import { PartModelFlag, useEditor3dOn } from './furniture-flag';
+import { PartModelFlag, useEditor3dOn, useFurnitureOn } from './furniture-flag';
+import { InThisRoom, SceneTree } from './editor3d/SceneTree';
+import { shellWidth } from './editor3d/layout';
+import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tree';
+import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -564,6 +570,59 @@ export function Editor({
   const selectRoom3d = useCallback(
     (id: string | null) => setSelection(id ? selectionFromIds(plan, [id]) : EMPTY_SELECTION),
     [plan],
+  );
+  // AHS-P05.2: with the 3D editor on, 3D picks rooms, pieces and parts into the same selection
+  // (one state for 2D and 3D). Shift, Ctrl or Cmd adds one item (or takes it out); a box adds.
+  const furnitureOn = useFurnitureOn();
+  const [hidden3d, setHidden3d] = useState<ReadonlySet<string>>(() => new Set());
+  const pick3dSelect = useCallback((items: SelectionItem[], add: boolean) => {
+    setSelection((s) => {
+      if (!add) return items.length ? addToSelection(EMPTY_SELECTION, items) : EMPTY_SELECTION;
+      if (items.length === 1) return toggleSelection(s, items[0]!);
+      return addToSelection(s, items);
+    });
+  }, []);
+  const toggleHidden3d = useCallback(
+    (id: string) =>
+      setHidden3d((h) => {
+        const next = new Set(h);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  // Box select is Professional, and Professional tools show only at medium and wide widths (P05.1
+  // decision 4: narrow shows the Simple panels).
+  const [narrow3d, setNarrow3d] = useState(false);
+  useEffect(() => {
+    if (!editor3d) return;
+    const read = () => setNarrow3d(shellWidth(window.innerWidth) === 'narrow');
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, [editor3d]);
+  const words3d = useMemo(() => selectionWords(plan, selection), [plan, selection]);
+  const sceneTree = useMemo(
+    () => (editor3d ? buildSceneTree(doc, plan, analysis, activeLevel, furnitureOn) : []),
+    [editor3d, doc, plan, analysis, activeLevel, furnitureOn],
+  );
+  const lockedPieces = useMemo(
+    () => new Set(plan.furniture.filter((f) => f.locked).map((f) => f.id)),
+    [plan],
+  );
+  const pick3d = useMemo(
+    () =>
+      editor3d
+        ? {
+            selection,
+            onSelect: pick3dSelect,
+            hidden: hidden3d,
+            boxSelect: !simple && !narrow3d,
+            words: words3d,
+          }
+        : null,
+    [editor3d, selection, pick3dSelect, hidden3d, simple, narrow3d, words3d],
   );
   // BF-100 (section 7 item 12): "See my home in 3D" and the top bar's 3D open "From above".
   const open3d = useCallback(() => {
@@ -1675,8 +1734,10 @@ export function Editor({
           levelId={activeLevel}
           preset={presetCamera}
           labels={presets3d?.labels}
-          selection={selectedRoomIds}
-          onSelectRoom={selectRoom3d}
+          // AHS-P05.2: the shared selection with the 3D editor on; else BF-100's rooms only.
+          {...(pick3d
+            ? { pick: pick3d }
+            : { selection: selectedRoomIds, onSelectRoom: selectRoom3d })}
           onBack={() => setView('2d')}
           // G-22: ceilings, door leaves, sun and saved views, each behind its switch. A saved view
           // is an undoable plan change (kept with the plan version).
@@ -2087,24 +2148,88 @@ export function Editor({
 
   // AHS-P05.1: with the 3D editor on, 3D opens in its own workspace around the same View3D. The
   // editor stays mounted (one history, one selection); "Back to plan" returns to the 2D layout.
-  if (editor3d && !view2d) {
-    return (
-      <EditorShell3D
-        mode={simple ? 'simple' : 'advanced'}
-        modeSwitchAvailable={simpleAvailable}
-        {...(onModeChange ? { onModeChange } : {})}
-        viewOnly={!!account.viewOnly}
-        onBack={() => setView('2d')}
-        viewport={
-          <>
-            {canvasNode}
-            {toastNode}
-          </>
-        }
-        hud={hudItems}
-      />
+  // AHS-P05.2 (P05.1 decision 7): the 2D layout (the Simple workspace or Advanced's side panels)
+  // stays mounted but hidden while the workspace shows, so its own state (a half-typed message,
+  // an open panel, a scroll position) is still there on the way back. Only the one View3D, the
+  // toast and the 3D hints move into the workspace.
+  const shellOn = editor3d && !view2d;
+  const shell = shellOn ? (
+    <EditorShell3D
+      mode={simple ? 'simple' : 'advanced'}
+      modeSwitchAvailable={simpleAvailable}
+      {...(onModeChange ? { onModeChange } : {})}
+      viewOnly={!!account.viewOnly}
+      onBack={() => setView('2d')}
+      viewport={
+        <>
+          {canvasNode}
+          {toastNode}
+        </>
+      }
+      hud={hudItems}
+      // AHS-P05.2: the scene hierarchy (Professional only; Simple lists "In this room" instead).
+      {...(simple
+        ? {}
+        : {
+            scene: (
+              <SceneTree
+                tree={sceneTree}
+                selection={selection}
+                onSelect={pick3dSelect}
+                hidden={hidden3d}
+                onToggleHidden={toggleHidden3d}
+                locked={lockedPieces}
+                {...(account.viewOnly
+                  ? {}
+                  : {
+                      onToggleLock: (id: string) =>
+                        run({
+                          type: 'set_furniture_lock',
+                          id,
+                          locked: !lockedPieces.has(id),
+                        }),
+                    })}
+                onOpenLevel={goToLevel}
+              />
+            ),
+          })}
+      selected={
+        <>
+          <p className={editor3dStyles.selectionLine} data-testid="editor3d-selection">
+            {words3d ?? 'Nothing selected.'}
+          </p>
+          {simple ? (
+            <InThisRoom
+              room={roomPieces(plan, analysis, selection)}
+              selection={selection}
+              onSelect={pick3dSelect}
+            />
+          ) : null}
+        </>
+      }
+    />
+  ) : null;
+  // The wrapper is there whenever the switch is on (in 2D too), so entering 3D never changes the
+  // layout's place in the tree (a change there would remount it and lose its state). In 2D it is
+  // `display: contents`, so it adds no box.
+  const keep2d = (layout: ReactNode) =>
+    editor3d ? (
+      <>
+        {shell}
+        <div
+          hidden={shellOn}
+          className={shellOn ? undefined : editor3dStyles.keep2d}
+          data-testid="editor2d-layout"
+        >
+          {layout}
+        </div>
+      </>
+    ) : (
+      layout
     );
-  }
+  const layoutCanvas = shellOn ? null : canvasNode;
+  const layoutToast = shellOn ? null : toastNode;
+  const layoutHud = shellOn ? null : hudItems;
 
   if (simple) {
     // BF-060 (D-BF-0600): the simple workspace wraps the same canvas, history and selection; the
@@ -2143,7 +2268,7 @@ export function Editor({
           ]
         : []),
     ];
-    return (
+    return keep2d(
       <SimpleWorkspace
         planId={planId}
         doc={doc}
@@ -2209,13 +2334,13 @@ export function Editor({
           const name = ids.map((id) => elementNames[id]).find(Boolean);
           if (name) announcer.say(`Shown on the plan: ${name}.`);
         }}
-        canvas={canvasNode}
-        hud={hudItems}
+        canvas={layoutCanvas}
+        hud={layoutHud}
         overlays={
           <>
             {levelBar}
             {northLabel}
-            {toastNode}
+            {layoutToast}
           </>
         }
         requirements={requirements}
@@ -2257,11 +2382,11 @@ export function Editor({
             {shareDialogs}
           </>
         }
-      />
+      />,
     );
   }
 
-  return (
+  return keep2d(
     <div className={`${styles.app} ${phone ? styles.appPhoneAdvanced : ''}`}>
       {skipLinks}
       {/* BF-150 (04 section 7): Advanced editing on a phone says what is easier elsewhere. */}
@@ -2597,11 +2722,11 @@ export function Editor({
         </aside>
 
         <main className={styles.canvasWrap} aria-label="Plan">
-          {canvasNode}
-          {toastNode}
+          {layoutCanvas}
+          {layoutToast}
           {levelBar}
 
-          <div className={styles.hud}>{hudItems}</div>
+          <div className={styles.hud}>{layoutHud}</div>
           {northLabel}
         </main>
 
@@ -2803,7 +2928,7 @@ export function Editor({
       {account.notices}
       {account.dialogs}
       {shareDialogs}
-    </div>
+    </div>,
   );
 }
 

@@ -1,0 +1,128 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+
+// AHS-P05.2 walk in a real browser (projects plan-3d-editor at 1440 by 900, -1024 at 1024 by 768
+// and -768 at 768 by 1024), on the third test server (port 3011) whose API answers the stored
+// `editor_3d` switch on (EDITOR_3D is not set there, so this also checks the stored-switch path).
+// The furnished test plan opens in Professional; "3D" opens the 3D editor. A real mouse clicks
+// the sofa at `window.__plan3d.screenPointOfObject` (the read-only test hook) and the details say
+// "Sofa selected" with its plan sizes. Where the scene list shows (1440), the table is selected
+// from the tree with the keyboard alone, and axe-core checks the tree. "Back to plan" shows the
+// same piece selected on the 2D plan. Screenshots and the hover timing go to the record folder.
+// Run with the plan specs on:
+//   PLAN_STUDIO_E2E=on pnpm --filter @tatva/web exec playwright test --project='plan-3d-editor*'
+const BASE = 'http://localhost:3011';
+const AXE = createRequire(join(process.cwd(), 'package.json')).resolve('axe-core/axe.min.js');
+const SHOTS =
+  process.env.PLAN_3D_EDITOR_OUT ??
+  '../../../TATVA-AI-HOUSES-SCULTA-RESEARCH/BENCHMARK-OUTPUTS/AHS-P05.2';
+
+interface AxeResult {
+  violations: { id: string; impact: string | null; help: string; nodes: { target: string[] }[] }[];
+}
+interface Hook {
+  screenPointOfObject: (id: string, part?: string) => { x: number; y: number } | null;
+  hoverMs: () => number;
+}
+
+async function serious(page: Page, selector: string) {
+  await page.addScriptTag({ path: AXE });
+  const result = await page.evaluate(async (sel) => {
+    const w = window as unknown as {
+      axe: { run: (ctx: Element, o: object) => Promise<AxeResult> };
+    };
+    return w.axe.run(document.querySelector(sel)!, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+      resultTypes: ['violations'],
+    });
+  }, selector);
+  const bad = result.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id} (${v.help}) at ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`);
+  expect(bad).toEqual([]);
+}
+
+const pointOf = (page: Page, id: string) =>
+  page.evaluate(
+    (x) => (window as unknown as { __plan3d: Hook }).__plan3d.screenPointOfObject(x),
+    id,
+  );
+
+test.describe('3D editor selection (AHS-P05.2)', () => {
+  test('select in the viewport and the scene list, and see the same in 2D', async ({ page }) => {
+    mkdirSync(SHOTS, { recursive: true });
+    const w = page.viewportSize()?.width ?? 0;
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${w}-${name}.png` });
+    await page.goto(`${BASE}/studio/plan?fixture=furnished`, { waitUntil: 'load' });
+    await expect(page.locator('svg[role="application"]')).toBeVisible();
+    await page
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: '3D', exact: true })
+      .click();
+    const shell = page.getByTestId('editor3d-shell');
+    await expect(shell).toBeVisible();
+    await page.waitForFunction(
+      () => !!(window as unknown as { __plan3d?: Hook }).__plan3d?.screenPointOfObject,
+    );
+    await expect(page.locator('[data-testid="view3d"] canvas')).toBeVisible();
+    // Box select is a Professional tool: not offered below 1024, where the Simple panels show.
+    await expect(page.getByRole('button', { name: 'Box select' })).toHaveCount(w < 1024 ? 0 : 1);
+    await shot('1-open');
+
+    // A real click on the sofa in the 3D view (pointer up, inside the tap slop).
+    const sofa = await pointOf(page, 'sofa_1');
+    expect(sofa).not.toBeNull();
+    await page.mouse.move(sofa!.x, sofa!.y);
+    await page.mouse.click(sofa!.x, sofa!.y);
+    const line = shell.getByTestId('editor3d-selection').first();
+    await expect(line).toHaveText('Sofa selected, 1800 by 800 by 750 millimetres');
+    await expect(page.locator('[data-testid="view3d"] canvas')).toHaveAttribute(
+      'aria-label',
+      /Sofa selected, 1800 by 800 by 750 millimetres\.$/,
+    );
+    const hoverMs = await page.evaluate(() =>
+      (window as unknown as { __plan3d: Hook }).__plan3d.hoverMs(),
+    );
+    await shot('2-viewport-selected');
+
+    let expected = /^Sofa/;
+    const tree = page.getByRole('tree', { name: 'Scene' });
+    if (await tree.isVisible()) {
+      await expect(tree.locator('[data-key="furniture:sofa_1"]')).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      // The table from the scene list with the keyboard alone.
+      await tree.locator('[data-key="furniture:sofa_1"]').focus();
+      for (let i = 0; i < 20; i++) {
+        const k = await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.key);
+        if (k === 'furniture:table_1') break;
+        await page.keyboard.press('ArrowUp');
+      }
+      await page.keyboard.press('Enter');
+      await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+      await expect(tree.locator('[data-key="furniture:table_1"]')).toContainText('Selected');
+      await serious(page, '[data-testid="scene-tree"]');
+      await shot('3-tree-selected');
+      expected = /^Table/;
+    }
+
+    await shell.getByRole('button', { name: 'Back to plan' }).first().click();
+    await expect(shell).toBeHidden();
+    const marked = page.locator('polygon[data-kind="furniture"][data-selected="true"]');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('aria-label', expected);
+    await shot('4-back-in-2d');
+
+    writeFileSync(
+      `${SHOTS}/${w}-record.json`,
+      JSON.stringify({ width: w, hover_raycast_ms: hoverMs, console_errors: errors }, null, 2),
+    );
+  });
+});

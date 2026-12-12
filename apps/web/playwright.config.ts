@@ -127,6 +127,28 @@ export default defineConfig({
               ...(planStudio || aiWorkspace || spine || canvas ? { WEB_MEMBER_SIGNIN: 'on' } : {}),
             },
           },
+          // AHS-P05.2: a third test server (port 3011) whose API answers `editor_3d` on from the
+          // stored switch (the stub's `/e3d` prefix), for plan-3d-editor only; EDITOR_3D is not set,
+          // so every other plan spec keeps the editor off.
+          ...(planStudio
+            ? [
+                {
+                  command: 'pnpm exec next start --port 3011',
+                  url: 'http://localhost:3011/healthz',
+                  reuseExistingServer: false,
+                  env: {
+                    PUBLIC_HOST: 'localhost:3011',
+                    ADMIN_HOST: 'admin.localhost:3011',
+                    APP_ENV: 'test',
+                    PUBLIC_INDEXING: 'off',
+                    API_INTERNAL_URL: 'http://127.0.0.1:4100/e3d',
+                    IMAGE_ORIGINS: 'http://127.0.0.1:4100',
+                    PLAN_STUDIO: 'on',
+                    PLAN_STUDIO_FURNITURE: 'on',
+                  },
+                },
+              ]
+            : []),
           ...(planModelPath
             ? [
                 {
@@ -496,6 +518,22 @@ export default defineConfig({
                 },
               },
               // BF-091: furniture by words in the Simple workspace at 1440 and 375 px.
+              // AHS-P05.2: the 3D editor's selection, at 1440, 1024 and 768 (port 3011, switch on).
+              {
+                name: 'plan-3d-editor',
+                testMatch: /plan-3d-editor\.spec\.ts$/,
+                use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+              },
+              {
+                name: 'plan-3d-editor-1024',
+                testMatch: /plan-3d-editor\.spec\.ts$/,
+                use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 } },
+              },
+              {
+                name: 'plan-3d-editor-768',
+                testMatch: /plan-3d-editor\.spec\.ts$/,
+                use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 1024 } },
+              },
               // BF-110: the model path on stubbed API answers (switch on, port 3010) and off (3000).
               {
                 name: 'plan-model-path',
