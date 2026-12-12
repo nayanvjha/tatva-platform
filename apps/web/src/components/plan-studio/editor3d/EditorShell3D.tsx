@@ -2,6 +2,7 @@
 
 import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Modal } from '../Modal';
 import { ModeSwitch } from '../ModeSwitch';
 import type { PlanMode } from '../prefs';
 import studio from '../studio.module.css';
@@ -72,25 +73,17 @@ export function EditorShell3D({
   const [tabChoice, setTab] = useState<DockTab>('history');
   const tab = layout.dockTabs.includes(tabChoice) ? tabChoice : (layout.dockTabs[0] ?? 'history');
   const sceneOpener = useRef<HTMLButtonElement>(null);
-  const askOpener = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
-  const askRef = useRef<HTMLElement>(null);
   const tabRefs = useRef(new Map<DockTab, HTMLButtonElement>());
 
-  // A drawer or sheet takes focus when it opens; closing it gives focus back to its opener.
+  // The scene drawer takes focus when it opens; closing it gives focus back to its opener. (The
+  // Tatva AI sheet is Plan Studio's `Modal`, which does the same for itself.)
   useEffect(() => {
     if (drawerOpen) drawerRef.current?.focus();
   }, [drawerOpen]);
-  useEffect(() => {
-    if (askOpen) askRef.current?.focus();
-  }, [askOpen]);
   const closeDrawer = () => {
     setDrawerOpen(false);
     sceneOpener.current?.focus();
-  };
-  const closeAsk = () => {
-    setAskOpen(false);
-    askOpener.current?.focus();
   };
   const hideScene = () => {
     setSceneShown(false);
@@ -101,27 +94,6 @@ export function EditorShell3D({
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     closeDrawer();
-  };
-  /** The full-screen Tatva AI sheet keeps Tab inside it, and Escape closes it. */
-  const askKey = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      closeAsk();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled])')];
-    if (items.length === 0) return;
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === e.currentTarget)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault();
-      first.focus();
-    }
   };
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const i = layout.dockTabs.indexOf(tab);
@@ -136,11 +108,19 @@ export function EditorShell3D({
   const sceneColumn = layout.scene === 'column' && sceneShown;
   const sceneButton = layout.scene === 'drawer' || (layout.scene === 'column' && !sceneShown);
   const sceneBody = <p className={styles.empty}>{SHELL_COPY.sceneEmpty}</p>;
-  const inspectorBody = (
+  // A viewer or commenter is not offered editing: their sentence says what they will see.
+  const inspectorBody = layout.editable ? (
     <>
       <p className={styles.empty}>{SHELL_COPY.inspectorEmpty}</p>
       <button type="button" className={studio.btn} onClick={onBack}>
         {SHELL_COPY.inspectorAction}
+      </button>
+    </>
+  ) : (
+    <>
+      <p className={styles.empty}>{SHELL_COPY.inspectorViewOnly}</p>
+      <button type="button" className={studio.btn} onClick={onBack}>
+        {SHELL_COPY.back}
       </button>
     </>
   );
@@ -162,6 +142,7 @@ export function EditorShell3D({
       data-width={layout.width}
       data-panels={layout.panels}
       data-dock={layout.dock === 'tabs' ? (dockOpen ? 'open' : 'collapsed') : 'summary'}
+      data-assistant={layout.assistant}
     >
       <header className={styles.toolbar} aria-label={SHELL_COPY.toolbar}>
         <button type="button" className={studio.btn} onClick={onBack}>
@@ -200,11 +181,9 @@ export function EditorShell3D({
         ) : null}
         {layout.assistant === 'sheet' ? (
           <button
-            ref={askOpener}
             type="button"
             className={studio.btn}
-            aria-expanded={askOpen}
-            aria-controls={`${ids}-ask`}
+            aria-haspopup="dialog"
             onClick={() => setAskOpen(true)}
           >
             {SHELL_COPY.askOpen}
@@ -345,26 +324,17 @@ export function EditorShell3D({
         </section>
       )}
 
-      {layout.assistant === 'sheet' && askOpen ? (
-        <section
-          ref={askRef}
-          id={`${ids}-ask`}
-          tabIndex={-1}
-          className={styles.askSheet}
-          role="dialog"
-          aria-modal="true"
-          aria-label={SHELL_COPY.assistantTitle}
-          data-region="assistant"
-          onKeyDown={askKey}
+      {layout.assistant === 'sheet' ? (
+        <Modal
+          open={askOpen}
+          title={SHELL_COPY.assistantTitle}
+          onClose={() => setAskOpen(false)}
+          sheet
         >
-          <div className={styles.dockBar}>
-            <h2 className={styles.panelTitle}>{SHELL_COPY.assistantTitle}</h2>
-            <button type="button" className={studio.btn} onClick={closeAsk}>
-              {SHELL_COPY.askClose}
-            </button>
+          <div className={styles.askBody} data-region="assistant">
+            {assistantBody}
           </div>
-          {assistantBody}
-        </section>
+        </Modal>
       ) : null}
     </div>
   );

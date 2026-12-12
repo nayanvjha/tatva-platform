@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODE_LABEL } from '../ModeSwitch';
+import { polyfillDialog } from '../options/test-helpers';
 import type { PlanMode } from '../prefs';
 import { DOCK_TAB_EMPTY, SHELL_COPY } from './copy';
 import { EditorShell3D } from './EditorShell3D';
@@ -17,6 +18,7 @@ let root: Root;
 
 beforeEach(() => {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  polyfillDialog();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -141,13 +143,16 @@ describe('EditorShell3D (AHS-P05.1)', () => {
     expect(host.querySelector('[data-testid="editor3d-larger-screen"]')?.textContent).toBe(
       SHELL_COPY.largerScreen,
     );
+    // "Ask Tatva AI" opens Plan Studio's dialog as a sheet; closing it returns focus to the opener.
     const ask = button(SHELL_COPY.askOpen)!;
+    expect(host.querySelector('dialog[open]')).toBeNull();
+    ask.focus();
     act(() => ask.click());
-    const sheet = host.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(sheet.getAttribute('aria-label')).toBe('Tatva AI');
-    expect(document.activeElement).toBe(sheet);
-    act(() => button(SHELL_COPY.askClose)!.click());
-    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    const sheet = host.querySelector<HTMLDialogElement>('dialog[open]')!;
+    expect(sheet.querySelector('h2')?.textContent).toBe('Tatva AI');
+    expect(sheet.textContent).toContain(SHELL_COPY.assistantEmpty);
+    act(() => sheet.querySelector<HTMLButtonElement>('button[aria-label]')!.click());
+    expect(host.querySelector('dialog[open]')).toBeNull();
     expect(document.activeElement).toBe(ask);
   });
 
@@ -166,6 +171,12 @@ describe('EditorShell3D (AHS-P05.1)', () => {
       expect(button('Tatva AI')).toBeNull();
       expect(button(SHELL_COPY.askOpen)).toBeNull();
       expect(text()).not.toContain(SHELL_COPY.assistantEmpty);
+      // No edit affordance: the inspector says it is for reading and offers only the way back.
+      expect(text()).toContain(SHELL_COPY.inspectorViewOnly);
+      expect(text()).not.toContain(SHELL_COPY.inspectorEmpty);
+      expect(button(SHELL_COPY.inspectorAction)).toBeNull();
+      const shell = host.querySelector('[data-testid="editor3d-shell"]')!;
+      expect(shell.getAttribute('data-assistant')).toBe('hidden');
     }
   });
 

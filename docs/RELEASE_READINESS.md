@@ -153,7 +153,7 @@ The founder said in chat: "MAKE EVERY FEATURE SWITCHED. ON AND LIVE IN PRODUCTIO
 - **Result read live:** 65 of 79 features on.
 - **Not on, and why:**
   - **credits:** off. The founder decided on 27 Nov 2026 to keep credits off. With no starter amount, every priced AI run would be refused for every member.
-  - **editor_3d:** not built.
+  - **editor_3d:** not built. (Later, AHS-P05.1 on 12 Dec 2026: rebuilt as the web 3D editor switch, `features.editor_3d` seeded off in every environment, conflict C9 option A.)
   - **Not set up, missing the image AI key (D-EC-03):** ai_redesign, redesign_variations, professional_workflows, design_assistant, spatial_ai, ai_workspace_segmentation, image_edit, image_generate, image_outpaint, image_enhance, image_upscale. They switch on by themselves once the key is on the services.
   - **cost_estimation:** not set up; no published rate card.
 - **Open legal point:** AI features now run for real members while counsel on pictures leaving India (D-RW-01) is not recorded (section 8).
