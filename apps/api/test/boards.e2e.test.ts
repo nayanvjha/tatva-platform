@@ -3,6 +3,8 @@ import {
   AddBoardItemResult,
   AdminReportList,
   BoardDetail,
+  BoardItem,
+  BoardLikes,
   BoardLimits,
   BoardList,
   MessageList,
@@ -885,5 +887,85 @@ describe('boards close-out (A3, phase 10.1)', () => {
     const rows = await events('board_item_removed', owner.userId);
     expect(rows.map((r) => r.props)).toEqual([{ board_id: b.id, kind: 'note' }]);
     expect(JSON.stringify(rows)).not.toContain(text);
+  });
+});
+
+describe('board item likes and project scope (design parity P1.3, screens 036-037)', () => {
+  const patch = (token: string, boardId: string, itemId: string, body: object) =>
+    request(server()).patch(`${BOARDS}/${boardId}/items/${itemId}`).set(bearer(token)).send(body);
+  const likes = async (token: string, boardId: string) =>
+    BoardLikes.parse((await get(token, `${BOARDS}/${boardId}/likes`).expect(200)).body);
+
+  it('saves with no likes or note exactly as before, and lists nothing on /likes', async () => {
+    const b = await board(ho.token, 'Loose save');
+    const added = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[0]! }).expect(201))
+        .body,
+    );
+    expect(added.already_present).toBe(false);
+    expect(await likes(ho.token, b.id)).toEqual({ board_id: b.id, likes: [] });
+    expect((await get(ho.token, `${BOARDS}/${b.id}/extras`).expect(200)).body.notes).toEqual([]);
+  });
+
+  it('stores the liked aspects and a note, reads them back, replaces and clears them', async () => {
+    const b = await board(ho.token, 'Kitchen ideas', 'kitchen');
+    const added = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[1]! }).expect(201))
+        .body,
+    );
+    const item = added.item.id;
+    BoardItem.parse(
+      (
+        await patch(ho.token, b.id, item, {
+          liked_aspects: ['material', 'colour', 'colour'],
+          item_note: 'Quartz counter',
+        }).expect(200)
+      ).body,
+    );
+    // Duplicates dropped, in the contract's order.
+    expect((await likes(ho.token, b.id)).likes).toEqual([
+      { item_id: item, aspects: ['colour', 'material'] },
+    ]);
+    const extras = (await get(ho.token, `${BOARDS}/${b.id}/extras`).expect(200)).body;
+    expect(extras.notes).toEqual([{ item_id: item, note: 'Quartz counter' }]);
+    await patch(ho.token, b.id, item, { liked_aspects: ['mood'] }).expect(200);
+    expect((await likes(ho.token, b.id)).likes).toEqual([{ item_id: item, aspects: ['mood'] }]);
+    await patch(ho.token, b.id, item, { liked_aspects: ['price'] }).expect(400);
+    await patch(ho.token, b.id, item, { liked_aspects: [] }).expect(200);
+    expect((await likes(ho.token, b.id)).likes).toEqual([]);
+  });
+
+  it("keeps likes owner-only: another member's read and write are 404", async () => {
+    const b = await board(ho.token, 'Private likes');
+    const added = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[2]! }).expect(201))
+        .body,
+    );
+    await get(otherHo.token, `${BOARDS}/${b.id}/likes`).expect(404);
+    await patch(otherHo.token, b.id, added.item.id, { liked_aspects: ['layout'] }).expect(404);
+  });
+
+  it('a deleted project drops only its board link; the board, item and likes stay', async () => {
+    const b = await board(ho.token, 'Living room moodboard');
+    const added = AddBoardItemResult.parse(
+      (await add(ho.token, b.id, { kind: 'idea', portfolio_image_id: images[0]! }).expect(201))
+        .body,
+    );
+    await patch(ho.token, b.id, added.item.id, { liked_aspects: ['furniture'] }).expect(200);
+    const [hp] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'Rao residence')
+      RETURNING id`;
+    await h.db.sql`
+      INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+      VALUES (${hp!.id}, 'board', ${b.id}, 'board', ${ho.userId})`;
+    await h.db.sql`DELETE FROM home_projects WHERE id = ${hp!.id}`;
+    const [link] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM project_assets WHERE board_id = ${b.id}`;
+    expect(link!.n).toBe(0);
+    const detail = BoardDetail.parse((await get(ho.token, `${BOARDS}/${b.id}`).expect(200)).body);
+    expect(detail.items.map((i) => i.id)).toEqual([added.item.id]);
+    expect((await likes(ho.token, b.id)).likes).toEqual([
+      { item_id: added.item.id, aspects: ['furniture'] },
+    ]);
   });
 });

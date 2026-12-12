@@ -237,6 +237,25 @@ export const AddBoardItemResult = z
   .strict();
 export type AddBoardItemResult = z.infer<typeof AddBoardItemResult>;
 
+/**
+ * Design parity P1.3 (screens 036-037): "What do you like about it?", the reasons a member saved an
+ * item. Stored on the board item (0141) and read through `GET /boards/{id}/likes`.
+ */
+export const BOARD_LIKED_ASPECTS = ['colour', 'layout', 'material', 'furniture', 'mood'] as const;
+export const BoardLikedAspect = z.enum(BOARD_LIKED_ASPECTS);
+export type BoardLikedAspect = z.infer<typeof BoardLikedAspect>;
+
+/** The likes of one board's items; items with none are not listed (as `BoardExtras.notes`). */
+export const BoardLikes = z
+  .object({
+    board_id: id,
+    likes: z.array(
+      z.object({ item_id: id, aspects: z.array(BoardLikedAspect).min(1).max(5) }).strict(),
+    ),
+  })
+  .strict();
+export type BoardLikes = z.infer<typeof BoardLikes>;
+
 export const UpdateBoardItem = z
   .object({
     note_text: z.string().trim().min(1).max(500).optional(),
@@ -248,6 +267,11 @@ export const UpdateBoardItem = z
      * `GET /boards/{id}/extras`; `BoardItem` is unchanged (D-FO-06).
      */
     item_note: z.string().trim().max(280).nullable().optional(),
+    /**
+     * Design parity P1.3: the whole set of reasons, replacing the last one; an empty array clears
+     * it. Duplicates are dropped by the server. Read through `GET /boards/{id}/likes`.
+     */
+    liked_aspects: z.array(BoardLikedAspect).max(5).optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'nothing to change', path: ['(root)'] });

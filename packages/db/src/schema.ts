@@ -1367,6 +1367,11 @@ export const boardItems = pgTable('board_items', {
   }),
   /** 0038 (TC-15, D-EV-04): the optional note on any item, 1 to 280 characters, screened. */
   itemNote: text('item_note'),
+  /** 0141 (design parity P1.3): what the member likes about it, a subset of five reasons. */
+  likedAspects: text('liked_aspects')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   sortOrder: integer('sort_order').notNull().default(0),
   addedByUserId: uuid('added_by_user_id')
     .notNull()

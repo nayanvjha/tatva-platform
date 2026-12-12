@@ -10,6 +10,8 @@ import type {
   BoardExtras,
   BoardItem,
   BoardItemKind,
+  BoardLikedAspect,
+  BoardLikes,
   BoardLimits,
   BoardList,
   BoardProducts,
@@ -21,6 +23,7 @@ import type {
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
+import { BOARD_LIKED_ASPECTS } from '@tatva/contracts';
 import { screenText, validateBoardName, type NoteSection } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -53,6 +56,7 @@ import {
   readAiPictures,
   readDetails,
   readExtras,
+  readLikes,
   readProducts,
 } from './views';
 
@@ -500,6 +504,13 @@ export class BoardsService {
     return readExtras(this.db, board.id, (ids) => this.library.designs(ids));
   }
 
+  /** `GET /boards/{id}/likes` (C-04, design parity P1.3): what the owner likes about each item. */
+  async likes(actor: UserActor, id: string): Promise<BoardLikes> {
+    await this.access.assertOn();
+    const board = await this.access.owned(this.db, actor.userId, id);
+    return readLikes(this.db, board.id);
+  }
+
   /** T2-3b: the caller's board's private AI pictures (file ids for the owner's picture link). */
   async aiPictures(actor: UserActor, id: string): Promise<BoardAiPictures> {
     await this.access.assertOn();
@@ -777,6 +788,15 @@ export class BoardsService {
           kind: item.kind as Exclude<BoardItemKind, 'post'>,
           has_note: itemNote !== null,
         });
+      }
+      if (body.liked_aspects !== undefined) {
+        // The whole set replaces the last one, without duplicates, in the contract's order.
+        const set = new Set<BoardLikedAspect>(body.liked_aspects);
+        const aspects = BOARD_LIKED_ASPECTS.filter((a) => set.has(a));
+        await tx.execute(sql`
+          UPDATE board_items
+             SET liked_aspects = ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(aspects)}::jsonb))::text[]
+           WHERE id = ${itemId}`);
       }
       if (body.note_text !== undefined) {
         if (item.kind !== 'note') {

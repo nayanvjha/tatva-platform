@@ -1,9 +1,11 @@
-import { RoomType, type BoardCard as BoardCardData } from '@tatva/contracts';
-import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
+import { RoomType, type BoardCard as BoardCardData, type BoardLikedAspect } from '@tatva/contracts';
+import { IdempotencyKeys, ROOM_LABEL, uuidV4 } from '@tatva/core';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useFeatureSnapshot } from '@/lib/features';
+import { spineApi, spineOn } from '@/lib/project-spine';
 import {
   boardProblemOf,
   boardsApi,
@@ -24,6 +26,7 @@ import { COPY, fmt } from './copy';
 import {
   SaveSheet,
   type BoardOption,
+  type SaveSheetProject,
   type SaveSheetResult,
   type SuggestionReason,
 } from './SaveSheet';
@@ -95,6 +98,9 @@ export function useSaveToBoard(
 } {
   const { state } = useAuth();
   const guest = state.kind !== 'signed_in';
+  // Design parity P1.3: the project row only while the project spine is on (MVP-T15's rows). The
+  // features as the app last read them (the tabs read them at launch); the sheet never asks again.
+  const spine = spineOn(useFeatureSnapshot()) && !guest;
   const offline = useOffline();
   const toast = useToast();
   const keys = useRef(new IdempotencyKeys());
@@ -127,6 +133,16 @@ export function useSaveToBoard(
   const [saved, setSaved] = useState<Set<string>>(new Set());
   // Boards that refused this photo with BOARD_ITEM_LIMIT_REACHED, with the limit they stated.
   const [fullAt, setFullAt] = useState<ReadonlyMap<string, number>>(new Map());
+  // Design parity P1.3: the projects the member can edit, the chosen one and its board ids.
+  const [projects, setProjects] = useState<SaveSheetProject[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectBoards, setProjectBoards] = useState<ReadonlySet<string> | null>(null);
+  const [projectFailed, setProjectFailed] = useState(false);
+  const projectRead = useRef(0);
+  // Design parity P1.3: what the member likes about it and the note, written on close.
+  const [liked, setLiked] = useState<BoardLikedAspect[]>([]);
+  const [note, setNote] = useState('');
+  const [likesDirty, setLikesDirty] = useState(false);
 
   const bump = (boardId: string, by: 1 | -1) =>
     setBoards((bs) =>
@@ -197,17 +213,80 @@ export function useSaveToBoard(
     }
   }
 
+  /** This target's item on one board: learnt from a save, else read from the board. */
+  async function itemIdOn(t: SaveTarget, boardId: string): Promise<string | undefined> {
+    const known = itemIds.current.get(boardId);
+    if (known) return known;
+    const found = t.productId
+      ? (await findProductItem(boardId, t.productId))?.id
+      : t.libraryDesignId
+        ? (await findLibraryItem(boardId, t.libraryDesignId))?.id
+        : (await findIdeaItem(boardId, keyOf(t)))?.id;
+    if (found) itemIds.current.set(boardId, found);
+    return found;
+  }
+
+  /** Design parity P1.3: an item saved before this visit shows its likes and note again. */
+  async function prefillLikes(t: SaveTarget, boardId: string) {
+    try {
+      const itemId = await itemIdOn(t, boardId);
+      if (!itemId) return;
+      const [l, extras] = await Promise.all([boardsApi.likes(boardId), boardsApi.extras(boardId)]);
+      setLiked([...(l.likes.find((x) => x.item_id === itemId)?.aspects ?? [])]);
+      setNote(extras.notes.find((n) => n.item_id === itemId)?.note ?? '');
+    } catch {
+      // Not shown: the chips start empty, as for a new save.
+    }
+  }
+
+  /**
+   * Design parity P1.3: the likes and note go on every board item of this target (an idea may
+   * sit on several boards; each is the same idea saved for the same reasons). Written once on
+   * close; a refused note or a failed write says so in a toast.
+   */
+  async function writeLikes(t: SaveTarget, boardIds: readonly string[]) {
+    try {
+      for (const boardId of boardIds) {
+        const itemId = await itemIdOn(t, boardId);
+        if (!itemId) continue;
+        await boardsApi.updateItem(boardId, itemId, {
+          liked_aspects: liked,
+          item_note: note.trim() || null,
+        });
+      }
+    } catch (err) {
+      toast(
+        err instanceof ApiError && err.code === 'BLOCKED_TEXT'
+          ? COPY['C04.noteBlocked']
+          : COPY['C04.likesFailed'],
+      );
+    }
+  }
+
+  /** Design parity P1.3: a project chosen (its board ids read) or none ("Keep it loose"). */
+  function selectProject(id: string | null) {
+    const read = ++projectRead.current;
+    setProjectId(id);
+    setProjectFailed(false);
+    setProjectBoards(null);
+    if (!id) return;
+    spineApi.assets(id, 'kind=board&limit=60').then(
+      (list) => {
+        if (read !== projectRead.current) return;
+        setProjectBoards(
+          new Set(list.data.map((a) => a.ref_id).filter((v): v is string => v !== null)),
+        );
+      },
+      () => {
+        if (read === projectRead.current) setProjectFailed(true);
+      },
+    );
+  }
+
   async function unsaveFrom(t: SaveTarget, boardId: string) {
     busy(boardId, true);
     try {
-      let itemId = itemIds.current.get(boardId);
-      if (!itemId) {
-        itemId = t.productId
-          ? (await findProductItem(boardId, t.productId))?.id
-          : t.libraryDesignId
-            ? (await findLibraryItem(boardId, t.libraryDesignId))?.id
-            : (await findIdeaItem(boardId, keyOf(t)))?.id;
-      }
+      const itemId = await itemIdOn(t, boardId);
       // Already gone from that board (another device): only the row needs to follow.
       if (itemId) {
         try {
@@ -250,8 +329,27 @@ export function useSaveToBoard(
     setPending(new Set());
     setSavedIn(new Set());
     itemIds.current = new Map();
+    setLiked([]);
+    setNote('');
+    setLikesDirty(false);
+    projectRead.current += 1;
+    setProjectId(null);
+    setProjectBoards(null);
+    setProjectFailed(false);
     setVisible(true);
     if (guest) return;
+    if (spine) {
+      // Owner or editor, invitation answered: the projects a board can join (MVP-T15's rule).
+      spineApi.projects().then(
+        (r) =>
+          setProjects(
+            r.data
+              .filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'))
+              .map((p) => ({ id: p.id, name: p.name })),
+          ),
+        () => setProjects([]),
+      );
+    }
     setLoading(true);
     void (async () => {
       try {
@@ -277,7 +375,10 @@ export function useSaveToBoard(
           setLimit(known.boards);
         }
         setSavedIn(new Set(where.board_ids));
-        if (where.board_ids.length > 0) setSaved((p) => new Set(p).add(keyOf(t)));
+        if (where.board_ids.length > 0) {
+          setSaved((p) => new Set(p).add(keyOf(t)));
+          void prefillLikes(t, where.board_ids[0]!);
+        }
         setSuggested(suggestion.board_id);
         setReason(suggestion.reason);
         setLoading(false);
@@ -307,6 +408,16 @@ export function useSaveToBoard(
       keys.current.release(action);
       setBoards((bs) => [board, ...bs]);
       setCreated({ id: board.id, name: board.name });
+      // Design parity P1.3: a board made with a project chosen joins that project (MVP-T15 route).
+      const project = projectId;
+      if (project) {
+        try {
+          await spineApi.attachBoard(project, board.id, uuidV4());
+          if (project === projectId) setProjectBoards((s) => new Set(s ?? []).add(board.id));
+        } catch {
+          toast(COPY['C04.attachFailed']);
+        }
+      }
       await saveTo(target, board.id);
     } catch (err) {
       fail(err, () => void create(name, roomType));
@@ -320,6 +431,9 @@ export function useSaveToBoard(
   function close() {
     setVisible(false);
     const t = target;
+    if (t && likesDirty && !guest && savedInRef.current.size > 0) {
+      void writeLikes(t, [...savedInRef.current]);
+    }
     if (!t || !changed || guest) return;
     if (savedIn.size > 0) {
       // As the sheet's rows read: the suggested board first, then list order.
@@ -397,6 +511,29 @@ export function useSaveToBoard(
       creating={creating}
       boardLimitReached={limit}
       saveKey={saveKey}
+      projectScope={
+        spine
+          ? {
+              projects,
+              selected: projects.find((p) => p.id === projectId) ?? null,
+              boardIds: projectBoards,
+              failed: projectFailed,
+              onSelect: selectProject,
+            }
+          : undefined
+      }
+      likes={{
+        value: liked,
+        onToggle: (a) => {
+          setLikesDirty(true);
+          setLiked((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]));
+        },
+        note,
+        onNoteChange: (text) => {
+          setLikesDirty(true);
+          setNote(text);
+        },
+      }}
       onSave={(id) => target && void saveTo(target, id)}
       onUnsave={(id) => target && void unsaveFrom(target, id)}
       onCreateBoard={(name, r) => void create(name, r)}
