@@ -422,6 +422,27 @@ describe('T3: hostile programs, stopped by the parser (exit 2)', () => {
         ),
       ),
     ).toThrow(/turns back/);
+    expect(() =>
+      parseProgram(
+        prog(
+          sweep({
+            path: [
+              [0, 0, 0],
+              [200, 0, 0],
+              [200, 100, 0],
+              [100, 100, 0],
+              [100, -100, 0],
+            ],
+            frames: [
+              { u: [0, -1, 0], v: [0, 0, 1] },
+              { u: [1, 0, 0], v: [0, 0, 1] },
+              { u: [0, 1, 0], v: [0, 0, 1] },
+              { u: [-1, 0, 0], v: [0, 0, 1] },
+            ],
+          }),
+        ),
+      ),
+    ).toThrow(/runs through another/);
     expect(() => parseProgram(prog(revolve({ max: [41, 0, 20] })))).toThrow(
       /turning of the profile/,
     );

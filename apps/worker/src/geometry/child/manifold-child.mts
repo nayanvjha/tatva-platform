@@ -270,6 +270,37 @@ function parseOp(raw: unknown, path: string): Op {
         }
         return { u, v };
       });
+      // Legs that do not meet at a corner may not overlap (the compiler's own rule, PS-17).
+      const [u0, u1] = [
+        Math.min(...profile.map((q) => q[0])),
+        Math.max(...profile.map((q) => q[0])),
+      ];
+      const [w0, w1] = [
+        Math.min(...profile.map((q) => q[1])),
+        Math.max(...profile.map((q) => q[1])),
+      ];
+      const boxes = frames.map(({ u, v }, i) => {
+        const lo = [0, 1, 2].map((k) => Math.min(pts[i]![k]!, pts[i + 1]![k]!));
+        const hi = [0, 1, 2].map((k) => Math.max(pts[i]![k]!, pts[i + 1]![k]!));
+        for (const [axis, a, b] of [
+          [u, u0, u1],
+          [v, w0, w1],
+        ] as const) {
+          const k = axis.findIndex((x) => x !== 0);
+          const base = pts[i]![k]!;
+          lo[k] = Math.min(base + axis[k]! * a, base + axis[k]! * b);
+          hi[k] = Math.max(base + axis[k]! * a, base + axis[k]! * b);
+        }
+        return [lo, hi] as const;
+      });
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 2; j < boxes.length; j++)
+          if (
+            [0, 1, 2].every(
+              (k) => boxes[i]![0][k]! < boxes[j]![1][k]! && boxes[j]![0][k]! < boxes[i]![1][k]!,
+            )
+          )
+            fail(`${path}.path`, 'a leg runs through another');
       return { op: kind, profile, path: pts, frames };
     }
     case 'bevel_visual':

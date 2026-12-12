@@ -165,6 +165,25 @@ describe('contract rules (PS-17) and boxes', () => {
         [0, 0, 0],
       ]),
     ).toMatch(/closed path/);
+    // A path back through itself: the union would count the overlap once (G-05 would fail).
+    expect(
+      first([
+        [0, 0, 0],
+        [200, 0, 0],
+        [200, 100, 0],
+        [100, 100, 0],
+        [100, -100, 0],
+      ]),
+    ).toMatch(/leg 4 runs through leg 1/);
+    // A U turn whose middle leg is longer than twice the reach is fine.
+    expect(
+      first([
+        [0, 0, 0],
+        [200, 0, 0],
+        [200, 49, 0],
+        [0, 49, 0],
+      ]),
+    ).toBeUndefined();
   });
 
   it('refuses loft stations that do not start at 0, rise and match the profiles', () => {

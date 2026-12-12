@@ -264,7 +264,12 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
     const compiled = compilePart(
       { kind: 'spec', spec: spec.data },
       row.executor_id === 'ts-box' ? 'ts-box' : 'manifold',
-      { limits: data.limits, want: { png: data.outputs.includes('png'), step: false } },
+      {
+        limits: data.limits,
+        want: { png: data.outputs.includes('png'), step: false },
+        // AHS-P09.4: profile ops are built only where this executor declares them (PS-16).
+        capabilities: executor.capabilities,
+      },
     );
     if (!compiled.job) throw new JobFailure('GEOMETRY_FAILED', 'the compiler refused the spec');
 

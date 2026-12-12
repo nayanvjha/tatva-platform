@@ -316,6 +316,17 @@ export function sweepLegs(
   const last = path.at(-1)!;
   if (path.length > 2 && first.every((x, k) => x === last[k]))
     return { legs: null, reason: 'a closed path is not offered' };
+  // A path that runs back through itself would be built as one solid (the overlap counted
+  // once), so its volume and run length would not be the spec's: the swept boxes of two legs
+  // that do not meet at a corner may not overlap.
+  const boxes = legs.map((l) => sweepLegBox(l, profile));
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 2; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const b = boxes[j]!;
+      if ([0, 1, 2].every((k) => a.min[k]! < b.max[k]! && b.min[k]! < a.max[k]!))
+        return { legs: null, reason: `leg ${j + 1} runs through leg ${i + 1}` };
+    }
   return { legs, reason: null };
 }
 
