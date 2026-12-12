@@ -84,6 +84,30 @@ describe('home projects', () => {
     await as(ho.token).patch(`${BASE}/${created.id}`, {}).expect(400);
   });
 
+  it('`q` filters the owner\'s own list by a name substring (dp-search universal search)', async () => {
+    const flat = HomeProjectDetail.parse(
+      (await as(ho.token).post(BASE, { name: 'Juhu Flat Renovation' }).expect(201)).body,
+    );
+    const villa = HomeProjectDetail.parse(
+      (await as(ho.token).post(BASE, { name: 'Lonavala Villa' }).expect(201)).body,
+    );
+    const matched = HomeProjectList.parse(
+      (await as(ho.token).get(`${BASE}?q=juhu`).expect(200)).body,
+    );
+    expect(matched.items.map((p) => p.id)).toContain(flat.id);
+    expect(matched.items.map((p) => p.id)).not.toContain(villa.id);
+    // A wildcard character in the query is matched literally, not as a SQL wildcard.
+    const literal = HomeProjectList.parse(
+      (await as(ho.token).get(`${BASE}?q=${encodeURIComponent('%')}`).expect(200)).body,
+    );
+    expect(literal.items).toHaveLength(0);
+    // Another member's projects never leak into the search, same as the plain list.
+    const otherHit = HomeProjectList.parse(
+      (await as(other.token).get(`${BASE}?q=juhu`).expect(200)).body,
+    );
+    expect(otherHit.items).toHaveLength(0);
+  });
+
   it('redacts phone numbers and emails from stored turn text', async () => {
     const created = HomeProjectDetail.parse(
       (

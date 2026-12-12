@@ -181,6 +181,8 @@ export const BoardsQuery = z
   .object({
     cursor: z.string().max(400).optional(),
     limit: z.coerce.number().int().min(1).max(50).optional(),
+    /** Universal search (dp-search): a name substring, trimmed, 1-100 characters. */
+    q: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 export type BoardsQuery = z.infer<typeof BoardsQuery>;

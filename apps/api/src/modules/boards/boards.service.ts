@@ -28,6 +28,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import type { Tx } from '../../common/database/transaction';
+import { escapeLike } from '../../common/database/like';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
@@ -100,14 +101,19 @@ export class BoardsService {
     await this.access.assertOn();
     const me = actor.userId;
     const limit = query.limit ?? PAGE;
-    const hash = inputHash({ boards: me });
+    const hash = inputHash({ boards: me, q: query.q ?? null });
     const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
     const before = after
       ? sql`AND (b.last_edited_at, b.id) < (${after.k[0] as string}::timestamptz, ${after.id}::uuid)`
       : sql``;
+    // Universal search (dp-search): a name substring only; boards are a small per-owner list,
+    // so a plain escaped ILIKE needs no new index (no pg_trgm, no search_text column).
+    const nameFilter = query.q
+      ? sql`AND b.name ILIKE ${`%${escapeLike(query.q)}%`}`
+      : sql``;
     const rows = (await this.db.execute(sql`
       SELECT ${BOARD_COLUMNS} FROM boards b
-       WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL ${before}
+       WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL ${nameFilter} ${before}
        ORDER BY b.last_edited_at DESC, b.id DESC
        LIMIT ${limit + 1}`)) as unknown as (BoardRow & { sort_at: string })[];
     const page = rows.slice(0, limit);

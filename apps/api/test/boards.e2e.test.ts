@@ -111,6 +111,24 @@ describe('boards (MB-3)', () => {
     expect(list.data.map((x) => x.id).slice(0, 2)).toEqual([b.id, a.id]);
   });
 
+  it('1b. `q` filters the owner\'s own boards by a name substring (dp-search universal search)', async () => {
+    const a = await board(ho.token, 'Reading nook');
+    const b = await board(ho.token, 'Garden terrace');
+    const matched = BoardList.parse((await get(ho.token, `${BOARDS}?q=nook`).expect(200)).body);
+    expect(matched.data.map((x) => x.id)).toContain(a.id);
+    expect(matched.data.map((x) => x.id)).not.toContain(b.id);
+    // A wildcard character in the query is matched literally, not as a SQL wildcard.
+    const literal = BoardList.parse(
+      (await get(ho.token, `${BOARDS}?q=${encodeURIComponent('%')}`).expect(200)).body,
+    );
+    expect(literal.data).toHaveLength(0);
+    // Another member's boards never leak into the search, same as the plain list.
+    const otherHit = BoardList.parse(
+      (await get(otherHo.token, `${BOARDS}?q=nook`).expect(200)).body,
+    );
+    expect(otherHit.data).toHaveLength(0);
+  });
+
   it('2. replays an idempotent create', async () => {
     const key = randomUUID();
     const first = await create(ho.token, { name: 'Balcony' }, key).expect(201);
