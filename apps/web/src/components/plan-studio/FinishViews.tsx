@@ -7,6 +7,7 @@ import {
   type FinishScheduleSurface,
   type PlanMaterialBoq,
 } from '@tatva/contracts';
+import type { FurnitureFinishRow } from '@tatva/design';
 import { Fragment, useState } from 'react';
 import styles from './studio.module.css';
 
@@ -115,7 +116,8 @@ export function FinishScheduleTable({
         <p className={styles.muted}>Draw or generate a plan first.</p>
       ) : null}
       {measured.length ? (
-        <div className={styles.tableScroll}>
+        // A scroll box a keyboard can reach (axe scrollable-region-focusable).
+        <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Finish schedule">
           <table className={styles.table}>
             <caption className={styles.srOnly}>Finish schedule</caption>
             <thead>
@@ -175,5 +177,48 @@ export function FinishScheduleTable({
         </section>
       ) : null}
     </>
+  );
+}
+
+/**
+ * AHS-P05.7 (doc 22 section 5): the furniture section of the finish schedule, one row per part of
+ * each modelled piece with its finish (`furnitureFinishRows`). Nothing when no piece has parts.
+ */
+export function FurnitureFinishTable({
+  rows,
+  caption = 'Furniture finishes',
+}: {
+  rows: readonly FurnitureFinishRow[];
+  caption?: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div
+      className={styles.tableScroll}
+      data-testid="furniture-finish-table"
+      tabIndex={0}
+      role="region"
+      aria-label={caption}
+    >
+      <table className={styles.table}>
+        <caption className={styles.srOnly}>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Piece</th>
+            <th scope="col">Part</th>
+            <th scope="col">Finish</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.ref} data-ref={r.ref}>
+              <td>{r.level_name ? `${r.level_name}, ${r.piece_label}` : r.piece_label}</td>
+              <th scope="row">{r.part_label}</th>
+              <td>{r.finish_label}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

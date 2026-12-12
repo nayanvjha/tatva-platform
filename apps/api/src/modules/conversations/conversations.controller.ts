@@ -20,6 +20,7 @@ import {
   type ConversationCreated,
   type ConversationDetail,
   type ConversationList,
+  type EnquiryProjectShare,
   type Message,
   type MessageList,
 } from '@tatva/contracts';
@@ -92,6 +93,20 @@ export class ConversationsController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<ConversationDetail> {
     return this.conversations.get(actor, id);
+  }
+
+  /**
+   * P2.5 (087): what the homeowner shared from a project with this enquiry, for either participant;
+   * anyone else, or the switch off, is 404. Boards and plans open through their own share routes.
+   */
+  @Get(':id/project-shares/:shareId')
+  @Access(READ)
+  projectShare(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('shareId', uuid) shareId: string,
+  ): Promise<EnquiryProjectShare> {
+    return this.conversations.projectShare(actor, id, shareId);
   }
 
   @Get(':id/messages')

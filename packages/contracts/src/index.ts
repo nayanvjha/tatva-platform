@@ -20,6 +20,7 @@ export * from './site';
 export * from './collections';
 export * from './admin-collections';
 export * from './conversations';
+export * from './enquiry-project-share';
 export * from './safety';
 export * from './boards';
 export * from './board-extras';

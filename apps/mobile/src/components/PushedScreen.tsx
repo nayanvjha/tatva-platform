@@ -37,9 +37,7 @@ export function PushedScreen({
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {appBar ? (
-          <AppBar variant="back" title={title} onBack={onBack} actions={actions} />
-        ) : null}
+        {appBar ? <AppBar variant="back" title={title} onBack={onBack} actions={actions} /> : null}
         <ScrollView
           contentContainerStyle={[styles.scroll, center && styles.center]}
           keyboardShouldPersistTaps="handled"

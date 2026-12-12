@@ -84,7 +84,7 @@ describe('home projects', () => {
     await as(ho.token).patch(`${BASE}/${created.id}`, {}).expect(400);
   });
 
-  it('`q` filters the owner\'s own list by a name substring (dp-search universal search)', async () => {
+  it("`q` filters the owner's own list by a name substring (dp-search universal search)", async () => {
     const flat = HomeProjectDetail.parse(
       (await as(ho.token).post(BASE, { name: 'Juhu Flat Renovation' }).expect(201)).body,
     );
@@ -98,7 +98,11 @@ describe('home projects', () => {
     expect(matched.items.map((p) => p.id)).not.toContain(villa.id);
     // A wildcard character in the query is matched literally, not as a SQL wildcard.
     const literal = HomeProjectList.parse(
-      (await as(ho.token).get(`${BASE}?q=${encodeURIComponent('%')}`).expect(200)).body,
+      (
+        await as(ho.token)
+          .get(`${BASE}?q=${encodeURIComponent('%')}`)
+          .expect(200)
+      ).body,
     );
     expect(literal.items).toHaveLength(0);
     // Another member's projects never leak into the search, same as the plain list.

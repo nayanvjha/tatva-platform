@@ -750,6 +750,14 @@
       "own_switch": true,
       "staging": "on",
       "production": "off"
+    },
+    {
+      "id": "enquiry_project_share",
+      "title": "Share a project with an enquiry",
+      "area": "People and projects",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
     }
   ]
 }

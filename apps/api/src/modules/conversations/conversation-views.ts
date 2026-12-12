@@ -12,6 +12,7 @@ import {
   type Message,
   type PlanCardPayload,
   type ProjectEventCardPayload,
+  type ProjectShareCardPayload,
   type SystemEvent,
 } from '@tatva/contracts';
 import {
@@ -117,7 +118,8 @@ export function conversationColumns(me: string): SQL {
                                    WHERE lbs.id = (lm.card->>'share_id')::uuid
                                      AND lbs.revoked_at IS NULL AND lb.deleted_at IS NULL)
                                 THEN lm.card->>'title'
-                                WHEN lm.kind IN ('brief', 'document', 'project_event', 'plan') THEN lm.card->>'title' END,
+                                WHEN lm.kind IN ('brief', 'document', 'project_event', 'plan') THEN lm.card->>'title'
+                                WHEN lm.kind::text = 'project_share' THEN lm.card->>'project_name' END,
                               'created_at', ${iso('lm.created_at')})
        FROM messages lm WHERE lm.conversation_id = c.id
       ORDER BY lm.created_at DESC, lm.id DESC LIMIT 1) AS last_message,
@@ -279,6 +281,21 @@ function lastMessageOf(row: ConversationRow, me: string): ConversationSummary['l
       created_at: m.created_at,
     };
   }
+  // P2.5: a shared project previews its name for an app that draws the card; any other app gets the
+  // stored plain line as a text message, as a plan does.
+  if (m.kind === 'project_share') {
+    const draws = clientDrawsKind('project_share');
+    return {
+      snippet: m.hidden
+        ? null
+        : draws
+          ? `Shared a project: ${m.card_title ?? 'Project'}`.slice(0, 100)
+          : (m.body?.slice(0, 100) ?? null),
+      kind: draws ? 'project_share' : 'text',
+      sender_is_me: m.sender_user_id === me,
+      created_at: m.created_at,
+    };
+  }
   return {
     snippet: visibleText && m.body ? m.body.slice(0, 100) : (boardTitle?.slice(0, 100) ?? null),
     kind: m.kind,
@@ -431,6 +448,7 @@ export function toMessage(row: MessageRow, me: string): Message {
   if (row.kind === 'document') return toDocumentMessage(row, plainMessage(row, me));
   if (row.kind === 'project_event') return toProjectEventMessage(row, plainMessage(row, me));
   if (row.kind === 'plan') return toPlanMessage(row, plainMessage(row, me));
+  if (row.kind === 'project_share') return toProjectShareMessage(row, plainMessage(row, me));
   // EC-018 (D-EC-1804): a room redesign is the stored plain line with its web link, for every app.
   if ((row.kind as string) === 'redesign') {
     const base = plainMessage(row, me);
@@ -472,6 +490,23 @@ function toPlanMessage(row: MessageRow, base: Message): Message {
     kind: 'plan',
     body: null,
     ...(row.hidden ? {} : { plan: { ...stored, shared: live !== null, current_version: live } }),
+  };
+}
+
+/**
+ * P2.5: a `project_share` message. A client that lists `project_share` in `x-tatva-message-kinds`
+ * gets the snapshot (project name and what was shared at send); any other client gets kind `text`
+ * with the stored plain line. What can still be opened is read live from the share route.
+ */
+function toProjectShareMessage(row: MessageRow, base: Message): Message {
+  if (!clientDrawsKind('project_share') || !row.card) {
+    return { ...base, kind: 'text', body: row.hidden ? null : row.body };
+  }
+  return {
+    ...base,
+    kind: 'project_share',
+    body: null,
+    ...(row.hidden ? {} : { project_share: row.card as unknown as ProjectShareCardPayload }),
   };
 }
 

@@ -31,7 +31,7 @@ export function useAccountAvatar(): ReactNode | undefined {
 
 /**
  * The universal search action (dp-search, C-05): Projects, Ideas, People and Collections in one
- * box. Signed in only — three of its four groups (`/home-projects`, `/boards`) are per-member.
+ * box. Signed in only, three of its four groups (`/home-projects`, `/boards`) are per-member.
  */
 function useSearchAction(): AppBarAction {
   return {

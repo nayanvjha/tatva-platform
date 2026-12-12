@@ -434,6 +434,11 @@ function Loaded({
             params: { id: card.board_id, conversationId: d.id },
           }),
     onOpenProject: (href) => router.push(href),
+    onOpenProjectShare: (shareId) =>
+      router.push({
+        pathname: '/messages/shared/[shareId]',
+        params: { shareId, conversationId: d.id },
+      }),
   };
 
   const subtitle =

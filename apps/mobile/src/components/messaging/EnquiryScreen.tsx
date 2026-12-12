@@ -2,10 +2,20 @@ import { ProfessionalProfile } from '@tatva/contracts';
 import { containsPhoneNumber } from '@tatva/core';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Icon } from '@tatva/icons/native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { discoveryApi, peekOf, useLocalities, usePublicRead } from '@/lib/discovery';
+import {
+  choiceSummary,
+  enquiryShareOn,
+  shareBody,
+  willSeeLines,
+  type ShareChoice,
+  type ShareOptions,
+} from '@/lib/enquiry-share';
+import { useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { studioApi } from '@/lib/studio';
 import {
@@ -16,7 +26,7 @@ import {
   phoneNotice,
   type EnquiryProblem,
 } from '@/lib/messaging';
-import { space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, VerifiedBadge } from '../Display';
 import { EmptyState } from '../EmptyState';
@@ -28,7 +38,8 @@ import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { firstName as firstOf } from '../discovery/copy';
-import { COMPOSER, ENQUIRY } from './copy';
+import { COMPOSER, ENQUIRY, PROJECT_SHARE } from './copy';
+import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
 import { PhoneNumberNotice } from './PhoneNumberNotice';
 import { MESSAGE_MAX, COUNTER_FROM } from './Composer';
 
@@ -77,6 +88,11 @@ export function EnquiryScreen({
   const [dialog, setDialog] = useState<null | 'discard' | 'phone' | 'role' | 'roles'>(null);
   /** The first line offered for an enquiry from C-02, while it is still untouched. */
   const [ideaLine, setIdeaLine] = useState<string | null>(null);
+  // P2.5 (083 to 086): a project shared with the enquiry, behind `enquiry_project_share`.
+  const shareOn = enquiryShareOn(useFeatures());
+  const [shared, setShared] = useState<{ options: ShareOptions; choice: ShareChoice } | null>(null);
+  const [shareSheet, setShareSheet] = useState<null | 'project' | 'items'>(null);
+  const projectShare = shareOn && shared ? shareBody(shared.options, shared.choice) : null;
 
   // The saved draft for this professional (M-03 "Draft restored"). With none, an enquiry from a
   // C-02 idea starts from an editable first line naming the project (D-A2-13): the title is read
@@ -150,7 +166,11 @@ export function EnquiryScreen({
       setDialog('phone');
       return;
     }
-    const action = `${slug}|${trimmed}|${categoryId ?? ''}|${localityId ?? ''}`;
+    // What is shared is part of the action, so a changed choice is a new request, not a replay.
+    const shareKey = projectShare
+      ? `|${projectShare.project_id}:${projectShare.brief ? 'b' : ''}:${projectShare.board_ids.join(',')}:${projectShare.plan_ids.join(',')}`
+      : '';
+    const action = `${slug}|${trimmed}|${categoryId ?? ''}|${localityId ?? ''}${shareKey}`;
     setSending(true);
     setProblem(null);
     try {
@@ -160,6 +180,7 @@ export function EnquiryScreen({
           ...(categoryId ? { category_id: categoryId } : {}),
           ...(localityId ? { locality_id: localityId } : {}),
           first_message: { body: trimmed, client_msg_id: enquiryKeys.keyFor(`${action}#msg`) },
+          ...(projectShare ? { project_share: projectShare } : {}),
           ...(fromDesign
             ? { origin: 'studio_design' as const }
             : fromIdea
@@ -299,6 +320,15 @@ export function EnquiryScreen({
         loading={!localities.value && !localities.failed}
         disabled={sending}
       />
+      {shareOn ? (
+        <ProjectShareBlock
+          shared={shared}
+          disabled={sending}
+          onChoose={() => setShareSheet('project')}
+          onChangeItems={() => setShareSheet('items')}
+          onRemove={() => setShared(null)}
+        />
+      ) : null}
       <TextField
         label={ENQUIRY.message}
         value={text}
@@ -311,6 +341,22 @@ export function EnquiryScreen({
         readOnly={sending}
         autoFocus
       />
+      {shareOn && shared ? (
+        <WillSeeBox first={first} lines={willSeeLines(shared.options, shared.choice)} />
+      ) : null}
+      {shareOn ? (
+        <ProjectShareSheet
+          visible={shareSheet !== null}
+          counterpartFirst={first}
+          current={shared}
+          startAt={shareSheet ?? 'project'}
+          onClose={() => setShareSheet(null)}
+          onDone={(options, choice) => {
+            setShared({ options, choice });
+            setShareSheet(null);
+          }}
+        />
+      ) : null}
       <PhoneNumberNotice
         visible={dialog === 'phone'}
         onEdit={() => setDialog(null)}
@@ -347,6 +393,100 @@ export function EnquiryScreen({
         <RoleSwitchSheet visible={dialog === 'roles'} onClose={() => setDialog(null)} me={me} />
       ) : null}
     </PushedScreen>
+  );
+}
+
+/**
+ * P2.5 (083, 085): the optional project block. Empty, a dashed row opens the picker; chosen, the
+ * project's name and what is shared, with Change (another project), Remove, and the ticks below
+ * with their own Change (084's sheet on the same project).
+ */
+function ProjectShareBlock({
+  shared,
+  disabled,
+  onChoose,
+  onChangeItems,
+  onRemove,
+}: {
+  shared: { options: ShareOptions; choice: ShareChoice } | null;
+  disabled: boolean;
+  onChoose: () => void;
+  onChangeItems: () => void;
+  onRemove: () => void;
+}) {
+  if (!shared) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${PROJECT_SHARE.project}. ${PROJECT_SHARE.optional}`}
+        disabled={disabled}
+        onPress={onChoose}
+        style={({ pressed }) => [styles.projectEmpty, pressed && styles.pressed]}
+      >
+        <View style={styles.projectIcon}>
+          <Icon name="home" size={size.iconMd} color={color.textSecondary} />
+        </View>
+        <View style={styles.stripText}>
+          <Text variant="label">{PROJECT_SHARE.project}</Text>
+          <Text variant="small" tone="secondary">
+            {PROJECT_SHARE.optional}
+          </Text>
+        </View>
+        <Icon name="chevron-right" size={size.iconSm} color={color.textTertiary} />
+      </Pressable>
+    );
+  }
+  const { options, choice } = shared;
+  return (
+    <View style={styles.shareWrap}>
+      <View style={styles.projectCard}>
+        <View style={styles.row}>
+          <View style={styles.projectIcon}>
+            <Icon name="home" size={size.iconMd} color={color.textSecondary} />
+          </View>
+          <View style={styles.stripText}>
+            <Text variant="caption" tone="secondary">
+              {PROJECT_SHARE.projectLabel}
+            </Text>
+            <Text variant="label" numberOfLines={2}>
+              {options.projectName}
+            </Text>
+            <Text variant="small" tone="secondary">
+              {choiceSummary(options, choice)}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.row}>
+          <Button
+            label={PROJECT_SHARE.change}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            disabled={disabled}
+            onPress={onChoose}
+          />
+          <Button
+            label={PROJECT_SHARE.remove}
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            disabled={disabled}
+            onPress={onRemove}
+          />
+        </View>
+      </View>
+      <View style={styles.rowBetween}>
+        <Text variant="label">{PROJECT_SHARE.whatToShare}</Text>
+        <Button
+          label={PROJECT_SHARE.change}
+          variant="secondary"
+          size="sm"
+          fullWidth={false}
+          disabled={disabled}
+          onPress={onChangeItems}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -399,4 +539,33 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: space[12], paddingVertical: space[8] },
   stripText: { flex: 1, gap: space[4] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pressed: { backgroundColor: color.bgSubtle },
+  shareWrap: { gap: space[12] },
+  projectEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[12],
+    padding: space[12],
+    borderRadius: radius.field,
+    borderWidth: size.hairline,
+    borderStyle: 'dashed',
+    borderColor: color.borderControl,
+  },
+  projectCard: {
+    gap: space[12],
+    padding: space[12],
+    borderRadius: radius.field,
+    borderWidth: size.hairline,
+    borderColor: color.borderControl,
+    backgroundColor: color.surfaceRaised,
+  },
+  projectIcon: {
+    width: space[40],
+    height: space[40],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.tile,
+    backgroundColor: color.bgSunken,
+  },
 });
