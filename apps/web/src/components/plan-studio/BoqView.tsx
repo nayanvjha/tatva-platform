@@ -8,10 +8,10 @@ import {
   type PlanScene,
   QUOTATION_UNIT_LABEL,
 } from '@tatva/contracts';
-import { finishSchedule, materialBoq, planBoq } from '@tatva/design';
+import { finishSchedule, furnitureFinishRows, materialBoq, planBoq } from '@tatva/design';
 import { Fragment, useId, useMemo, useState } from 'react';
 import { Tabs, tabId, tabPanelId } from '@/components/ui/Tabs';
-import { FinishScheduleTable, MaterialBoqTable } from './FinishViews';
+import { FinishScheduleTable, FurnitureFinishTable, MaterialBoqTable } from './FinishViews';
 import { STATE_LABEL, type Units } from './format';
 import styles from './studio.module.css';
 
@@ -156,6 +156,8 @@ export function BoqView({
       : ({
           kind: 'finishes',
           schedule: finishSchedule(doc, { generated_at, units: unit }),
+          // AHS-P05.7: the parts of modelled pieces and their finishes, from the same plan.
+          furniture: furnitureFinishRows(doc),
         } as const);
   }, [doc, unit, group]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -216,11 +218,19 @@ export function BoqView({
           {grouped.kind === 'material' ? (
             <MaterialBoqTable boq={grouped.boq} />
           ) : (
-            <FinishScheduleTable
-              schedule={grouped.schedule}
-              units={unit}
-              onSelect={onSelectThing}
-            />
+            <>
+              <FinishScheduleTable
+                schedule={grouped.schedule}
+                units={unit}
+                onSelect={onSelectThing}
+              />
+              {grouped.furniture.length ? (
+                <section aria-label="Furniture finishes">
+                  <h4 className={styles.boqRoomName}>Furniture</h4>
+                  <FurnitureFinishTable rows={grouped.furniture} />
+                </section>
+              ) : null}
+            </>
           )}
         </div>
       ) : null}

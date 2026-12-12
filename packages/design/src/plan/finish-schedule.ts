@@ -14,6 +14,7 @@ import {
 } from '@tatva/contracts';
 import { boqQuantity, BOQ_FAILED_REASON, BOQ_NOT_CLOSED_REASON, csvCell } from './boq';
 import { CODE_FINISHES, finishById, type FinishInfo, type FinishSurfaceKey } from './finishes';
+import { partDisplayName } from './parts/name-map';
 import {
   finishLabel,
   resolveSurfaceFinish,
@@ -128,6 +129,47 @@ export function finishSchedule(scene: PlanScene, opts: FinishScheduleOptions): F
     rooms,
     disclaimer: BOQ_DISCLAIMER,
   };
+}
+
+/** AHS-P05.7: one part of a modelled piece and its finish, for the schedule's furniture section. */
+export interface FurnitureFinishRow {
+  /** `<furnitureId>:<partId>`, the subject id doc 22 section 4 proposes for spec lines. */
+  ref: string;
+  furniture_id: string;
+  piece_label: string;
+  level_name: string | null;
+  part_id: string;
+  part_label: string;
+  finish_id: string | null;
+  finish_label: string;
+}
+
+/**
+ * AHS-P05.7 (doc 22 section 5): the furniture section of the finish schedule, read from the same
+ * plan and finish list as `finishSchedule`: every part of every modelled piece (one with a part
+ * spec) with its finish, labelled through `finishLabel`. Pieces without parts have no finish of
+ * their own and are not listed. Kept beside the room schedule rather than inside the
+ * `FinishSchedule` contract, so the API, the PDF and OpenAPI are unchanged; the contract's own
+ * furniture section belongs to AHS-P09.1 (doc 22, gate D-AHS-12).
+ */
+export function furnitureFinishRows(
+  scene: Pick<PlanScene, 'furniture' | 'levels'>,
+  opts: { finishes?: readonly FinishInfo[] } = {},
+): FurnitureFinishRow[] {
+  const list = opts.finishes ?? CODE_FINISHES;
+  const multi = scene.levels.length > 1;
+  return scene.furniture.flatMap((f) =>
+    (f.part_spec?.parts ?? []).map((p) => ({
+      ref: `${f.id}:${p.id}`,
+      furniture_id: f.id,
+      piece_label: f.item.label || 'Piece',
+      level_name: multi ? (scene.levels.find((l) => l.id === f.level_id)?.name ?? null) : null,
+      part_id: p.id,
+      part_label: partDisplayName(p.id),
+      finish_id: p.finish_id ?? null,
+      finish_label: finishLabel(p.finish_id ?? null, list) ?? FINISH_NONE_LABEL,
+    })),
+  );
 }
 
 const CATEGORY_OF: Record<'floor' | 'wall' | 'ceiling', FinishCategory> = {

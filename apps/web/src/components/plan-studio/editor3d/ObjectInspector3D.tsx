@@ -2,7 +2,6 @@
 
 import type { PlanFinding, PlanFurniture, PlanScene } from '@tatva/contracts';
 import {
-  CODE_FINISHES,
   EMPTY_SELECTION,
   FURNITURE_RESIZE_MAX_MM,
   FURNITURE_RESIZE_MIN_MM,
@@ -16,6 +15,7 @@ import {
   partParamProblem,
   paramsDriving,
   type PlanCommand,
+  type SelectionItem,
   type SelectionSet,
 } from '@tatva/design';
 import { Icon } from '@tatva/icons/web';
@@ -33,6 +33,7 @@ import {
   sourceWords,
 } from './inspector3d';
 import styles from './inspector3d.module.css';
+import { MaterialsPanel } from './MaterialsPanel';
 
 type Run = (c: PlanCommand | PlanCommand[]) => void;
 
@@ -336,8 +337,10 @@ export function PieceInspector3D({
 
   const part = partId && spec ? spec.parts.find((p) => p.id === partId) : undefined;
   const mine = findings.filter((x) => x.element_ids.includes(f.id));
-  const furnitureFinishes = CODE_FINISHES.filter((x) => x.surfaces.includes('furniture'));
   const otherParams = fields.filter((x) => x.side === null);
+  const pieceItem: SelectionItem = part
+    ? { kind: 'part', id: f.id, part_id: part.id }
+    : { kind: 'furniture', id: f.id };
 
   return (
     <div className={styles.inspector} data-testid="inspector3d-piece">
@@ -461,35 +464,6 @@ export function PieceInspector3D({
               })}
             </div>
           ) : null}
-          <label className={styles.field}>
-            <span>{C.finish}</span>
-            <select
-              className={studio.select}
-              value={part.finish_id ?? ''}
-              disabled={readOnly}
-              data-testid="inspector-part-finish"
-              onChange={(e) =>
-                e.target.value &&
-                send({
-                  type: 'set_part_finish',
-                  furniture_id: f.id,
-                  part_id: part.id,
-                  finish_id: e.target.value,
-                })
-              }
-            >
-              {part.finish_id ? null : (
-                <option value="" disabled>
-                  {C.finishNone}
-                </option>
-              )}
-              {furnitureFinishes.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
-          </label>
         </fieldset>
       ) : null}
 
@@ -525,6 +499,16 @@ export function PieceInspector3D({
           <span>{C.lock}</span>
         </label>
       ) : null}
+
+      {/* AHS-P05.7: the piece's finishes (its parts), linked to the finish schedule. */}
+      <MaterialsPanel
+        plan={plan}
+        item={pieceItem}
+        units={units}
+        run={run}
+        pro={pro}
+        readOnly={readOnly}
+      />
 
       {readOnly ? null : (
         <div className={styles.actions}>
@@ -693,11 +677,38 @@ export function ObjectInspector3D({
         showChecks={showChecks}
       />
     );
-  if (viewOnly) return <p className={studio.caption}>{C.elsewhereViewOnly}</p>;
-  if (pro) return <div className={styles.inspector}>{inspector}</div>;
+  // AHS-P05.7: a room's finishes (Simple: floor and walls; Professional: ceiling and wall faces
+  // too), linked to the finish schedule. Anything else gets nothing here.
+  const materials =
+    it.kind === 'room' ? (
+      <MaterialsPanel
+        key={it.id}
+        plan={plan}
+        item={it}
+        units={units}
+        run={run}
+        pro={pro}
+        readOnly={viewOnly}
+      />
+    ) : null;
+  if (viewOnly)
+    return (
+      <div className={styles.inspector}>
+        {materials}
+        <p className={studio.caption}>{C.elsewhereViewOnly}</p>
+      </div>
+    );
+  if (pro)
+    return (
+      <div className={styles.inspector}>
+        {materials}
+        {inspector}
+      </div>
+    );
   return (
     <div className={styles.inspector}>
-      <p className={studio.caption}>{C.elsewhere}</p>
+      {materials}
+      <p className={studio.caption}>{it.kind === 'room' ? C.elsewhereRoom : C.elsewhere}</p>
       <button type="button" className={studio.btn} onClick={onBack}>
         {C.elsewhereAction}
       </button>
