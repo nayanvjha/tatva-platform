@@ -229,10 +229,20 @@ export function toolCallsOf(rows) {
   );
 }
 
+/** Answers that end the run at once (quota, consent, the switch off, the rate limit). */
+const STOP_CODES = new Set(['AI_DISABLED', 'AI_LIMIT_REACHED', 'AI_CONSENT_REQUIRED']);
+/** Non-201 answers in a row that end the run (a broken setup would otherwise score as errors). */
+export const NON_201_STREAK_STOP = 3;
+
 /**
- * Runs the set. `deps.fetchImpl`, `deps.turnRuns(runId)`, `deps.writeEvalRun(row)`, `deps.sleep`
- * and `deps.now` are injected (the tests pass fakes; nothing here opens a socket by itself). Stops
- * on 503 `AI_DISABLED`, any 429, three 5xx in a row, or a prompt version that is not the set's.
+ * Runs the set and returns the results; it writes nothing itself (`main` saves the file first,
+ * then inserts the row). `deps.fetchImpl` and `deps.turnRuns(runId)` are injected (the tests pass
+ * fakes). Any thrown error ends the loop as a `stopped` reason, so a paid partial run is kept.
+ *
+ * Dedupe: the API replays a stored answer for the same words, params and base version within ten
+ * minutes, with no model call. So before a command runs again at a base version it has already
+ * used, the piece is reset (a new version); a turn whose model run was already seen is still kept
+ * in the file as `replayed` but left out of the scores.
  */
 export async function runHarness(set, gates, env, design, deps) {
   const call = client(gates.base, deps.fetchImpl);
@@ -248,8 +258,11 @@ export async function runHarness(set, gates, env, design, deps) {
   const scores = [];
   const models = new Set();
   const providers = new Set();
+  const usedAt = new Set();
+  const seenRuns = new Set();
+  const counts = { http_errors: 0, replays: 0, resets: 0 };
   let stopped = null;
-  let fiveXx = 0;
+  let streak = 0;
   const started = new Date(now()).toISOString();
 
   /** The piece's current spec and the plan's version. */
@@ -259,11 +272,14 @@ export async function runHarness(set, gates, env, design, deps) {
     const piece = (r.data?.pieces ?? []).find((p) => p.object_id === t.object_id);
     return { version: r.data.version, spec: piece?.part_spec ?? null };
   };
-  /** Puts the piece at the expected state (a person's own apply, never a Tatva AI call). */
-  const reset = async (tk, t, family, params) => {
+  /**
+   * Puts the piece at the expected state (a person's own apply, never a Tatva AI call). `force`
+   * makes a new version even when the state is already right (clear, then set again).
+   */
+  const reset = async (tk, t, family, params, force) => {
     const cur = await readPiece(tk, t);
-    if (cur.spec && cur.spec.family === family && sameParams(cur.spec.params, params))
-      return { ...cur, reset: false };
+    const right = cur.spec && cur.spec.family === family && sameParams(cur.spec.params, params);
+    if (right && !force) return { ...cur, reset: false };
     const commands = [
       ...(cur.spec ? [{ type: 'clear_part_spec', furniture_id: t.object_id }] : []),
       { type: 'set_part_spec', furniture_id: t.object_id, family, params },
@@ -276,84 +292,107 @@ export async function runHarness(set, gates, env, design, deps) {
       { 'Idempotency-Key': randomUUID() },
     );
     if (r.status !== 200)
-      throw new Error(`reset answered ${r.status} ${r.data?.error?.code ?? ''}`);
+      throw new Error(`reset answered ${r.status} ${r.data?.error?.code ?? ''}`.trim());
+    counts.resets += 1;
     return { ...(await readPiece(tk, t)), reset: true };
   };
 
-  outer: for (let run = 0; run < m.runs_per_command; run++)
-    for (const s of m.sessions) {
-      const t = gates.targets[s.family];
-      const tk = await token(t.phone);
-      let state = s.start_params;
-      for (const c of s.commands) {
-        const before = await reset(tk, t, s.family, state);
-        const t0 = now();
-        const r = await call(
-          tk,
-          'POST',
-          `/plans/${t.plan_id}/parts/proposals`,
-          { base_version: before.version, object_id: t.object_id, message: c.text },
-          { 'Idempotency-Key': randomUUID() },
-        );
-        const latency = Math.round(r.ms ?? now() - t0);
-        const code = r.data?.error?.code ?? null;
-        if (r.status >= 500) fiveXx += 1;
-        else fiveXx = 0;
-        const result = r.status === 201 ? r.data : null;
-        const rows = result ? await deps.turnRuns(resultRunId(result)) : [];
-        for (const row of rows) {
-          if (row.model_id) models.add(row.model_id);
-          if (row.provider) providers.add(row.provider);
+  try {
+    outer: for (let run = 0; run < m.runs_per_command; run++)
+      for (const s of m.sessions) {
+        const t = gates.targets[s.family];
+        const tk = await token(t.phone);
+        let state = s.start_params;
+        for (const c of s.commands) {
+          let before = await reset(tk, t, s.family, state, false);
+          if (usedAt.has(`${c.id}@${before.version}`))
+            before = await reset(tk, t, s.family, state, true);
+          usedAt.add(`${c.id}@${before.version}`);
+          const r = await call(
+            tk,
+            'POST',
+            `/plans/${t.plan_id}/parts/proposals`,
+            { base_version: before.version, object_id: t.object_id, message: c.text },
+            { 'Idempotency-Key': randomUUID() },
+          );
+          const code = r.data?.error?.code ?? null;
+          const result = r.status === 201 ? r.data : null;
+          if (!result) {
+            counts.http_errors += 1;
+            streak += 1;
+          } else streak = 0;
+          const runId = resultRunId(result);
+          const rows = result ? await deps.turnRuns(runId) : [];
+          if (result && !rows.length) {
+            stopped = `no ai_runs row for run ${runId}: is DATABASE_URL the staging database?`;
+            break outer;
+          }
+          const replayed = rows.some((x) => seenRuns.has(x.id));
+          for (const row of rows) {
+            seenRuns.add(row.id);
+            if (row.model_id) models.add(row.model_id);
+            if (row.provider) providers.add(row.provider);
+          }
+          const obs = {
+            session_id: s.id,
+            command_id: c.id,
+            run,
+            object_id: t.object_id,
+            http_status: r.status,
+            result,
+            error_code: code,
+            spec_before: before.spec,
+            tool_calls: toolCallsOf(rows),
+            injection_flagged: rows.length
+              ? rows.some((x) => x.output?.flags?.injection_suspected === true)
+              : null,
+            model_statuses: rows.map((x) => x.status),
+            tokens_in: rows.reduce((a, x) => a + (x.tokens_in ?? 0), 0),
+            tokens_out: rows.reduce((a, x) => a + (x.tokens_out ?? 0), 0),
+            model_cost_paise: rows.reduce((a, x) => a + (x.cost_paise ?? 0), 0),
+            latency_ms: Math.round(r.ms ?? 0),
+            model_latency_ms: rows.length
+              ? rows.reduce((a, x) => a + (x.latency_ms ?? 0), 0)
+              : null,
+            reset_applied: before.reset,
+          };
+          observations.push({
+            ...obs,
+            replayed,
+            diff: result?.kind === 'proposal' ? result.proposal.diff : null,
+            checks: result?.kind === 'proposal' ? (result.checks ?? null) : null,
+            model_runs: rows.map((x) => ({
+              id: x.id,
+              attempt: x.attempt,
+              status: x.status,
+              model_id: x.model_id,
+              prompt_version: x.prompt_version,
+            })),
+          });
+          if (replayed) counts.replays += 1;
+          else scores.push(design.scoreObservation(c, obs));
+          const wrongPrompt = rows.find(
+            (x) => x.prompt_version && x.prompt_version !== m.prompt_version,
+          );
+          if (STOP_CODES.has(code)) stopped = `${code} (${r.status})`;
+          else if (r.status === 429) stopped = 'rate limited (429)';
+          else if (streak >= NON_201_STREAK_STOP)
+            stopped =
+              `${NON_201_STREAK_STOP} answers in a row were not 201 (last ${r.status} ${code ?? ''})`.trim();
+          else if (wrongPrompt)
+            stopped = `prompt version ${wrongPrompt.prompt_version} is not the frozen ${m.prompt_version}`;
+          if (stopped) break outer;
+          if (c.expect.kind === 'proposal') state = c.expect.after_params;
+          await sleep(gates.pace_ms ?? DEFAULT_PACE_MS);
         }
-        const obs = {
-          session_id: s.id,
-          command_id: c.id,
-          run,
-          object_id: t.object_id,
-          http_status: r.status,
-          result,
-          error_code: code,
-          spec_before: before.spec,
-          tool_calls: toolCallsOf(rows),
-          injection_flagged: rows.length
-            ? rows.some((x) => x.output?.flags?.injection_suspected === true)
-            : null,
-          tokens_in: rows.reduce((a, x) => a + (x.tokens_in ?? 0), 0),
-          tokens_out: rows.reduce((a, x) => a + (x.tokens_out ?? 0), 0),
-          model_cost_paise: rows.reduce((a, x) => a + (x.cost_paise ?? 0), 0),
-          latency_ms: latency,
-          model_latency_ms: rows.length ? rows.reduce((a, x) => a + (x.latency_ms ?? 0), 0) : null,
-          reset_applied: before.reset,
-        };
-        observations.push({
-          ...obs,
-          diff: result?.kind === 'proposal' ? result.proposal.diff : null,
-          checks: result?.kind === 'proposal' ? (result.checks ?? null) : null,
-          model_runs: rows.map((x) => ({
-            id: x.id,
-            attempt: x.attempt,
-            status: x.status,
-            model_id: x.model_id,
-            prompt_version: x.prompt_version,
-          })),
-        });
-        scores.push(design.scoreObservation(c, obs));
-        const wrongPrompt = rows.find(
-          (x) => x.prompt_version && x.prompt_version !== m.prompt_version,
-        );
-        if (r.status === 503 && code === 'AI_DISABLED') stopped = 'AI_DISABLED (503)';
-        else if (r.status === 429) stopped = 'rate limited (429)';
-        else if (fiveXx >= 3) stopped = 'three 5xx answers in a row';
-        else if (wrongPrompt)
-          stopped = `prompt version ${wrongPrompt.prompt_version} is not the frozen ${m.prompt_version}`;
-        if (stopped) break outer;
-        if (c.expect.kind === 'proposal') state = c.expect.after_params;
-        await sleep(gates.pace_ms ?? DEFAULT_PACE_MS);
       }
-    }
+  } catch (e) {
+    stopped = `error: ${String(e?.message ?? e).slice(0, 200)}`;
+  }
 
   const summary = {
     ...design.summariseHarness(m, set.sha256, scores),
+    ...counts,
     composition: gates.composition,
     host: new URL(gates.base).host,
     prompt_version: m.prompt_version,
@@ -374,8 +413,7 @@ export async function runHarness(set, gates, env, design, deps) {
     summary,
     run_by: 'ai-eval ahs-harness staging',
   };
-  const evalRunId = await deps.writeEvalRun(row);
-  return { summary, scores, observations, eval_run_id: evalRunId };
+  return { summary, scores, observations, row };
 }
 
 /**
@@ -387,10 +425,25 @@ export const INSERT_EVAL_RUN_SQL = `
   VALUES ($1::ai_capability, $2, $3, $4, $5, $6::text::jsonb, $7::text::jsonb, $8)
   RETURNING id`;
 
+/** Before the first paid call: `ai_runs` can be read and `ai_eval_runs` written, on that database. */
+export const PREFLIGHT_SQL = `
+  SELECT has_table_privilege('ai_runs', 'SELECT') AS read_runs,
+         has_table_privilege('ai_eval_runs', 'INSERT') AS write_eval,
+         EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+                  WHERE t.typname = 'ai_capability' AND e.enumlabel = 'part_model') AS has_part_model`;
+
 async function liveDb(url) {
   const { createDb } = await pkg('db');
   const db = createDb({ url, max: 2, applicationName: 'tatva-ahs-harness' });
   return {
+    preflight: async () => {
+      const [r] = await db.sql.unsafe(PREFLIGHT_SQL);
+      return [
+        ...(r?.read_runs ? [] : ['Refused: this database user cannot read ai_runs']),
+        ...(r?.write_eval ? [] : ['Refused: this database user cannot insert into ai_eval_runs']),
+        ...(r?.has_part_model ? [] : ['Refused: this database has no part_model capability']),
+      ];
+    },
     turnRuns: async (id) => (id ? await db.sql.unsafe(TURN_RUNS_SQL, [id]) : []),
     writeEvalRun: async (r) =>
       (
@@ -425,13 +478,18 @@ export async function main(argv, env = process.env, io = console, deps = {}) {
     }
     const db = deps.db ?? (await liveDb(env.DATABASE_URL));
     try {
+      const pre = (await db.preflight?.()) ?? [];
+      if (pre.length) {
+        for (const reason of pre) io.log(reason);
+        return 1;
+      }
       const out = await runHarness(set, gates, env, design, {
         fetchImpl: deps.fetchImpl ?? fetch,
         turnRuns: db.turnRuns,
-        writeEvalRun: db.writeEvalRun,
         sleep: deps.sleep,
         now: deps.now,
       });
+      // The results file first, so a failed insert never loses a paid run.
       (deps.mkdir ?? mkdirSync)(gates.out, { recursive: true });
       const file = path.join(
         gates.out,
@@ -439,10 +497,16 @@ export async function main(argv, env = process.env, io = console, deps = {}) {
       );
       (deps.write ?? writeFileSync)(file, `${JSON.stringify(out, null, 2)}\n`);
       const sw = out.summary.metrics.silent_wrong;
-      io.log(
-        `${out.summary.runs} runs, silent-wrong ${sw.k} of ${sw.n}, ai_eval_runs ${out.eval_run_id}. Results: ${file}`,
-      );
+      io.log(`${out.summary.runs} runs scored, silent-wrong ${sw.k} of ${sw.n}. Results: ${file}`);
       if (out.summary.stopped) io.log(`STOPPED: ${out.summary.stopped}`);
+      try {
+        io.log(`ai_eval_runs ${await db.writeEvalRun(out.row)}`);
+      } catch (e) {
+        io.error(
+          `The ai_eval_runs insert failed (${String(e?.message ?? e).slice(0, 120)}); the file is kept.`,
+        );
+        return 1;
+      }
       return out.summary.stopped ? 1 : 0;
     } finally {
       await db.close?.();

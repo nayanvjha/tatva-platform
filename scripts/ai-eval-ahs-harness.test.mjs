@@ -279,7 +279,15 @@ test('a dry run and every refusal make no request and no database call', async (
 });
 
 /** A fake staging API holding one real plan scene (the real `@tatva/design` commands). */
-function fakeApi({ disableAfter = Infinity } = {}) {
+function fakeApi({
+  disableAfter = Infinity,
+  failApplyAfter = Infinity,
+  emptyRowsAt = Infinity,
+  answerFrom = Infinity,
+  answer = { status: 409, code: 'DESIGN_VERSION_CONFLICT' },
+  sameRunAt = Infinity,
+} = {}) {
+  let applies = 0;
   let plan = design.applyPlanCommands(design.createBlankPlan('Harness'), [
     {
       type: 'add_rect_room',
@@ -340,6 +348,8 @@ function fakeApi({ disableAfter = Infinity } = {}) {
           : [],
       });
     if (p === `/plans/${PLAN_ID}/parts/apply`) {
+      applies += 1;
+      if (applies > failApplyAfter) return json(500, { error: { code: 'INTERNAL' } });
       assert.ok(init.headers['Idempotency-Key']);
       plan = design.applyPlanCommands(plan, body.commands);
       version += 1;
@@ -348,8 +358,9 @@ function fakeApi({ disableAfter = Infinity } = {}) {
     if (p === `/plans/${PLAN_ID}/parts/proposals`) {
       proposals += 1;
       if (proposals > disableAfter) return json(503, { error: { code: 'AI_DISABLED' } });
+      if (proposals >= answerFrom) return json(answer.status, { error: { code: answer.code } });
       assert.equal(body.base_version, version);
-      const id = RUN_ID(proposals);
+      const id = RUN_ID(proposals >= sameRunAt ? sameRunAt - 1 : proposals);
       const m = /(\d+) mm tall/.exec(body.message);
       if (/Move/.test(body.message)) {
         runs.set(id, { tool_calls: [], route: 'placement', flags: { injection_suspected: false } });
@@ -411,21 +422,24 @@ function fakeApi({ disableAfter = Infinity } = {}) {
   };
   const rows = [];
   const db = {
-    turnRuns: async (id) => [
-      {
-        id,
-        attempt: 0,
-        output: runs.get(id),
-        tokens_in: 900,
-        tokens_out: 120,
-        cost_paise: 5,
-        latency_ms: 800,
-        provider: 'anthropic',
-        model_id: 'claude-sonnet-5-5',
-        prompt_version: 'p1',
-        status: 'done',
-      },
-    ],
+    turnRuns: async (id) =>
+      id === RUN_ID(emptyRowsAt)
+        ? []
+        : [
+            {
+              id,
+              attempt: 0,
+              output: runs.get(id),
+              tokens_in: 900,
+              tokens_out: 120,
+              cost_paise: 5,
+              latency_ms: 800,
+              provider: 'anthropic',
+              model_id: 'claude-sonnet-5-5',
+              prompt_version: 'p1',
+              status: 'done',
+            },
+          ],
     writeEvalRun: async (row) => {
       rows.push(row);
       return '11111111-2222-4333-8444-555555555555';
@@ -501,4 +515,99 @@ test('tool calls are read from each model run output', () => {
     [['propose_part_edit', 'table_2', 0]],
   );
   assert.ok(readFileSync(FIXTURE, 'utf8').includes('TEST FIXTURE, NOT THE EVALUATION SET'));
+});
+
+const liveDeps = (api, extra = {}) => ({
+  design,
+  read: reader(constructSet()),
+  fetchImpl: api.fetchImpl,
+  db: api.db,
+  sleep: async () => {},
+  mkdir: () => {},
+  write: () => {},
+  ...extra,
+});
+
+test('a failure mid-run keeps the partial results: the file is saved before the insert', async () => {
+  const api = fakeApi({ failApplyAfter: 3 });
+  const files = [];
+  const code = await main(
+    ['staging', 'x.json', ...LIVE],
+    ENV,
+    quiet(),
+    liveDeps(api, { write: (f, s) => files.push(s) }),
+  );
+  assert.equal(code, 1);
+  assert.equal(files.length, 1);
+  const saved = JSON.parse(files[0]);
+  assert.match(saved.summary.stopped, /^error: reset answered 500/);
+  assert.ok(saved.scores.length > 0);
+  assert.equal(api.rows.length, 1);
+});
+
+test('a failed insert still keeps the file and exits 1', async () => {
+  const api = fakeApi();
+  const files = [];
+  const io = quiet();
+  api.db.writeEvalRun = async () => {
+    throw new Error('permission denied');
+  };
+  const code = await main(
+    ['staging', 'x.json', ...LIVE],
+    ENV,
+    io,
+    liveDeps(api, { write: (f) => files.push(f) }),
+  );
+  assert.equal(code, 1);
+  assert.equal(files.length, 1);
+  assert.ok(io.lines.some((l) => l.includes('the file is kept')));
+});
+
+test('a 201 with no ai_runs row stops the run (the database is not staging)', async () => {
+  const api = fakeApi({ emptyRowsAt: 2 });
+  const code = await main(['staging', 'x.json', ...LIVE], ENV, quiet(), liveDeps(api));
+  assert.equal(code, 1);
+  assert.match(api.rows[0].summary.stopped, /no ai_runs row/);
+  assert.equal(api.rows[0].results.length, 1);
+});
+
+test('stops on the quota (AI_LIMIT_REACHED) and on three non-201 answers in a row', async () => {
+  const quota = fakeApi({ answerFrom: 2, answer: { status: 429, code: 'AI_LIMIT_REACHED' } });
+  assert.equal(await main(['staging', 'x.json', ...LIVE], ENV, quiet(), liveDeps(quota)), 1);
+  assert.equal(quota.rows[0].summary.stopped, 'AI_LIMIT_REACHED (429)');
+  const streak = fakeApi({ answerFrom: 5 });
+  assert.equal(await main(['staging', 'x.json', ...LIVE], ENV, quiet(), liveDeps(streak)), 1);
+  assert.match(streak.rows[0].summary.stopped, /^3 answers in a row were not 201/);
+  assert.equal(streak.rows[0].summary.http_errors, 3);
+});
+
+test('a replayed model run is kept in the file but left out of the scores', async () => {
+  const api = fakeApi({ sameRunAt: 3, answerFrom: 5 });
+  const files = [];
+  await main(
+    ['staging', 'x.json', ...LIVE],
+    ENV,
+    quiet(),
+    liveDeps(api, { write: (f, s) => files.push(s) }),
+  );
+  const saved = JSON.parse(files[0]);
+  assert.equal(saved.summary.replays, 2);
+  assert.equal(saved.observations.filter((o) => o.replayed).length, 2);
+  assert.equal(saved.scores.length, saved.observations.length - 2);
+});
+
+test('a refused database preflight stops before any request', async () => {
+  const io = quiet();
+  const db = {
+    ...throwingDb,
+    preflight: async () => ['Refused: this database user cannot insert into ai_eval_runs'],
+  };
+  const code = await main(
+    ['staging', 'x.json', ...LIVE],
+    ENV,
+    io,
+    liveDeps({ fetchImpl: throwingFetch, db }),
+  );
+  assert.equal(code, 1);
+  assert.ok(io.lines.includes('Refused: this database user cannot insert into ai_eval_runs'));
 });
