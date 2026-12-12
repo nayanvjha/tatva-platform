@@ -17,6 +17,7 @@ import { t } from './workspace-copy';
 import {
   isActiveRun,
   madeConcepts,
+  refusalOf,
   shortDate,
   successShown,
   versionOrdinal,
@@ -224,6 +225,11 @@ export const askOptions = (turn: WorkspaceTurn): string[] =>
 
 export type ChatRefusal =
   | { kind: 'not_set_up' }
+  /** MVP-T46 follow-up: anything else behind `AI_DISABLED` (a pause, the kill switch, an unknown
+   * reason, and now the same provider-outage words every other Tatva AI screen already shows)
+   * reads as its own honest line instead of the chat's blanket "not set up," and the composer
+   * stays usable, since it is worth trying again rather than permanently off. */
+  | { kind: 'paused'; text: string }
   | { kind: 'consent' }
   | { kind: 'limit'; resetAt: string | null }
   | { kind: 'network' }
@@ -235,11 +241,15 @@ export function chatRefusalOf(r: {
   code: string;
   details: Record<string, unknown>;
 }): ChatRefusal {
-  if (r.code === 'AI_DISABLED' || r.status === 503) return { kind: 'not_set_up' };
   if (r.code === 'AI_CONSENT_REQUIRED') return { kind: 'consent' };
   if (r.code === 'AI_LIMIT_REACHED' || r.status === 429) {
     const at = r.details.reset_at;
     return { kind: 'limit', resetAt: typeof at === 'string' ? at : null };
+  }
+  if (r.code === 'AI_DISABLED') {
+    const refusal = refusalOf(r);
+    if (refusal.kind === 'not_set_up') return { kind: 'not_set_up' };
+    return { kind: 'paused', text: refusal.text };
   }
   if (r.status === 0) return { kind: 'network' };
   return { kind: 'failed' };

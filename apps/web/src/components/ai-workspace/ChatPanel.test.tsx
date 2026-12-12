@@ -443,6 +443,17 @@ describe('ChatPanel', () => {
     expect(sendButton().disabled).toBe(true);
   });
 
+  it('MVP-T46 follow-up: a provider outage reads its own line, keeps the box usable, and offers retry', async () => {
+    send.mockResolvedValueOnce(no(503, 'AI_DISABLED', { reason: 'provider_unavailable' }));
+    show(project());
+    type('hello');
+    click(sendButton());
+    await flush();
+    expect(text()).toContain("Tatva AI can't be reached right now");
+    expect(box().disabled).toBe(false);
+    expect(host.querySelector('[data-chat-state="paused"]')).toBeTruthy();
+  });
+
   it('consent needed: says so, and Try again sends once allowed', async () => {
     send.mockResolvedValueOnce(no(403, 'AI_CONSENT_REQUIRED'));
     show(project());

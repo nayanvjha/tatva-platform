@@ -25,7 +25,7 @@ import { inboxApi } from '@/lib/inbox';
 import { color, radius, size, space } from '@/theme';
 import { AITag } from './AITag';
 import { BRIEF, BRIEF_SECTIONS } from './brief-copy';
-import { runErrorText } from './copy';
+import { aiFailureLine, runErrorText } from './copy';
 import { TEST_ANSWER } from './room-copy';
 
 type SectionKey = (typeof BRIEF_SECTIONS)[number]['key'];
@@ -84,6 +84,7 @@ export function BriefDocument({ id }: { id: string }) {
   const [sending, setSending] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [moodboardFailed, setMoodboardFailed] = useState<string | null>(null);
 
   useEffect(() => {
     if (!sendSheet || conversations) return;
@@ -250,11 +251,15 @@ export function BriefDocument({ id }: { id: string }) {
         {moodboardOn ? (
           <ListRow
             title={BRIEF.makeMoodboard}
+            supporting={moodboardFailed ?? undefined}
             onPress={() => {
+              setMoodboardFailed(null);
               void aiApi
                 .createMoodboard({ from: { brief_run_id: id } })
                 .then((m) => router.push(`/ai/moodboard/${m.id}`))
-                .catch(() => undefined);
+                .catch((err: unknown) =>
+                  setMoodboardFailed(aiFailureLine(err) ?? BRIEF.moodboardFailed),
+                );
             }}
           />
         ) : null}
