@@ -1,0 +1,485 @@
+{
+  "id": "wardrobe_2400_3_sections",
+  "family": "wardrobe_run",
+  "family_version": "wardrobe_run (W3.04 parts, AHS-P04.3 layer, visual off)",
+  "params": {
+    "run": {
+      "id": "ref_wardrobe",
+      "family": "wardrobe",
+      "tier": "base",
+      "start_mm": 0,
+      "length_mm": 2400,
+      "modules": [
+        { "id": "s1", "kind": "wardrobe", "width_mm": 800, "inside": "long_hanging" },
+        { "id": "s2", "kind": "wardrobe", "width_mm": 800, "inside": "shelves" },
+        { "id": "s3", "kind": "wardrobe", "width_mm": 800, "inside": "drawers" }
+      ],
+      "carcass": "bwp_ply",
+      "board_mm": 18,
+      "shutter_finish": null,
+      "hardware": "standard"
+    },
+    "visual": false
+  },
+  "placement": null,
+  "basis": {
+    "independent": [],
+    "rule": [
+      "modules/wardrobe.ts wardrobeParts header (W3.04): two sides H by D, bottom and top (W - 2t) by D, a 6 mm back W by H, shelves (W - 2t) by (D - 20) by inside fitting (long hanging 1, shelves 5, drawers 2), hinged shutters two above 500 wide, floor(W / 2) - 3 by H - 3, three inner drawer fronts (W - 2t - 26) by 180",
+      "modules/wardrobe.ts wardrobeInner: hanging clear = H - 2t - 350 (hanging top zone)",
+      "plan/parts/cabinet.ts header: back behind the carcass, inner drawers 20 mm behind the shutters from 20 mm above the bottom, 200 mm apart; shelves evenly in the clear height",
+      "plan/parts/wardrobe-geometry.ts (AHS-P04.3): long hanging shelf at the top of the hanging zone; drawers section spaces its shelves evenly over the drawer stack",
+      "cabinetRunGeometry: modules side by side along x from the run start, ids prefixed m1_, m2_, m3_, raised by the module bottom (100 mm plinth for a wardrobe)"
+    ],
+    "code_only_inputs": [
+      "wardrobe height 2100, depth 600, bottom 100 (CABINET_FIGURES and MODULE_LIBRARY, Tatva assumptions); hanging top zone 350; back 6, shutter 18, gap 3, setback 20"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "m1_side_l",
+        "bbox_mm": [
+          [0, 6, 100],
+          [18, 606, 2200]
+        ]
+      },
+      {
+        "id": "m1_side_r",
+        "bbox_mm": [
+          [782, 6, 100],
+          [800, 606, 2200]
+        ]
+      },
+      {
+        "id": "m1_bottom",
+        "bbox_mm": [
+          [18, 6, 100],
+          [782, 606, 118]
+        ]
+      },
+      {
+        "id": "m1_top",
+        "bbox_mm": [
+          [18, 6, 2182],
+          [782, 606, 2200]
+        ]
+      },
+      {
+        "id": "m1_back",
+        "bbox_mm": [
+          [0, 0, 100],
+          [800, 6, 2200]
+        ]
+      },
+      {
+        "id": "m1_shelf_1",
+        "bbox_mm": [
+          [18, 6, 1832],
+          [782, 586, 1850]
+        ]
+      },
+      {
+        "id": "m1_door_1",
+        "bbox_mm": [
+          [1, 606, 101],
+          [398, 624, 2198]
+        ]
+      },
+      {
+        "id": "m1_door_2",
+        "bbox_mm": [
+          [401, 606, 101],
+          [798, 624, 2198]
+        ]
+      },
+      {
+        "id": "m2_side_l",
+        "bbox_mm": [
+          [800, 6, 100],
+          [818, 606, 2200]
+        ]
+      },
+      {
+        "id": "m2_side_r",
+        "bbox_mm": [
+          [1582, 6, 100],
+          [1600, 606, 2200]
+        ]
+      },
+      {
+        "id": "m2_bottom",
+        "bbox_mm": [
+          [818, 6, 100],
+          [1582, 606, 118]
+        ]
+      },
+      {
+        "id": "m2_top",
+        "bbox_mm": [
+          [818, 6, 2182],
+          [1582, 606, 2200]
+        ]
+      },
+      {
+        "id": "m2_back",
+        "bbox_mm": [
+          [800, 0, 100],
+          [1600, 6, 2200]
+        ]
+      },
+      {
+        "id": "m2_shelf_1",
+        "bbox_mm": [
+          [818, 6, 447],
+          [1582, 586, 465]
+        ]
+      },
+      {
+        "id": "m2_shelf_2",
+        "bbox_mm": [
+          [818, 6, 794],
+          [1582, 586, 812]
+        ]
+      },
+      {
+        "id": "m2_shelf_3",
+        "bbox_mm": [
+          [818, 6, 1141],
+          [1582, 586, 1159]
+        ]
+      },
+      {
+        "id": "m2_shelf_4",
+        "bbox_mm": [
+          [818, 6, 1488],
+          [1582, 586, 1506]
+        ]
+      },
+      {
+        "id": "m2_shelf_5",
+        "bbox_mm": [
+          [818, 6, 1835],
+          [1582, 586, 1853]
+        ]
+      },
+      {
+        "id": "m2_door_1",
+        "bbox_mm": [
+          [801, 606, 101],
+          [1198, 624, 2198]
+        ]
+      },
+      {
+        "id": "m2_door_2",
+        "bbox_mm": [
+          [1201, 606, 101],
+          [1598, 624, 2198]
+        ]
+      },
+      {
+        "id": "m3_side_l",
+        "bbox_mm": [
+          [1600, 6, 100],
+          [1618, 606, 2200]
+        ]
+      },
+      {
+        "id": "m3_side_r",
+        "bbox_mm": [
+          [2382, 6, 100],
+          [2400, 606, 2200]
+        ]
+      },
+      {
+        "id": "m3_bottom",
+        "bbox_mm": [
+          [1618, 6, 100],
+          [2382, 606, 118]
+        ]
+      },
+      {
+        "id": "m3_top",
+        "bbox_mm": [
+          [1618, 6, 2182],
+          [2382, 606, 2200]
+        ]
+      },
+      {
+        "id": "m3_back",
+        "bbox_mm": [
+          [1600, 0, 100],
+          [2400, 6, 2200]
+        ]
+      },
+      {
+        "id": "m3_shelf_1",
+        "bbox_mm": [
+          [1618, 6, 1194],
+          [2382, 586, 1212]
+        ]
+      },
+      {
+        "id": "m3_shelf_2",
+        "bbox_mm": [
+          [1618, 6, 1688],
+          [2382, 586, 1706]
+        ]
+      },
+      {
+        "id": "m3_inner_drawer_1",
+        "bbox_mm": [
+          [1631, 568, 138],
+          [2369, 586, 318]
+        ]
+      },
+      {
+        "id": "m3_inner_drawer_2",
+        "bbox_mm": [
+          [1631, 568, 338],
+          [2369, 586, 518]
+        ]
+      },
+      {
+        "id": "m3_inner_drawer_3",
+        "bbox_mm": [
+          [1631, 568, 538],
+          [2369, 586, 718]
+        ]
+      },
+      {
+        "id": "m3_door_1",
+        "bbox_mm": [
+          [1601, 606, 101],
+          [1998, 624, 2198]
+        ]
+      },
+      {
+        "id": "m3_door_2",
+        "bbox_mm": [
+          [2001, 606, 101],
+          [2398, 624, 2198]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 100],
+      [2400, 624, 2200]
+    ],
+    "volume_mm3": 376720812,
+    "panel_area_m2_by_board": { "carcass_18": 14.25388, "back_6": 5.04, "shutter_18": 4.995054 },
+    "edge_len_mm_by_band": { "carcass": 28804, "shutter": 29928 },
+    "cut_list_rows": [
+      {
+        "module": "s1",
+        "name": "Side",
+        "class": "carcass_18",
+        "length_mm": 2100,
+        "width_mm": 600,
+        "quantity": 2,
+        "edges": "l1"
+      },
+      {
+        "module": "s1",
+        "name": "Bottom",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s1",
+        "name": "Top",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s1",
+        "name": "Back",
+        "class": "back_6",
+        "length_mm": 2100,
+        "width_mm": 800,
+        "quantity": 1,
+        "edges": ""
+      },
+      {
+        "module": "s1",
+        "name": "Shelf",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 580,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s1",
+        "name": "Shutter",
+        "class": "shutter_18",
+        "length_mm": 2097,
+        "width_mm": 397,
+        "quantity": 2,
+        "edges": "l1 l2 w1 w2"
+      },
+      {
+        "module": "s2",
+        "name": "Side",
+        "class": "carcass_18",
+        "length_mm": 2100,
+        "width_mm": 600,
+        "quantity": 2,
+        "edges": "l1"
+      },
+      {
+        "module": "s2",
+        "name": "Bottom",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s2",
+        "name": "Top",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s2",
+        "name": "Back",
+        "class": "back_6",
+        "length_mm": 2100,
+        "width_mm": 800,
+        "quantity": 1,
+        "edges": ""
+      },
+      {
+        "module": "s2",
+        "name": "Shelf",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 580,
+        "quantity": 5,
+        "edges": "l1"
+      },
+      {
+        "module": "s2",
+        "name": "Shutter",
+        "class": "shutter_18",
+        "length_mm": 2097,
+        "width_mm": 397,
+        "quantity": 2,
+        "edges": "l1 l2 w1 w2"
+      },
+      {
+        "module": "s3",
+        "name": "Side",
+        "class": "carcass_18",
+        "length_mm": 2100,
+        "width_mm": 600,
+        "quantity": 2,
+        "edges": "l1"
+      },
+      {
+        "module": "s3",
+        "name": "Bottom",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s3",
+        "name": "Top",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 600,
+        "quantity": 1,
+        "edges": "l1"
+      },
+      {
+        "module": "s3",
+        "name": "Back",
+        "class": "back_6",
+        "length_mm": 2100,
+        "width_mm": 800,
+        "quantity": 1,
+        "edges": ""
+      },
+      {
+        "module": "s3",
+        "name": "Shelf",
+        "class": "carcass_18",
+        "length_mm": 764,
+        "width_mm": 580,
+        "quantity": 2,
+        "edges": "l1"
+      },
+      {
+        "module": "s3",
+        "name": "Inner drawer front",
+        "class": "carcass_18",
+        "length_mm": 180,
+        "width_mm": 738,
+        "quantity": 3,
+        "edges": "l1 l2 w1 w2"
+      },
+      {
+        "module": "s3",
+        "name": "Shutter",
+        "class": "shutter_18",
+        "length_mm": 2097,
+        "width_mm": 397,
+        "quantity": 2,
+        "edges": "l1 l2 w1 w2"
+      }
+    ]
+  },
+  "not_a_truth": {
+    "placed": "a wardrobe run is placed by its wall (cabinet run frame), not by a piece's rotation_deg; no rotated placement truth is written for it (gap recorded in the AHS-P04.7 report)"
+  },
+  "working": {
+    "parts": [
+      "Each section: W 800, H 2100, D 600, t 18, back 6 (carcass y 6..606), inner W - 2t = 764, gap 3 and inset 1; z raised by the 100 mm wardrobe bottom; section k starts at x = 800 (k - 1).",
+      "Common: side_l x 0..18, side_r x 782..800, y 6..606, z 0..2100; bottom z 0..18 and top z 2082..2100, x 18..782; back x 0..800, y 0..6, z 0..2100.",
+      "Doors: 800 > 500 so two, floor(800 / 2) - 3 = 397 wide, 2100 - 3 = 2097 high, pitch 400: x 1..398 and 401..798, y 606..624, z 1..2098.",
+      "Shelves are 764 x (600 - 20) = 580 deep: y 6..586.",
+      "s1 long hanging: hanging clear = 2100 - 36 - 350 = 1714; the one shelf at the zone top z = 18 + 1714 = 1732 .. 1750; with the plinth 1832..1850.",
+      "s2 shelves: 5 shelves, clear = 2100 - 36 - 5 x 18 = 1974, 1974 / 6 = 329 exactly; z = 18 + 329k + 18(k - 1) = 347, 694, 1041, 1388, 1735; with the plinth 447, 794, 1141, 1488, 1835.",
+      "s3 drawers: inner fronts 764 - 26 = 738 wide, 180 high, at x floor((800 - 738) / 2) = 31 .. 769, y 606 - 20 - 18 = 568 .. 586, z 18 + 20 + 200k = 38, 238, 438 (to 218, 418, 618).",
+      "s3 shelves over the stack: from = 438 + 180 = 618; clear = 2100 - 18 - 618 - 2 x 18 = 1428; 1428 / 3 = 476; z = 618 + 476 = 1094 and 618 + 952 + 18 = 1588; with the plinth 1194 and 1688.",
+      "Add 800 to x for s2, 1600 for s3; add 100 to every z."
+    ],
+    "envelope_mm": ["x 0..2400, y 0..624 (door fronts), z 100 (plinth top) .. 2200."],
+    "volume_mm3": [
+      "Per section, common: sides 2 x 18 x 600 x 2100 = 45,360,000; bottom and top 2 x 764 x 600 x 18 = 16,502,400; back 800 x 6 x 2100 = 10,080,000; doors 2 x 397 x 18 x 2097 = 29,970,324; common = 101,912,724",
+      "shelf 764 x 580 x 18 = 7,976,160; inner drawer front 738 x 18 x 180 = 2,391,120",
+      "s1 = 101,912,724 + 7,976,160 = 109,888,884",
+      "s2 = 101,912,724 + 5 x 7,976,160 = 141,793,524",
+      "s3 = 101,912,724 + 2 x 7,976,160 + 3 x 2,391,120 = 125,038,404",
+      "total 376,720,812 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "carcass 18 per section: sides 2100 x 600 x 2 = 2,520,000; bottom and top 764 x 600 x 2 = 916,800; shelf 764 x 580 = 443,120 each; inner drawer front 180 x 738 = 132,840 each",
+      "s1 3,879,920; s2 3,436,800 + 2,215,600 = 5,652,400; s3 3,436,800 + 886,240 + 398,520 = 4,721,560; total 14,253,880 mm2 = 14.25388 m2",
+      "back 6: 2100 x 800 = 1,680,000 x 3 = 5,040,000 mm2 = 5.04 m2",
+      "shutter 18: 2097 x 397 = 832,509 x 2 x 3 = 4,995,054 mm2 = 4.995054 m2"
+    ],
+    "edge_len_mm_by_band": [
+      "Q-EDGE-LEN@1 with no allowance. carcass: sides 2 x 2100 = 4,200; bottom 764; top 764; shelf 764 each; inner drawer front all four edges 2 x (180 + 738) = 1,836 each; back none",
+      "s1 4,200 + 1,528 + 764 = 6,492; s2 4,200 + 1,528 + 3,820 = 9,548; s3 4,200 + 1,528 + 1,528 + 5,508 = 12,764; total 28,804 mm",
+      "shutter: 2 x (2097 + 397) = 4,988 per door; six doors = 29,928 mm"
+    ],
+    "cut_list_rows": [
+      "wardrobeParts order per section: Side, Bottom, Top, Back, Shelf, Inner drawer front (s3 only), Shutter; sizes as in the parts working; 19 rows."
+    ]
+  }
+}

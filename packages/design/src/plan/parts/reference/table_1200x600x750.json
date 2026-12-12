@@ -1,0 +1,95 @@
+{
+  "id": "table_1200x600x750",
+  "family": "table",
+  "family_version": "table@1",
+  "params": { "overall_width": 1200, "overall_depth": 600, "table_height": 750 },
+  "placement": null,
+  "basis": {
+    "independent": [
+      "R/FURNITURE-FIXTURES/c_table_1200x600x750.sculta: W 1200, D 600, H 750, T 25, legs 50 x 50, leg outer faces 25 mm in from the top edges, 5 parts"
+    ],
+    "rule": [
+      "table@1 header (packages/design/src/plan/parts/families/table.ts): frame L origin back-left-bottom; leg outer faces sit round(leg_centre_offset - leg_section / 2) in from the top edges; legs are table_height - top_thickness tall"
+    ],
+    "code_only_inputs": [
+      "defaults top_thickness 25, leg_section 50, leg_centre_offset 50 (table@1 DEFAULTS, Tatva estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "top",
+        "bbox_mm": [
+          [0, 0, 725],
+          [1200, 600, 750]
+        ]
+      },
+      {
+        "id": "leg_bl",
+        "bbox_mm": [
+          [25, 25, 0],
+          [75, 75, 725]
+        ]
+      },
+      {
+        "id": "leg_br",
+        "bbox_mm": [
+          [1125, 25, 0],
+          [1175, 75, 725]
+        ]
+      },
+      {
+        "id": "leg_fl",
+        "bbox_mm": [
+          [25, 525, 0],
+          [75, 575, 725]
+        ]
+      },
+      {
+        "id": "leg_fr",
+        "bbox_mm": [
+          [1125, 525, 0],
+          [1175, 575, 725]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [1200, 600, 750]
+    ],
+    "volume_mm3": 25250000,
+    "panel_area_m2_by_board": { "25": 0.72 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      { "parts": ["top"], "board_mm": 25, "length_mm": 1200, "width_mm": 600, "qty": 1 }
+    ]
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "table@1 declares no edge banding and no production formula computes one for family pieces (doc 22 Q-EDGE-LEN@1 is new; only cabinet flags exist)"
+  },
+  "working": {
+    "parts": [
+      "W = 1200, D = 600, H = 750; T = 25, S = 50, C = 50 (defaults).",
+      "Leg inset i = round(C - S / 2) = round(50 - 25) = 25 (fixture c: I = 25, so the same).",
+      "top: z from H - T = 725 to 750, x 0..1200, y 0..600.",
+      "Leg height H - T = 725. Legs at x in {i, W - i - S} = {25, 1125}, y in {i, D - i - S} = {25, 525}, each 50 wide.",
+      "leg_bl x 25..75 y 25..75; leg_br x 1125..1175 y 25..75; leg_fl x 25..75 y 525..575; leg_fr x 1125..1175 y 525..575.",
+      "Fixture c check: lx = W/2 - I - L/2 = 600 - 25 - 25 = 550, so leg centres at x = 600 +- 550 = 50 and 1150, faces 25..75 and 1125..1175. ly = 300 - 25 - 25 = 250, centres 50 and 550, faces 25..75 and 525..575. Same."
+    ],
+    "envelope_mm": [
+      "Union of the parts: x 0..1200 (top), y 0..600 (top), z 0..750 (legs from 0, top to 750)."
+    ],
+    "volume_mm3": [
+      "top 1200 x 600 x 25 = 18,000,000",
+      "leg 50 x 50 x 725 = 1,812,500; four legs = 7,250,000",
+      "total 18,000,000 + 7,250,000 = 25,250,000 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "Board parts only (legs have no board): top face 1200 x 600 = 720,000 mm2 = 0.72 m2 at 25 mm."
+    ],
+    "cut_list_rows": [
+      "Draft rows: every part with a board, the face without the board dimension, longer side first.",
+      "top: 25 mm board, 1200 x 600, qty 1. Legs are solid sections with no board: no row."
+    ]
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "id": "storage_900x450x1200_drawers_3",
+  "family": "storage",
+  "family_version": "storage@1",
+  "params": { "overall_width": 900, "overall_depth": 450, "overall_height": 1200, "drawers": 3 },
+  "placement": { "x_mm": 2500, "y_mm": 2000, "rotation_deg": 270, "elevation_mm": 0 },
+  "basis": {
+    "independent": [],
+    "rule": [
+      "storage@1 header and shelfLayout (doc 21 section 3.7 as built by AHS-P04.4): drawers from the bottom, each one shelf_pitch tall including its 3 mm gap, inset fronts flush with the carcass front; each tray behind its front; a deck over the drawers when at least t + 50 is left above them; shelves by the shelf_unit@1 rule in the zone above the deck",
+      "doc 19 section 4 placement rule"
+    ],
+    "code_only_inputs": [
+      "shelf_pitch 320, board_thickness 18 (Tatva estimates); back 6, gap 3 (CABINET_FIGURES); DRAWER_WALL_MM 12, DRAWER_TOP_CLEAR_MM 20, SHELF_CLEAR_MIN_MM 50 (Tatva estimates)"
+    ]
+  },
+  "truths": {
+    "parts": [
+      {
+        "id": "bottom",
+        "bbox_mm": [
+          [18, 6, 0],
+          [882, 450, 18]
+        ]
+      },
+      {
+        "id": "side_l",
+        "bbox_mm": [
+          [0, 6, 0],
+          [18, 450, 1200]
+        ]
+      },
+      {
+        "id": "side_r",
+        "bbox_mm": [
+          [882, 6, 0],
+          [900, 450, 1200]
+        ]
+      },
+      {
+        "id": "top",
+        "bbox_mm": [
+          [18, 6, 1182],
+          [882, 450, 1200]
+        ]
+      },
+      {
+        "id": "back",
+        "bbox_mm": [
+          [0, 0, 0],
+          [900, 6, 1200]
+        ]
+      },
+      {
+        "id": "drawer_1",
+        "bbox_mm": [
+          [21, 432, 21],
+          [879, 450, 338]
+        ]
+      },
+      {
+        "id": "drawer_1_box",
+        "bbox_mm": [
+          [21, 9, 21],
+          [879, 429, 318]
+        ]
+      },
+      {
+        "id": "drawer_2",
+        "bbox_mm": [
+          [21, 432, 341],
+          [879, 450, 658]
+        ]
+      },
+      {
+        "id": "drawer_2_box",
+        "bbox_mm": [
+          [21, 9, 341],
+          [879, 429, 638]
+        ]
+      },
+      {
+        "id": "drawer_3",
+        "bbox_mm": [
+          [21, 432, 661],
+          [879, 450, 978]
+        ]
+      },
+      {
+        "id": "drawer_3_box",
+        "bbox_mm": [
+          [21, 9, 661],
+          [879, 429, 958]
+        ]
+      },
+      {
+        "id": "deck",
+        "bbox_mm": [
+          [18, 6, 978],
+          [882, 450, 996]
+        ]
+      }
+    ],
+    "envelope_mm": [
+      [0, 0, 0],
+      [900, 450, 1200]
+    ],
+    "volume_mm3": 99768348,
+    "panel_area_m2_by_board": { "6": 1.08, "18": 3.032406 },
+    "edge_len_mm_by_band": null,
+    "cut_list_rows": [
+      {
+        "parts": ["bottom", "top", "deck"],
+        "board_mm": 18,
+        "length_mm": 864,
+        "width_mm": 444,
+        "qty": 3
+      },
+      {
+        "parts": ["side_l", "side_r"],
+        "board_mm": 18,
+        "length_mm": 1200,
+        "width_mm": 444,
+        "qty": 2
+      },
+      { "parts": ["back"], "board_mm": 6, "length_mm": 1200, "width_mm": 900, "qty": 1 },
+      {
+        "parts": ["drawer_1", "drawer_2", "drawer_3"],
+        "board_mm": 18,
+        "length_mm": 858,
+        "width_mm": 317,
+        "qty": 3
+      }
+    ],
+    "placed": {
+      "footprint_bbox_mm": [
+        [2275, 1550],
+        [2725, 2450]
+      ],
+      "parts": [
+        {
+          "id": "back",
+          "bbox_mm": [
+            [2275, 1550, 0],
+            [2281, 2450, 1200]
+          ]
+        },
+        {
+          "id": "drawer_1",
+          "bbox_mm": [
+            [2707, 1571, 21],
+            [2725, 2429, 338]
+          ]
+        },
+        {
+          "id": "side_l",
+          "bbox_mm": [
+            [2281, 2432, 0],
+            [2725, 2450, 1200]
+          ]
+        }
+      ]
+    }
+  },
+  "not_a_truth": {
+    "edge_len_mm_by_band": "storage@1 declares no edge banding and no production formula computes one for family pieces",
+    "tray_panel_area": "the drawer trays are drawn as one solid each; no code lists their walls, so they are left out of panel_area_m2_by_board and cut_list_rows"
+  },
+  "working": {
+    "parts": [
+      "W 900, D 450, H 1200, t 18, pitch 320, 3 drawers; back 6; gap 3; inner 864; carcass depth 444 (y 6..450).",
+      "Fit: 3 x 320 = 960 <= H - 2t = 1164. Drawer top = t + 960 = 978; top board at 1182; 1182 - 978 = 204 >= 18 + 50, so a deck at z 978..996.",
+      "Shelves above the deck: z0 = 996, zone = 1182 - 996 = 186; n = ceil((186 + 18) / 320) - 1 = 1 - 1 = 0. No shelves.",
+      "drawer_k front: z = 18 + (k - 1) x 320 + 3 = 21, 341, 661; height 320 - 3 = 317; x 18 + 3 = 21 .. 21 + (864 - 6) = 879; y D - t = 432 .. 450.",
+      "tray: depth D - t - 6 - 2 x 3 = 420 at y 6 + 3 = 9 .. 429; height 320 - 3 - 20 = 297: z 21..318, 341..638, 661..958; x 21..879.",
+      "bottom z 0..18, top z 1182..1200, sides x 0..18 and 882..900, back y 0..6."
+    ],
+    "envelope_mm": ["x 0..900, y 0..450 (fronts flush with the sides), z 0..1200."],
+    "volume_mm3": [
+      "horizontals (bottom, top, deck) 864 x 444 x 18 = 6,905,088; three = 20,715,264",
+      "sides 18 x 444 x 1200 = 9,590,400; two = 19,180,800",
+      "back 900 x 6 x 1200 = 6,480,000",
+      "fronts 858 x 18 x 317 = 4,895,748; three = 14,687,244",
+      "tray outer 858 x 420 x 297 = 107,026,920; cut inside the part 834 x 396 x 285 = 94,125,240; tray 12,901,680; three = 38,705,040",
+      "total 20,715,264 + 19,180,800 + 6,480,000 + 14,687,244 + 38,705,040 = 99,768,348 mm3"
+    ],
+    "panel_area_m2_by_board": [
+      "18 mm: horizontals 864 x 444 = 383,616 x 3 = 1,150,848; sides 1200 x 444 = 532,800 x 2 = 1,065,600; fronts 858 x 317 = 271,986 x 3 = 815,958; total 3,032,406 mm2 = 3.032406 m2",
+      "6 mm: back 900 x 1200 = 1,080,000 mm2 = 1.08 m2"
+    ],
+    "cut_list_rows": [
+      "18 mm 864 x 444 x 3; 18 mm 1200 x 444 x 2; 6 mm 1200 x 900 x 1; fronts 18 mm 858 x 317 x 3."
+    ],
+    "placed": [
+      "Centre offset (450, 225). r = 270: plan x = (ly - 225) + 2500 = ly + 2275; plan y = -(lx - 450) + 2000 = 2450 - lx.",
+      "Footprint x 2275..2725, y 1550..2450.",
+      "back (ly 0..6): x 2275..2281, y 1550..2450 (the back faces west).",
+      "drawer_1 (lx 21..879, ly 432..450): x 2707..2725, y 1571..2429 (fronts face east).",
+      "side_l (lx 0..18, ly 6..450): x 2281..2725, y 2432..2450."
+    ]
+  }
+}
