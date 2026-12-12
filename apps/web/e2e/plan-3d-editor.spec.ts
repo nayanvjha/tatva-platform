@@ -66,6 +66,8 @@ const pointOf = (page: Page, id: string) =>
 
 test.describe('3D editor selection (AHS-P05.2)', () => {
   test('select in the viewport and the scene list, and see the same in 2D', async ({ page }) => {
+    // AHS-P05.5: the walk once took over 30 s under load (three servers, parallel workers).
+    test.setTimeout(120_000);
     mkdirSync(SHOTS, { recursive: true });
     const w = page.viewportSize()?.width ?? 0;
     const errors: string[] = [];
