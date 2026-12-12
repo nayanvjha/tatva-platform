@@ -3257,6 +3257,16 @@ const SIGNED_IMAGE = readFileSync(new URL('../public/brand/tatva-share.png', imp
 
 createServer((req, res) => {
   if (req.url === '/healthz') return res.writeHead(200).end('ok');
+  // AHS-P05.2: the 3D editor test server (port 3011) reads this API under `/e3d`, where the stored
+  // `editor_3d` switch answers on (so the web's stored-switch path is what turns the editor on);
+  // every other route answers as it does at the root.
+  if (req.url?.startsWith('/e3d/')) {
+    if (req.url.split('?')[0] === '/e3d/api/v1/app/features')
+      return json(res, 200, {
+        flags: { ...EC_FEATURES.flags, editor_3d: { state: 'on', missing: [] } },
+      });
+    req.url = req.url.slice('/e3d'.length);
+  }
   // G-03: a test tells the stub how one share token answers (share-links.spec.ts).
   if (req.method === 'POST' && req.url === '/__e2e/shares') {
     let raw = '';

@@ -83,6 +83,8 @@ export const FurnitureLayer = memo(function FurnitureLayer({
               role="graphics-symbol"
               aria-label={name}
               {...(hit ? { 'data-kind': 'furniture', 'data-id': f.id } : {})}
+              // AHS-P05.2: the selected piece is marked, so 2D and 3D can be checked to agree.
+              data-selected={f.id === selectedId ? 'true' : undefined}
               className={`${styles.furnShape} ${f.id === selectedId ? styles.furnShapeSelected : ''} ${hit ? '' : styles.noHit}`}
               points={pts(poly)}
             >

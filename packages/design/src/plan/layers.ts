@@ -96,6 +96,8 @@ export const SELECTION_LAYER: Record<string, PlanLayerSystemKey | undefined> = {
   annotation: 'annotations',
   dimension: 'dimensions',
   furniture: 'furniture',
+  /** AHS-P05.2: a part is on its piece's layer. */
+  part: 'furniture',
 };
 
 /** The system layer an element id is on (its own `layer_id` aside), or null if unknown. */

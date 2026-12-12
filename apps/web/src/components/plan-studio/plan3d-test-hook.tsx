@@ -24,6 +24,10 @@ export interface Plan3dHook {
     eye: { x: number; y: number; z: number };
   };
   screenPointOfRoom: (roomId: string) => { x: number; y: number } | null;
+  /** AHS-P05.2: the centre of a piece (or of one of its parts) on screen, in page pixels. */
+  screenPointOfObject?: (id: string, partId?: string) => { x: number; y: number } | null;
+  /** AHS-P05.2: how long the last hover raycast took, in milliseconds. */
+  hoverMs?: () => number;
 }
 
 /** BF-102: the views open now, newest last; `window.__plan3d` speaks for the newest one. */
