@@ -53,6 +53,7 @@ import {
   type SelectionItem,
   type SelectionSet,
   singleItem,
+  pieceOf,
   statusLadder,
   validatePlan,
   defaultLevel,
@@ -105,6 +106,9 @@ import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tre
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { ObjectInspector3D, type ShowChecks } from './editor3d/ObjectInspector3D';
+import { ASSIST_COPY } from './editor3d/part-assistant';
+import { PartAssistant3D } from './editor3d/PartAssistant3D';
+import { usePartAssistant } from './editor3d/usePartAssistant';
 import { clearanceOverlay } from './editor3d/clearance-overlay';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -1081,6 +1085,26 @@ export function Editor({
       applyDesignStep({ commands: onLevel(commands), lock_changes: [] }, summary)?.plan ?? null,
     [applyDesignStep, onLevel],
   );
+  // AHS-P05.9: the 3D editor's Tatva AI panel for one selected piece (an account plan only). An
+  // accepted suggestion is the server's new version (recorded on the run) and the same command as
+  // one step of this history, so undo is a normal change saved as the next version.
+  const assistPieceId = pieceOf(singleItem(selection));
+  const assistPiece = assistPieceId ? doc.furniture.find((f) => f.id === assistPieceId) : undefined;
+  const partAssistant = usePartAssistant({
+    doc,
+    pieceId: assistPiece ? assistPiece.id : null,
+    pieceLabel: assistPiece?.item.label || 'Piece',
+    units,
+    account,
+    onApply: (command, summary) =>
+      applyDesignStep({ commands: [command], lock_changes: [] }, summary) !== null,
+  });
+  // While a suggestion is open, the 3D view shows it (the same engine on a copy); nothing is saved.
+  const assistPreview = editor3d && view !== '2d' ? partAssistant.preview : null;
+  const assistPreviewPlan = useMemo(
+    () => (assistPreview ? focusLevel(assistPreview, activeLevel) : null),
+    [assistPreview, activeLevel],
+  );
 
   useEffect(() => {
     if (!toast) return;
@@ -1759,9 +1783,9 @@ export function Editor({
         />
       ) : (
         <View3D
-          plan={plan}
+          plan={assistPreviewPlan ?? plan}
           mode={view}
-          doc={doc}
+          doc={assistPreview ?? doc}
           levelId={activeLevel}
           preset={presetCamera}
           labels={presets3d?.labels}
@@ -1798,20 +1822,22 @@ export function Editor({
           // turns and sizes). Single keys follow the shortcut sheet's switch.
           {...(editor3d
             ? {
-                edit: account.viewOnly
-                  ? null
-                  : {
-                      mode: simple ? ('simple' as const) : ('advanced' as const),
-                      onCommands: run,
-                      keys: singleKeys,
-                      // AHS-P05.5: Undo and Redo on the 3D toolbar (the same history as 2D).
-                      history: {
-                        canUndo: history.past.length > 0,
-                        canRedo: history.future.length > 0,
-                        undo,
-                        redo,
+                // AHS-P05.9: no handles on a Tatva AI preview (it is not the plan yet).
+                edit:
+                  account.viewOnly || assistPreview
+                    ? null
+                    : {
+                        mode: simple ? ('simple' as const) : ('advanced' as const),
+                        onCommands: run,
+                        keys: singleKeys,
+                        // AHS-P05.5: Undo and Redo on the 3D toolbar (the same history as 2D).
+                        history: {
+                          canUndo: history.past.length > 0,
+                          canRedo: history.future.length > 0,
+                          undo,
+                          redo,
+                        },
                       },
-                    },
                 overlay: overlay3d,
               }
             : {})}
@@ -2238,7 +2264,16 @@ export function Editor({
           {toastNode}
         </>
       }
-      hud={hudItems}
+      hud={
+        <>
+          {hudItems}
+          {assistPreview ? (
+            <p className={editor3dStyles.selectionLine} role="status" data-testid="assist3d-hud">
+              {ASSIST_COPY.previewNote}
+            </p>
+          ) : null}
+        </>
+      }
       // AHS-P05.2: the scene hierarchy (Professional only; Simple lists "In this room" instead).
       {...(simple
         ? {}
@@ -2292,6 +2327,32 @@ export function Editor({
           onBack={() => setView('2d')}
           inspector={shellOn ? <Inspector {...inspectorProps} /> : null}
           showChecks={showChecks}
+        />
+      }
+      assistant={
+        <PartAssistant3D
+          assistant={partAssistant}
+          available={partModel}
+          viewOnly={!!account.viewOnly}
+          accountPlanId={account.accountPlanId}
+          piece={
+            partAssistant.state.kind === 'proposal'
+              ? {
+                  id: partAssistant.state.shown.result.proposal.object_id,
+                  label:
+                    doc.furniture.find(
+                      (f) =>
+                        partAssistant.state.kind === 'proposal' &&
+                        f.id === partAssistant.state.shown.result.proposal.object_id,
+                    )?.item.label || 'Piece',
+                }
+              : assistPiece
+                ? { id: assistPiece.id, label: assistPiece.item.label || 'Piece' }
+                : null
+          }
+          pro={!simple && !narrow3d}
+          onStartSave={account.active ? account.startSave : null}
+          onBack={() => setView('2d')}
         />
       }
     />

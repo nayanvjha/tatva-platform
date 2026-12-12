@@ -9,6 +9,7 @@ import {
   COMPILER_VERSION,
   compilePart,
   partChecks,
+  partProposalCommand,
   specHash,
   type PartCommand,
 } from '@tatva/design';
@@ -30,18 +31,10 @@ import { ApiError } from '../../common/errors/api-error';
  * plan, never from the proposal alone: the piece must exist on the current version.
  */
 export function proposalCommand(scene: PlanScene, p: PartSpecProposal): PartCommand {
-  const piece = scene.furniture.find((f) => f.id === p.object_id);
-  if (!piece) throw new ApiError('NOT_FOUND');
-  if (!piece.part_spec)
-    return {
-      type: 'set_part_spec',
-      furniture_id: piece.id,
-      family: p.spec.family,
-      params: p.spec.params,
-      family_version: p.spec.family_version,
-    };
-  if (piece.part_spec.family !== p.spec.family) throw new ApiError('PART_PROPOSAL_EXPIRED');
-  return { type: 'edit_part_params', furniture_id: piece.id, params: p.spec.params };
+  // AHS-P05.9: the rule lives in `@tatva/design` so the web 3D editor's preview uses the same one.
+  const r = partProposalCommand(scene, p);
+  if (r.ok) return r.command;
+  throw new ApiError(r.reason === 'missing' ? 'NOT_FOUND' : 'PART_PROPOSAL_EXPIRED');
 }
 
 /**

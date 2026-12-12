@@ -145,6 +145,11 @@ export default defineConfig({
                     IMAGE_ORIGINS: 'http://127.0.0.1:4100',
                     PLAN_STUDIO: 'on',
                     PLAN_STUDIO_FURNITURE: 'on',
+                    // AHS-P05.9: account plans for the Tatva AI panel (`?plan=`; the spec answers the
+                    // account API in the browser; fixture pages never read sign-in), and the
+                    // `part_model` switch the panel sits behind.
+                    WEB_MEMBER_SIGNIN: 'on',
+                    PART_MODEL: 'on',
                   },
                 },
               ]

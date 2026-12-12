@@ -44,6 +44,7 @@ export function EditorShell3D({
   scene,
   selected,
   inspector,
+  assistant,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -64,6 +65,11 @@ export function EditorShell3D({
   selected?: ReactNode;
   /** AHS-P05.4: the object inspector for the selection (read only for a viewer). */
   inspector?: ReactNode;
+  /**
+   * AHS-P05.9: the Tatva AI panel, in the column (wide), the dock tab (medium) or the sheet
+   * (narrow). Absent: the P05.1 empty state.
+   */
+  assistant?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -125,7 +131,7 @@ export function EditorShell3D({
       {inspector}
     </>
   );
-  const assistantBody = (
+  const assistantBody = assistant ?? (
     <>
       <p className={styles.empty}>{SHELL_COPY.assistantEmpty}</p>
       <button type="button" className={studio.btn} onClick={onBack}>
@@ -295,12 +301,11 @@ export function EditorShell3D({
               className={styles.dockPanel}
               hidden={!dockOpen}
             >
-              <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
               {tab === 'assistant' ? (
-                <button type="button" className={studio.btn} onClick={onBack}>
-                  {SHELL_COPY.assistantAction}
-                </button>
-              ) : null}
+                assistantBody
+              ) : (
+                <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
+              )}
             </div>
           </div>
           {layout.assistant === 'column' ? (
