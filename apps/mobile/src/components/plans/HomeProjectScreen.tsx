@@ -10,7 +10,7 @@ import {
   type HomeProjectStep,
   type ProjectStatus,
 } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { formatDay } from '@/lib/dates';
@@ -246,26 +246,21 @@ export function HomeProjectScreen({ id, name }: { id: string; name?: string }) {
   // P0.3: the mode bar. `mode` is the inline mode shown in place of the overview (null: overview).
   const [mode, setMode] = useState<ProjectModeKey | null>(null);
   const spine = spineOn(useFeatures());
-  const [boardIds, setBoardIds] = useState<string[] | null>(null);
-  useEffect(() => {
-    // Without the project spine a board is not tied to a home project, so Board is not offered.
-    if (!spine) {
-      setBoardIds(null);
-      return;
-    }
-    let live = true;
-    spineApi.assets(id, 'kind=board&limit=24').then(
-      (r) =>
-        live &&
-        setBoardIds(
-          r.data.filter((a) => a.kind === 'board' && a.available && a.ref_id).map((a) => a.ref_id!),
-        ),
-      () => live && setBoardIds(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [id, spine]);
+  // Without the project spine a board is not tied to a home project, so Board is not offered.
+  const boards = useLoad(
+    () =>
+      spine
+        ? spineApi
+            .assets(id, 'kind=board&limit=24')
+            .then((r) =>
+              r.data
+                .filter((a) => a.kind === 'board' && a.available && a.ref_id)
+                .map((a) => a.ref_id!),
+            )
+        : Promise.resolve(null),
+    `hp-boards:${id}:${spine ? 1 : 0}`,
+  );
+  const boardIds = spine && !boards.error ? boards.data : null;
   const owner = people.data?.people.some((p) => p.is_me && p.role === 'owner') ?? false;
   // W0.03: the project's professional adds and ticks steps too.
   const canStep =

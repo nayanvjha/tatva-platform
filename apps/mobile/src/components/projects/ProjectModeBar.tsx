@@ -38,7 +38,7 @@ export function ProjectModeBar({
 
   const open = (r: ResolvedMode) => {
     if (r.target.kind === 'route') {
-      router.push(r.target.href as never);
+      router.push(r.target.href);
       return;
     }
     onInline(active === r.mode.key ? null : r.mode.key);
