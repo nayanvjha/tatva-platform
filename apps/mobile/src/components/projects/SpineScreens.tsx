@@ -27,6 +27,7 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { useNewProject } from './NewProjectSheet';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -93,6 +94,7 @@ function KindChips({
 export function SpineProjectsScreen() {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
+  const newProject = useNewProject();
   useEffect(() => {
     let live = true;
     spineApi.projects().then(
@@ -109,7 +111,17 @@ export function SpineProjectsScreen() {
       () => setTick((n) => n + 1),
     );
   return (
-    <PushedScreen title={SPINE_COPY.projects}>
+    <PushedScreen
+      title={SPINE_COPY.projects}
+      actions={[
+        {
+          icon: 'add',
+          label: SPINE_COPY.newProjectEntry,
+          onPress: newProject.open,
+        },
+      ]}
+    >
+      {newProject.sheet}
       {state.kind === 'loading' ? <Skeleton lines={4} /> : null}
       {state.kind === 'failed' || state.kind === 'gone' ? (
         <ErrorState

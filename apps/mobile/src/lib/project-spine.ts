@@ -1,4 +1,5 @@
 import {
+  HomeProjectDetail,
   ProjectAsset,
   ProjectAssetList,
   ProjectMember,
@@ -27,6 +28,19 @@ export function spineOn(f: Features): boolean {
 
 export const spineApi = {
   projects: () => api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' }),
+  /**
+   * HP-01 "New project": the same `POST /home-projects` the web plan studio already uses
+   * (DS-009, BF-081). Name only; the beginner requirements/brief/design fields stay unset until
+   * the member goes through the plan conversation. That route takes no idempotency key (unlike
+   * the asset routes); the sheet guards a double tap by disabling Create while one is in flight.
+   */
+  create: (name: string) =>
+    api.request('/home-projects', {
+      method: 'POST',
+      body: { name },
+      schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
   answer: (inviteId: string, accept: boolean) =>
     api.request(`/me/project-invites/${enc(inviteId)}/${accept ? 'accept' : 'decline'}`, {
       method: 'POST',
@@ -117,6 +131,14 @@ export const SPINE_COPY = {
   noProjectToSave: 'You have no project to save into yet.',
   numberEnding: (last4: string) => `Number ending ${last4}`,
   invitedNotJoined: 'Invited, not joined yet',
+  /** 020: the "New project" sheet. */
+  newProject: 'New project',
+  newProjectEntry: 'New project',
+  projectName: 'Project name',
+  projectNameEmpty: 'Give the project a name.',
+  create: 'Create',
+  creating: 'Creating',
+  createFailed: 'That did not work. Try again.',
 };
 
 export const KIND_LABEL: Record<ProjectAssetKind, string> = {
