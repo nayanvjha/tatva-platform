@@ -38,14 +38,23 @@ const MAX_OPS = 20_000;
 const MAX_MATERIALS = 64;
 const MAX_COORD_MM = 100_000;
 const MAX_CONTACTS = 2_000;
+/** AHS-P09.4 caps on the profile ops (the compiler's own caps are the same or lower). */
+const MAX_PROFILE_POINTS = 64;
+const MAX_SWEEP_POINTS = 64;
+const MAX_LOFT_SECTIONS = 4;
+const REVOLVE_SEGS = [16, 32, 64] as const;
 
 type V3 = [number, number, number];
+type V2 = [number, number];
 type Op =
   | { op: 'box' | 'cut_box'; min: V3; max: V3 }
   | { op: 'rounded_box'; min: V3; max: V3; r: number; arc_segs: number }
   | { op: 'cylinder' | 'cut_cylinder'; axis: 'x' | 'y' | 'z'; min: V3; max: V3; segs: number }
   | { op: 'tube'; path: V3[]; r: number; segs: number }
-  | { op: 'bevel_visual'; edges: 'top_rim' | 'vertical' | 'all'; r: number };
+  | { op: 'bevel_visual'; edges: 'top_rim' | 'vertical' | 'all'; r: number }
+  | { op: 'revolve'; min: V3; max: V3; profile: V2[]; segs: number }
+  | { op: 'loft'; sections: { z: number; pts: V2[] }[] }
+  | { op: 'sweep'; profile: V2[]; path: V3[]; frames: { u: V3; v: V3 }[] };
 interface Part {
   name: string;
   id: string;
@@ -88,6 +97,52 @@ function box(o: Record<string, unknown>, path: string): { min: V3; max: V3 } {
   for (let a = 0; a < 3; a++) if (min[a]! >= max[a]!) fail(path, 'min must be under max');
   return { min, max };
 }
+function v2(v: unknown, path: string): V2 {
+  if (!Array.isArray(v) || v.length !== 2) fail(path, 'two integers');
+  return [
+    int(v[0], `${path}[0]`, -MAX_COORD_MM, MAX_COORD_MM),
+    int(v[1], `${path}[1]`, -MAX_COORD_MM, MAX_COORD_MM),
+  ];
+}
+/** Twice the signed area of a closed polygon. */
+function area2(pts: readonly V2[]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]!;
+    const q = pts[(i + 1) % pts.length]!;
+    a += p[0] * q[1] - q[0] * p[1];
+  }
+  return a;
+}
+/** A closed polygon of 3 to `MAX_PROFILE_POINTS` points with a non-zero area. */
+function polygon(v: unknown, path: string): V2[] {
+  if (!Array.isArray(v) || v.length < 3 || v.length > MAX_PROFILE_POINTS)
+    fail(path, `from 3 to ${MAX_PROFILE_POINTS} points`);
+  const pts = v.map((p, i) => v2(p, `${path}[${i}]`));
+  if (area2(pts) === 0) fail(path, 'a polygon with an area');
+  return pts;
+}
+/** A unit vector along x, y or z (whole numbers). */
+function axisVec(v: unknown, path: string): V3 {
+  const a = v3(v, path);
+  if (a.filter((x) => x !== 0).length !== 1 || a.some((x) => Math.abs(x) > 1))
+    fail(path, 'a unit vector along x, y or z');
+  return a;
+}
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function convex(pts: readonly V2[]): boolean {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
+    const c = pts[(i + 2) % pts.length]!;
+    const x = Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));
+    if (x === 0) continue;
+    if (s === 0) s = x;
+    else if (x !== s) return false;
+  }
+  return true;
+}
 function oneOf<T extends string>(v: unknown, set: readonly T[], path: string): T {
   if (typeof v !== 'string' || !set.includes(v as T)) fail(path, `one of ${set.join(',')}`);
   return v as T;
@@ -104,7 +159,18 @@ function parseOp(raw: unknown, path: string): Op {
   if (!isObj(raw)) fail(path, 'an object');
   const kind = oneOf(
     raw.op,
-    ['box', 'cut_box', 'rounded_box', 'cylinder', 'cut_cylinder', 'tube', 'bevel_visual'] as const,
+    [
+      'box',
+      'cut_box',
+      'rounded_box',
+      'cylinder',
+      'cut_cylinder',
+      'tube',
+      'bevel_visual',
+      'revolve',
+      'loft',
+      'sweep',
+    ] as const,
     `${path}.op`,
   );
   switch (kind) {
@@ -141,6 +207,101 @@ function parseOp(raw: unknown, path: string): Op {
         r: int(raw.r, `${path}.r`, 1, MAX_COORD_MM),
         segs: int(raw.segs, `${path}.segs`, 3, 256),
       };
+    }
+    case 'revolve': {
+      keysExactly(raw, ['op', 'min', 'max', 'profile', 'segs'], path);
+      const b = box(raw, path);
+      const profile = polygon(raw.profile, `${path}.profile`);
+      if (profile.some((p) => p[0] < 0)) fail(`${path}.profile`, 'radii of 0 or more');
+      const r = Math.max(...profile.map((p) => p[0]));
+      const zs = profile.map((p) => p[1]);
+      if (
+        b.max[0] - b.min[0] !== 2 * r ||
+        b.max[1] - b.min[1] !== 2 * r ||
+        Math.min(...zs) !== 0 ||
+        b.max[2] - b.min[2] !== Math.max(...zs)
+      )
+        fail(path, 'the box must be the turning of the profile');
+      const segs = int(raw.segs, `${path}.segs`, 16, 64);
+      if (!REVOLVE_SEGS.includes(segs as 16)) fail(`${path}.segs`, 'one of 16, 32, 64');
+      return { op: kind, ...b, profile, segs };
+    }
+    case 'loft': {
+      keysExactly(raw, ['op', 'sections'], path);
+      const list = raw.sections;
+      if (!Array.isArray(list) || list.length < 2 || list.length > MAX_LOFT_SECTIONS)
+        fail(`${path}.sections`, `from 2 to ${MAX_LOFT_SECTIONS} sections`);
+      const sections = list.map((sec, i) => {
+        const sp = `${path}.sections[${i}]`;
+        if (!isObj(sec)) fail(sp, 'an object');
+        keysExactly(sec, ['z', 'pts'], sp);
+        const pts = polygon(sec.pts, `${sp}.pts`);
+        if (!convex(pts)) fail(`${sp}.pts`, 'a convex section');
+        return { z: int(sec.z, `${sp}.z`, -MAX_COORD_MM, MAX_COORD_MM), pts };
+      });
+      if (sections.some((sec, i) => i > 0 && sec.z <= sections[i - 1]!.z))
+        fail(`${path}.sections`, 'heights must rise');
+      return { op: kind, sections };
+    }
+    case 'sweep': {
+      keysExactly(raw, ['op', 'profile', 'path', 'frames'], path);
+      const profile = polygon(raw.profile, `${path}.profile`);
+      if (!Array.isArray(raw.path) || raw.path.length < 2 || raw.path.length > MAX_SWEEP_POINTS)
+        fail(`${path}.path`, `from 2 to ${MAX_SWEEP_POINTS} points`);
+      const pts = raw.path.map((p, i) => v3(p, `${path}.path[${i}]`));
+      if (!Array.isArray(raw.frames) || raw.frames.length !== pts.length - 1)
+        fail(`${path}.frames`, 'one frame per leg');
+      const reach = Math.max(...profile.flatMap((p) => [Math.abs(p[0]), Math.abs(p[1])]));
+      const frames = raw.frames.map((f, i) => {
+        const fp = `${path}.frames[${i}]`;
+        if (!isObj(f)) fail(fp, 'an object');
+        keysExactly(f, ['u', 'v'], fp);
+        const u = axisVec(f.u, `${fp}.u`);
+        const v = axisVec(f.v, `${fp}.v`);
+        const d = [0, 1, 2].map((k) => Math.sign(pts[i + 1]![k]! - pts[i]![k]!)) as V3;
+        const len = [0, 1, 2].reduce((t, k) => t + Math.abs(pts[i + 1]![k]! - pts[i]![k]!), 0);
+        if (d.filter((x) => x !== 0).length !== 1) fail(`${path}.path`, 'legs along x, y or z');
+        if (len <= 2 * reach) fail(`${path}.path`, 'legs longer than twice the profile reach');
+        if (dot(u, v) !== 0 || dot(u, d) !== 0 || dot(v, d) !== 0)
+          fail(fp, 'u, v and the leg must be square to each other');
+        if (i > 0) {
+          const prev = [0, 1, 2].map((k) => Math.sign(pts[i]![k]! - pts[i - 1]![k]!)) as V3;
+          if (dot(prev, d) === -1) fail(`${path}.path`, 'a leg turns back');
+        }
+        return { u, v };
+      });
+      // Legs that do not meet at a corner may not overlap (the compiler's own rule, PS-17).
+      const [u0, u1] = [
+        Math.min(...profile.map((q) => q[0])),
+        Math.max(...profile.map((q) => q[0])),
+      ];
+      const [w0, w1] = [
+        Math.min(...profile.map((q) => q[1])),
+        Math.max(...profile.map((q) => q[1])),
+      ];
+      const boxes = frames.map(({ u, v }, i) => {
+        const lo = [0, 1, 2].map((k) => Math.min(pts[i]![k]!, pts[i + 1]![k]!));
+        const hi = [0, 1, 2].map((k) => Math.max(pts[i]![k]!, pts[i + 1]![k]!));
+        for (const [axis, a, b] of [
+          [u, u0, u1],
+          [v, w0, w1],
+        ] as const) {
+          const k = axis.findIndex((x) => x !== 0);
+          const base = pts[i]![k]!;
+          lo[k] = Math.min(base + axis[k]! * a, base + axis[k]! * b);
+          hi[k] = Math.max(base + axis[k]! * a, base + axis[k]! * b);
+        }
+        return [lo, hi] as const;
+      });
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 2; j < boxes.length; j++)
+          if (
+            [0, 1, 2].every(
+              (k) => boxes[i]![0][k]! < boxes[j]![1][k]! && boxes[j]![0][k]! < boxes[i]![1][k]!,
+            )
+          )
+            fail(`${path}.path`, 'a leg runs through another');
+      return { op: kind, profile, path: pts, frames };
     }
     case 'bevel_visual':
       keysExactly(raw, ['op', 'edges', 'r'], path);
@@ -294,9 +455,72 @@ function solidOf(w: Wasm, op: Op): ManifoldT | null {
       for (let i = 0; i + 1 < caps.length; i++) legs.push(Manifold.hull([caps[i]!, caps[i + 1]!]));
       return Manifold.union(legs);
     }
+    case 'revolve': {
+      // Manifold's own revolve (about its y axis, then set as z), centred in the op's box. The
+      // segment counts are multiples of 4, so the widest point lands exactly on x and y.
+      const prof = area2(op.profile) < 0 ? [...op.profile].reverse() : op.profile;
+      const cx = (op.min[0] + op.max[0]) / 2;
+      const cy = (op.min[1] + op.max[1]) / 2;
+      return new CrossSection([prof]).revolve(op.segs).translate([cx, cy, op.min[2]]);
+    }
+    case 'loft': {
+      // The hull of each pair of neighbouring convex sections, joined: a loft for convex sections.
+      const at = (s: { z: number; pts: V2[] }): V3[] => s.pts.map((p) => [p[0], p[1], s.z]);
+      const legs: ManifoldT[] = [];
+      for (let i = 0; i + 1 < op.sections.length; i++)
+        legs.push(Manifold.hull([...at(op.sections[i]!), ...at(op.sections[i + 1]!)]));
+      return legs.length === 1 ? legs[0]! : Manifold.union(legs);
+    }
+    case 'sweep':
+      return sweepOf(w, op);
     case 'bevel_visual':
       return null;
   }
+}
+
+/**
+ * AHS-P09.4: an edge profile along straight legs. Each leg is the profile extruded along the leg
+ * (Manifold `extrude`), placed by the program's own u and v axes (the program is in frame S, where
+ * u, v and the leg may be left-handed; Manifold's transform keeps the solid outward). At a joint
+ * both legs run on past the corner by more than the profile's reach and are cut on the mitre
+ * plane (`trimByPlane`, normal the sum of the two leg directions), then the legs are joined.
+ */
+function sweepOf(w: Wasm, op: Extract<Op, { op: 'sweep' }>): ManifoldT {
+  const { Manifold, CrossSection } = w;
+  const prof = area2(op.profile) < 0 ? [...op.profile].reverse() : op.profile;
+  const section = new CrossSection([prof]);
+  const reach = Math.max(...op.profile.flatMap((p) => [Math.abs(p[0]), Math.abs(p[1])]));
+  const run = reach + 1;
+  const n = op.frames.length;
+  const dirOf = (i: number) =>
+    [0, 1, 2].map((k) => Math.sign(op.path[i + 1]![k]! - op.path[i]![k]!)) as V3;
+  const legs: ManifoldT[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = op.path[i]!;
+    const b = op.path[i + 1]!;
+    const d = dirOf(i);
+    const len = [0, 1, 2].reduce((t, k) => t + Math.abs(b[k]! - a[k]!), 0);
+    const before = i > 0 ? run : 0;
+    const after = i < n - 1 ? run : 0;
+    const { u, v } = op.frames[i]!;
+    // Columns u, v, d and the start point (column-major 4 x 4).
+    let leg = section
+      .extrude(len + before + after)
+      .translate([0, 0, -before])
+      .transform([...u, 0, ...v, 0, ...d, 0, ...a, 1]);
+    if (i > 0) {
+      const m = [0, 1, 2].map((k) => dirOf(i - 1)[k]! + d[k]!) as V3;
+      const off = dot(m, a) / Math.hypot(...m);
+      leg = leg.trimByPlane(m, off);
+    }
+    if (i < n - 1) {
+      const m = [0, 1, 2].map((k) => -(d[k]! + dirOf(i + 1)[k]!)) as V3;
+      const off = dot(m, b) / Math.hypot(...m);
+      leg = leg.trimByPlane(m, off);
+    }
+    legs.push(leg);
+  }
+  return legs.length === 1 ? legs[0]! : Manifold.union(legs);
 }
 
 const CUTS = new Set(['cut_box', 'cut_cylinder']);

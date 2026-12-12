@@ -7,6 +7,15 @@ import {
   RoomShapeV2,
   WallSide,
 } from './design';
+import {
+  PART_LOFT_MAX_SECTIONS,
+  PART_PROFILE_IDS,
+  PART_SWEEP_MAX_POINTS,
+  partProfile,
+  profileExtent,
+  sweepLegBox,
+  sweepLegs,
+} from './part-profiles';
 import { RoomType } from './portfolio';
 import { z } from './zod';
 
@@ -990,6 +999,8 @@ const axis = z.enum(['x', 'y', 'z']);
  * origin: `box` spans 0..size; `cyl` spans 0..2r across its axis and 0..h along it; `tube` is a
  * swept circle of radius `r` along `path`. `array` repeats everything before it `n` times by
  * `step`. `cut_*` remove material and never count towards a box; `bevel` rounds edges in place.
+ * The profile ops (AHS-P09.4) are boxed by `partOpBoxMm`: `sweep` at its path, `loft` about its
+ * profiles' own 0, 0, `revolve` from the origin like `cyl`.
  */
 export const PartOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('box'), size: psSize }, psStrict).strict(),
@@ -1016,6 +1027,44 @@ export const PartOp = z.discriminatedUnion('op', [
         op: z.literal('bevel'),
         edges: z.enum(['top_rim', 'vertical', 'all']),
         r: psMm.min(1).max(50),
+      },
+      psStrict,
+    )
+    .strict(),
+  /**
+   * AHS-P09.4 profile ops (optional on `part-spec-1`, so every older spec parses unchanged). The
+   * profile is a `profiles@1` id, never coordinates. `sweep` runs an `edge` profile along a path of
+   * straight legs (`sweepLegs`, rule PS-17); `loft` joins 2 to 4 convex `section` profiles at
+   * heights from 0 up; `revolve` turns a `turning` half-section about the part's z axis. The
+   * compiler builds them only where the executor declares the op (PS-16).
+   */
+  z
+    .object(
+      {
+        op: z.literal('sweep'),
+        profile_id: z.enum(PART_PROFILE_IDS),
+        path: z.array(psXyz).min(2).max(PART_SWEEP_MAX_POINTS),
+      },
+      psStrict,
+    )
+    .strict(),
+  z
+    .object(
+      {
+        op: z.literal('loft'),
+        profile_ids: z.array(z.enum(PART_PROFILE_IDS)).min(2).max(PART_LOFT_MAX_SECTIONS),
+        stations_mm: z.array(psMm.min(0).max(PART_SPEC_MAX_MM)).min(2).max(PART_LOFT_MAX_SECTIONS),
+      },
+      psStrict,
+    )
+    .strict(),
+  z
+    .object(
+      {
+        op: z.literal('revolve'),
+        profile_id: z.enum(PART_PROFILE_IDS),
+        axis: z.literal('z'),
+        segments: z.union([z.literal(16), z.literal(32), z.literal(64)]),
       },
       psStrict,
     )
@@ -1110,7 +1159,8 @@ function unionBox(a: Box3 | null, b: Box3): Box3 {
   };
 }
 
-function opBox(op: PartOp): Box3 | null {
+/** A solid op's own box in the part's frame (before arrays and `frame`), or null for a cut, a bevel or an array. */
+export function partOpBoxMm(op: PartOp): Box3 | null {
   switch (op.op) {
     case 'box':
       return { min: [0, 0, 0], max: [...op.size] };
@@ -1125,6 +1175,71 @@ function opBox(op: PartOp): Box3 | null {
       const max = [0, 1, 2].map((i) => Math.max(...op.path.map((p) => p[i]!)) + op.r);
       return { min: min as Box3['min'], max: max as Box3['max'] };
     }
+    case 'sweep': {
+      const prof = partProfile(op.profile_id);
+      const legs = prof ? sweepLegs(op.path, prof).legs : null;
+      if (!prof || !legs) return null;
+      let b: Box3 | null = null;
+      for (const leg of legs) b = unionBox(b, sweepLegBox(leg, prof));
+      return b;
+    }
+    case 'loft': {
+      const profs = op.profile_ids.map((id) => partProfile(id));
+      if (profs.some((p) => !p)) return null;
+      const ext = profs.map((p) => profileExtent(p!));
+      return {
+        min: [
+          Math.min(...ext.map((e) => e[0])),
+          Math.min(...ext.map((e) => e[1])),
+          op.stations_mm[0]!,
+        ],
+        max: [
+          Math.max(...ext.map((e) => e[2])),
+          Math.max(...ext.map((e) => e[3])),
+          op.stations_mm.at(-1)!,
+        ],
+      };
+    }
+    case 'revolve': {
+      const prof = partProfile(op.profile_id);
+      if (!prof) return null;
+      const [, v0, r, v1] = profileExtent(prof);
+      return { min: [0, 0, v0], max: [2 * r, 2 * r, v1] };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * AHS-P09.4 (PS-17): why a profile op cannot be built, or null. The profile must be of the op's
+ * kind, a sweep path must pass `sweepLegs`, and loft stations must start at 0, rise strictly and
+ * match the profiles one to one. Checked in the `PartSpec` refinement, so a refused op never
+ * reaches the compiler.
+ */
+export function profileOpIssue(op: PartOp): string | null {
+  const kindOf = (id: string) => partProfile(id)?.kind;
+  switch (op.op) {
+    case 'sweep': {
+      if (kindOf(op.profile_id) !== 'edge')
+        return `PS-17 sweep needs an edge profile, not ${op.profile_id}`;
+      const r = sweepLegs(op.path, partProfile(op.profile_id)!);
+      return r.reason === null ? null : `PS-17 sweep path: ${r.reason}`;
+    }
+    case 'loft': {
+      const bad = op.profile_ids.find((id) => kindOf(id) !== 'section');
+      if (bad) return `PS-17 loft needs section profiles, not ${bad}`;
+      if (op.stations_mm.length !== op.profile_ids.length)
+        return 'PS-17 loft needs one station per profile';
+      if (op.stations_mm[0] !== 0) return 'PS-17 loft stations start at 0';
+      if (op.stations_mm.some((s, i) => i > 0 && s <= op.stations_mm[i - 1]!))
+        return 'PS-17 loft stations must rise';
+      return null;
+    }
+    case 'revolve':
+      return kindOf(op.profile_id) === 'turning'
+        ? null
+        : `PS-17 revolve needs a turning profile, not ${op.profile_id}`;
     default:
       return null;
   }
@@ -1147,7 +1262,7 @@ export function partBoxMm(part: PartSpecPart): Box3 | null {
       box = unionBox(box, last);
       continue;
     }
-    const b = opBox(op);
+    const b = partOpBoxMm(op);
     if (b) box = unionBox(box, b);
   }
   if (!box) return null;
@@ -1220,6 +1335,12 @@ export const PartSpec = z
         ]);
       if (!depth.has(p.id)) depth.set(p.id, d + 1);
     });
+    spec.parts.forEach((p, i) =>
+      p.ops.forEach((op, j) => {
+        const why = profileOpIssue(op);
+        if (why) issue(why, ['parts', i, 'ops', j]);
+      }),
+    );
     const [ew, ed, eh] = spec.envelope;
     spec.parts.forEach((p, i) => {
       const b = partBoxMm(p);

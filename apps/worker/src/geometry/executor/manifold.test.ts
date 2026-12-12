@@ -11,7 +11,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DEFAULT_EXECUTOR_LIMITS,
+  PART_PROFILES,
+  PartSpec,
+  partSpecUnionMm,
   PlanScene,
+  type PartOp,
+  type PartSpecPart,
   type CabinetModuleKind,
   type ExecutorLimits,
   type GeometryJobInput,
@@ -20,14 +25,17 @@ import {
 import {
   applyPlanCommands,
   BENCHMARK_HOME,
+  analyticVolume,
   checkSolid,
   compilePart,
+  inspectionFindings,
   createTsBoxExecutor,
   MANIFOLD_EXECUTOR_VERSION,
   MANIFOLD_PACKAGE_VERSION,
   MODULE_LIBRARY,
   moduleParts,
   planToGlb,
+  PROFILE_SAMPLER,
   specHash,
   worldMeshNodes,
 } from '@tatva/design';
@@ -538,5 +546,146 @@ describe('malformed programs are refused', () => {
     expect(r.ok).toBe(false);
     expect(r.error_code).toBe('GEOMETRY_FAILED');
     expect(r.error_message).toMatch(/STEP is not offered/);
+  });
+});
+
+/** Every vertex of every mesh in a runner GLB, back in frame L millimetres. */
+function verticesL(glb: Uint8Array): [number, number, number][] {
+  const dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen))) as {
+    meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+    accessors: { bufferView: number }[];
+    bufferViews: { byteOffset: number; byteLength: number }[];
+  };
+  const bin = 20 + jsonLen + 8;
+  const out: [number, number, number][] = [];
+  for (const m of json.meshes)
+    for (const p of m.primitives) {
+      const v = json.bufferViews[json.accessors[p.attributes.POSITION]!.bufferView]!;
+      const pos = new Float32Array(
+        glb.buffer.slice(
+          glb.byteOffset + bin + v.byteOffset,
+          glb.byteOffset + bin + v.byteOffset + v.byteLength,
+        ),
+      );
+      // glTF (x, z, y) / 1000 from frame L.
+      for (let i = 0; i < pos.length; i += 3)
+        out.push([pos[i]! * 1000, pos[i + 2]! * 1000, pos[i + 1]! * 1000]);
+    }
+  return out;
+}
+
+const onePart = (ops: PartOp[], rot: 0 | 90 = 0): PartSpec => {
+  const part: PartSpecPart = {
+    id: 'p',
+    role: 'other',
+    frame: { at: [0, 0, 0], rot_z_deg: rot },
+    ops,
+    finish_id: null,
+    board_mm: null,
+    grain: 'none',
+  };
+  const u = partSpecUnionMm([part])!;
+  return PartSpec.parse({
+    schema: 'part-spec-1',
+    family: 'shelf_unit',
+    family_version: 'shelf_unit@1',
+    params: {},
+    parts: [part],
+    envelope: u.max,
+  });
+};
+
+async function build(spec: PartSpec) {
+  const c = compilePart({ kind: 'spec', spec }, 'manifold');
+  expect(c.job, JSON.stringify(c.findings)).not.toBeNull();
+  const r = await executor.evaluate({ ...c.job!, limits: { ...c.job!.limits, wall_ms: 15_000 } });
+  expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+  return r;
+}
+
+describe('AHS-P09.4 profile ops on the real engine', () => {
+  it('builds the sampler; G-02, G-03, G-05 and G-09 hold on every part', async () => {
+    const r = await build(PROFILE_SAMPLER);
+    const layer2 = inspectionFindings('sampler', PROFILE_SAMPLER, r.inspection!).filter((f) =>
+      ['G-02', 'G-03', 'G-05', 'G-09'].includes(f.rule_id),
+    );
+    expect(layer2).toEqual([]);
+    // G-05 really ran on the sweeps and turnings: their analytic volume is the n-gon or mitred
+    // value, within the 1e-9 the planar parts use. Lofts (hulls) are not volume-checked.
+    let checked = 0;
+    for (const part of PROFILE_SAMPLER.parts) {
+      const want = analyticVolume(part);
+      const got = r.inspection!.parts.find((p) => p.part_id === part.id)!;
+      expect(got.watertight).toBe(true);
+      if (want === null) continue;
+      checked++;
+      expect(Math.abs(got.volume_mm3 - want) / want, part.id).toBeLessThan(1e-9);
+    }
+    expect(checked).toBe(9);
+    expect(left()).toEqual([]);
+  });
+
+  it('chirality: an asymmetric cove keeps its hand through frame S, straight and turned', async () => {
+    const cove = PART_PROFILES.find((p) => p.id === 'cove_24')!.points;
+    const rail: PartOp = {
+      op: 'sweep',
+      profile_id: 'cove_24',
+      path: [
+        [0, 0, 0],
+        [500, 0, 0],
+      ],
+    };
+    const key = (a: number, b: number) => `${Math.round(a)},${Math.round(b)}`;
+    // Along +x: u is +y (left of travel), v is +z. The end face at x = 0 is the profile itself.
+    const straight = verticesL((await build(onePart([rail]))).outputs.glb!);
+    const end = new Set(straight.filter((v) => Math.abs(v[0]) < 1e-3).map((v) => key(v[1], v[2])));
+    expect(end).toEqual(new Set(cove.map(([u, v]) => key(u, v))));
+    // A mirror would put the concave arc on the other side: (u, v) to (24 - u, v).
+    expect(end).not.toEqual(new Set(cove.map(([u, v]) => key(24 - u, v))));
+    // Turned a quarter: the leg runs along +y, u is -x, so the face at y = 0 is (24 - u, v).
+    const turned = verticesL((await build(onePart([rail], 90))).outputs.glb!);
+    const face = new Set(turned.filter((v) => Math.abs(v[1]) < 1e-3).map((v) => key(v[0], v[2])));
+    expect(face).toEqual(new Set(cove.map(([u, v]) => key(24 - u, v))));
+  });
+
+  it('a revolve lands its widest point on x and y, so its box is exact (G-03)', async () => {
+    for (const segments of [16, 32, 64] as const) {
+      const spec = onePart([{ op: 'revolve', profile_id: 'leg_turned_700', axis: 'z', segments }]);
+      const r = await build(spec);
+      const [lo, hi] = r.inspection!.parts[0]!.bbox_mm;
+      expect([...lo, ...hi].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0, 0, 0, 50, 50, 700]);
+    }
+  });
+
+  it('timing: a 2,000 mm sweep on 32 legs and a 64-segment leg inside the default limits', async () => {
+    // Bead 12 on a stair of 32 legs, 16 of 62 mm along x and 16 of 63 mm along y: 2,000 mm.
+    const path: [number, number, number][] = [[0, 0, 0]];
+    for (let i = 0; i < 32; i++) {
+      const [x, y] = path.at(-1)!;
+      path.push(i % 2 === 0 ? [x + 62, y, 0] : [x, y + 63, 0]);
+    }
+    const spec = onePart([{ op: 'sweep', profile_id: 'bead_12', path }]);
+    const c = compilePart({ kind: 'spec', spec }, 'manifold');
+    const r = await executor.evaluate(c.job!);
+    expect(r.ok, `${r.error_code} ${r.error_message}`).toBe(true);
+    expect(r.inspection!.parts[0]!.faces).toBeLessThan(20_000);
+    expect(r.metrics.wall_ms).toBeLessThan(DEFAULT_EXECUTOR_LIMITS.wall_ms);
+    const leg = await executor.evaluate(
+      compilePart(
+        {
+          kind: 'spec',
+          spec: onePart([{ op: 'revolve', profile_id: 'leg_turned_700', axis: 'z', segments: 64 }]),
+        },
+        'manifold',
+      ).job!,
+    );
+    expect(leg.ok).toBe(true);
+    // eslint-disable-next-line no-console -- the measured value is recorded from the CI log
+    console.info(
+      `AHS-P09.4 timing: 2,000 mm sweep on 32 legs ${r.metrics.wall_ms} ms (${r.inspection!.parts[0]!.faces} faces); ` +
+        `64-segment turned leg ${leg.metrics.wall_ms} ms (${leg.inspection!.parts[0]!.faces} faces)`,
+    );
   });
 });

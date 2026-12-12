@@ -125,6 +125,13 @@ export interface FamilyGenerator<P extends PartSpecParams = PartSpecParams> {
    * family that declares none (or is not registered) never raises AS-04.
    */
   requires?: readonly RoleRequirement[];
+  /**
+   * AHS-P09.4 (PS-16): what the compiler does with a profile op (`sweep`, `loft`, `revolve`) the
+   * executor lacks. `bbox`: the family's profiles are decoration, so the op is drawn as its box
+   * and the part is labelled "profile not shown" (a warning). Absent: refused (an error), because
+   * the profile is the part's shape (a turned leg).
+   */
+  profileFallback?: 'bbox';
 }
 
 /** AHS-P04.6: at least `min` parts of `role` (AS-04). */

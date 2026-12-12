@@ -781,6 +781,8 @@ export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.fre
   'PS-13': 'The parts list names a part that holds another in the wrong order.',
   'PS-14': '{a} sticks out of the part that holds it.',
   'PS-15': 'Two parts of this piece are in the same place.',
+  'PS-16': '{a} has a moulding or turned shape the 3D engine cannot draw yet.',
+  'PS-17': '{a} has a moulding or turned shape that does not fit how it is laid out.',
   'G-12': 'Some parts of this piece would run into each other at these sizes.',
   'CAB-03': 'A cabinet in this run does not fit its place.',
   'CAB-06': 'A cabinet in this run does not fit its place.',
@@ -790,6 +792,7 @@ export const PART_SPEC_RULE_WORDS: Readonly<Record<string, string>> = Object.fre
 export const PART_SPEC_WARNING_WORDS: Readonly<Record<string, string>> = Object.freeze({
   'PS-03': 'A size of this piece is past a figure Tatva asks a professional to review.',
   'PS-14': '{a} sticks out of the part that holds it.',
+  'PS-16': '{a} is drawn as a plain block: its moulding or turned shape is not shown.',
 });
 
 const PART_SPEC_FALLBACK = 'Something in the parts list of this piece needs a look.';

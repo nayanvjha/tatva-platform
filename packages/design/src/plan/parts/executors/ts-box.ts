@@ -128,7 +128,15 @@ export function createTsBoxExecutor(): GeometryExecutor {
   return {
     id: 'ts-box',
     version: TS_BOX_VERSION,
-    capabilities: { step: false, png: false, booleans: false, bevel: false },
+    capabilities: {
+      step: false,
+      png: false,
+      booleans: false,
+      bevel: false,
+      sweep: false,
+      loft: false,
+      revolve: false,
+    },
     evaluate(job: GeometryJobInput, signal?: AbortSignal): Promise<GeometryResult> {
       return Promise.resolve(evaluateBoxes(job, signal));
     },

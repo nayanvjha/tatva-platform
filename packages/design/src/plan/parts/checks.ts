@@ -18,6 +18,7 @@ import { type AssemblySkip, assemblyFindings, frontSwingFindings } from './assem
 import { assemblyMeetings, partPairKey } from './contacts';
 import type { PartSpecError } from './errors';
 import { containmentFindings } from './hierarchy';
+import { profileVolumeMm3 } from './profiles';
 
 /**
  * AHS-P02.8: the part checks (doc 20 layers 1 to 3) as one pure function, `partChecks`. Layer 1 is
@@ -166,10 +167,13 @@ const vol = (s: readonly number[]) => s[0]! * s[1]! * s[2]!;
 /**
  * G-05: the analytic volume of a planar part, a box with cut boxes that do not overlap each other
  * (mm³), or null when the part has another op (a cylinder, a tube, a bevel, an array), whose
- * volume is not planar. Quarter turns do not change a volume.
+ * volume is not planar. Quarter turns do not change a volume. AHS-P09.4: a part that is one
+ * `sweep` or one `revolve` has the exact volume of the faceted solid (`profileVolumeMm3`).
  */
 export function analyticVolume(part: PartSpecPart): number | null {
   const [first, ...rest] = part.ops;
+  // AHS-P09.4: one sweep or one revolve, from the profile and the path (`profiles.ts`).
+  if (first?.op === 'sweep' || first?.op === 'revolve') return profileVolumeMm3(part);
   if (first?.op !== 'box') return null;
   if (rest.some((o) => o.op !== 'cut_box')) return null;
   const size = first.size;

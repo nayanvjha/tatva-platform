@@ -72543,6 +72543,177 @@
                                     "op": {
                                       "type": "string",
                                       "enum": [
+                                        "sweep"
+                                      ]
+                                    },
+                                    "profile_id": {
+                                      "type": "string",
+                                      "enum": [
+                                        "square_20",
+                                        "round_over_18",
+                                        "cove_24",
+                                        "bead_12",
+                                        "ogee_30",
+                                        "sq_40",
+                                        "sq_32",
+                                        "sq_24",
+                                        "oct_40",
+                                        "knob_32",
+                                        "bun_foot_100",
+                                        "leg_turned_700"
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          },
+                                          {
+                                            "type": "integer",
+                                            "minimum": -50,
+                                            "maximum": 6050
+                                          }
+                                        ]
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 64
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "profile_id",
+                                    "path"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "type": "string",
+                                      "enum": [
+                                        "loft"
+                                      ]
+                                    },
+                                    "profile_ids": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "square_20",
+                                          "round_over_18",
+                                          "cove_24",
+                                          "bead_12",
+                                          "ogee_30",
+                                          "sq_40",
+                                          "sq_32",
+                                          "sq_24",
+                                          "oct_40",
+                                          "knob_32",
+                                          "bun_foot_100",
+                                          "leg_turned_700"
+                                        ]
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 4
+                                    },
+                                    "stations_mm": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6000
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 4
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "profile_ids",
+                                    "stations_mm"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "type": "string",
+                                      "enum": [
+                                        "revolve"
+                                      ]
+                                    },
+                                    "profile_id": {
+                                      "type": "string",
+                                      "enum": [
+                                        "square_20",
+                                        "round_over_18",
+                                        "cove_24",
+                                        "bead_12",
+                                        "ogee_30",
+                                        "sq_40",
+                                        "sq_32",
+                                        "sq_24",
+                                        "oct_40",
+                                        "knob_32",
+                                        "bun_foot_100",
+                                        "leg_turned_700"
+                                      ]
+                                    },
+                                    "axis": {
+                                      "type": "string",
+                                      "enum": [
+                                        "z"
+                                      ]
+                                    },
+                                    "segments": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number",
+                                          "enum": [
+                                            16
+                                          ]
+                                        },
+                                        {
+                                          "type": "number",
+                                          "enum": [
+                                            32
+                                          ]
+                                        },
+                                        {
+                                          "type": "number",
+                                          "enum": [
+                                            64
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "op",
+                                    "profile_id",
+                                    "axis",
+                                    "segments"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "op": {
+                                      "type": "string",
+                                      "enum": [
                                         "array"
                                       ]
                                     },
@@ -73883,6 +74054,177 @@
                                       "op",
                                       "edges",
                                       "r"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sweep"
+                                        ]
+                                      },
+                                      "profile_id": {
+                                        "type": "string",
+                                        "enum": [
+                                          "square_20",
+                                          "round_over_18",
+                                          "cove_24",
+                                          "bead_12",
+                                          "ogee_30",
+                                          "sq_40",
+                                          "sq_32",
+                                          "sq_24",
+                                          "oct_40",
+                                          "knob_32",
+                                          "bun_foot_100",
+                                          "leg_turned_700"
+                                        ]
+                                      },
+                                      "path": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            },
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            },
+                                            {
+                                              "type": "integer",
+                                              "minimum": -50,
+                                              "maximum": 6050
+                                            }
+                                          ]
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 64
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "profile_id",
+                                      "path"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "loft"
+                                        ]
+                                      },
+                                      "profile_ids": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "enum": [
+                                            "square_20",
+                                            "round_over_18",
+                                            "cove_24",
+                                            "bead_12",
+                                            "ogee_30",
+                                            "sq_40",
+                                            "sq_32",
+                                            "sq_24",
+                                            "oct_40",
+                                            "knob_32",
+                                            "bun_foot_100",
+                                            "leg_turned_700"
+                                          ]
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 4
+                                      },
+                                      "stations_mm": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 6000
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 4
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "profile_ids",
+                                      "stations_mm"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "revolve"
+                                        ]
+                                      },
+                                      "profile_id": {
+                                        "type": "string",
+                                        "enum": [
+                                          "square_20",
+                                          "round_over_18",
+                                          "cove_24",
+                                          "bead_12",
+                                          "ogee_30",
+                                          "sq_40",
+                                          "sq_32",
+                                          "sq_24",
+                                          "oct_40",
+                                          "knob_32",
+                                          "bun_foot_100",
+                                          "leg_turned_700"
+                                        ]
+                                      },
+                                      "axis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "z"
+                                        ]
+                                      },
+                                      "segments": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number",
+                                            "enum": [
+                                              16
+                                            ]
+                                          },
+                                          {
+                                            "type": "number",
+                                            "enum": [
+                                              32
+                                            ]
+                                          },
+                                          {
+                                            "type": "number",
+                                            "enum": [
+                                              64
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "profile_id",
+                                      "axis",
+                                      "segments"
                                     ],
                                     "additionalProperties": false
                                   },

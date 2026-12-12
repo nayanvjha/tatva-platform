@@ -187,7 +187,19 @@ export interface GeometryCapabilities {
   png: boolean;
   booleans: boolean;
   bevel: boolean;
+  /**
+   * AHS-P09.4: the profile ops (`sweep`, `loft`, `revolve` in `PartOp`) this executor builds. The
+   * compiler refuses an op whose value is false (PS-16), or draws the op's box labelled
+   * "profile not shown" where the family allows it.
+   */
+  sweep: boolean;
+  loft: boolean;
+  revolve: boolean;
 }
+
+/** AHS-P09.4: the profile op kinds an executor may declare. */
+export const PROFILE_OP_KINDS = ['sweep', 'loft', 'revolve'] as const;
+export type ProfileOpKind = (typeof PROFILE_OP_KINDS)[number];
 
 /** The one port. Executors evaluate a compiled program; they never see a plan or a member. */
 export interface GeometryExecutor {

@@ -28,4 +28,17 @@ export const MANIFOLD_CAPABILITIES = {
   png: false,
   booleans: true,
   bevel: false,
+  /**
+   * AHS-P09.4, checked against the installed manifold-3d 4.0.0 typings and by real runs in
+   * `manifold.test.ts`. Manifold has no sweep or loft call of its own:
+   * - `revolve`: Manifold's own `revolve` of the half-section.
+   * - `sweep`: the runner extrudes the profile along each straight leg (Manifold `extrude`),
+   *   cuts the legs at the mitre planes (`trimByPlane`) and joins them (`union`). Only paths of
+   *   legs along x, y or z are offered (`sweepLegs`), so every box is exact in whole mm.
+   * - `loft`: the convex hull (`hull`) of each pair of neighbouring sections. That is a true loft
+   *   only for convex sections, so `loft` takes `section` profiles, which are all convex.
+   */
+  sweep: true,
+  loft: true,
+  revolve: true,
 } as const satisfies GeometryCapabilities;
