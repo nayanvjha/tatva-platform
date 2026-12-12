@@ -707,6 +707,44 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   part_model: { title: 'Furniture parts', noun: 'proposal' },
 };
 
+/**
+ * Design parity P2.7 (screens 042-043): Tatva AI credits. Credits are counted, never priced in
+ * rupees (D-EC-0601); no buy or top-up (MVP-D-002). Kind words match the web credits page.
+ */
+export const CREDITS = {
+  title: 'Tatva AI credits',
+  hubRow: 'Tatva AI credits',
+  balance: 'Balance',
+  held: 'Held by runs going now',
+  ready: 'Ready to use',
+  entries: 'Entries',
+  empty: 'Nothing yet.',
+  off: 'Tatva AI does not use credits at the moment.',
+  refresh: 'Refresh',
+  showMore: 'Show more',
+  offlineTitle: "You're offline.",
+  offlineBody: (time: string) => `Showing what was last read, at ${time}.`,
+  cachedTitle: "Couldn't refresh.",
+  offlineRefresh: "You're offline. Try again when connected",
+  loadFailedTitle: "We couldn't load your Tatva AI credits",
+  loadFailedBody: 'Check your connection and try again.',
+  kind: {
+    grant: 'Added by Tatva support',
+    revoke: 'Taken back by Tatva support',
+    starter: 'Starter credits',
+    charge: 'Used',
+    refund: 'Given back',
+  },
+  pill: {
+    grant: (n: number) => `Added ${n}`,
+    revoke: (n: number) => `Taken back ${n}`,
+    starter: (n: number) => `Added ${n}`,
+    charge: (n: number) => `Used ${n}`,
+    refund: (n: number) => `Given back ${n}`,
+  },
+  openRun: 'Opens it in My Tatva AI designs',
+} as const;
+
 export const ACCOUNT_ROWS = {
   processing: 'Tatva AI processing',
   designs: 'My Tatva AI designs',

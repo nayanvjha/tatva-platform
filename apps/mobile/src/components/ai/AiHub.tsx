@@ -15,7 +15,7 @@ import { AIConsentSheet } from './AIConsentSheet';
 import { AIStatePanel } from './AIStatePanel';
 import { WALL_START, WORKSPACE_START } from './redesign-copy';
 import { BRIEF_START } from './brief-copy';
-import { HUB, type AiStateAction, type AiStateName } from './copy';
+import { CREDITS, HUB, type AiStateAction, type AiStateName } from './copy';
 import { START } from './room-copy';
 import { RoomStartCard } from './RoomStartCard';
 import { UsageMeter } from './UsageMeter';
@@ -190,6 +190,10 @@ export function AiHub() {
       <UsageMeter status={live} kind={role === 'professional' ? 'drafts' : 'designs'} />
 
       <ListRow title={designsTitle} icon="history" onPress={() => router.push('/ai/history')} />
+      {/* P2.7: the credits ledger, only while `features.credits` (G-24, off by default) is on. */}
+      {featureOn(features, 'credits') ? (
+        <ListRow title={CREDITS.hubRow} icon="score" onPress={() => router.push('/ai/credits')} />
+      ) : null}
 
       <Divider />
       <Text variant="caption" tone="tertiary">
