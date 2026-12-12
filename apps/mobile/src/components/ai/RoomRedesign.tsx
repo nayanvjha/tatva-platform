@@ -29,7 +29,9 @@ import { featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
+import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { BeforeAfter } from './BeforeAfter';
+import { FEEDBACK } from './copy';
 import { PrivateImage } from './PrivateImage';
 import { ProductShortlist } from './RedesignProducts';
 import {
@@ -268,6 +270,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(0);
   const [sheet, setSheet] = useState<'part' | 'whole' | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [area, setArea] = useState<RedesignArea>('centre');
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
@@ -472,6 +475,17 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
           <Text variant="caption" tone="secondary">
             {REDESIGN.notAPlan}
           </Text>
+          {/* P2.8 (screen 052): what is wrong with this design, on the output itself. */}
+          {!working ? (
+            <Button
+              label={current.feedback ? FEEDBACK.sentLine : FEEDBACK.problemTitle}
+              icon="help"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() => setFeedbackOpen(true)}
+            />
+          ) : null}
           {matching ? (
             <Button
               label={PRODUCTS.open}
@@ -513,6 +527,30 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
         </>
       ) : null}
 
+      {current && feedbackOpen ? (
+        <AiFeedbackSheet
+          key={current.id}
+          visible
+          onClose={() => setFeedbackOpen(false)}
+          runId={r.run.id}
+          outputId={current.id}
+          mode="problem"
+          initial={current}
+          onSent={(out) =>
+            setR((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    run: {
+                      ...prev.run,
+                      outputs: prev.run.outputs.map((o) => (o.id === out.id ? out : o)),
+                    },
+                  }
+                : prev,
+            )
+          }
+        />
+      ) : null}
       <BottomSheet
         visible={sheet !== null}
         onClose={() => setSheet(null)}

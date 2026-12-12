@@ -10,6 +10,7 @@ import {
   aiFailureOfRun,
   type AiCapability,
   type AiFailureKind,
+  type AiFeedback,
 } from '@tatva/contracts';
 
 /**
@@ -743,6 +744,33 @@ export const CREDITS = {
     refund: (n: number) => `Given back ${n}`,
   },
   openRun: 'Opens it in My Tatva AI designs',
+} as const;
+
+/**
+ * Design parity P2.8 (screens 052, 059): feedback on one Tatva AI result. One label per
+ * `AiFeedback` value; 052's "It changed too much" has no value in the enum, so it is not offered.
+ */
+export const FEEDBACK = {
+  problemTitle: 'What is wrong?',
+  usefulTitle: 'Was this useful?',
+  useful: 'Feedback',
+  sentLine: 'Feedback sent. Change it',
+  send: 'Send',
+  pickOne: 'Pick one reason.',
+  offline: "You're offline. Try again when connected.",
+  failed: "Couldn't send. Nothing was lost. Try again.",
+  noteLabel: 'Anything else',
+  noteLabelUseful: 'What was wrong?',
+  notePlaceholder: 'A short note',
+  thanks: 'Thanks. Your note was sent.',
+  reason: {
+    liked: 'This is good',
+    wrong_room: 'It is not my room',
+    changed_structure: 'The shape or windows moved',
+    wrong_style: 'Not the style I asked for',
+    low_quality: 'Not good enough',
+    other: 'Something else',
+  } satisfies Record<AiFeedback, string>,
 } as const;
 
 export const ACCOUNT_ROWS = {
