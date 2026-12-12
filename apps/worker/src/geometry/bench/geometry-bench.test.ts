@@ -277,7 +277,7 @@ async function layer2(
         value: null,
         threshold: 'n/a',
         verdict: 'n/a',
-        note: 'engine program with no part spec: the pair checks run on the spec sets',
+        note: 'no part spec (an engine program or a wardrobe run): the pair checks run on the spec fixtures',
       });
 
   // G-09: faces per part.
