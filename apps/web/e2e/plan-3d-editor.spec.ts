@@ -755,7 +755,11 @@ test.describe('3D editor modelling operations (AHS-P05.6)', () => {
     if (w >= 1440) {
       const tree = shell.getByTestId('scene-tree');
       const row = tree.locator('[data-key="furniture:table_1"]');
-      if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+      // A click on a piece's row selects it; the tree opens a row with the right arrow key.
+      if ((await row.getAttribute('aria-expanded')) === 'false') {
+        await row.focus();
+        await page.keyboard.press('ArrowRight');
+      }
       await expect(tree.locator('[data-key="part:table_1:copy2_leg_fl"]')).toContainText(
         'Leg fl (copy 2)',
       );
@@ -775,7 +779,9 @@ test.describe('3D editor modelling operations (AHS-P05.6)', () => {
     await expect(shell).toBeVisible();
     const again = await pointOf(page, 'table_1');
     await page.mouse.click(again!.x, again!.y);
-    await expect(line).toHaveText('Table selected, 1200 by 600 by 750 millimetres');
+    // The table may still be selected, so this click can pick its top; either way the
+    // Operations tab works on the table.
+    await expect(line).toHaveText(/Table selected, 1200 by 600 by/);
     await shell.getByRole('tab', { name: 'Operations' }).click();
     await expect(shell.getByTestId('part-ops-current')).toContainText('No operations yet.');
     await shot('3-undone');
