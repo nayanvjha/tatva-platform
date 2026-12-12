@@ -1,0 +1,79 @@
+/*
+ * AHS-P05.4: the 3D editor's object inspector. Semantic tokens only (no new colours or radii);
+ * the fields reuse Plan Studio's own input, button and caption styles from `studio.module.css`.
+ */
+.inspector {
+  display: grid;
+  gap: var(--tv-space-12);
+  min-width: 0;
+}
+
+.group {
+  display: grid;
+  gap: var(--tv-space-8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+  font-weight: var(--tv-font-weight-medium);
+  color: var(--tv-text-secondary);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--tv-space-8);
+}
+
+.field {
+  display: grid;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.turns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--tv-space-4);
+}
+
+.turns [aria-pressed='true'] {
+  border-color: var(--tv-border-selected);
+  background: var(--tv-surface-selected);
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  justify-self: start;
+  min-height: var(--tv-chip-height);
+  padding: 0 var(--tv-chip-padding-x);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}

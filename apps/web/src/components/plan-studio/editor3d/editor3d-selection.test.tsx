@@ -225,6 +225,60 @@ describe('3D editor selection (AHS-P05.2)', () => {
     const table = button('TableSelected', list)!;
     expect(table.getAttribute('aria-pressed')).toBe('true');
   });
+  it('AHS-P05.4: a width typed in the 3D inspector is one undo step, and 2D shows it at once', async () => {
+    await mount();
+    await open3d();
+    act(() => seen.props!.pick!.onSelect([{ kind: 'furniture', id: 'sofa_1' }], false));
+    await wait(10);
+    const shell = document.querySelector('[data-testid="editor3d-shell"]')!;
+    const width = shell.querySelector<HTMLInputElement>('[data-testid="inspector-width"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        width,
+        '2000',
+      );
+      width.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    press(width, 'Enter');
+    act(() => {
+      width.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    await wait(10);
+    const sofa = () => seen.props!.plan.furniture.find((f) => f.id === 'sofa_1')!;
+    expect(sofa().size.width_mm).toBe(2000);
+    expect(document.querySelector('[data-testid="editor3d-selection"]')!.textContent).toBe(
+      'Sofa selected, 2000 by 800 by 750 millimetres',
+    );
+    // One undo puts it back.
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, metaKey: true, bubbles: true }),
+      );
+    });
+    await wait(10);
+    expect(sofa().size.width_mm).toBe(1800);
+    expect(shell.querySelector<HTMLInputElement>('[data-testid="inspector-width"]')!.value).toBe(
+      '1,800 mm',
+    );
+    // Redo, then the 2D plan shows the same new width at once (one plan, one history).
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'z',
+          ctrlKey: true,
+          metaKey: true,
+          shiftKey: true,
+          bubbles: true,
+        }),
+      );
+    });
+    await wait(10);
+    expect(sofa().size.width_mm).toBe(2000);
+    click(button(SHELL_COPY.back));
+    await wait(20);
+    const polygon = document.querySelector('polygon[data-kind="furniture"][aria-label^="Sofa"]');
+    expect(polygon?.getAttribute('aria-label')).toMatch(/2,000 mm by 800 mm/);
+  });
 });
 
 describe('SceneTree on its own (AHS-P05.2)', () => {

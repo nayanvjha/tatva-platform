@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODE_LABEL } from '../ModeSwitch';
@@ -34,7 +34,9 @@ function show({
   viewOnly = false,
   onBack = () => {},
   onModeChange = () => {},
+  inspector,
 }: {
+  inspector?: ReactNode;
   width: ShellWidth;
   mode?: PlanMode;
   viewOnly?: boolean;
@@ -51,6 +53,7 @@ function show({
         viewOnly={viewOnly}
         onBack={onBack}
         viewport={<div data-testid="view3d" />}
+        inspector={inspector}
       />,
     ),
   );
@@ -78,7 +81,6 @@ describe('EditorShell3D (AHS-P05.1)', () => {
     ]);
     expect(button(MODE_LABEL.simple)).not.toBeNull();
     expect(text()).toContain(SHELL_COPY.sceneEmpty);
-    expect(text()).toContain(SHELL_COPY.inspectorEmpty);
     expect(text()).toContain(SHELL_COPY.assistantEmpty);
     expect(text()).toContain(DOCK_TAB_EMPTY.history);
     expect(host.querySelector('[data-testid="editor3d-view-only"]')).toBeNull();
@@ -171,12 +173,17 @@ describe('EditorShell3D (AHS-P05.1)', () => {
       expect(button('Tatva AI')).toBeNull();
       expect(button(SHELL_COPY.askOpen)).toBeNull();
       expect(text()).not.toContain(SHELL_COPY.assistantEmpty);
-      // No edit affordance: the inspector says it is for reading and offers only the way back.
-      expect(text()).toContain(SHELL_COPY.inspectorViewOnly);
-      expect(text()).not.toContain(SHELL_COPY.inspectorEmpty);
-      expect(button(SHELL_COPY.inspectorAction)).toBeNull();
       const shell = host.querySelector('[data-testid="editor3d-shell"]')!;
       expect(shell.getAttribute('data-assistant')).toBe('hidden');
+    }
+  });
+
+  it('AHS-P05.4: the inspector slot replaces the placeholder at every width', () => {
+    for (const width of ['wide', 'medium', 'narrow'] as ShellWidth[]) {
+      show({ width, inspector: <p data-testid="object-inspector">fields</p> });
+      expect(host.querySelectorAll('[data-testid="object-inspector"]')).toHaveLength(1);
+      expect(text()).not.toContain('For now, select and change things on the 2D plan');
+      expect(button('Edit on the 2D plan')).toBeNull();
     }
   });
 
@@ -185,9 +192,8 @@ describe('EditorShell3D (AHS-P05.1)', () => {
     show({ width: 'wide', onBack });
     act(() => button(SHELL_COPY.back)!.click());
     act(() => button(SHELL_COPY.view2d)!.click());
-    act(() => button(SHELL_COPY.inspectorAction)!.click());
     act(() => button(SHELL_COPY.assistantAction)!.click());
-    expect(onBack).toHaveBeenCalledTimes(4);
+    expect(onBack).toHaveBeenCalledTimes(3);
     expect(button(SHELL_COPY.view3d)!.getAttribute('aria-pressed')).toBe('true');
   });
 });
