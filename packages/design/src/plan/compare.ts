@@ -89,6 +89,94 @@ export function comparePlanParts(a: PlanScene, b: PlanScene): PlanPartComparison
   return out;
 }
 
+/** AHS-P05.8: one piece's size, width by depth by height, in whole millimetres. */
+export interface PieceSize {
+  width_mm: number;
+  depth_mm: number;
+  height_mm: number;
+}
+
+/**
+ * AHS-P05.8: one furniture piece that differs between two plans. `changes` lists what moved, in
+ * a fixed order; sizes are whole mm (the plan's own numbers, rounded). Rooms and modelled parts
+ * stay in `comparePlans` and `comparePlanParts`; this adds the pieces themselves.
+ */
+export interface PlanPieceChange {
+  object_id: string;
+  label: string;
+  change: 'added' | 'removed' | 'changed';
+  /** For `changed`: which of size, place, turn, height above the floor, lock, parts changed. */
+  changes: ('size' | 'place' | 'turn' | 'elevation' | 'lock' | 'parts')[];
+  size_before: PieceSize | null;
+  size_after: PieceSize | null;
+  /** Whole mm the piece's centre moved on plan (0 when it did not). */
+  moved_mm: number;
+  rotation_before_deg: number | null;
+  rotation_after_deg: number | null;
+}
+
+const pieceSize = (f: PlanScene['furniture'][number]): PieceSize => ({
+  width_mm: Math.round(f.size.width_mm),
+  depth_mm: Math.round(f.size.depth_mm),
+  height_mm: Math.round(f.size.height_mm),
+});
+
+/**
+ * AHS-P05.8: the furniture pieces that differ between two plans, matched by id, sorted by id. A
+ * difference under 1 mm (or 0.5 degree) is not a change. Pure: no clock, no randomness.
+ */
+export function comparePlanPieces(a: PlanScene, b: PlanScene): PlanPieceChange[] {
+  const fa = new Map(a.furniture.map((f) => [f.id, f]));
+  const fb = new Map(b.furniture.map((f) => [f.id, f]));
+  const out: PlanPieceChange[] = [];
+  for (const id of [...new Set([...fa.keys(), ...fb.keys()])].sort()) {
+    const before = fa.get(id);
+    const after = fb.get(id);
+    const label = (after ?? before)!.item.label;
+    if (!before || !after) {
+      const only = (after ?? before)!;
+      out.push({
+        object_id: id,
+        label,
+        change: after ? 'added' : 'removed',
+        changes: [],
+        size_before: before ? pieceSize(before) : null,
+        size_after: after ? pieceSize(after) : null,
+        moved_mm: 0,
+        rotation_before_deg: before ? only.rotation_deg : null,
+        rotation_after_deg: after ? only.rotation_deg : null,
+      });
+      continue;
+    }
+    const sb = pieceSize(before);
+    const sa = pieceSize(after);
+    const moved = Math.round(Math.hypot(after.x_mm - before.x_mm, after.y_mm - before.y_mm));
+    const changes: PlanPieceChange['changes'] = [];
+    if (sb.width_mm !== sa.width_mm || sb.depth_mm !== sa.depth_mm || sb.height_mm !== sa.height_mm)
+      changes.push('size');
+    if (moved >= 1) changes.push('place');
+    if (Math.abs(after.rotation_deg - before.rotation_deg) >= 0.5) changes.push('turn');
+    if (Math.round(after.elevation_mm) !== Math.round(before.elevation_mm))
+      changes.push('elevation');
+    if (after.locked !== before.locked) changes.push('lock');
+    if (canonicalJson(before.part_spec ?? null) !== canonicalJson(after.part_spec ?? null))
+      changes.push('parts');
+    if (!changes.length) continue;
+    out.push({
+      object_id: id,
+      label,
+      change: 'changed',
+      changes,
+      size_before: sb,
+      size_after: sa,
+      moved_mm: moved,
+      rotation_before_deg: before.rotation_deg,
+      rotation_after_deg: after.rotation_deg,
+    });
+  }
+  return out;
+}
+
 /**
  * AHS-P03.6: the comparison with each listed piece's spec hashes (`specHash`, doc 19 section 8)
  * filled from the two plans, so a picture made from an older spec can be found stale (AHS-P07).

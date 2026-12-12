@@ -101,6 +101,8 @@ export function useAccountSaving(input: {
    * Nothing is sent to the account, saving and sharing are not offered, and a line says why.
    */
   viewOnly: boolean;
+  /** AHS-P05.8: opens the saved versions (restore, compare); null when not an account plan. */
+  openVersions: (() => void) | null;
 } {
   const flag = useAccountFlag();
   const { planId, simple, doc, locks, requirements, savedOnDevice, onReplaceScene } = input;
@@ -245,6 +247,7 @@ export function useAccountSaving(input: {
       sheets: null,
       roomDesigner: null,
       viewOnly: false,
+      openVersions: null,
     };
 
   const offer = showAccountOffer({
@@ -405,5 +408,7 @@ export function useAccountSaving(input: {
       ? null
       : { planId: link && me ? link.moved_to : null, onSaveToAccount: startSave },
     viewOnly: Boolean(viewOnly),
+    // AHS-P05.8: the 3D editor's History tab opens the same saved versions (restore, compare).
+    openVersions: link && me ? () => setVersionsOpen(true) : null,
   };
 }

@@ -139,8 +139,12 @@ describe('EditorShell3D (AHS-P05.1)', () => {
 
   it('768: Simple only, sheet inspector, Ask Tatva AI sheet with focus return', () => {
     show({ width: 'narrow', mode: 'advanced' });
-    expect(regions()).toEqual(['viewport', 'sheet', 'checks-summary']);
-    expect(host.querySelector('[role="tab"]')).toBeNull();
+    // AHS-P05.8: the sheet keeps History and Validation as tabs under the summary.
+    expect(regions()).toEqual(['viewport', 'sheet', 'checks-summary', 'dock']);
+    expect([...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual([
+      'History',
+      'Validation',
+    ]);
     expect(button(MODE_LABEL.simple)).toBeNull();
     expect(host.querySelector('[data-testid="editor3d-larger-screen"]')?.textContent).toBe(
       SHELL_COPY.largerScreen,

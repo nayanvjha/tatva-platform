@@ -96,6 +96,7 @@ export function ExportDialog({
   onOpenProject,
   pro = NO_PRO,
   piece = null,
+  fileVersion = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -116,6 +117,11 @@ export function ExportDialog({
   pro?: { ifc: boolean; xlsx: boolean; confirmed: boolean; runningDims?: boolean };
   /** AHS-P03.5: the selected piece with a part spec, while `part_model` is on (null otherwise). */
   piece?: ExportPiece | null;
+  /**
+   * AHS-P05.8 (doc 23 section 5.14): the saved version the files are named with ("-v14"), from the
+   * 3D editor on an account plan; null keeps today's names. DXF and IFC names are unchanged.
+   */
+  fileVersion?: number | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [dxfVersion, setDxfVersion] = useState<DxfVersion>(savedDxfVersion);
@@ -132,6 +138,7 @@ export function ExportDialog({
   // DS-015: drawings of a plan with floors are one floor each, named in the file and title.
   const base = safeFileName(multi ? `${plan.name} ${level.name}` : plan.name);
   const fileBase = safeFileName(plan.name);
+  const v = fileVersion ? `-v${fileVersion}` : '';
   const svg = () => planSvg(plan, { title: true, status: STEP_LABEL[status], levelId: level.id });
   const levelHasWalls = (id: string) =>
     plan.walls.some((w) => plan.nodes.find((n) => n.id === w.a)?.level_id === id);
@@ -145,7 +152,7 @@ export function ExportDialog({
         setMsg(res.status === 413 ? GLB_COPY.tooBig : GLB_COPY.error);
         return;
       }
-      download(`${fileBase}.glb`, 'model/gltf-binary', await res.arrayBuffer());
+      download(`${fileBase}${v}.glb`, 'model/gltf-binary', await res.arrayBuffer());
       setMsg(GLB_COPY.done);
     } catch {
       setMsg(GLB_COPY.error);
@@ -189,7 +196,7 @@ export function ExportDialog({
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
       const blob: Blob | null = await new Promise((r) => c.toBlob(r, 'image/png'));
       if (!blob) throw new Error('png');
-      download(`${base}.png`, 'image/png', blob);
+      download(`${base}${v}.png`, 'image/png', blob);
       setMsg('PNG downloaded.');
     } catch {
       setMsg('This browser could not make the PNG. Use SVG instead.');
@@ -244,7 +251,7 @@ export function ExportDialog({
     }
     stamped.toBlob((b) => {
       if (b) {
-        download(`${base}-3d.png`, 'image/png', b);
+        download(`${base}${v}-3d.png`, 'image/png', b);
         setMsg('3D picture downloaded.');
       } else setMsg(PICTURE_STAMP_FAILED);
     }, 'image/png');
@@ -319,7 +326,7 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(`${base}.svg`, 'image/svg+xml', svg());
+            download(`${base}${v}.svg`, 'image/svg+xml', svg());
             setMsg('SVG downloaded.');
           }}
         >
@@ -332,7 +339,7 @@ export function ExportDialog({
           type="button"
           className={styles.card}
           onClick={() => {
-            download(`${fileBase}-boq.csv`, 'text/csv;charset=utf-8', boqCsv(boq()));
+            download(`${fileBase}${v}-boq.csv`, 'text/csv;charset=utf-8', boqCsv(boq()));
             setMsg('BOQ (CSV) downloaded.');
           }}
         >
@@ -348,7 +355,7 @@ export function ExportDialog({
             className={styles.card}
             onClick={() => {
               download(
-                `${fileBase}-boq.xlsx`,
+                `${fileBase}${v}-boq.xlsx`,
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 boqXlsx(boq()),
               );

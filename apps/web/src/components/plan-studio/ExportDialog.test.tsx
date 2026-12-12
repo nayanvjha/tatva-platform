@@ -112,3 +112,28 @@ describe('Export dialog DXF version (W1.05)', () => {
     expect(DXF_VERSION_LABEL.R12).toBe('DXF R12');
   });
 });
+
+describe('Export dialog file names with the plan version (AHS-P05.8)', () => {
+  const svgButton = () => button('SVG drawing');
+
+  it('names the SVG with the saved version from the 3D editor, and keeps the name without it', () => {
+    act(() =>
+      root.render(
+        <ExportDialog
+          open
+          onClose={() => {}}
+          plan={ground()}
+          status="user_edited"
+          has3d={false}
+          fileVersion={14}
+        />,
+      ),
+    );
+    click(svgButton());
+    expect(downloads.map((d) => d.name)).toEqual(['Our-house-v14.svg']);
+    downloads.length = 0;
+    open(ground());
+    click(svgButton());
+    expect(downloads.map((d) => d.name)).toEqual(['Our-house.svg']);
+  });
+});

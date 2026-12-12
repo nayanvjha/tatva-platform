@@ -49,7 +49,7 @@ describe('3D editor shell layout (AHS-P05.1)', () => {
     }
   });
 
-  it('768 is Simple only: sheet inspector, summary line, Ask Tatva AI sheet, no mode switch', () => {
+  it('768 is Simple only: sheet inspector with History and Validation, Ask Tatva AI sheet', () => {
     for (const mode of ['simple', 'advanced'] as const) {
       const l = shellLayout({ ...base, width: 'narrow', mode });
       expect(l).toMatchObject({
@@ -59,7 +59,7 @@ describe('3D editor shell layout (AHS-P05.1)', () => {
         scene: 'hidden',
         inspector: 'sheet',
         dock: 'summary',
-        dockTabs: [],
+        dockTabs: ['history', 'validation'],
         assistant: 'sheet',
       });
       // Professional chosen on a narrow screen says so; the saved mode is not changed here.
