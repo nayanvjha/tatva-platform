@@ -34,6 +34,7 @@ import {
 } from './inspector3d';
 import styles from './inspector3d.module.css';
 import { MaterialsPanel } from './MaterialsPanel';
+import { OPS_COPY, opsSummary } from './part-ops';
 
 type Run = (c: PlanCommand | PlanCommand[]) => void;
 
@@ -484,6 +485,16 @@ export function PieceInspector3D({
           </div>
         </fieldset>
       ) : null}
+
+      {/* AHS-P05.6 (doc 23 5.7): the piece's modelling operations, changed in the Operations tab. */}
+      {pro && spec ? (
+        <ReadValue
+          label={C.modifiers}
+          value={opsSummary(f, units).join('; ') || OPS_COPY.nothingApplied}
+          testId="inspector-modifiers"
+        />
+      ) : null}
+      {pro && spec && !readOnly ? <p className={studio.caption}>{C.modifiersHint}</p> : null}
 
       {pro ? <ReadValue label={C.source} value={sourceWords(f)} testId="inspector-source" /> : null}
       {/* Lock in Professional; in Simple only to unlock a locked piece (no other way there). */}

@@ -122,16 +122,17 @@ export function partPairKey(a: string, b: string): string {
  */
 export function floatingParts(
   ids: readonly string[],
-  root: string,
+  root: string | readonly string[],
   edges: readonly { a: string; b: string }[],
 ): string[] {
+  const roots = typeof root === 'string' ? [root] : root;
   const adj = new Map<string, string[]>(ids.map((id) => [id, []]));
   for (const e of edges) {
     adj.get(e.a)?.push(e.b);
     adj.get(e.b)?.push(e.a);
   }
-  const seen = new Set<string>([root]);
-  const queue = [root];
+  const seen = new Set<string>(roots);
+  const queue = [...roots];
   while (queue.length) {
     const at = queue.shift()!;
     for (const n of adj.get(at) ?? [])
@@ -180,7 +181,7 @@ export function assemblyMeetings(
   boxes: readonly (readonly [string, GeometryBBoxMm])[],
   joins: readonly PartJoin[] | undefined,
   roles: ReadonlyMap<string, string>,
-  root: string | undefined,
+  root: string | readonly string[] | undefined,
   tol: { intersection_mm3: number; contact_gap_mm: number },
 ): AssemblyMeetings {
   const pairs = nearPairs(boxes, tol.contact_gap_mm, tol.contact_gap_mm);
@@ -217,12 +218,14 @@ export function assemblyMeetings(
     });
   }
   let floating: string[] = [];
-  if (root && byId.has(root)) {
+  // AHS-P05.6: an array copy is walked from its own root too.
+  const roots = (typeof root === 'string' ? [root] : (root ?? [])).filter((r) => byId.has(r));
+  if (roots.length) {
     const edges = pairs.filter((p) => p.meeting.face_contact || p.meeting.intersection_mm3 > 0);
     // Doors, drawer fronts, drawer boxes and hardware hang on fittings the spec does not model, so
     // they are left out rather than reported (the `FLOATING_SHELL` noise doc 20 warns about).
     const fixed = boxes.map(([i]) => i).filter((i) => !HUNG_ROLES.has(roles.get(i) ?? 'other'));
-    floating = floatingParts(fixed, root, edges);
+    floating = floatingParts(fixed, roots, edges);
   }
   return { overlaps, contacts, floating };
 }

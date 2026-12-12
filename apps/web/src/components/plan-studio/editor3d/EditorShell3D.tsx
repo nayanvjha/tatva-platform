@@ -44,6 +44,7 @@ export function EditorShell3D({
   scene,
   selected,
   inspector,
+  operations,
   width: widthProp,
 }: {
   mode: PlanMode;
@@ -64,6 +65,8 @@ export function EditorShell3D({
   selected?: ReactNode;
   /** AHS-P05.4: the object inspector for the selection (read only for a viewer). */
   inspector?: ReactNode;
+  /** AHS-P05.6: the Operations tab's body (`PartOpsPanel`); the empty line shows without it. */
+  operations?: ReactNode;
   /** For tests: the width class (otherwise read from the window). */
   width?: ShellWidth;
 }) {
@@ -295,7 +298,11 @@ export function EditorShell3D({
               className={styles.dockPanel}
               hidden={!dockOpen}
             >
-              <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
+              {tab === 'operations' && operations ? (
+                operations
+              ) : (
+                <p className={styles.empty}>{DOCK_TAB_EMPTY[tab]}</p>
+              )}
               {tab === 'assistant' ? (
                 <button type="button" className={studio.btn} onClick={onBack}>
                   {SHELL_COPY.assistantAction}

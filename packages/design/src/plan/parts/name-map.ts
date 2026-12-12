@@ -20,8 +20,13 @@ export function decodeNameMap(name: string): string | null {
   return /^[a-z][a-z0-9_]*$/.test(id) && engineName(id) === name ? id : null;
 }
 
-/** A readable name for a viewer (`leg_bl` -> `Leg bl`); never member text. */
+/**
+ * A readable name for a viewer (`leg_bl` -> `Leg bl`); never member text. AHS-P05.6: a part of an
+ * array copy names its copy (`copy2_leg_bl` -> `Leg bl (copy 2)`).
+ */
 export const partDisplayName = (partId: string): string => {
+  const copy = /^copy(\d+)_(.+)$/.exec(partId);
+  if (copy) return `${partDisplayName(copy[2]!)} (copy ${copy[1]})`;
   const s = partId.replace(/_/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };

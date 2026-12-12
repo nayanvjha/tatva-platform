@@ -77,3 +77,39 @@
   flex-wrap: wrap;
   gap: var(--tv-space-8);
 }
+
+/* AHS-P05.6: the Operations tab (`PartOpsPanel`), one form per operation, side by side when wide. */
+.ops {
+  display: grid;
+  gap: var(--tv-space-8);
+  align-self: stretch;
+  min-width: 0;
+}
+
+.opGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--tv-space-16);
+  align-items: start;
+}
+
+.opForm {
+  align-content: start;
+}
+
+.opForm button {
+  justify-self: start;
+}
+
+.opFields {
+  display: grid;
+  gap: var(--tv-space-8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.opRule {
+  color: var(--tv-text-secondary);
+}

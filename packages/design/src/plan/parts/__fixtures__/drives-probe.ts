@@ -2,6 +2,7 @@ import type { PartSpec, PartSpecParams } from '@tatva/contracts';
 import { buildWithGenerator } from '../build';
 import { type PartAxis, partMeasure } from '../dimension';
 import type { FamilyGenerator, ParamDrive } from '../families/types';
+import { isPartOpKey } from '../part-ops';
 
 /**
  * AHS-P04.4 test helper: checks a family's `drives` both ways, as `dimension.test.ts` does for
@@ -41,7 +42,8 @@ export function drivesProblems(
   const problems: string[] = [];
   const resolved = gen.resolve(base).params!;
   const before = buildWithGenerator(gen, base).spec;
-  for (const key of gen.keys) {
+  // AHS-P05.6: the modelling operations move many parts by design; they drive no part size.
+  for (const key of gen.keys.filter((k) => !isPartOpKey(k))) {
     if (!gen.drives?.[key]) {
       problems.push(`${key} declares no drives`);
       continue;

@@ -57,7 +57,7 @@ const L_DESK = {
 
 describe('desk@1', () => {
   it('is registered, with its count and word keys kept out of the length keys', () => {
-    expect(PART_FAMILIES.get('desk')).toBe(deskFamily);
+    expect(PART_FAMILIES.get('desk')?.version).toBe(deskFamily.version); // AHS-P05.6: wrapped by withPartOps
     expect(deskFamily.counts).toEqual(['drawers']);
     expect(deskFamily.choices).toEqual(['pedestal', 'return_side', 'cable_cutout']);
   });

@@ -1,5 +1,6 @@
 import type { PartSpec } from '@tatva/contracts';
 import { PART_FAMILIES } from './commands';
+import { isPartOpKey } from './part-ops';
 import { FREE_CABINET_RANGES } from './families/free-cabinet';
 import { SHELF_UNIT_RANGES } from './families/shelf-unit';
 import { TABLE_RANGES } from './families/table';
@@ -65,7 +66,8 @@ export function partParamFields(spec: PartSpec): PartParamField[] {
     return null;
   };
   const out: PartParamField[] = [];
-  for (const key of gen.keys) {
+  // AHS-P05.6: the modelling operations have their own panel (`partOpValues`), not this list.
+  for (const key of gen.keys.filter((k) => !isPartOpKey(k))) {
     const def = gen.params?.find((d) => d.key === key);
     const unit: PartParamField['unit'] =
       def?.unit ??

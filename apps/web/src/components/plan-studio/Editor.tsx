@@ -105,6 +105,8 @@ import { buildSceneTree, roomPieces, selectionWords } from './editor3d/scene-tre
 import editor3dStyles from './editor3d/editor3d.module.css';
 import { EditorShell3D } from './editor3d/EditorShell3DLazy';
 import { ObjectInspector3D, type ShowChecks } from './editor3d/ObjectInspector3D';
+import { opsPieceOf } from './editor3d/part-ops';
+import { PartOpsPanel } from './editor3d/PartOpsPanel';
 import { clearanceOverlay } from './editor3d/clearance-overlay';
 import { TypedEntry } from './TypedEntry';
 import { ColumnSizeEntry, type ColumnSizeText, readColumnSize } from './ColumnSizeEntry';
@@ -2292,6 +2294,16 @@ export function Editor({
           onBack={() => setView('2d')}
           inspector={shellOn ? <Inspector {...inspectorProps} /> : null}
           showChecks={showChecks}
+        />
+      }
+      // AHS-P05.6: the modelling operations (the shell shows the tab in Professional only).
+      operations={
+        <PartOpsPanel
+          plan={plan}
+          furnitureId={opsPieceOf(selection)}
+          units={units}
+          run={run}
+          viewOnly={!!account.viewOnly}
         />
       }
     />

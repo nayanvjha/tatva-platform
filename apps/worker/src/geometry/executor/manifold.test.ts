@@ -25,6 +25,7 @@ import {
 import {
   applyPlanCommands,
   BENCHMARK_HOME,
+  buildPartSpec,
   analyticVolume,
   checkSolid,
   compilePart,
@@ -688,4 +689,45 @@ describe('AHS-P09.4 profile ops on the real engine', () => {
         `64-segment turned leg ${leg.metrics.wall_ms} ms (${leg.inspection!.parts[0]!.faces} faces)`,
     );
   });
+});
+
+/**
+ * AHS-P05.6: each Professional modelling operation (round edges, array, cut-out, mirror) on the real
+ * engine, on the free-standing cabinet (the cabinet fixture's family) and the desk. Layer 2 holds
+ * with no error (watertight, boxes to the spec within G-03, no part intersection past G-06, faces
+ * under G-09). Times are one Mac run each, wall time with the child start: estimates, not a benchmark.
+ */
+describe('AHS-P05.6 modelling operations on the real engine', () => {
+  const OPS: Record<string, Record<string, number | string>> = {
+    round: { op_round_edges: 3 },
+    array: { op_array_count: 3, op_array_gap: 100 },
+    cutout: { op_cutout_shape: 'round', op_cutout_width: 60 },
+    mirror: { op_mirror: 'x' },
+  };
+  for (const family of ['free_cabinet', 'desk'] as const)
+    for (const [name, params] of Object.entries(OPS)) {
+      // A free cabinet has rails, not a top (the counter is the run's), so a cut-out is refused.
+      if (family === 'free_cabinet' && name === 'cutout') {
+        it('free_cabinet: a cut-out is refused, with the reason, before any job', () => {
+          expect(() => buildPartSpec(family, params)).toThrow(/no flat top to cut a hole in/);
+        });
+        continue;
+      }
+      it(`${family}: ${name} builds with no layer 2 error`, async () => {
+        const base = family === 'desk' ? { pedestal: 'left', drawers: 2 } : {};
+        const spec = buildPartSpec(family, { ...base, ...params }).spec;
+        const t0 = performance.now();
+        const r = await build(spec);
+        const ms = Math.round(performance.now() - t0);
+        const errors = inspectionFindings(family, spec, r.inspection!).filter(
+          (f) => f.severity === 'error',
+        );
+        expect(errors).toEqual([]);
+        expect(r.inspection!.parts.every((p) => p.watertight)).toBe(true);
+        expect(r.inspection!.parts.map((p) => p.part_id).sort()).toEqual(
+          spec.parts.map((p) => p.id).sort(),
+        );
+        console.info(`AHS-P05.6 ${family} ${name}: ${ms} ms, ${spec.parts.length} parts`);
+      });
+    }
 });
