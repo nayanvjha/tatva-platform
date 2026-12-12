@@ -1,5 +1,6 @@
 import {
   HomeProjectDetail,
+  HomeProjectList,
   ProjectAsset,
   ProjectAssetList,
   ProjectMember,
@@ -48,6 +49,42 @@ export const spineApi = {
       method: 'POST',
       body: { name },
       schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
+  /**
+   * 018/021 (P2.2): the member's own projects with their plan counts, archived included, from the
+   * same `GET /home-projects` the web projects page uses (`/me/projects` leaves archived out).
+   */
+  ownList: (cursor?: string) =>
+    api.request(
+      `/home-projects?archived=true&limit=50${cursor ? `&cursor=${enc(cursor)}` : ''}`,
+      { schema: HomeProjectList, screenId: 'HP-01' },
+    ),
+  /** P2.2: rename, duplicate, archive or restore, and delete, on the web's own routes (DS-009). */
+  rename: (id: string, name: string) =>
+    api.request(`/home-projects/${enc(id)}`, {
+      method: 'PATCH',
+      body: { name },
+      schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
+  duplicate: (id: string) =>
+    api.request(`/home-projects/${enc(id)}/duplicate`, {
+      method: 'POST',
+      body: {},
+      schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
+  archive: (id: string, archived: boolean) =>
+    api.request(`/home-projects/${enc(id)}/${archived ? 'archive' : 'restore'}`, {
+      method: 'POST',
+      schema: HomeProjectDetail,
+      screenId: 'HP-01',
+    }),
+  remove: (id: string) =>
+    api.request(`/home-projects/${enc(id)}`, {
+      method: 'DELETE',
+      schema: NoContent,
       screenId: 'HP-01',
     }),
   answer: (inviteId: string, accept: boolean) =>
@@ -154,6 +191,30 @@ export const SPINE_COPY = {
    */
   createLimitReached: (n: number) =>
     `You have ${n} home projects, the most allowed for now. Archive or delete one to start another.`,
+  /**
+   * 018/021 (P2.2): the row menu and its sheets. The words are the web's `PROJECTS_COPY`
+   * (`plan-studio/account/ProjectsPage.tsx`), so the two surfaces say the same thing.
+   */
+  projectMenu: (name: string) => `Options for ${name}`,
+  rename: 'Rename',
+  saveName: 'Save name',
+  duplicate: 'Duplicate',
+  archive: 'Archive',
+  restore: 'Restore',
+  delete: 'Delete',
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  deleteConfirm: (name: string, n: number) =>
+    `Delete "${name}" and its ${n === 1 ? '1 design' : `${n} designs`}? You cannot undo this here.`,
+  yesDelete: 'Delete project',
+  deleting: 'Deleting project',
+  cancel: 'Cancel',
+  archivedProjects: 'Archived projects',
+  archivedBadge: 'Archived',
+  designs: (n: number) => (n === 1 ? '1 design' : `${n} designs`),
+  manageArchived: 'This project is archived. Restore it to make changes.',
+  manageGone: 'This project was deleted.',
+  manageFailed: 'Something went wrong. Try again.',
+  manageNetwork: 'We could not reach Tatva. Check your connection and try again.',
 };
 
 export const KIND_LABEL: Record<ProjectAssetKind, string> = {

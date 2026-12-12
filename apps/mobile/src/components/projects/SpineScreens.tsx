@@ -1,11 +1,12 @@
 import type {
+  HomeProjectSummary,
   ProjectAsset,
   ProjectAssetKind,
   ProjectMemberList,
   SpineProject,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useFeatureSnapshot } from '@/lib/features';
@@ -30,6 +31,7 @@ import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { useNewProject } from './NewProjectSheet';
+import { ProjectMenuButton, useProjectActions } from './ProjectActions';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -92,22 +94,66 @@ function KindChips({
   );
 }
 
+/** Every page of the member's own projects (the list caps a page at 50), keyed by id. */
+async function loadOwn(): Promise<Map<string, HomeProjectSummary>> {
+  const out = new Map<string, HomeProjectSummary>();
+  let cursor: string | undefined;
+  do {
+    const r = await spineApi.ownList(cursor);
+    for (const p of r.items) out.set(p.id, p);
+    cursor = r.next_cursor ?? undefined;
+  } while (cursor);
+  return out;
+}
+
+/** A project row with, when the member owns it, its "..." menu beside it (018). */
+function ManagedRow({
+  mine,
+  onMenu,
+  children,
+}: {
+  mine: HomeProjectSummary | undefined;
+  onMenu: (p: HomeProjectSummary) => void;
+  children: ReactNode;
+}) {
+  if (!mine) return <>{children}</>;
+  return (
+    <View style={styles.managed}>
+      <View style={styles.flex}>{children}</View>
+      <ProjectMenuButton name={mine.name} onPress={() => onMenu(mine)} />
+    </View>
+  );
+}
+
 /** HP-01: the member's projects and open invitations (no project name until accepted). */
 export function SpineProjectsScreen() {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   const canCreate = planCreateOn(useFeatureSnapshot());
   const newProject = useNewProject(() => setTick((n) => n + 1));
+  // 018/021 (P2.2): the member's own projects with plan counts, archived included. The routes are
+  // owner only and behind the same switch as "New project", so nothing is fetched while it is off;
+  // if this list fails the screen still works, just without the row menus and archived section.
+  const [own, setOwn] = useState<Map<string, HomeProjectSummary> | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const actions = useProjectActions(() => setTick((n) => n + 1));
   useEffect(() => {
     let live = true;
     spineApi.projects().then(
       (r) => live && setState({ kind: 'ready', data: r.data }),
       () => live && setState({ kind: 'failed' }),
     );
+    if (canCreate)
+      loadOwn().then(
+        (m) => live && setOwn(m),
+        () => live && setOwn(null),
+      );
+    else setOwn(null);
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [tick, canCreate]);
+  const archived = own ? [...own.values()].filter((p) => p.archived) : [];
   const answer = (id: string, accept: boolean) =>
     spineApi.answer(id, accept).then(
       () => setTick((n) => n + 1),
@@ -167,17 +213,49 @@ export function SpineProjectsScreen() {
                 </View>
               </View>
             ) : (
-              <ListRow
+              <ManagedRow
                 key={p.id}
-                icon="project"
-                title={p.name}
-                supporting={`${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}`}
-                onPress={() => router.push(`/home-projects/${p.id}` as never)}
-                testID="project-row"
-              />
+                mine={p.role === 'owner' ? own?.get(p.id) : undefined}
+                onMenu={actions.openMenu}
+              >
+                <ListRow
+                  icon="project"
+                  title={p.name}
+                  supporting={`${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`}`}
+                  onPress={() => router.push(`/home-projects/${p.id}` as never)}
+                  testID="project-row"
+                />
+              </ManagedRow>
             ),
           )
         : null}
+      {state.kind === 'ready' && archived.length ? (
+        <View testID="archived-projects">
+          <ListRow
+            icon="archive"
+            title={SPINE_COPY.archivedProjects}
+            value={String(archived.length)}
+            expanded={showArchived}
+            onPress={() => setShowArchived((s) => !s)}
+            testID="archived-toggle"
+          />
+          {/* Archived projects do not open: the project screen reads `/me/projects`, which
+              leaves them out. Restore one (from its menu) to work in it again. */}
+          {showArchived
+            ? archived.map((p) => (
+                <ManagedRow key={p.id} mine={p} onMenu={actions.openMenu}>
+                  <ListRow
+                    icon="project"
+                    title={p.name}
+                    supporting={`${SPINE_COPY.archivedBadge} · ${SPINE_COPY.designs(p.plan_count)}`}
+                    testID="archived-row"
+                  />
+                </ManagedRow>
+              ))
+            : null}
+        </View>
+      ) : null}
+      {canCreate ? actions.sheets : null}
     </PushedScreen>
   );
 }
@@ -360,4 +438,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },
   invite: { gap: space[8], paddingVertical: space[12] },
+  managed: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
+  flex: { flex: 1 },
 });
