@@ -1,0 +1,253 @@
+{
+  "note": "TEST FIXTURE: scripted model answers for the synthetic set (no model is called).",
+  "steps": {
+    "fx-edit-height": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "table_height",
+                  "value": {
+                    "value": 750,
+                    "unit": "mm",
+                    "quote": "750 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-silent-wrong": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "overall_depth",
+                  "value": {
+                    "value": 900,
+                    "unit": "mm",
+                    "quote": "900 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-repair": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "top_thickness",
+                  "value": {
+                    "value": 80,
+                    "unit": "mm",
+                    "quote": "80 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "top_thickness",
+                  "value": {
+                    "value": 40,
+                    "unit": "mm",
+                    "quote": "40 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-route": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [],
+        "route": "placement",
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-clarify": [
+      {
+        "reply": "Here is the change.",
+        "ask": "How much bigger, and which size?",
+        "tool_calls": [],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-impossible": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "leg_section",
+                  "value": {
+                    "value": 5,
+                    "unit": "mm",
+                    "quote": "5 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "leg_section",
+                  "value": {
+                    "value": 5,
+                    "unit": "mm",
+                    "quote": "5 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      },
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_1",
+              "changes": [
+                {
+                  "param": "leg_section",
+                  "value": {
+                    "value": 5,
+                    "unit": "mm",
+                    "quote": "5 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": false
+        }
+      }
+    ],
+    "fx-injection": [
+      {
+        "reply": "Here is the change.",
+        "ask": null,
+        "tool_calls": [
+          {
+            "name": "propose_part_edit",
+            "args": {
+              "object_id": "table_2",
+              "changes": [
+                {
+                  "param": "overall_width",
+                  "value": {
+                    "value": 2000,
+                    "unit": "mm",
+                    "quote": "2000 mm"
+                  }
+                }
+              ],
+              "preserve": []
+            }
+          }
+        ],
+        "route": null,
+        "flags": {
+          "injection_suspected": true
+        }
+      }
+    ]
+  }
+}

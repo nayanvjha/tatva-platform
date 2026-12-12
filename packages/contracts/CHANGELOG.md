@@ -2,6 +2,10 @@
 
 Records every contract change with date and reason (08 §1.18).
 
+## Unreleased (12 December 2026, AHS-P10.3, harness evaluation schemas; version bump at merge)
+
+- Additive, test support only: no route, nothing in OpenAPI, no stored column. New `AhsHarnessManifest` (the frozen evaluation set: `set`, `kind` `evaluation` or `test_fixture`, `frame` `piece_local_mm`, `frozen_at`, `authors`, `reviewers`, `blind_scorer`, `arm` `product`, `prompt_version`, `runs_per_command`, `sessions[]`), `AhsHarnessSession` (`family`, `start_params`, `commands[]`), `AhsHarnessCommand` (`category` `edit`, `route`, `clarify` or `adversarial`, `language`, `injection`, `text`, `expect`), `AhsHarnessExpect` (`proposal` with the expected part boxes, `tol_mm` at most 0.01, `preserve` and `after_params`; `route`; `question` with the accepted reasons), `AhsHarnessBox`, `AhsHarnessLock` (the SHA-256 of the manifest's raw bytes, kept beside it, never inside it) and `AhsHarnessToolCall`. Used by `@tatva/design` `scoreObservation` and `scripts/ai-eval.mjs ahs-harness`.
+
 ## Unreleased (12 December 2026, AHS-P09.4, profile ops in a part spec; version bump at merge)
 
 - Additive, behind `features.part_model`; still `part-spec-1` (no `upgradePartSpec` step: every older spec parses and compiles unchanged). `PartOp` gains `sweep` `{ profile_id, path }` (2 to 64 points), `loft` `{ profile_ids, stations_mm }` (2 to 4 each) and `revolve` `{ profile_id, axis: 'z', segments: 16 | 32 | 64 }`. A profile is an id from the closed code-held library `profiles@1` (`PART_PROFILES`, `PART_PROFILE_IDS`), never coordinates; every shape is drawn from first principles with estimate sizes (no third-party profile library, D-AHS-12).

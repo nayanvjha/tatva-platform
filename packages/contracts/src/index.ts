@@ -104,4 +104,5 @@ export * from './board-brief';
 export * from './ai-workflows';
 export * from './geometry';
 export * from './plan-parts';
+export * from './ahs-harness';
 export * from './plan-compare';

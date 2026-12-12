@@ -361,7 +361,7 @@ export function client(base, fetchImpl = fetch) {
   };
 }
 
-async function signIn(call, phone, code) {
+export async function signIn(call, phone, code) {
   const req = await call(null, 'POST', '/auth/otp/request', { phone });
   if (req.status >= 400) throw new HttpError(req.status, req.data?.error?.code);
   const ver = await call(null, 'POST', '/auth/otp/verify', { phone, code });
