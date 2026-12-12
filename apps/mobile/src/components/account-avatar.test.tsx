@@ -32,6 +32,17 @@ describe('header avatar (D4)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Account' }));
     expect(router.push).toHaveBeenCalledWith('/account');
   });
+  it('a signed-in member gets a Search action that opens universal search (dp-search, C-05)', () => {
+    mockAuth.state = me('homeowner');
+    render(<Bar />);
+    fireEvent.press(screen.getByLabelText('Search'));
+    expect(router.push).toHaveBeenCalledWith('/search');
+  });
+  it('a guest gets no Search action', () => {
+    mockAuth.state = { kind: 'signed_out' };
+    render(<Bar />);
+    expect(screen.queryByLabelText('Search')).toBeNull();
+  });
   it('a homeowner keeps Account in the tab bar: bell, no avatar', () => {
     mockAuth.state = me('homeowner');
     render(<Bar />);

@@ -20,6 +20,7 @@ import { z } from 'zod';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
+import { escapeLike } from '../../common/database/like';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -205,6 +206,11 @@ export class HomeProjectsService {
     const limit = query.limit ?? 20;
     const archived = query.archived === 'true';
     const after = query.cursor ? decode(query.cursor) : null;
+    // Universal search (dp-search): a name substring only; home projects are a small per-owner
+    // list, so a plain escaped ILIKE needs no new index (no pg_trgm, no search_text column).
+    const nameFilter = query.q
+      ? sql`AND hp.name ILIKE ${`%${escapeLike(query.q)}%`}`
+      : sql``;
     const rows = (await this.db.execute(sql`
       SELECT hp.id, hp.name, hp.archived_at, hp.updated_at,
              (SELECT count(*)::int FROM home_plans p
@@ -212,6 +218,7 @@ export class HomeProjectsService {
         FROM home_projects hp
        WHERE hp.owner_user_id = ${actor.userId} AND hp.deleted_at IS NULL
          ${archived ? sql`` : sql`AND hp.archived_at IS NULL`}
+         ${nameFilter}
          ${after ? sql`AND (hp.updated_at, hp.id) < (${after.u}::timestamptz, ${after.id}::uuid)` : sql``}
        ORDER BY hp.updated_at DESC, hp.id DESC
        LIMIT ${limit + 1}`)) as unknown as ProjectRow[];

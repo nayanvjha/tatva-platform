@@ -69,6 +69,8 @@ export const HomeProjectListQuery = z
     archived: z.enum(['true', 'false']).optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(50).optional(),
+    /** Universal search (dp-search): a name substring, trimmed, 1-100 characters. */
+    q: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 export type HomeProjectListQuery = z.infer<typeof HomeProjectListQuery>;
