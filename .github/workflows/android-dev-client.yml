@@ -1,0 +1,71 @@
+name: android-dev-client
+
+# Builds the Android development client: the app shell that loads its JavaScript from Metro on a
+# developer's computer. It is not a release. It uses its own application id
+# (in.tatva.app.development), the public Android debug key from the React Native template, no
+# secrets, no store, no EAS quota, and no update URL, so it never receives a channel update and
+# never replaces an installed release.
+#
+# Rebuild it only when the native layer changes (a native dependency, a config plugin, permissions,
+# icons or the app version). JavaScript changes reach it through Fast Refresh.
+#
+# Run it by pushing to a dev-client/** branch, or by hand once this file is on main.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev-client/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-dev-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: development client (debug APK, arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      # setup-java's own Gradle cache needs Gradle files in the checkout; here prebuild makes them.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-dev-client-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.config.ts') }}
+          restore-keys: gradle-dev-client-
+      - run: pnpm install --frozen-lockfile
+      - name: Generate the native project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Assemble the debug APK
+        working-directory: apps/mobile/android
+        # One architecture: the test phones are arm64, and it roughly quarters the native work.
+        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
+      - name: Name it after the commit and record what it is
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk "out/tatva-dev-${GITHUB_SHA::8}.apk"
+          (cd out && sha256sum ./*.apk > SHA256SUMS)
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tatva-dev-client
+          path: out
+          retention-days: 30
+          if-no-files-found: error
