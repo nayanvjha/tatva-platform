@@ -1049,6 +1049,8 @@ export function Editor({
         });
         return { ...h, past: h.past.map(add), present: add(h.present), future: h.future.map(add) };
       }),
+    // PS-06: "Save to my project" for an uploaded plan; "Set the scale" opens the calibrate tool.
+    upload: { on: spatial.uploadInProject === true, onSetScale: () => setTool('calibrate') },
   });
   // AHS-P05.10 (doc 23 section 5.9): the furniture library, for a person who may edit, with the
   // furniture switch on. Opened by "+ Add", the empty-room line or Shift+A; closing it gives focus

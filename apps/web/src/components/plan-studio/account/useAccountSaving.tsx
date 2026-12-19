@@ -43,6 +43,7 @@ import { MoveToAccountDialog } from './MoveToAccountDialog';
 import { clearOutbox, readOutbox } from './outbox';
 import { SignInForm, SIGN_IN_COPY } from './SignInForm';
 import { VersionHistory, VERSION_COPY } from './VersionHistory';
+import { isUploadedPlan, ProjectLink, UploadToProject } from './UploadToProject';
 
 export const RECOVERY_COPY = {
   found: (time: string) => `We found changes from ${time} that were not saved.`,
@@ -73,6 +74,11 @@ export function useAccountSaving(input: {
   onReplaceScene: (scene: PlanScene) => void;
   /** W1.07: locks the server keeps that this device had not seen. */
   onServerLocks?: (locks: Lock[]) => void;
+  /**
+   * PS-06 (`mvx_plan_upload_in_project`): an uploaded plan offers "Save to my project" (with the
+   * scale line) instead of the account offer, and a saved plan links back to its project.
+   */
+  upload?: { on: boolean; onSetScale: () => void };
 }): {
   active: boolean;
   saveText: string | null;
@@ -130,6 +136,8 @@ export function useAccountSaving(input: {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [state, setState] = useState<AccountSaveState>({ kind: 'idle' });
   const [linkTick, setLinkTick] = useState(0);
+  /** PS-06: the project an uploaded plan was just saved to ("Project: <name>"). */
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<{ at: string } | null>(null);
   const syncRef = useRef<AccountSync | null>(null);
   const pendingMove = useRef(false);
@@ -208,11 +216,19 @@ export function useAccountSaving(input: {
     });
   }, [doc, locks, requirements, planId, link]);
 
+  // PS-06: while an uploaded plan waits for "Save to my project", the move dialog does not open by
+  // itself (it would put the plan in a new project of its own, with no choice of project).
+  const holdMove = useRef(false);
+  const holding = Boolean(input.upload?.on && !link && isUploadedPlan(doc));
+  useEffect(() => {
+    holdMove.current = holding;
+  });
   // First sign-in on this browser: offer to move every browser design (all ticked).
   // D-W7-T1: only when a design here has no account copy yet. With nothing to move the dialog
   // stays shut and the member is not marked as asked, so a later design still gets the offer.
   useEffect(() => {
     if (!me) return;
+    if (holdMove.current) return;
     if (!pendingMove.current && moveAsked(me.id)) return;
     let live = true;
     void deviceDesigns()
@@ -292,17 +308,21 @@ export function useAccountSaving(input: {
       openVersions: null,
     };
 
-  const offer = showAccountOffer({
-    simple,
-    member: member.kind,
-    firstDesignChosen: doc.walls.length > 0,
-    savedOnDevice,
-    hidden,
-    linked: Boolean(link),
-  });
+  // PS-06: an uploaded plan not yet in the account is saved into a project from one panel.
+  const uploadPanel = Boolean(input.upload?.on && !link && !viewOnly && isUploadedPlan(doc));
+  const offer =
+    !uploadPanel &&
+    showAccountOffer({
+      simple,
+      member: member.kind,
+      firstDesignChosen: doc.walls.length > 0,
+      savedOnDevice,
+      hidden,
+      linked: Boolean(link),
+    });
 
   const menuEntries: ProjectMenuEntry[] = [];
-  if (!link && !viewOnly)
+  if (!link && !viewOnly && !uploadPanel)
     menuEntries.push({ id: 'account-save', label: OFFER_COPY.menu, onSelect: startSave });
   if (me)
     menuEntries.push({
@@ -319,6 +339,24 @@ export function useAccountSaving(input: {
 
   const notices = (
     <>
+      {uploadPanel && input.upload ? (
+        <UploadToProject
+          scene={doc}
+          userId={me?.id ?? null}
+          onSignIn={() => setSignInOpen(true)}
+          onSetScale={input.upload.onSetScale}
+          onSaved={(next, name) => {
+            writeLink(planId, next);
+            setProjectName(name);
+            setLinkTick((t) => t + 1);
+          }}
+        />
+      ) : null}
+      {input.upload?.on && link?.project_id && !viewOnly ? (
+        <p className={styles.accountOfferText} role="note">
+          <ProjectLink projectId={link.project_id} name={projectName} />
+        </p>
+      ) : null}
       {viewOnly ? (
         <p className={styles.notice} role="note" data-testid="view-only-line">
           {VIEW_ONLY_COPY[viewOnly]}

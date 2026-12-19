@@ -34,6 +34,7 @@ import {
 } from '@/lib/project-spine';
 import { AssetGrid, KindChips } from './AssetGrid';
 import { JourneyCard, type JourneyTools } from './JourneyCard';
+import { ProjectPlans } from './ProjectPlans';
 import { RequirementsSection } from './RequirementsSection';
 import styles from './spine.module.css';
 
@@ -62,10 +63,13 @@ export function SpineProject({
   id,
   journey,
   toPlan = false,
+  uploadPlan = false,
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
+  /** PS-06 (`mvx_plan_upload_in_project`): the plan list with "Upload a plan". */
+  uploadPlan?: boolean;
   /** SMC-26 (`smc_journey`): the tools a first step may open. Absent: no journey card. */
   journey?: JourneyTools;
 }) {
@@ -228,6 +232,9 @@ export function SpineProject({
 
       {journey ? (
         <JourneyCard id={id} owner={owner} canEdit={canEdit} tools={journey} onShow={setKind} />
+      ) : null}
+      {uploadPlan ? (
+        <ProjectPlans projectId={id} plans={detail ? detail.plans : null} canAdd={canEdit} />
       ) : null}
       <BriefSection detail={detail} owner={owner} />
       {/* W1.10: each requirement with Met, Open or Conflict. */}

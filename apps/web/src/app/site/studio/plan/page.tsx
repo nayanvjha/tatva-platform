@@ -105,6 +105,8 @@ export default async function PlanStudioPage({
     // PS-02: the API's own switch, so the scale row says what the server derives.
     scaleGate: (await readAppFeatures())?.flags.mvx_plan_scale_gate?.state === 'on',
     input: webFlagOn('plan_input', process.env),
+    // PS-06: the API's own switch (stored settings row), like the scale gate above.
+    uploadInProject: (await readAppFeatures())?.flags.mvx_plan_upload_in_project?.state === 'on',
     runningDims: webFlagOn('plan_tape_measure', process.env),
     ceilings: webFlagOn('plan_ceilings', process.env),
     modules: webFlagOn('plan_modules', process.env),
