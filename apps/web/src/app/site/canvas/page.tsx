@@ -8,5 +8,10 @@ export const metadata: Metadata = { title: { absolute: 'Canvas | Tatva' } };
 export default async function CanvasListPage() {
   const flags = (await readAppFeatures())?.flags as
     Record<string, { state: string } | undefined> | undefined;
-  return <CanvasList templates={flags?.smc_templates?.state === 'on'} />;
+  return (
+    <CanvasList
+      templates={flags?.smc_templates?.state === 'on'}
+      moodboard={flags?.mvx_moodboard_entry?.state === 'on'}
+    />
+  );
 }

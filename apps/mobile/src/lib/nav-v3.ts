@@ -39,7 +39,7 @@ export function boardsHref(role: UserRole | null): Href {
 }
 
 export interface CreateChoice {
-  id: 'board' | 'portfolio' | StartChoiceId;
+  id: 'board' | 'moodboard' | 'portfolio' | StartChoiceId;
   icon: IconName;
   title: string;
   body: string;
@@ -67,6 +67,15 @@ export function createChoices(f: Features, boards: boolean, role: UserRole): Cre
       title: 'New board',
       body: 'Collect photos, products and colours.',
       route: '/boards/new',
+    });
+  // MB-01: one Moodboard entry; the start sheet opens over the Moodboards list.
+  if (featureOn(f, 'mvx_moodboard_entry') && featureOn(f, 'canvas_phone'))
+    out.push({
+      id: 'moodboard',
+      icon: 'layers',
+      title: 'Create a moodboard',
+      body: 'Compose photos, colours and notes for a room.',
+      route: '/moodboards?start=1',
     });
   if (pro)
     out.push({
