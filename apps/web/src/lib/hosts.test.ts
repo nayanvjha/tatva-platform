@@ -32,6 +32,19 @@ describe('host routing', () => {
     expect(internalPath('admin', '/site')).toBe('/console/site');
   });
 
+  it('serves the console on every listed admin host, such as a custom domain beside the generated one', () => {
+    const two = hostConfigFrom({
+      PUBLIC_HOST: 'edge-production.up.railway.app',
+      ADMIN_HOST: 'edge-admin-production.up.railway.app,admin.tatvaenvironment.com',
+    });
+    expect(surfaceFor('admin.tatvaenvironment.com', two)).toBe('admin');
+    expect(surfaceFor('Admin.TatvaEnvironment.com', two)).toBe('admin');
+    expect(surfaceFor('edge-admin-production.up.railway.app', two)).toBe('admin');
+    expect(surfaceFor('edge-production.up.railway.app', two)).toBe('public');
+    expect(surfaceFor('app.tatvaenvironment.com', two)).toBeNull();
+    expect(internalPath('admin', '/')).toBe('/console');
+  });
+
   it('refuses a missing or overlapping host configuration', () => {
     expect(() => hostConfigFrom({ PUBLIC_HOST: 'a.test' })).toThrow();
     expect(() => hostConfigFrom({ PUBLIC_HOST: 'a.test', ADMIN_HOST: 'a.test' })).toThrow();
